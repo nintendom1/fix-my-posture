@@ -106,7 +106,8 @@ public struct AdaptiveEvidence: Codable, Hashable, Identifiable, Sendable {
     public let completion: CompletionReason
     /// Context only, such as "15 lb"; V1 never reads it.
     public let weightNote: String?
-    /// Supplemental camera evidence; nil in facts recorded without it. V1 reads it only when
+    /// Supplemental camera evidence; nil in facts recorded without it. The app records it on new facts, so storage
+    /// and exports carry it even while the policy flag is off. V1 reads it only when
     /// `PolicyParameters.usesTrackingEvidence` is true.
     public let trackingEvidence: TrackingEvidence?
 

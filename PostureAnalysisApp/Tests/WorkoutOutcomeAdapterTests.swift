@@ -121,13 +121,13 @@ final class WorkoutOutcomeAdapterTests: XCTestCase {
     func testAFollowedCameraItemIsReliableWithNoFormMeasures() {
         let evidence = build(item: item(amounts: [3]), answer: answer(.okay, amount: 3))
 
-        XCTAssertEqual(evidence.trackingEvidence, TrackingEvidence(status: .reliable, trackedReps: 3))
+        XCTAssertEqual(evidence.trackingEvidence, TrackingEvidence(status: .reliable, trackedAmount: 3))
     }
 
     func testTrackedRepsStayApartFromTheConfirmedAmountAndACorrectionLowersConfidence() {
         let evidence = build(item: item(amounts: [3]), answer: answer(.okay, amount: 2, adjusted: true))
 
-        XCTAssertEqual(evidence.trackingEvidence, TrackingEvidence(status: .lowConfidence, trackedReps: 3))
+        XCTAssertEqual(evidence.trackingEvidence, TrackingEvidence(status: .lowConfidence, trackedAmount: 3))
         XCTAssertEqual(evidence.confirmed, .reps(2))
     }
 
@@ -136,8 +136,8 @@ final class WorkoutOutcomeAdapterTests: XCTestCase {
         let corrected = build(item: item(amounts: [1], trackingLost: true),
                               answer: answer(.okay, amount: 3, adjusted: true))
 
-        XCTAssertEqual(rated.trackingEvidence, TrackingEvidence(status: .failed, trackedReps: 1))
-        XCTAssertEqual(corrected.trackingEvidence, TrackingEvidence(status: .failed, trackedReps: 1))
+        XCTAssertEqual(rated.trackingEvidence, TrackingEvidence(status: .failed, trackedAmount: 1))
+        XCTAssertEqual(corrected.trackingEvidence, TrackingEvidence(status: .failed, trackedAmount: 1))
     }
 
     func testUntrackedAndUnattemptedItemsHaveUnavailableEvidence() {

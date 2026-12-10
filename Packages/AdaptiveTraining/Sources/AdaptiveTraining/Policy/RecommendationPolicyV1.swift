@@ -14,9 +14,13 @@ struct RecommendationPolicyV1 {
         return supplemented(decided, with: evidence)
     }
 
+    /// The only decisions tracking evidence may annotate: the ordinary Okay hold, Easy hold, and dose increase.
+    /// Every other path (time away, less than prescribed, harder sample, easier swap, ...) stays as decided.
+    private static let supplementableCodes: Set<ReasonCode> = [.okayHold, .easyOnceHold, .easyStreakIncrease]
+
     /// Applies tracking evidence (#115), only when the parameters turn it on and only to a completed item the user
-    /// rated Okay or Easy that changed or held the prescription. It moves confidence and adds a reason; the decision,
-    /// dose, rung, and streak stay as the user's feedback left them.
+    /// rated Okay or Easy whose decision is one of `supplementableCodes`. It moves confidence and adds a reason; the
+    /// decision, dose, rung, and streak stay as the user's feedback left them.
     private func supplemented(_ outcome: PolicyOutcome, with evidence: AdaptiveEvidence) -> PolicyOutcome {
         guard parameters.readsTrackingEvidence,
               let tracking = evidence.trackingEvidence,
@@ -24,7 +28,7 @@ struct RecommendationPolicyV1 {
               evidence.effort == .okay || evidence.effort == .easy,
               !evidence.midSetTooHard,
               evidence.completion == .completed,
-              outcome.kind != .recordOnly,
+              outcome.codes.contains(where: Self.supplementableCodes.contains),
               var state = outcome.state else { return outcome }
         let code: ReasonCode
         let note: String

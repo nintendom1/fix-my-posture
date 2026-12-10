@@ -132,8 +132,9 @@ enum WorkoutOutcomeAdapter {
     }
 
     /// The supplemental tracking evidence the session can already vouch for: whether the camera followed the item and
-    /// how many reps it observed, never what the user confirmed. A lost tracker is `failed`, and a count the user
-    /// corrected is `lowConfidence`. No form measures: the session doesn't keep any.
+    /// the amount it counted, never what the user confirmed. A lost tracker is `failed`, and a count the user
+    /// corrected is `lowConfidence`. No form measures: the session doesn't keep any. This is recorded on every new
+    /// fact, and so appears in storage and exports, even though the policy flag that reads it is off.
     static func trackingEvidence(of item: FinishedWorkoutItem, completion: CompletionReason,
                                  adjusted: Int?) -> TrackingEvidence {
         guard item.tracking == .camera, completion != .notAttempted else { return .unavailable }
@@ -145,7 +146,7 @@ enum WorkoutOutcomeAdapter {
         } else {
             status = .reliable
         }
-        return TrackingEvidence(status: status, trackedReps: item.counted)
+        return TrackingEvidence(status: status, trackedAmount: item.counted)
     }
 
     /// How the item ended once the user's Too hard choice is counted. Stopping early is the user's choice, so even a

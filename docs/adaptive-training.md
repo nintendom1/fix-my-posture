@@ -218,10 +218,12 @@ Manual work produces evidence only for an active family whose current rung match
 
 `TrackingEvidence` is optional camera evidence on an `AdaptiveEvidence` fact. It supplements the user's feedback and never replaces it. Policy V1 ignores it by default.
 
+Recording is on; reading is off. Every new fact the app saves carries `trackingEvidence`, in storage and in exports, even though the policy flag is off.
+
 | Field | Meaning |
 |---|---|
 | status | `reliable`, `lowConfidence`, `failed`, or `unavailable`. |
-| trackedReps | Reps the tracker observed, zero or more. Kept apart from `confirmed`. |
+| trackedAmount | The tracker's counted amount in the item's unit (reps or seconds), the smallest set when there are several. Zero or more. Kept apart from `confirmed`. |
 | rangeOfMotion | 0–1: share of the exercise's target range the reps reached. |
 | tempoConsistency | 0–1: how alike the rep durations were. |
 | setupConfidence | 0–1: how well the camera view suited measuring the exercise. |
@@ -237,7 +239,7 @@ Only `reliable` evidence keeps the three measures; `unavailable` keeps nothing. 
 | Other attempted camera item | `reliable` |
 | Self-reported or timed item, or not attempted | `unavailable` |
 
-It records `trackedReps` only. It fills no form measure and stores no new camera data. Calibration samples don't keep tracking evidence, and bonus sets have none.
+`lowConfidence` comes from the user's correction, not from a camera measurement; the fact's tracker observation stays `tracked`. The adapter records `trackedAmount` only. It fills no form measure and stores no new camera data. Calibration samples keep their tracking evidence, but the policy never reads it for them. Bonus records have none.
 
 ### Which signals are trustworthy
 
@@ -246,7 +248,7 @@ A signal must be listed as trustworthy here before the flag is turned on in prod
 | Signal | Use in recommendations | Why |
 |---|---|---|
 | Tracking lost | Not yet; recorded as `failed`, which never contributes | It describes the camera, not the user. The adapter sees only the state when the item ended. |
-| Tracked reps | Never for capacity | Only a user confirmation, including accepting the count, says what was done. |
+| Tracked amount | Never for capacity | Only a user confirmation, including accepting the count, says what was done. |
 | `reliable` status | Not yet | Gaps that recovered before the item ended are not counted. |
 | Rep rejections | Not yet | The session doesn't keep the analyzer's rejections. |
 | Range of motion | Not yet | Not recorded. It depends on camera view and calibration, and has no per-exercise validation. |
@@ -259,13 +261,14 @@ Validating a signal needs device recordings across the supported exercises and c
 
 `PolicyParameters.usesTrackingEvidence` turns the signal on. It defaults to nil (off), which `PolicyParameters.standard` and the app use. Try it on an export with `make adaptive-replay FILE="export.json" PARAMS="parameters.json"`.
 
-When on, the policy reads evidence only for a completed item rated Okay or Easy, without a mid-set Too Hard flag, whose tracker observation is `tracked`, and whose decision is not record-only:
+When on, the policy reads evidence only for a completed item rated Okay or Easy, without a mid-set Too Hard flag, whose tracker observation is `tracked`, and whose decision is an ordinary `okayHold`, `easyOnceHold`, or `easyStreakIncrease`. It never touches the hold after time away, a `stoppedEarlyHold` (including confirmed work below the prescription), a harder sample, or an easier swap.
 
 | Evidence | Effect |
 |---|---|
 | `reliable`, a form measure below 0.5 | Confidence down one step; adds `formRecheckSuggested` and "A quick form check may help." |
-| `reliable`, every form measure at least 0.8 | Confidence up one step; adds `trackingCorroborated`. |
+| `reliable`, setup confidence at least 0.5, every form measure at least 0.8 | Confidence up one step; adds `trackingCorroborated`. |
 | Setup confidence below 0.5, no form measure, or measures in between | None. |
+| Setup confidence not measured | Never corroborates; a poor measure still suggests a form check. |
 | `lowConfidence`, `failed`, `unavailable`, or missing | None. |
 
 With the measures the adapter records today, turning the flag on changes nothing.
@@ -275,7 +278,7 @@ Invariants:
 - Too Hard / Okay / Easy stays authoritative. Tracking evidence never changes a decision, dose, rung, Easy streak, or harder sample.
 - A tracking failure never means the user failed. It never lowers capacity or confidence.
 - Adaptation works fully without tracking evidence.
-- Tracked reps are never treated as confirmed reps.
+- The tracked amount is never treated as the confirmed amount.
 
 ## Bonus reps
 

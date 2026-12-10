@@ -4,9 +4,9 @@ import XCTest
 
 /// Supplemental tracking evidence (#115): off by default, never lowers capacity, never overrides the user.
 final class TrackingEvidenceTests: XCTestCase {
-    private let poor = TrackingEvidence(status: .reliable, trackedReps: 0, rangeOfMotion: 0.1, tempoConsistency: 0.1,
+    private let poor = TrackingEvidence(status: .reliable, trackedAmount: 0, rangeOfMotion: 0.1, tempoConsistency: 0.1,
                                         setupConfidence: 0.9)
-    private let good = TrackingEvidence(status: .reliable, trackedReps: 3, rangeOfMotion: 0.95, tempoConsistency: 0.9,
+    private let good = TrackingEvidence(status: .reliable, trackedAmount: 3, rangeOfMotion: 0.95, tempoConsistency: 0.9,
                                         setupConfidence: 0.9)
 
     private var enabled: PolicyParameters {
@@ -16,17 +16,17 @@ final class TrackingEvidenceTests: XCTestCase {
     }
 
     private var allEvidence: [TrackingEvidence] {
-        [poor, good, .unavailable, TrackingEvidence(status: .failed, trackedReps: 0),
-         TrackingEvidence(status: .lowConfidence, trackedReps: 1)]
+        [poor, good, .unavailable, TrackingEvidence(status: .failed, trackedAmount: 0),
+         TrackingEvidence(status: .lowConfidence, trackedAmount: 1)]
     }
 
     // MARK: - Values
 
     func testMeasuresClampAndNonFiniteMeasuresAreNotMeasured() {
-        let clamped = TrackingEvidence(status: .reliable, trackedReps: -2, rangeOfMotion: 1.5, tempoConsistency: -1,
+        let clamped = TrackingEvidence(status: .reliable, trackedAmount: -2, rangeOfMotion: 1.5, tempoConsistency: -1,
                                        setupConfidence: .nan)
 
-        XCTAssertEqual(clamped.trackedReps, 0)
+        XCTAssertEqual(clamped.trackedAmount, 0)
         XCTAssertEqual(clamped.rangeOfMotion, 1)
         XCTAssertEqual(clamped.tempoConsistency, 0)
         XCTAssertNil(clamped.setupConfidence)
@@ -35,25 +35,32 @@ final class TrackingEvidenceTests: XCTestCase {
 
     func testOnlyReliableEvidenceCarriesMeasures() {
         for status in [TrackingEvidenceStatus.lowConfidence, .failed, .unavailable] {
-            let evidence = TrackingEvidence(status: status, trackedReps: 2, rangeOfMotion: 0.1, tempoConsistency: 0.1,
+            let evidence = TrackingEvidence(status: status, trackedAmount: 2, rangeOfMotion: 0.1, tempoConsistency: 0.1,
                                             setupConfidence: 0.9)
             XCTAssertNil(evidence.rangeOfMotion, status.rawValue)
             XCTAssertNil(evidence.tempoConsistency, status.rawValue)
             XCTAssertNil(evidence.setupConfidence, status.rawValue)
-            XCTAssertEqual(evidence.trackedReps, status == .unavailable ? nil : 2, status.rawValue)
+            XCTAssertEqual(evidence.trackedAmount, status == .unavailable ? nil : 2, status.rawValue)
         }
     }
 
     func testAssessmentThresholds() {
-        XCTAssertEqual(assess(rom: 0.49), .suggestsFormCheck)
-        XCTAssertEqual(assess(rom: 0.5), .noContribution)
-        XCTAssertEqual(assess(rom: 0.79), .noContribution)
-        XCTAssertEqual(assess(rom: 0.8), .corroborates)
-        XCTAssertEqual(assess(rom: 0.9, tempo: 0.49), .suggestsFormCheck)
-        XCTAssertEqual(assess(rom: 0.9, tempo: 0.7), .noContribution)
+        XCTAssertEqual(assess(rom: 0.49, setup: 0.9), .suggestsFormCheck)
+        XCTAssertEqual(assess(rom: 0.5, setup: 0.9), .noContribution)
+        XCTAssertEqual(assess(rom: 0.79, setup: 0.9), .noContribution)
+        XCTAssertEqual(assess(rom: 0.8, setup: 0.9), .corroborates)
+        XCTAssertEqual(assess(rom: 0.9, tempo: 0.49, setup: 0.9), .suggestsFormCheck)
+        XCTAssertEqual(assess(rom: 0.9, tempo: 0.7, setup: 0.9), .noContribution)
         XCTAssertEqual(assess(rom: 0.1, setup: 0.49), .noContribution)
         XCTAssertEqual(assess(rom: 0.1, setup: 0.5), .suggestsFormCheck)
-        XCTAssertEqual(assess(rom: nil), .noContribution, "A count alone says nothing about form.")
+        XCTAssertEqual(assess(rom: 0.9, setup: 0.49), .noContribution)
+        XCTAssertEqual(assess(rom: 0.9, setup: 0.5), .corroborates)
+        XCTAssertEqual(assess(rom: nil, setup: 0.9), .noContribution, "A count alone says nothing about form.")
+    }
+
+    func testAnUnmeasuredSetupNeverCorroboratesButStillSuggestsAFormCheck() {
+        XCTAssertEqual(assess(rom: 1, tempo: 1), .noContribution)
+        XCTAssertEqual(assess(rom: 0.1), .suggestsFormCheck)
     }
 
     // MARK: - Off by default
@@ -86,8 +93,8 @@ final class TrackingEvidenceTests: XCTestCase {
     // MARK: - Bad tracking
 
     func testFailedLowConfidenceAndUnavailableTrackingContributeNothing() {
-        let bad = [TrackingEvidence(status: .failed, trackedReps: 0, rangeOfMotion: 0),
-                   TrackingEvidence(status: .lowConfidence, trackedReps: 0, rangeOfMotion: 0),
+        let bad = [TrackingEvidence(status: .failed, trackedAmount: 0, rangeOfMotion: 0),
+                   TrackingEvidence(status: .lowConfidence, trackedAmount: 0, rangeOfMotion: 0),
                    TrackingEvidence.unavailable]
         for effort in EffortFeedback.allCases {
             let expected = Fixtures.profile(history(effort: effort, tracking: nil))
@@ -100,9 +107,9 @@ final class TrackingEvidenceTests: XCTestCase {
 
     func testBadTrackingNeverLowersCapacityOrMovesEasier() throws {
         let facts = AdaptiveFacts(evidence: [
-            item(id: 2, day: 1, effort: .easy, tracking: TrackingEvidence(status: .failed, trackedReps: 0),
+            item(id: 2, day: 1, effort: .easy, tracking: TrackingEvidence(status: .failed, trackedAmount: 0),
                  tracker: TrackerObservation(status: .lost, observed: .reps(0))),
-            item(id: 3, day: 2, effort: .easy, tracking: TrackingEvidence(status: .lowConfidence, trackedReps: 0),
+            item(id: 3, day: 2, effort: .easy, tracking: TrackingEvidence(status: .lowConfidence, trackedAmount: 0),
                  tracker: TrackerObservation(status: .lowConfidence, observed: .reps(0)))
         ], calibrations: [Fixtures.calibration()])
 
@@ -140,10 +147,10 @@ final class TrackingEvidenceTests: XCTestCase {
         XCTAssertTrue(after.rationale.summary.hasSuffix("A quick form check may help."))
     }
 
-    func testGoodFormRaisesConfidenceAfterTimeAway() throws {
-        // The first rating after an absence holds at medium confidence, which leaves room to raise it.
-        let facts = AdaptiveFacts(evidence: [item(id: 2, day: 1, effort: .okay, tracking: nil),
-                                             item(id: 3, day: 30, effort: .okay, tracking: good)],
+    func testGoodFormRaisesConfidenceOnAnOkayHold() throws {
+        // Too Hard leaves confidence low, so the next Okay reaches only medium and there is room to raise it.
+        let facts = AdaptiveFacts(evidence: [item(id: 2, day: 1, effort: .tooHard, tracking: nil),
+                                             item(id: 3, day: 2, effort: .okay, tracking: good)],
                                   calibrations: [Fixtures.calibration()])
 
         let before = try XCTUnwrap(Fixtures.lastTransition(Fixtures.profile(facts), factID: Fixtures.id(3)))
@@ -154,6 +161,77 @@ final class TrackingEvidenceTests: XCTestCase {
         XCTAssertEqual(after.confidence, .high)
         XCTAssertEqual(after.to, before.to)
         XCTAssertEqual(after.rationale.codes, before.rationale.codes + [.trackingCorroborated])
+    }
+
+    func testPoorFormAnnotatesAnEasyHoldAndADoseIncrease() throws {
+        let facts = AdaptiveFacts(evidence: [item(id: 2, day: 1, effort: .easy, tracking: poor),
+                                             item(id: 3, day: 2, effort: .easy, tracking: poor)],
+                                  calibrations: [Fixtures.calibration()])
+
+        let profile = Fixtures.profile(facts, parameters: enabled)
+
+        let hold = try XCTUnwrap(Fixtures.lastTransition(profile, factID: Fixtures.id(2)))
+        let increase = try XCTUnwrap(Fixtures.lastTransition(profile, factID: Fixtures.id(3)))
+        XCTAssertEqual(hold.rationale.codes, [.easyOnceHold, .formRecheckSuggested])
+        XCTAssertEqual(increase.rationale.codes, [.easyStreakIncrease, .formRecheckSuggested])
+        XCTAssertEqual(increase.to, RungDose(variant: Fixtures.wall, dose: .reps(4)))
+    }
+
+    // MARK: - Paths tracking evidence leaves alone
+
+    func testTimeAwayConfidenceIsUntouched() throws {
+        for tracking in [good, poor] {
+            let facts = AdaptiveFacts(evidence: [item(id: 2, day: 1, effort: .okay, tracking: nil),
+                                                 item(id: 3, day: 30, effort: .okay, tracking: tracking)],
+                                      calibrations: [Fixtures.calibration()])
+
+            let profile = Fixtures.profile(facts, parameters: enabled)
+
+            let returned = try XCTUnwrap(Fixtures.lastTransition(profile, factID: Fixtures.id(3)))
+            XCTAssertEqual(returned.rationale.codes, [.returnedAfterAbsence])
+            XCTAssertEqual(returned.confidence, .medium)
+            XCTAssertEqual(profile, Fixtures.profile(facts))
+        }
+    }
+
+    func testWorkConfirmedBelowThePrescriptionIsAStoppedEarlyHoldAndIgnoresEvidence() throws {
+        for tracking in [good, poor] {
+            // Completion says completed, but fewer reps than prescribed were confirmed.
+            let facts = AdaptiveFacts(evidence: [item(id: 2, effort: .okay, tracking: tracking, confirmed: 2)],
+                                      calibrations: [Fixtures.calibration()])
+
+            let profile = Fixtures.profile(facts, parameters: enabled)
+
+            let held = try XCTUnwrap(Fixtures.lastTransition(profile, factID: Fixtures.id(2)))
+            XCTAssertEqual(held.rationale.codes, [.stoppedEarlyHold])
+            XCTAssertEqual(profile, Fixtures.profile(facts))
+        }
+    }
+
+    func testHarderSamplesAndEasierSwapsIgnoreEvidence() throws {
+        let cases: [(PrescriptionItemRole, VariantID, ReasonCode)] = [
+            (.harderSample, Fixtures.incline, .harderSampleAccepted),
+            (.easierSwap, Fixtures.shallowWall, .easierSwapRecorded)
+        ]
+        for (role, variant, code) in cases {
+            for tracking in [good, poor] {
+                let evidence = AdaptiveEvidence(
+                    id: Fixtures.id(2), recordedAt: Fixtures.date(day: 1), source: .adaptive, family: .push,
+                    variant: variant, prescriptionID: Fixtures.id(10), prescriptionItemID: Fixtures.id(11),
+                    prescribed: .reps(3), confirmed: .reps(3), confirmation: .user,
+                    tracker: TrackerObservation(status: .tracked, observed: .reps(3)), effort: .okay,
+                    completion: .completed, trackingEvidence: tracking)
+                let facts = AdaptiveFacts(
+                    prescriptions: [Fixtures.prescription(id: 10, day: 1, itemID: 11, variant: variant, role: role)],
+                    evidence: [evidence], calibrations: [Fixtures.calibration()])
+
+                let profile = Fixtures.profile(facts, parameters: enabled)
+
+                let transition = try XCTUnwrap(Fixtures.lastTransition(profile, factID: Fixtures.id(2)))
+                XCTAssertEqual(transition.rationale.codes, [code])
+                XCTAssertEqual(profile, Fixtures.profile(facts))
+            }
+        }
     }
 
     func testReliableEvidenceNeverChangesAPrescriptionOrADecision() {
@@ -224,12 +302,12 @@ final class TrackingEvidenceTests: XCTestCase {
 
     func testDecodingNormalizesStoredEvidence() throws {
         let json = """
-        {"status":"failed","trackedReps":-1,"rangeOfMotion":0.2,"tempoConsistency":0.3,"setupConfidence":0.9}
+        {"status":"failed","trackedAmount":-1,"rangeOfMotion":0.2,"tempoConsistency":0.3,"setupConfidence":0.9}
         """
 
         let decoded = try JSONDecoder().decode(TrackingEvidence.self, from: Data(json.utf8))
 
-        XCTAssertEqual(decoded, TrackingEvidence(status: .failed, trackedReps: 0))
+        XCTAssertEqual(decoded, TrackingEvidence(status: .failed, trackedAmount: 0))
     }
 
     func testReplayComparisonNamesTheFlagAsADifference() {
@@ -246,7 +324,7 @@ final class TrackingEvidenceTests: XCTestCase {
     // MARK: - Helpers
 
     private func assess(rom: Double?, tempo: Double? = nil, setup: Double? = nil) -> TrackingAssessment {
-        TrackingAssessment(TrackingEvidence(status: .reliable, trackedReps: 3, rangeOfMotion: rom,
+        TrackingAssessment(TrackingEvidence(status: .reliable, trackedAmount: 3, rangeOfMotion: rom,
                                             tempoConsistency: tempo, setupConfidence: setup))
     }
 
@@ -258,9 +336,10 @@ final class TrackingEvidenceTests: XCTestCase {
 
     private func item(id: Int, day: Int = 1, effort: EffortFeedback?, tracking: TrackingEvidence?,
                       tracker: TrackerObservation = TrackerObservation(status: .tracked, observed: .reps(3)),
-                      midSetTooHard: Bool = false, completion: CompletionReason = .completed) -> AdaptiveEvidence {
+                      midSetTooHard: Bool = false, completion: CompletionReason = .completed,
+                      confirmed: Int = 3) -> AdaptiveEvidence {
         AdaptiveEvidence(id: Fixtures.id(id), recordedAt: Fixtures.date(day: day), source: .adaptive, family: .push,
-                         variant: Fixtures.wall, prescribed: .reps(3), confirmed: .reps(3), confirmation: .user,
+                         variant: Fixtures.wall, prescribed: .reps(3), confirmed: .reps(confirmed), confirmation: .user,
                          tracker: tracker, effort: effort, midSetTooHard: midSetTooHard, completion: completion,
                          trackingEvidence: tracking)
     }
