@@ -64,7 +64,8 @@ it can be offered.
 ### Evidence decisions
 
 V1 checks evidence in this order. `TrackerObservation` is never read for capacity. An accepted tracker count matters
-only because the app records a separate confirmation source and confirmed amount.
+only because the app records a separate confirmation source and confirmed amount. [Tracking evidence](#tracking-evidence)
+is off by default and never changes these decisions.
 
 | Condition | Decision | Capacity effect |
 |---|---|---|
@@ -211,6 +212,73 @@ Manual work produces evidence only for an active family whose current rung match
 | midSetTooHard | True only after the user flags Too hard?; it never changes tracker data. |
 | completion .notAttempted | Skipped before work, such as a declined harder sample. |
 | bonus | Present only when an item was offered a bonus; see above. |
+| trackingEvidence | See [Tracking evidence](#tracking-evidence). |
+
+## Tracking evidence
+
+`TrackingEvidence` is optional camera evidence on an `AdaptiveEvidence` fact. It supplements the user's feedback and never replaces it. Policy V1 ignores it by default.
+
+Recording is on; reading is off. Every new fact the app saves carries `trackingEvidence`, in storage and in exports, even though the policy flag is off.
+
+| Field | Meaning |
+|---|---|
+| status | `reliable`, `lowConfidence`, `failed`, or `unavailable`. |
+| trackedAmount | The tracker's counted amount in the item's unit (reps or seconds), the smallest set when there are several. Zero or more. Kept apart from `confirmed`. |
+| rangeOfMotion | 0–1: share of the exercise's target range the reps reached. |
+| tempoConsistency | 0–1: how alike the rep durations were. |
+| setupConfidence | 0–1: how well the camera view suited measuring the exercise. |
+
+Only `reliable` evidence keeps the three measures; `unavailable` keeps nothing. Values are clamped, and a non-finite measure is dropped. Facts recorded before this field have none, and it is omitted from JSON when nil.
+
+`WorkoutOutcomeAdapter` records it for each finished item:
+
+| Item | status |
+|---|---|
+| Camera item that finished while tracking was lost | `failed` |
+| Camera item whose count the user changed | `lowConfidence` |
+| Other attempted camera item | `reliable` |
+| Self-reported or timed item, or not attempted | `unavailable` |
+
+`lowConfidence` comes from the user's correction, not from a camera measurement; the fact's tracker observation stays `tracked`. The adapter records `trackedAmount` only. It fills no form measure and stores no new camera data. Calibration samples keep their tracking evidence, but the policy never reads it for them. Bonus records have none.
+
+### Which signals are trustworthy
+
+A signal must be listed as trustworthy here before the flag is turned on in production. Today no signal is.
+
+| Signal | Use in recommendations | Why |
+|---|---|---|
+| Tracking lost | Not yet; recorded as `failed`, which never contributes | It describes the camera, not the user. The adapter sees only the state when the item ended. |
+| Tracked amount | Never for capacity | Only a user confirmation, including accepting the count, says what was done. |
+| `reliable` status | Not yet | Gaps that recovered before the item ended are not counted. |
+| Rep rejections | Not yet | The session doesn't keep the analyzer's rejections. |
+| Range of motion | Not yet | Not recorded. It depends on camera view and calibration, and has no per-exercise validation. |
+| Tempo consistency | Not yet | Not recorded. Dropped frames and tracking gaps change measured durations. |
+| Setup confidence | Not yet | Not recorded. No score has been defined or validated. |
+
+Validating a signal needs device recordings across the supported exercises and camera views that show it agrees with what a person sees, including that poor lighting or framing yields `lowConfidence` or `failed` and not a poor measure.
+
+### The flag
+
+`PolicyParameters.usesTrackingEvidence` turns the signal on. It defaults to nil (off), which `PolicyParameters.standard` and the app use. Try it on an export with `make adaptive-replay FILE="export.json" PARAMS="parameters.json"`.
+
+When on, the policy reads evidence only for a completed item rated Okay or Easy, without a mid-set Too Hard flag, whose tracker observation is `tracked`, and whose decision is an ordinary `okayHold`, `easyOnceHold`, or `easyStreakIncrease`. It never touches the hold after time away, a `stoppedEarlyHold` (including confirmed work below the prescription), a harder sample, or an easier swap.
+
+| Evidence | Effect |
+|---|---|
+| `reliable`, a form measure below 0.5 | Confidence down one step; adds `formRecheckSuggested` and "A quick form check may help." |
+| `reliable`, setup confidence at least 0.5, every form measure at least 0.8 | Confidence up one step; adds `trackingCorroborated`. |
+| Setup confidence below 0.5, no form measure, or measures in between | None. |
+| Setup confidence not measured | Never corroborates; a poor measure still suggests a form check. |
+| `lowConfidence`, `failed`, `unavailable`, or missing | None. |
+
+With the measures the adapter records today, turning the flag on changes nothing.
+
+Invariants:
+
+- Too Hard / Okay / Easy stays authoritative. Tracking evidence never changes a decision, dose, rung, Easy streak, or harder sample.
+- A tracking failure never means the user failed. It never lowers capacity or confidence.
+- Adaptation works fully without tracking evidence.
+- The tracked amount is never treated as the confirmed amount.
 
 ## Bonus reps
 

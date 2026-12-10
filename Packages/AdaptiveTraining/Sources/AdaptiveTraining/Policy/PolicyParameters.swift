@@ -13,14 +13,20 @@ public struct PolicyParameters: Codable, Hashable, Sendable {
     public var absenceDays: Int
     /// After a harder sample rated Too Hard, no sample for this long.
     public var harderSampleCooldownDays: Int
+    /// Lets supplemental tracking evidence move confidence or suggest a form check. Nil means off, and is left out of
+    /// the encoded form. Off in production until the signals are validated (docs/adaptive-training.md).
+    public var usesTrackingEvidence: Bool?
+
+    public var readsTrackingEvidence: Bool { usesTrackingEvidence == true }
 
     public init(easyStreakToIncrease: Int, tooHardReduction: Double, recencyWindowDays: Int, absenceDays: Int,
-                harderSampleCooldownDays: Int) {
+                harderSampleCooldownDays: Int, usesTrackingEvidence: Bool? = nil) {
         self.easyStreakToIncrease = easyStreakToIncrease
         self.tooHardReduction = tooHardReduction
         self.recencyWindowDays = recencyWindowDays
         self.absenceDays = absenceDays
         self.harderSampleCooldownDays = harderSampleCooldownDays
+        self.usesTrackingEvidence = usesTrackingEvidence
     }
 
     public static let standard = PolicyParameters(easyStreakToIncrease: 2, tooHardReduction: 0.25,

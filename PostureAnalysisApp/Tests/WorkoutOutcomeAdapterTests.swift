@@ -116,6 +116,41 @@ final class WorkoutOutcomeAdapterTests: XCTestCase {
         XCTAssertEqual(evidence.confirmed, .reps(3))
     }
 
+    // MARK: - Tracking evidence
+
+    func testAFollowedCameraItemIsReliableWithNoFormMeasures() {
+        let evidence = build(item: item(amounts: [3]), answer: answer(.okay, amount: 3))
+
+        XCTAssertEqual(evidence.trackingEvidence, TrackingEvidence(status: .reliable, trackedAmount: 3))
+    }
+
+    func testTrackedRepsStayApartFromTheConfirmedAmountAndACorrectionLowersConfidence() {
+        let evidence = build(item: item(amounts: [3]), answer: answer(.okay, amount: 2, adjusted: true))
+
+        XCTAssertEqual(evidence.trackingEvidence, TrackingEvidence(status: .lowConfidence, trackedAmount: 3))
+        XCTAssertEqual(evidence.confirmed, .reps(2))
+    }
+
+    func testLostTrackingIsAFailedStateEvenWhenTheUserCorrectsTheAmount() {
+        let rated = build(item: item(amounts: [1], trackingLost: true), answer: answer(.okay, amount: 1))
+        let corrected = build(item: item(amounts: [1], trackingLost: true),
+                              answer: answer(.okay, amount: 3, adjusted: true))
+
+        XCTAssertEqual(rated.trackingEvidence, TrackingEvidence(status: .failed, trackedAmount: 1))
+        XCTAssertEqual(corrected.trackingEvidence, TrackingEvidence(status: .failed, trackedAmount: 1))
+    }
+
+    func testUntrackedAndUnattemptedItemsHaveUnavailableEvidence() {
+        let selfReported = build(item: item(tracking: .selfReported, amounts: [5]), answer: answer(.okay, amount: 5))
+        let hold = build(item: item(unit: .seconds, tracking: .timedHold, amounts: [20], target: 20),
+                         answer: answer(.okay, amount: 20))
+        let skipped = build(item: item(amounts: [], result: .skipped), answer: answer(nil, amount: 0))
+
+        XCTAssertEqual(selfReported.trackingEvidence, .unavailable)
+        XCTAssertEqual(hold.trackingEvidence, .unavailable)
+        XCTAssertEqual(skipped.trackingEvidence, .unavailable)
+    }
+
     // MARK: - Self-reported and timed items
 
     func testSelfReportedItemsAreConfirmedByTheUserAndNeverTracked() {
