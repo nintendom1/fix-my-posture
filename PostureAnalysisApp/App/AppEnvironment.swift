@@ -256,6 +256,7 @@ final class AppEnvironment {
         NotificationPreviewViewModel(
             catalog: notificationScenarioCatalog,
             loadError: notificationScenarioError,
+            personaCatalog: personaContentCatalog,
             preferences: preferences,
             scheduler: UserNotificationPreviewScheduler(),
             diagnostics: UserNotificationDiagnosticsProvider(eventLog: notificationEventLog),

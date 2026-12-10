@@ -106,6 +106,17 @@ final class PersonaDebugViewModel {
         )
     }
 
+    /// The category the sent preview will use, shown under the preview.
+    var previewCategoryIdentifier: String? {
+        // The category doesn't depend on the trace ID.
+        preview.map { NotificationPreviewDelivery.make(for: $0.content, traceID: UUID()).categoryIdentifier }
+    }
+
+    /// The buttons the sent preview will offer.
+    var previewActionTitles: [String] {
+        preview.map { NotificationPreviewDelivery.actionTitles(for: $0.content) } ?? []
+    }
+
     /// Reloads status and trace history from the provider, retaining only the requested recent entries.
     func refresh() {
         status = provider?.personaStatus() ?? .inactive

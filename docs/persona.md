@@ -59,6 +59,9 @@ time only from the context, so the same inputs always produce the same decision.
   with a successful save. They use the same cap, quiet hours, cooling, deduplication, and trace path, and are never
   projected. The detector reads event semantics only; it does not decide whether a movement step is easier or harder,
   and copy cannot change adaptive state.
+- **Open Today's Session**: every adaptive message that is sent, standalone or folded into the acknowledgment, offers
+  this button. A tap or the button opens the Train hero; the **Start** button there issues the current prescription. See
+  [Adaptive notifications](notifications.md#adaptive-notifications).
 - **Daily cap**: at most 2 standalone persona notifications per calendar day, Active and Passive together. Folded content
   does not count. The cap is absolute; extra candidates are suppressed and rediscovered later from history.
 - **Quiet hours**: 22:00–08:00 behind `QuietHoursProviding`. An immediate notification during quiet hours is deferred to
@@ -107,11 +110,17 @@ copy can suggest a gentler routine through a tappable target; it never prescribe
 
 ## Engagement cooling
 
-The persona category registers `customDismissAction`, so taps and dismissals of standalone persona notifications are
-recorded (`persona.traceID` in `userInfo`). Two dismissals with no taps among the last five standalone messages is mild
-cooling (MEDIUM becomes LOW). Three dismissals, or five unanswered messages older than a day, is strong cooling (only
-HIGH achievements and comebacks get through). A tap on the newest message clears it; engagement older than 14 days is
-ignored. Cooling changes frequency only. She never mentions being ignored.
+The persona and adaptive categories register `customDismissAction`, so taps and dismissals of their notifications are
+recorded (`persona.traceID` in `userInfo`). **Open Today's Session** counts as a tap. Two dismissals with no taps among
+the last five standalone messages is mild cooling (MEDIUM becomes LOW). Three dismissals, or five unanswered messages
+older than a day, is strong cooling (only HIGH achievements and comebacks get through). A tap on the newest message
+clears it; engagement older than 14 days is ignored. Cooling changes frequency only. She never mentions being ignored.
+
+Only standalone messages count. An adaptive message folded into the acknowledgment also reports taps and dismissals,
+and they are recorded, but they don't change frequency. Other folded messages report nothing.
+
+Engagement is the only thing a tap or dismissal records. It adds no adaptive evidence or engagement fact and never
+calls the adaptive engine.
 
 ## Copy and art
 
@@ -131,7 +140,8 @@ can still produce a longer line; iOS truncates it in the banner.
 Settings → Developer diagnostics → Persona debug shows the live status (familiarity, trajectory, cooling, standalone count
 today, quiet hours, pending requests), the last 10 sent and the recent suppressed decisions, a detail view of each stored
 `PersonaDecisionTrace` with categorical dot meters and a "why this won" sentence, and a content preview that can send any
-configured variant without waiting for a detector. Traces live in `persona-traces.json` in Application Support.
+configured variant without waiting for a detector. An `adaptive.*` preview is sent with the adaptive category and its
+button, and shows both under the copy. Traces live in `persona-traces.json` in Application Support.
 
 ## Known limits (v1)
 

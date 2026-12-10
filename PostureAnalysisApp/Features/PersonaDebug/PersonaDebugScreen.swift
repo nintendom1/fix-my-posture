@@ -259,6 +259,18 @@ struct PersonaDebugScreen: View {
                     .font(.system(size: 11, weight: .regular, design: .monospaced))
                     .foregroundStyle(ColorTokens.palette().textSubtle)
                     .textSelection(.enabled)
+                if let category = viewModel.previewCategoryIdentifier {
+                    Text("Category: \(category)")
+                        .font(.system(size: 11, weight: .regular, design: .monospaced))
+                        .foregroundStyle(ColorTokens.palette().textSubtle)
+                        .textSelection(.enabled)
+                }
+                if !viewModel.previewActionTitles.isEmpty {
+                    Text("Button: \(viewModel.previewActionTitles.joined(separator: ", "))")
+                        .font(.system(size: 12, weight: .bold, design: .rounded))
+                        .foregroundStyle(ColorTokens.palette().textSubtle)
+                        .accessibilityIdentifier("personaDebugPreviewAction")
+                }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
 
