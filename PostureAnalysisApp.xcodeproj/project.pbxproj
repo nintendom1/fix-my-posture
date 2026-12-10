@@ -510,6 +510,8 @@
 		A10000012B00000000000521 /* HammerCurlSideAnalyzerTests.swift in TestSources */ = {isa = PBXBuildFile; fileRef = B10000012B00000000000521 /* HammerCurlSideAnalyzerTests.swift */; };
 		A10000012B00000000000522 /* CameraViewSessionTests.swift in TestSources */ = {isa = PBXBuildFile; fileRef = B10000012B00000000000522 /* CameraViewSessionTests.swift */; };
 		A10000012B00000000000523 /* CameraViewTurnTests.swift in TestSources */ = {isa = PBXBuildFile; fileRef = B10000012B00000000000523 /* CameraViewTurnTests.swift */; };
+		A10000012B00000000000524 /* ShoulderPressSideAnalyzer.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000012B00000000000524 /* ShoulderPressSideAnalyzer.swift */; };
+		A10000012B00000000000525 /* ShoulderPressSideAnalyzerTests.swift in TestSources */ = {isa = PBXBuildFile; fileRef = B10000012B00000000000525 /* ShoulderPressSideAnalyzerTests.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -1028,6 +1030,8 @@
 		B10000012B00000000000521 /* HammerCurlSideAnalyzerTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HammerCurlSideAnalyzerTests.swift; sourceTree = "<group>"; };
 		B10000012B00000000000522 /* CameraViewSessionTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CameraViewSessionTests.swift; sourceTree = "<group>"; };
 		B10000012B00000000000523 /* CameraViewTurnTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CameraViewTurnTests.swift; sourceTree = "<group>"; };
+		B10000012B00000000000524 /* ShoulderPressSideAnalyzer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ShoulderPressSideAnalyzer.swift; sourceTree = "<group>"; };
+		B10000012B00000000000525 /* ShoulderPressSideAnalyzerTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ShoulderPressSideAnalyzerTests.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -1335,6 +1339,7 @@
 				B10000012B00000000000521 /* HammerCurlSideAnalyzerTests.swift */,
 				B10000012B00000000000522 /* CameraViewSessionTests.swift */,
 				B10000012B00000000000523 /* CameraViewTurnTests.swift */,
+				B10000012B00000000000525 /* ShoulderPressSideAnalyzerTests.swift */,
 			);
 			path = Tests;
 			sourceTree = "<group>";
@@ -1397,6 +1402,7 @@
 				B10000012B00000000000058 /* ShoulderPressExercise.swift */,
 				B10000012B00000000000059 /* ShoulderPressAnalyzer.swift */,
 				B10000012B00000000000096 /* ShoulderPressFormMonitor.swift */,
+				B10000012B00000000000524 /* ShoulderPressSideAnalyzer.swift */,
 			);
 			path = ShoulderPress;
 			sourceTree = "<group>";
@@ -2558,6 +2564,7 @@
 				A10000012B00000000000514 /* MarkerPhraseParser.swift in Sources */,
 				A10000012B00000000000518 /* StanceDetector.swift in Sources */,
 				A10000012B00000000000519 /* HammerCurlSideAnalyzer.swift in Sources */,
+				A10000012B00000000000524 /* ShoulderPressSideAnalyzer.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -2746,6 +2753,7 @@
 				A10000012B00000000000521 /* HammerCurlSideAnalyzerTests.swift in TestSources */,
 				A10000012B00000000000522 /* CameraViewSessionTests.swift in TestSources */,
 				A10000012B00000000000523 /* CameraViewTurnTests.swift in TestSources */,
+				A10000012B00000000000525 /* ShoulderPressSideAnalyzerTests.swift in TestSources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

@@ -162,7 +162,7 @@ final class CameraViewSessionTests: XCTestCase {
 
     func testSingleViewExerciseIgnoresCameraCommandsAndClearsSessionStance() {
         let exercise = CameraViewTestFixture.hammerCurl()
-        let singleView = ShoulderPressExercise.definition()
+        let singleView = LateralRaiseExercise.definition()
         var session = WorkoutSession(
             exercises: [exercise, singleView], initialExercise: exercise.id
         )
@@ -176,7 +176,7 @@ final class CameraViewSessionTests: XCTestCase {
         XCTAssertNil(session.cameraViewTag)
         let epoch = session.analyzerEpoch
         let effects = session.handle(.command(.setCameraView(.locked(.sideOn))), at: 4)
-        XCTAssertTrue(spoken(effects).contains("Dumbbell Shoulder Press has one camera view."))
+        XCTAssertTrue(spoken(effects).contains("Lateral Raise has one camera view."))
         XCTAssertEqual(session.analyzerEpoch, epoch)
         XCTAssertEqual(session.viewPreference(for: singleView.id), .auto)
 

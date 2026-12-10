@@ -14,6 +14,10 @@ final class ShoulderPressAnalyzer: ExerciseAnalyzing {
     private var trackers: [BodySide: HysteresisPhaseTracker]
     private var cycle: Cycle = .awaitingBottom
     private var lastCompleteSample: TimeInterval?
+    /// When each arm's tracker last confirmed the start.
+    private var startConfirmedAt: [BodySide: TimeInterval] = [:]
+    /// The last frame processed without counting. An attempt unseen since then would have been lost.
+    private var countingStoppedAt: TimeInterval?
     private var recentArmLengths: [BodySide: [CGFloat]] = [:]
     private var smoothedShoulderY: [BodySide: CGFloat] = [:]
     private var lockedReference: [BodySide: Reference] = [:]
@@ -31,6 +35,8 @@ final class ShoulderPressAnalyzer: ExerciseAnalyzing {
         /// Last time both arms sat at the start before any arm reached the top.
         var movementStart: TimeInterval
         var reachedTop: Set<BodySide> = []
+        /// When the latest arm reached the top.
+        var reachedTopAt: TimeInterval?
     }
 
     /// The shoulder height and arm length that one arm's heights are measured from.
@@ -49,6 +55,7 @@ final class ShoulderPressAnalyzer: ExerciseAnalyzing {
 
     func process(_ frame: PoseFrame, counting: Bool) -> ExerciseAnalysis {
         let confidence = configuration.minimumJointConfidence
+        if !counting { countingStoppedAt = frame.timestamp }
         guard let left = ArmGeometry.arm(.left, in: frame, minimumConfidence: confidence),
               let right = ArmGeometry.arm(.right, in: frame, minimumConfidence: confidence) else {
             // Trackers and references hold; the gap check below decides whether the cycle survives.
@@ -86,7 +93,10 @@ final class ShoulderPressAnalyzer: ExerciseAnalyzing {
             let zone = classify(height: height, elbowAngle: elbowAngle, forearmPointsUp: arm.wrist.y < arm.elbow.y)
             zones[side] = zone
             analysis.readings[side] = ArmReading(signal: height, elbowAngle: elbowAngle, zone: zone)
-            if let confirmed = trackers[side]?.update(zone) { newlyConfirmed[side] = confirmed }
+            if let confirmed = trackers[side]?.update(zone) {
+                newlyConfirmed[side] = confirmed
+                if confirmed == .bottom { startConfirmedAt[side] = time }
+            }
             formSamples[side] = .init(height: height, elbowAngle: elbowAngle, zone: zone, confirmed: trackers[side]?.confirmed)
             rulers.append(reference.ruler)
             updateLock(for: side, zone: zone, live: live, at: time)
@@ -124,7 +134,7 @@ final class ShoulderPressAnalyzer: ExerciseAnalyzing {
                 active.movementStart = time
             }
             for (side, zone) in newlyConfirmed where zone == .top {
-                active.reachedTop.insert(side)
+                if active.reachedTop.insert(side).inserted { active.reachedTopAt = time }
             }
             if !active.reachedTop.isEmpty, bothConfirmedBottom {
                 let duration = time - active.movementStart
@@ -141,6 +151,38 @@ final class ShoulderPressAnalyzer: ExerciseAnalyzing {
             cycle = .active(active)
         }
         return analysis
+    }
+
+    // MARK: - Camera-view hand-off
+
+    /// The arms past the Top line in a press that hasn't counted yet. It carries while an arm is hidden, as the far
+    /// arm is during a turn, unless counting stopped after both were last seen.
+    func attemptInProgress() -> RepAttemptInProgress? {
+        guard case .active(let active) = cycle, !active.reachedTop.isEmpty, let reachedTopAt = active.reachedTopAt,
+              let lastCompleteSample, countingStoppedAt.map({ $0 < lastCompleteSample }) ?? true else { return nil }
+        return RepAttemptInProgress(movementStart: active.movementStart, reachedEnd: reachedTopAt,
+                                    sides: active.reachedTop)
+    }
+
+    /// Each carried arm continues past the Top line, so the press counts once both trackers confirm the start.
+    func resume(_ attempt: RepAttemptInProgress) {
+        guard lastCompleteSample != nil else { return }
+        var active: ActiveCycle
+        if case .active(let current) = cycle {
+            active = current
+        } else {
+            active = ActiveCycle(movementStart: attempt.movementStart)
+        }
+        // An arm keeps its own attempt past the top, or a start this view saw before the carried top.
+        let carried = attempt.sides.filter { side in
+            !active.reachedTop.contains(side)
+                && !(trackers[side]?.confirmed == .bottom && (startConfirmedAt[side] ?? -.infinity) <= attempt.reachedEnd)
+        }
+        guard !carried.isEmpty else { return }
+        if active.reachedTop.isEmpty { active.movementStart = attempt.movementStart }
+        active.reachedTop.formUnion(carried)
+        active.reachedTopAt = max(active.reachedTopAt ?? attempt.reachedEnd, attempt.reachedEnd)
+        cycle = .active(active)
     }
 
     // MARK: - References
@@ -233,5 +275,6 @@ final class ShoulderPressAnalyzer: ExerciseAnalyzing {
         for side in BodySide.allCases { trackers[side]?.reset() }
         lockedReference = [:]
         awayFromStartSince = [:]
+        startConfirmedAt = [:]
     }
 }

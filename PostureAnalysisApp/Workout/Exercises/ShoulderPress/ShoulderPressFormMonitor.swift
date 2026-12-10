@@ -6,6 +6,8 @@ extension CoachingCueID {
     static let pressControlledLowering = CoachingCueID(rawValue: "press.controlled_lowering")
     static let pressTorsoCentered = CoachingCueID(rawValue: "press.torso_centered")
     static let pressEvenArms = CoachingCueID(rawValue: "press.even_arms")
+    static let pressBodyUpright = CoachingCueID(rawValue: "press.body_upright")
+    static let pressStraightUp = CoachingCueID(rawValue: "press.straight_up")
 }
 
 /// Watches shoulder-press attempts for form cues. It only observes; counting never depends on it.
@@ -17,6 +19,10 @@ extension CoachingCueID {
 /// An attempt begins once both arms have settled at the start and either wrist rises
 /// `attemptMinimumRise` above it, and ends when both settle at the start again. Attempts that
 /// didn't count (a half press) are reported too, so the coach can say why.
+///
+/// Side-on it judges the one arm the analyzer tracks, with heights in forearm lengths. An attempt there ends on the
+/// first sample back at the start, so its cue arrives before its rep. The torso cue becomes a backward lean, in
+/// degrees, and a press that ends in front of or behind the shoulder is cued too.
 struct ShoulderPressFormMonitor {
     /// One arm on one complete frame.
     struct ArmSample {
@@ -25,6 +31,8 @@ struct ShoulderPressFormMonitor {
         let zone: MovementZone
         /// The arm's confirmed checkpoint after this frame.
         let confirmed: MovementZone?
+        /// Side-on only: the wrist's horizontal offset from its shoulder in forearm lengths.
+        var wristDrift: Double? = nil
     }
 
     struct Output {
@@ -42,6 +50,11 @@ struct ShoulderPressFormMonitor {
         var startCrossDown: TimeInterval?
         /// Lowest height since the arm last left the Top zone while still confirmed at the top.
         var lowestSinceTop: Double?
+        /// Side-on only: consecutive samples away from the start, and whether there were enough to leave it.
+        var samplesAway = 0
+        var leftStart = false
+        /// Side-on only: the height and wrist drift of every sample in the Top zone.
+        var topDrifts: [(height: Double, drift: Double)] = []
 
         init(_ sample: ArmSample) {
             startHeight = sample.height
@@ -63,9 +76,14 @@ struct ShoulderPressFormMonitor {
         var timingGap: TimeInterval?
         var heightGap: Double
         var peakElbow: Double
+        var drift: Double?
     }
 
     private let configuration: ShoulderPressConfiguration
+    private let sideOn: Bool
+    private let sideLeanTolerance: Double
+    private let sideDriftTolerance: Double
+    private let sideTopWindow: Double
     /// Nil until both arms settle at the start.
     private var attempt: Attempt?
     private var previous: [BodySide: (time: TimeInterval, height: Double)] = [:]
@@ -74,19 +92,31 @@ struct ShoulderPressFormMonitor {
     private var torsoDeviation: Double?
     private var lastSummary: Summary?
 
-    init(configuration: ShoulderPressConfiguration) {
+    init(configuration: ShoulderPressConfiguration, sideOn: Bool = false, sideLeanTolerance: Double = 0,
+         sideDriftTolerance: Double = 0, sideTopWindow: Double = 0) {
         self.configuration = configuration
+        self.sideOn = sideOn
+        self.sideLeanTolerance = sideLeanTolerance
+        self.sideDriftTolerance = sideDriftTolerance
+        self.sideTopWindow = sideTopWindow
     }
 
+    /// `torsoOffset` is the sideways shoulder-to-hip offset from the front, or the backward lean in degrees side-on.
     mutating func update(at time: TimeInterval, arms: [BodySide: ArmSample], torsoOffset: Double?,
                          counting: Bool) -> Output {
         var output = Output()
-        let bothAtStart = BodySide.allCases.allSatisfy { arms[$0]?.zone == .bottom && arms[$0]?.confirmed == .bottom }
+        let expectedArms = sideOn ? 1 : BodySide.allCases.count
+        let bothAtStart = arms.count == expectedArms
+            && arms.values.allSatisfy { $0.zone == .bottom && $0.confirmed == .bottom }
         settledSamples = bothAtStart ? settledSamples + 1 : 0
 
         updateTorso(torsoOffset, bothAtStart: bothAtStart)
-        if counting, let torsoDeviation, abs(torsoDeviation) > configuration.torsoOffsetTolerance {
-            output.signals.insert(.pressTorsoCentered)
+        if counting, let torsoDeviation {
+            if sideOn {
+                if torsoDeviation > sideLeanTolerance { output.signals.insert(.pressBodyUpright) }
+            } else if abs(torsoDeviation) > configuration.torsoOffsetTolerance {
+                output.signals.insert(.pressTorsoCentered)
+            }
         }
 
         guard counting else {
@@ -99,7 +129,8 @@ struct ShoulderPressFormMonitor {
         if settledSamples >= configuration.confirmationSamples {
             var waiting = Attempt(arms: arms.mapValues(ArmAttempt.init))
             if let previousAttempt = attempt {
-                if previousAttempt.started {
+                // Side-on, a single stray sample away from the start isn't an attempt.
+                if previousAttempt.started, !sideOn || previousAttempt.arms.values.contains(where: \.leftStart) {
                     output.repForms.append(finish(previousAttempt, at: time))
                 } else {
                     // The rise is measured from where the arm rested, not from where it began to lift
@@ -121,6 +152,17 @@ struct ShoulderPressFormMonitor {
             let height = sample.height
             arm.peakHeight = max(arm.peakHeight, height)
             arm.peakElbow = max(arm.peakElbow, sample.elbowAngle)
+            if sideOn {
+                if sample.zone == .bottom {
+                    arm.samplesAway = 0
+                    // The rise is measured from where the arm rested, before it left the start.
+                    if !arm.leftStart { arm.startHeight = min(arm.startHeight, height) }
+                } else {
+                    arm.samplesAway += 1
+                    if arm.samplesAway >= configuration.confirmationSamples { arm.leftStart = true }
+                }
+                if sample.zone == .top, let drift = sample.wristDrift { arm.topDrifts.append((height, drift)) }
+            }
             if height >= arm.startHeight + configuration.attemptMinimumRise { current.started = true }
             if sample.confirmed == .top { arm.reachedTop = true }
 
@@ -161,6 +203,13 @@ struct ShoulderPressFormMonitor {
         if pressedAgain {
             output.repForms.append(RepForm(timestamp: time, flags: [.pressReturnToStart]))
         }
+        // Side-on, the first sample back at the start ends the attempt, one sample before the rep is counted.
+        if sideOn, current.started, current.arms.values.contains(where: \.leftStart),
+           arms.values.allSatisfy({ $0.zone == .bottom }) {
+            output.repForms.append(finish(current, at: time))
+            attempt = Attempt(arms: arms.mapValues(ArmAttempt.init))
+            return output
+        }
         attempt = current
         return output
     }
@@ -176,6 +225,14 @@ struct ShoulderPressFormMonitor {
     var readings: [FormReading] {
         func format(_ value: Double?, _ pattern: String) -> String {
             value.map { String(format: pattern, $0) } ?? "–"
+        }
+        if sideOn {
+            return [
+                FormReading(label: "↓", value: format(lastSummary?.descent, "%.2fs")),
+                FormReading(label: "ext", value: format(lastSummary?.peakElbow, "%.0f°")),
+                FormReading(label: "lean", value: format(torsoDeviation, "%.0f°")),
+                FormReading(label: "drift", value: format(lastSummary?.drift, "%.2f"))
+            ]
         }
         return [
             FormReading(label: "↓", value: format(lastSummary?.descent, "%.2fs")),
@@ -210,8 +267,22 @@ struct ShoulderPressFormMonitor {
             flags.insert(.pressEvenArms)
         }
 
-        lastSummary = Summary(descent: descent, timingGap: timingGap, heightGap: attempt.maxHeightGap, peakElbow: peakElbow)
+        let drift = sideOn ? arms.first.flatMap { topDrift(of: $0) } : nil
+        if let drift, arms.allSatisfy(\.reachedTop), abs(drift) > sideDriftTolerance {
+            flags.insert(.pressStraightUp)
+        }
+
+        lastSummary = Summary(descent: descent, timingGap: timingGap, heightGap: attempt.maxHeightGap,
+                              peakElbow: peakElbow, drift: drift.map(abs))
         return RepForm(timestamp: time, flags: flags)
+    }
+
+    /// The wrist's typical offset from the shoulder at the top: the median over the Top samples near the highest one,
+    /// so neither the way up nor one jittery sample decides it.
+    private func topDrift(of arm: ArmAttempt) -> Double? {
+        let drifts = arm.topDrifts.filter { $0.height >= arm.peakHeight - sideTopWindow }.map(\.drift).sorted()
+        guard !drifts.isEmpty else { return nil }
+        return drifts[drifts.count / 2]
     }
 
     /// The baseline is the user's own stance at the start of the set; only drift from it is cued.
