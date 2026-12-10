@@ -4,9 +4,12 @@ import Foundation
 /// Counts a push-up with the hands planted on a fixed surface, from the arm nearest the phone: straight arms are Up,
 /// bent elbows near the surface are Down, and returning to Up completes one rep. The wall measures how far the
 /// shoulder is from the wrist across the image; the incline measures the straight-line distance, which works at any
-/// body angle (`PlantedPushUpConfiguration.Kind`). The chosen arm stays fixed through brief occlusions; after a
-/// tracking gap (the user turned around, or that arm left the frame) the analyzer resets and picks the visible arm
-/// again. `WallPushUpAnalyzer` and `InclinePushUpAnalyzer` only choose the default configuration.
+/// body angle; the floor measures how high the shoulder is above the wrist (`PlantedPushUpConfiguration.Kind`). The
+/// chosen arm stays fixed through brief occlusions; after a tracking gap (the user turned around, or that arm left
+/// the frame) the analyzer resets and picks the visible arm again. `WallPushUpAnalyzer` and `InclinePushUpAnalyzer`
+/// only choose the default configuration; the side-on push-up uses this class with the floor configuration.
+///
+/// Only the floor kind has a second camera view, so only it hands an attempt across a view change.
 class PlantedPushUpAnalyzer: ExerciseAnalyzing {
     let epoch: Int
     private let configuration: PlantedPushUpConfiguration
@@ -19,10 +22,15 @@ class PlantedPushUpAnalyzer: ExerciseAnalyzing {
     private var cycle: Cycle = .awaitingStart
     private var lastThresholds: [BodySide: ArmThresholds] = [:]
     private var formMonitor: PlantedPushUpFormMonitor
+    /// When the tracker last confirmed Up.
+    private var startConfirmedAt: TimeInterval?
+    /// The last frame processed without counting. An arm unseen since then would have lost its attempt.
+    private var countingStoppedAt: TimeInterval?
 
     private enum Cycle {
         case awaitingStart
-        case active(movementStart: TimeInterval, reachedDown: Bool)
+        /// `downReachedAt` is when Down was confirmed, nil until then.
+        case active(movementStart: TimeInterval, downReachedAt: TimeInterval?)
     }
 
     init(epoch: Int, configuration: PlantedPushUpConfiguration = .wall) {
@@ -34,6 +42,7 @@ class PlantedPushUpAnalyzer: ExerciseAnalyzing {
 
     func process(_ frame: PoseFrame, counting: Bool) -> ExerciseAnalysis {
         var analysis = ExerciseAnalysis()
+        if !counting { countingStoppedAt = frame.timestamp }
         guard let selection = selectArm(in: frame) else {
             analysis.startPositionHeld = false
             analysis.thresholds = lastThresholds
@@ -45,10 +54,10 @@ class PlantedPushUpAnalyzer: ExerciseAnalyzing {
 
         if let lastSample, time - lastSample > configuration.maximumSampleGap {
             let gap = time - lastSample
-            if case .active(_, let reachedDown) = cycle,
+            if case .active(_, let downReachedAt) = cycle,
                let lost = RepRejection.lost(at: time, .trackingGap(
                 seconds: gap, maximum: configuration.maximumSampleGap,
-                stage: .of(reachedEnd: reachedDown, zones: [tracker.lastZone ?? .bottom]))) {
+                stage: .of(reachedEnd: downReachedAt != nil, zones: [tracker.lastZone ?? .bottom]))) {
                 analysis.rejections.append(lost)
             }
             resetTracking(clearRuler: true)
@@ -60,6 +69,7 @@ class PlantedPushUpAnalyzer: ExerciseAnalyzing {
         let ratio = distanceRatio(for: arm, ruler: referenceRuler)
         let zone = classify(ratio: ratio, elbowAngle: arm.elbowAngle)
         let newlyConfirmed = tracker.update(zone)
+        if newlyConfirmed == .bottom { startConfirmedAt = time }
         let expired = updateLock(zone: zone, ratio: ratio, elbowAngle: arm.elbowAngle,
                                  liveRuler: ruler, at: time)
         if let pendingRejection {
@@ -99,9 +109,9 @@ class PlantedPushUpAnalyzer: ExerciseAnalyzing {
         analysis.formReadings = formMonitor.readings
 
         guard counting else {
-            if case .active(_, let reachedDown) = cycle,
+            if case .active(_, let downReachedAt) = cycle,
                let lost = RepRejection.lost(at: time, .countingStopped(
-                stage: .of(reachedEnd: reachedDown, zones: [zone]))) {
+                stage: .of(reachedEnd: downReachedAt != nil, zones: [zone]))) {
                 analysis.rejections.append(lost)
             }
             cycle = .awaitingStart
@@ -111,26 +121,48 @@ class PlantedPushUpAnalyzer: ExerciseAnalyzing {
         switch cycle {
         case .awaitingStart:
             if tracker.confirmed == .bottom {
-                cycle = .active(movementStart: time, reachedDown: false)
+                cycle = .active(movementStart: time, downReachedAt: nil)
             }
-        case .active(var movementStart, var reachedDown):
-            if !reachedDown, zone == .bottom { movementStart = time }
-            if newlyConfirmed == .top { reachedDown = true }
-            if newlyConfirmed == .bottom {
-                if reachedDown, time - movementStart >= configuration.minimumRepDuration {
+        case .active(var movementStart, var downReachedAt):
+            if downReachedAt == nil, zone == .bottom { movementStart = time }
+            if newlyConfirmed == .top { downReachedAt = downReachedAt ?? time }
+            // Only a resumed attempt can be past Down while the tracker holds Up: this view confirmed the return
+            // during its warm-up, so the attempt ends on this first counting frame.
+            if newlyConfirmed == .bottom || (downReachedAt != nil && tracker.confirmed == .bottom) {
+                if downReachedAt != nil, time - movementStart >= configuration.minimumRepDuration {
                     // This is one whole-body movement, so the session's left/right minimum can advance.
                     analysis.repEvents.append(RepEvent(epoch: epoch, timestamp: time, sides: Set(BodySide.allCases)))
-                } else if reachedDown {
+                } else if downReachedAt != nil {
                     analysis.rejections.append(RepRejection(timestamp: time, reason: .tooFast(
                         duration: time - movementStart, minimum: configuration.minimumRepDuration)))
                 }
                 movementStart = time
-                reachedDown = false
+                downReachedAt = nil
             }
-            cycle = .active(movementStart: movementStart, reachedDown: reachedDown)
+            cycle = .active(movementStart: movementStart, downReachedAt: downReachedAt)
         }
         return analysis
     }
+
+    // MARK: - Camera-view hand-off
+
+    /// The push-up past the Down line, for both sides, since one rep credits both. It carries while the arm is
+    /// hidden, unless counting stopped after it was last seen.
+    func attemptInProgress() -> RepAttemptInProgress? {
+        guard configuration.kind == .floor, case .active(let start, let down?) = cycle, let lastSample,
+              countingStoppedAt.map({ $0 < lastSample }) ?? true else { return nil }
+        return RepAttemptInProgress(movementStart: start, reachedEnd: down, sides: Set(BodySide.allCases))
+    }
+
+    /// Any carried side continues on the tracked arm, which counts it once its own tracker confirms Up.
+    func resume(_ attempt: RepAttemptInProgress) {
+        guard configuration.kind == .floor, !attempt.sides.isEmpty, lastSample != nil else { return }
+        if case .active(_, .some) = cycle { return }
+        if tracker.confirmed == .bottom, (startConfirmedAt ?? -.infinity) <= attempt.reachedEnd { return }
+        cycle = .active(movementStart: attempt.movementStart, downReachedAt: attempt.reachedEnd)
+    }
+
+    // MARK: - Private
 
     private func selectArm(in frame: PoseFrame) -> (BodySide, ArmPoints)? {
         if let trackedSide {
@@ -154,11 +186,13 @@ class PlantedPushUpAnalyzer: ExerciseAnalyzing {
         return (candidate.0, candidate.1)
     }
 
-    /// The shoulder-to-wrist distance in arm lengths: horizontal for the wall, straight-line for the incline.
+    /// The shoulder-to-wrist distance in arm lengths: horizontal for the wall, straight-line for the incline, and
+    /// height above the wrist for the floor.
     private func distanceRatio(for arm: ArmPoints, ruler: CGFloat) -> Double {
         switch configuration.kind {
         case .wall: return Double(abs(arm.wrist.x - arm.shoulder.x) / ruler)
         case .incline: return Double(ArmGeometry.distance(arm.shoulder, arm.wrist) / ruler)
+        case .floor: return Double((arm.wrist.y - arm.shoulder.y) / ruler)
         }
     }
 
@@ -195,9 +229,16 @@ class PlantedPushUpAnalyzer: ExerciseAnalyzing {
         awayFromStartSince = since
         guard time - since > configuration.referenceTimeout else { return false }
 
-        if case .active(_, let reachedDown) = cycle,
+        // On the floor a slow push-up, or a long pause at the bottom, still counts: only the lock is dropped.
+        if configuration.kind == .floor {
+            lockedRuler = nil
+            awayFromStartSince = nil
+            return false
+        }
+
+        if case .active(_, let downReachedAt) = cycle,
            let lost = RepRejection.lost(at: time, .referenceExpired(
-            stage: .of(reachedEnd: reachedDown, zones: [tracker.lastZone ?? zone]))) {
+            stage: .of(reachedEnd: downReachedAt != nil, zones: [tracker.lastZone ?? zone]))) {
             // Stored on the next output frame by process through this pending rejection.
             pendingRejection = lost
         }
@@ -231,6 +272,11 @@ class PlantedPushUpAnalyzer: ExerciseAnalyzing {
                                                    y: center.y - across.dy * halfHeight),
                                      to: CGPoint(x: center.x + across.dx * halfHeight,
                                                  y: center.y + across.dy * halfHeight), label: label)
+            case .floor:
+                // Level lines at the height the shoulder must pass.
+                let y = arm.wrist.y - CGFloat(ratio) * ruler
+                return ThresholdLine(from: CGPoint(x: arm.shoulder.x - 0.3 * ruler, y: y),
+                                     to: CGPoint(x: arm.shoulder.x + 0.3 * ruler, y: y), label: label)
             }
         }
         let confirmed: RepCheckpoint?
@@ -254,6 +300,7 @@ class PlantedPushUpAnalyzer: ExerciseAnalyzing {
 
     private func resetTracking(clearRuler: Bool) {
         tracker.reset()
+        startConfirmedAt = nil
         cycle = .awaitingStart
         lockedRuler = nil
         awayFromStartSince = nil

@@ -20,12 +20,34 @@ struct PlantedPushUpConfiguration: Codable {
         case wall
         /// Straight-line shoulder-to-wrist distance, `r`, which holds at any body angle.
         case incline
+        /// Shoulder height above the planted wrist, `h`, for the floor push-up seen from the side.
+        case floor
 
-        var signalName: String { self == .wall ? "h" : "r" }
+        var signalName: String { self == .incline ? "r" : "h" }
 
-        var deeperCue: CoachingCueID { self == .wall ? .wallPushUpDeeper : .inclinePushUpDeeper }
-        var bodyLineCue: CoachingCueID { self == .wall ? .wallPushUpBodyLine : .inclinePushUpBodyLine }
-        var lockoutCue: CoachingCueID { self == .wall ? .wallPushUpLockout : .inclinePushUpLockout }
+        var deeperCue: CoachingCueID {
+            switch self {
+            case .wall: return .wallPushUpDeeper
+            case .incline: return .inclinePushUpDeeper
+            case .floor: return .pushUpLower
+            }
+        }
+
+        var bodyLineCue: CoachingCueID {
+            switch self {
+            case .wall: return .wallPushUpBodyLine
+            case .incline: return .inclinePushUpBodyLine
+            case .floor: return .pushUpBodyLine
+            }
+        }
+
+        var lockoutCue: CoachingCueID {
+            switch self {
+            case .wall: return .wallPushUpLockout
+            case .incline: return .inclinePushUpLockout
+            case .floor: return .pushUpFullExtension
+            }
+        }
     }
 
     var kind: Kind = .wall
@@ -52,6 +74,12 @@ struct PlantedPushUpConfiguration: Codable {
     /// Straight-line `r`: Up at `r ≥ 0.85` and `e ≥ 150°`; Down at `r ≤ 0.7` and `e ≤ 105°`.
     static let incline = PlantedPushUpConfiguration(kind: .incline, upMinElbowAngle: 150, upMinHorizontalRatio: 0.85,
                                                     downMaxElbowAngle: 105, downMaxHorizontalRatio: 0.7)
+
+    /// The floor push-up from the side. Up is the floor view's (`h ≥ 0.8`, `e ≥ 150°`) and so is Down's elbow
+    /// (`e ≤ 110°`). Down's height is `h ≤ 0.75`, not the floor view's 0.5: from the side `h` is the true shoulder
+    /// height, which a 90° bend only brings to about 0.7, while looking along the body exaggerates the drop.
+    static let floor = PlantedPushUpConfiguration(kind: .floor, upMinElbowAngle: 150, upMinHorizontalRatio: 0.8,
+                                                  downMaxElbowAngle: 110, downMaxHorizontalRatio: 0.75)
 
     static var reducedRange: PlantedPushUpConfiguration {
         var configuration = wall

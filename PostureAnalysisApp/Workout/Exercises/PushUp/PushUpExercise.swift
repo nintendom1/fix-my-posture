@@ -9,6 +9,8 @@ extension CoachingCueID {
     static let pushUpLower = CoachingCueID(rawValue: "pushup.lower")
     static let pushUpFullExtension = CoachingCueID(rawValue: "pushup.full_extension")
     static let pushUpControlledLowering = CoachingCueID(rawValue: "pushup.controlled_lowering")
+    /// Side-on only: the floor view looks along the body, so it can't see the hips sag or pike.
+    static let pushUpBodyLine = CoachingCueID(rawValue: "pushup.body_line")
 }
 
 /// Prototype thresholds for push-ups filmed by a phone on the floor facing the head. Heuristics to tune
@@ -70,24 +72,52 @@ struct PushUpConfiguration: Codable {
     }
 }
 
+/// The push-up has two camera views: the usual floor view, with the phone in front looking up at the head, and a
+/// side-on view with the phone beside the user. Nobody turns around mid-set in a plank, so the view is chosen
+/// during setup only.
 enum PushUpExercise {
-    static func definition(configuration: PushUpConfiguration = .standard) -> ExerciseDefinition {
+    static func definition(configuration: PushUpConfiguration = .standard,
+                           view: ExerciseCameraView = .floor,
+                           sideConfiguration: PlantedPushUpConfiguration = .floor) -> ExerciseDefinition {
+        var definition = view == .side
+            ? sideDefinition(configuration: configuration, sideConfiguration: sideConfiguration)
+            : floorDefinition(configuration: configuration, sideConfiguration: sideConfiguration)
+        definition.choosesViewAtSetup = true
+        return definition
+    }
+
+    private static var presentation: ExercisePresentation {
+        ExercisePresentation(
+            shortName: "Push-Up",
+            muscles: ["Chest", "Triceps"],
+            filterGroups: [.upper, .bodyweight],
+            gradient: ExerciseGradient(token: .pushup, stops: ["#22c38e", "#7be0b4"], angle: 135),
+            symbolName: "figure.strengthtraining.traditional",
+            equipmentLine: "Bodyweight",
+            cameraSetupLine: "Phone on the floor, in front or beside you",
+            watchesFor: [
+                WatchItem(cueID: .pushUpLower, text: "Lowering far enough"),
+                WatchItem(cueID: .pushUpFullExtension, text: "Pressing to straight arms")
+            ]
+        )
+    }
+
+    private static let voiceAliases = ["push ups", "pushups", "push up", "press ups"]
+
+    private static var reminders: [CoachingCue] {
+        [
+            .reminder(CoachingCueID(rawValue: "pushup.reminder.brace"), "Brace your core."),
+            .reminder(CoachingCueID(rawValue: "pushup.reminder.hands"), "Hands under your shoulders."),
+            .reminder(CoachingCueID(rawValue: "pushup.reminder.breathe"), "Breathe out as you push.")
+        ]
+    }
+
+    private static func floorDefinition(configuration: PushUpConfiguration,
+                                        sideConfiguration: PlantedPushUpConfiguration) -> ExerciseDefinition {
         ExerciseDefinition(
             id: .pushUp,
             displayName: "Push-Up",
-            presentation: ExercisePresentation(
-                shortName: "Push-Up",
-                muscles: ["Chest", "Triceps"],
-                filterGroups: [.upper, .bodyweight],
-                gradient: ExerciseGradient(token: .pushup, stops: ["#22c38e", "#7be0b4"], angle: 135),
-                symbolName: "figure.strengthtraining.traditional",
-                equipmentLine: "Bodyweight",
-                cameraSetupLine: "Phone on the floor, facing you",
-                watchesFor: [
-                    WatchItem(cueID: .pushUpLower, text: "Lowering far enough"),
-                    WatchItem(cueID: .pushUpFullExtension, text: "Pressing to straight arms")
-                ]
-            ),
+            presentation: presentation,
             spokenName: "push-up",
             sets: 2,
             targetReps: 10...10,
@@ -117,7 +147,7 @@ enum PushUpExercise {
             framingUnreliableAfter: configuration.maximumBottomGap,
             countsArmsIndependently: false,
             setupLine: "Lay the phone on the floor a long step in front of your hands, tilted up to see you, and get into a plank facing it.",
-            voiceAliases: ["push ups", "pushups", "push up", "press ups"],
+            voiceAliases: voiceAliases,
             guide: guide,
             coachingCues: [
                 .corrective(.pushUpLower, "Go a little lower.", trigger: .perRep, priority: 50,
@@ -127,11 +157,7 @@ enum PushUpExercise {
                 .corrective(.pushUpControlledLowering, "Lower with control.", trigger: .perRep, priority: 30,
                             joints: [.leftShoulder, .rightShoulder, .leftElbow, .rightElbow])
             ],
-            reminders: [
-                .reminder(CoachingCueID(rawValue: "pushup.reminder.brace"), "Brace your core."),
-                .reminder(CoachingCueID(rawValue: "pushup.reminder.hands"), "Hands under your shoulders."),
-                .reminder(CoachingCueID(rawValue: "pushup.reminder.breathe"), "Breathe out as you push.")
-            ],
+            reminders: reminders,
             // Around the shoulders: the head above, the hands below, and the elbows flaring out.
             motionEnvelope: MotionEnvelope(above: 0.5, below: 1.1, outward: 0.6),
             cameraView: .floor,
@@ -139,7 +165,93 @@ enum PushUpExercise {
             equipment: .bodyweight,
             plantedJoints: [.leftWrist, .rightWrist],
             makeAnalyzer: { epoch in PushUpAnalyzer(epoch: epoch, configuration: configuration) },
-            diagnostics: ExerciseDiagnostics(configuration, definition: definition(configuration:))
+            diagnostics: ExerciseDiagnostics(configuration) { recorded in
+                definition(configuration: recorded, view: .floor, sideConfiguration: sideConfiguration)
+            },
+            views: [.floor, .side],
+            buildView: { definition(configuration: configuration, view: $0, sideConfiguration: sideConfiguration) }
+        )
+    }
+
+    /// Side-on, the push-up is a planted-hands push-up on the floor: the arm nearer the phone is counted.
+    private static func sideDefinition(configuration: PushUpConfiguration,
+                                       sideConfiguration: PlantedPushUpConfiguration) -> ExerciseDefinition {
+        let arms: Set<LandmarkType> = [.leftShoulder, .leftElbow, .leftWrist, .rightShoulder, .rightElbow, .rightWrist]
+        return ExerciseDefinition(
+            id: .pushUp,
+            displayName: "Push-Up",
+            presentation: presentation,
+            spokenName: "push-up",
+            sets: 2,
+            targetReps: 10...10,
+            autoCompleteReps: 10,
+            targetRangeAnnouncementReps: nil,
+            restSeconds: 60,
+            requiredJoints: [],
+            focusSegments: [
+                FocusSegment(from: .leftShoulder, to: .leftElbow, style: .limb),
+                FocusSegment(from: .leftElbow, to: .leftWrist, style: .limb),
+                FocusSegment(from: .rightShoulder, to: .rightElbow, style: .limb),
+                FocusSegment(from: .rightElbow, to: .rightWrist, style: .limb),
+                FocusSegment(from: .leftShoulder, to: .leftHip, style: .reference),
+                FocusSegment(from: .leftHip, to: .leftKnee, style: .reference),
+                FocusSegment(from: .leftKnee, to: .leftAnkle, style: .reference),
+                FocusSegment(from: .rightShoulder, to: .rightHip, style: .reference),
+                FocusSegment(from: .rightHip, to: .rightKnee, style: .reference),
+                FocusSegment(from: .rightKnee, to: .rightAnkle, style: .reference)
+            ],
+            headroomArmLengths: nil,
+            centersInFrame: false,
+            countsArmsIndependently: false,
+            setupLine: "Put the phone on the floor beside you, standing upright, a few steps away, and get into a plank side-on to it.",
+            voiceAliases: voiceAliases,
+            guide: sideGuide,
+            coachingCues: [
+                .corrective(.pushUpLower, "Go a little lower.", trigger: .perRep, priority: 50, joints: arms),
+                .corrective(.pushUpFullExtension, "Push all the way up.", trigger: .perRep, priority: 40, joints: arms),
+                .corrective(.pushUpBodyLine, "Keep your body in a straight line.", trigger: .perRep, priority: 35,
+                            joints: [.leftShoulder, .leftHip, .leftAnkle, .rightShoulder, .rightHip, .rightAnkle])
+            ],
+            reminders: reminders,
+            motionEnvelope: MotionEnvelope(above: 0.3, below: 0.9, outward: 1.0),
+            cameraView: .side,
+            anyOfRequiredJoints: [
+                [.leftShoulder, .leftElbow, .leftWrist],
+                [.rightShoulder, .rightElbow, .rightWrist]
+            ],
+            equipment: .bodyweight,
+            plantedJoints: [.leftWrist, .rightWrist],
+            makeAnalyzer: { epoch in PlantedPushUpAnalyzer(epoch: epoch, configuration: sideConfiguration) },
+            diagnostics: ExerciseDiagnostics(sideConfiguration) { recorded in
+                definition(configuration: configuration, view: .side, sideConfiguration: recorded)
+            },
+            views: [.floor, .side],
+            buildView: { definition(configuration: configuration, view: $0, sideConfiguration: sideConfiguration) }
+        )
+    }
+
+    private static var sideGuide: ExerciseGuide {
+        // Straight arms stand under the shoulders. At the bottom the elbows point back toward the feet, an 80° bend.
+        let up = ArmAngles(upperArmElevation: -90, forearmElevation: -90)
+        let down = ArmAngles(upperArmElevation: -155, forearmElevation: -55)
+        return ExerciseGuide(
+            summary: "2 sets × 10 reps · No equipment · Side camera on the floor",
+            steps: [
+                GuideStep(title: "Start", detail: "Put the phone on the floor beside you, standing upright, a few steps away. Get into a plank side-on to it, hands under your shoulders and arms straight."),
+                GuideStep(title: "Lower", detail: "Bend your elbows to lower your chest toward the floor, keeping your body in a straight line."),
+                GuideStep(title: "Push", detail: "Push back up until your arms are straight. That's one rep.")
+            ],
+            tip: "Keep your whole body in view, from your head to your feet.",
+            walkthrough: "This is the push-up, side-on. Put the phone on the floor beside you, standing upright, a few steps away. "
+                + "Get into a plank side-on to it, with your hands under your shoulders and your arms straight. "
+                + "Bend your elbows to lower your chest toward the floor, keeping your body in a straight line. "
+                + "Then push back up until your arms are straight. That's one rep.",
+            startPositionInstruction: "Hold a plank with straight arms",
+            motion: ArmMotion(keyframes: [
+                ArmKeyframe(angles: up, moveDuration: 0, holdDuration: 1.0, stepIndex: 0),
+                ArmKeyframe(angles: down, moveDuration: 1.5, holdDuration: 0.3, stepIndex: 1),
+                ArmKeyframe(angles: up, moveDuration: 1.0, holdDuration: 0, stepIndex: 2)
+            ], holdsDumbbells: false, floorPushUp: true)
         )
     }
 

@@ -208,8 +208,8 @@ final class WorkoutGhostGeometryTests: XCTestCase {
                 XCTAssertGreaterThan(bounds.maxX, canvas.maxX)
                 XCTAssertEqual(bounds.minY, canvas.minY)
                 XCTAssertEqual(bounds.maxY, canvas.maxY)
-            } else if exercise.guide.motion.plantedLayout?.surface == .bench {
-                // A bench figure is wider than the canvas and low on it, so its bounds hug the figure and bench.
+            } else if let surface = exercise.guide.motion.plantedLayout?.surface, surface != .wall {
+                // A bench or floor figure is wider than the canvas and low on it, so its bounds hug it.
                 XCTAssertGreaterThan(bounds.maxX, canvas.maxX)
                 XCTAssertLessThan(bounds.height, canvas.height)
                 for sample in [exercise.guide.motion.startSample, exercise.guide.motion.topSample] {

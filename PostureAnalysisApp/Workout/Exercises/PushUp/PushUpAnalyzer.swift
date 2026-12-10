@@ -21,6 +21,13 @@ final class PushUpAnalyzer: ExerciseAnalyzing {
     private var cycle: Cycle = .awaitingStart
     private var lastThresholds: [BodySide: ArmThresholds] = [:]
     private var formMonitor: PushUpFormMonitor
+    /// When the tracker last confirmed Up, and when the attempt in progress reached Down, for a camera-view change.
+    private var startConfirmedAt: TimeInterval?
+    private var downReachedAt: TimeInterval?
+    /// The last frame processed without counting. Arms unseen since then would have lost their attempt.
+    private var countingStoppedAt: TimeInterval?
+    /// The attempt in progress came from the other camera view.
+    private var resumed = false
 
     private enum Cycle {
         case awaitingStart
@@ -61,6 +68,7 @@ final class PushUpAnalyzer: ExerciseAnalyzing {
         var analysis = ExerciseAnalysis()
         let confidence = configuration.minimumJointConfidence
         let supported = shoulderSupport.update(frame)
+        if !counting { countingStoppedAt = frame.timestamp }
         guard let left = ArmGeometry.arm(.left, in: frame, minimumConfidence: confidence, supported: supported),
               let right = ArmGeometry.arm(.right, in: frame, minimumConfidence: confidence, supported: supported) else {
             analysis.thresholds = lastThresholds
@@ -78,7 +86,8 @@ final class PushUpAnalyzer: ExerciseAnalyzing {
                                   leftRuler: left.armLength, rightRuler: right.armLength, after: gap) {
                 analysis.bridgedBottomGaps.append(BridgedBottomGap(timestamp: time, duration: gap,
                                                                    maximum: configuration.maximumBottomGap))
-                if case .active(let movementStart, _) = cycle {
+                if case .active(let movementStart, let reachedDown) = cycle {
+                    if !reachedDown { downReachedAt = time }
                     cycle = .active(movementStart: movementStart, reachedDown: true)
                 }
             } else {
@@ -102,6 +111,7 @@ final class PushUpAnalyzer: ExerciseAnalyzing {
         let ratio = measurement.ratio
         let zone = measurement.zone
         let newlyConfirmed = tracker.update(zone)
+        if newlyConfirmed == .bottom { startConfirmedAt = time }
         updateLock(zone: zone, live: live, at: time)
         lastSample = Sample(time: time, zone: zone, leftWrist: left.wrist, rightWrist: right.wrist,
                             leftRuler: left.armLength, rightRuler: right.armLength)
@@ -131,8 +141,13 @@ final class PushUpAnalyzer: ExerciseAnalyzing {
             if tracker.confirmed == .bottom { cycle = .active(movementStart: time, reachedDown: false) }
         case .active(var movementStart, var reachedDown):
             if !reachedDown, zone == .bottom { movementStart = time }
-            if newlyConfirmed == .top { reachedDown = true }
-            if newlyConfirmed == .bottom {
+            if newlyConfirmed == .top {
+                if !reachedDown { downReachedAt = time }
+                reachedDown = true
+            }
+            // A resumed attempt whose return this view confirmed during its warm-up ends on this first counting frame.
+            if newlyConfirmed == .bottom || (resumed && tracker.confirmed == .bottom) {
+                resumed = false
                 if reachedDown, time - movementStart >= configuration.minimumRepDuration {
                     analysis.repEvents.append(RepEvent(epoch: epoch, timestamp: time, sides: Set(BodySide.allCases)))
                 } else if reachedDown {
@@ -145,6 +160,26 @@ final class PushUpAnalyzer: ExerciseAnalyzing {
             cycle = .active(movementStart: movementStart, reachedDown: reachedDown)
         }
         return analysis
+    }
+
+    // MARK: - Camera-view hand-off
+
+    /// The push-up past the Down line. It carries while the arms are hidden, unless counting stopped after they were
+    /// last seen.
+    func attemptInProgress() -> RepAttemptInProgress? {
+        guard case .active(let start, true) = cycle, let downReachedAt, let lastSample,
+              countingStoppedAt.map({ $0 < lastSample.time }) ?? true else { return nil }
+        return RepAttemptInProgress(movementStart: start, reachedEnd: downReachedAt, sides: Set(BodySide.allCases))
+    }
+
+    /// Continues a push-up the side view took past Down, which counts once this view confirms Up.
+    func resume(_ attempt: RepAttemptInProgress) {
+        guard !attempt.sides.isEmpty, lastSample != nil else { return }
+        if case .active(_, true) = cycle { return }
+        if tracker.confirmed == .bottom, (startConfirmedAt ?? -.infinity) <= attempt.reachedEnd { return }
+        cycle = .active(movementStart: attempt.movementStart, reachedDown: true)
+        downReachedAt = attempt.reachedEnd
+        resumed = true
     }
 
     private func measure(left: ArmPoints, right: ArmPoints, reference: Reference) -> Measurement {
@@ -173,6 +208,8 @@ final class PushUpAnalyzer: ExerciseAnalyzing {
     private func resetAfterTrackingGap() {
         tracker.reset()
         cycle = .awaitingStart
+        startConfirmedAt = nil
+        resumed = false
         locked = nil
         awayFromStartSince = nil
         recentArms.removeAll()

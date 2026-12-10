@@ -152,7 +152,13 @@ struct WorkoutFramePipeline {
         var events: [WorkoutEvent] = []
         var stanceReading: StanceDetector.Reading?
         var stanceObservationChange: StanceDetector.Observation?
-        let tracksStance = detectsStance && exercise.hasViewChoice
+        // An exercise that chooses its view at setup stops reading the stance once a set starts, and forgets any
+        // half-held reading so the next setup starts from the active view.
+        let atSetup = sessionPhase == .framing || sessionPhase == .ready
+        let tracksStance = detectsStance && exercise.hasViewChoice && (!exercise.choosesViewAtSetup || atSetup)
+        if !tracksStance, exercise.choosesViewAtSetup {
+            stanceDetector.reset(seed: exercise.cameraView.stance)
+        }
         if tracksStance {
             stanceReading = StanceDetector.reading(of: frame, configuration: .standard)
             let previousObservation = stanceDetector.observation
@@ -167,7 +173,9 @@ struct WorkoutFramePipeline {
             // Partway through a turn, neither view may see the whole body yet. From the first reading that suggests a
             // turn, a frame that any of the exercise's views could track keeps framing, so counting carries on until
             // the new view takes over. The detector bounds the whole turn, so evidence that flickers can't extend it.
-            let alternatives = tracksStance && stanceDetector.mayBeTurning ? viewRequirements : []
+            // With the view chosen at setup there's no turn to bridge, and each view keeps its own framing.
+            let alternatives = tracksStance && !exercise.choosesViewAtSetup && stanceDetector.mayBeTurning
+                ? viewRequirements : []
             if shouldPrimeFraming {
                 evaluator.prime(with: counted, alsoAccepting: alternatives)
                 shouldPrimeFraming = false

@@ -61,7 +61,10 @@ struct WorkoutGhostOverlayView: View {
                    let wrist = figure.joints[.leftWrist],
                    let ankle = figure.joints[.leftAnkle] {
                     Canvas { context, _ in
-                        let facing: CGFloat = wrist.x >= shoulder.x ? 1 : -1
+                        // On the floor the hands sit under the shoulders, so the feet show which way the body faces.
+                        let behind = layout.surface == .floor ? ankle.x : shoulder.x
+                        let ahead = layout.surface == .floor ? shoulder.x : wrist.x
+                        let facing: CGFloat = ahead >= behind ? 1 : -1
                         var surface = Path()
                         for segment in layout.surfaceSegments(wrist: wrist, ankle: ankle, facing: facing,
                                                               scale: figure.bodyScale,

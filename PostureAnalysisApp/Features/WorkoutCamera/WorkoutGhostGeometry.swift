@@ -677,6 +677,11 @@ struct WorkoutGhostGeometry: Equatable {
                                                                        imageSize: overlay.imageSize,
                                                                        containerSize: containerSize)
             facing = nosePoint.x >= observedShoulder.x ? 1 : -1
+        } else if layout.surface == .floor,
+                  let behind = point(side.ankle, in: overlay, containerSize: containerSize)
+                    ?? point(side.hip, in: overlay, containerSize: containerSize) {
+            // On the floor the hands sit under the shoulders, so the body behind them shows the way it faces.
+            facing = observedShoulder.x >= behind.x ? 1 : -1
         } else {
             facing = observedWrist.x >= observedShoulder.x ? 1 : -1
         }

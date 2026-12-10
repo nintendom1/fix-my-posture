@@ -444,9 +444,11 @@ struct WorkoutSession {
                 isTurning = false
                 return []
             }
+            // Chosen at setup: a stance read once a set is under way, or resting, changes nothing.
+            if exercise.choosesViewAtSetup, phase != .framing, phase != .ready { return [] }
             let previousView = activeView
             settledStance = observation.settled
-            isTurning = viewPreference(for: id) == .auto && observation.turning
+            isTurning = !exercise.choosesViewAtSetup && viewPreference(for: id) == .auto && observation.turning
             return previousView == activeView ? [] : viewChanged(at: now)
         case .coachSpeakingChanged(let speaking):
             isCoachSpeaking = speaking

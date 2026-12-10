@@ -808,3 +808,610 @@ final class PushUpAnalyzerTests: XCTestCase {
         return PoseFrame(pose: BodyPose(landmarks: landmarks, imageWidth: width, imageHeight: height), timestamp: time)
     }
 }
+
+// MARK: - Side-on view
+
+/// One side-on pose: how high the shoulder is above the planted hand (in arm lengths), the elbow angle, and how far
+/// the hips are off the shoulder–ankle line (positive sags, negative pikes).
+private struct SidePose {
+    var height: Double
+    var elbow: Double
+    var bend: Double = 0
+
+    static let up = SidePose(height: 0.97, elbow: 170)
+    static let down = SidePose(height: 0.62, elbow: 85)
+
+    func with(bend: Double) -> SidePose { SidePose(height: height, elbow: elbow, bend: bend) }
+}
+
+/// Feeds an analyzer one side-on frame every 0.1 s.
+private struct SidePlayer {
+    let analyzer: ExerciseAnalyzing
+    var time: TimeInterval = 0
+    var mirrored = false
+    var scale: CGFloat = 1
+    var shift = CGPoint.zero
+    var includesAnkle = true
+    var estimated: Set<LandmarkType> = []
+    var counting = true
+    var current = SidePose.up
+    var reps: [RepEvent] = []
+    var forms: [RepForm] = []
+    var rejections: [RepRejection] = []
+
+    var flags: Set<CoachingCueID> { forms.reduce(into: []) { $0.formUnion($1.flags) } }
+
+    @discardableResult
+    mutating func step(_ pose: SidePose) -> ExerciseAnalysis {
+        let output = analyzer.process(PushUpAnalyzerTests.sideFrame(pose, at: time, mirrored: mirrored, scale: scale,
+                                                                    shift: shift, includesAnkle: includesAnkle,
+                                                                    estimated: estimated), counting: counting)
+        current = pose
+        reps += output.repEvents
+        forms += output.repForms
+        rejections += output.rejections
+        time += 0.1
+        return output
+    }
+
+    mutating func hold(_ pose: SidePose, _ frames: Int = 4) {
+        for _ in 0..<frames { step(pose) }
+    }
+
+    /// Moves smoothly to `pose`, then holds it. The body line bends with the movement.
+    mutating func move(to pose: SidePose, frames: Int = 6, hold: Int = 4) {
+        let from = current
+        for index in 1...frames {
+            let t = Double(index) / Double(frames)
+            step(SidePose(height: from.height + (pose.height - from.height) * t,
+                          elbow: from.elbow + (pose.elbow - from.elbow) * t,
+                          bend: from.bend + (pose.bend - from.bend) * t))
+        }
+        self.hold(pose, hold)
+    }
+
+    mutating func rep(bottom: SidePose = .down) {
+        move(to: bottom)
+        move(to: .up)
+    }
+}
+
+extension PushUpAnalyzerTests {
+    private var floorView: ExerciseDefinition { PushUpExercise.definition() }
+    private var sideView: ExerciseDefinition { PushUpExercise.definition(view: .side) }
+
+    private func sidePlayer(epoch: Int = 1) -> SidePlayer {
+        var player = SidePlayer(analyzer: sideView.makeAnalyzer(epoch))
+        player.hold(.up)
+        return player
+    }
+
+    /// A plank seen from the side, facing larger x unless mirrored. The joints are solved from the pose's own
+    /// measurements, so a threshold can be tested on both sides.
+    fileprivate static func sideFrame(_ pose: SidePose, at time: TimeInterval, mirrored: Bool, scale: CGFloat,
+                                      shift: CGPoint, includesAnkle: Bool,
+                                      estimated: Set<LandmarkType>) -> PoseFrame {
+        let segment: CGFloat = 66
+        let length = segment * 2
+        let wrist = CGPoint(x: 260, y: 440)
+        let reach = length * CGFloat(sin(pose.elbow * .pi / 360))
+        let height = length * CGFloat(pose.height)
+        let shoulder = CGPoint(x: wrist.x + max(0, reach * reach - height * height).squareRoot(), y: wrist.y - height)
+        // Both arm segments are equal, so the elbow sits square off the middle of shoulder to wrist, toward the feet.
+        let middle = ArmGeometry.midpoint(shoulder, wrist)
+        let off = max(0, segment * segment - reach * reach / 4).squareRoot()
+        let distance = max(ArmGeometry.distance(shoulder, wrist), 1)
+        let elbow = CGPoint(x: middle.x - (wrist.y - shoulder.y) / distance * off,
+                            y: middle.y + (wrist.x - shoulder.x) / distance * off)
+        let ankle = CGPoint(x: 40, y: 440)
+        let body = max(ArmGeometry.distance(shoulder, ankle), 1)
+        let sag = CGFloat(tan(pose.bend * .pi / 360)) * body / 2
+        let hipMiddle = ArmGeometry.midpoint(shoulder, ankle)
+        let hip = CGPoint(x: hipMiddle.x - (shoulder.y - ankle.y) / body * sag,
+                          y: hipMiddle.y + (shoulder.x - ankle.x) / body * sag)
+        var joints: [LandmarkType: CGPoint] = [.leftShoulder: shoulder, .leftElbow: elbow, .leftWrist: wrist,
+                                               .leftHip: hip]
+        if includesAnkle { joints[.leftAnkle] = ankle }
+        return placed(joints, at: time, mirrored: mirrored, scale: scale, shift: shift, estimated: estimated)
+    }
+
+    private static func placed(_ joints: [LandmarkType: CGPoint], at time: TimeInterval, mirrored: Bool = false,
+                               scale: CGFloat = 1, shift: CGPoint = .zero,
+                               estimated: Set<LandmarkType> = []) -> PoseFrame {
+        let source = mirrored ? ReadyPoseFixtures.mirrored(joints) : joints
+        let landmarks = Dictionary(uniqueKeysWithValues: source.map { type, point in
+            let pixel = CGPoint(x: 540 + (point.x - 150) * 3 * scale + shift.x,
+                                y: 1000 + (point.y - 300) * 3 * scale + shift.y)
+            return (type, Landmark(type: type,
+                                   normalizedLocation: CoordinateConverter.imagePixelToNormalized(
+                                    pixel: pixel, imageWidth: 1080, imageHeight: 1920),
+                                   imageLocation: pixel, confidence: 0.9))
+        })
+        return PoseFrame(pose: BodyPose(landmarks: landmarks, imageWidth: 1080, imageHeight: 1920), timestamp: time,
+                         estimatedJoints: estimated)
+    }
+
+    // MARK: Counting
+
+    func testSideDemoCountsFromEitherSideAtHalfAndDoubleSizeAndWithSegmentVariation() {
+        let motion = sideView.guide.motion
+        let cases: [(scale: CGFloat, upper: CGFloat, forearm: CGFloat)] = [
+            (1, 1, 1), (0.5, 1, 1), (2, 1, 1), (1, 1.15, 1), (1, 0.85, 1), (1, 1, 1.15), (1, 1, 0.85)
+        ]
+        for mirrored in [false, true] {
+            for (scale, upper, forearm) in cases {
+                let name = "scale \(scale), upper \(upper), forearm \(forearm), mirrored \(mirrored)"
+                let analyzer = sideView.makeAnalyzer(1)
+                var reps: [RepEvent] = []
+                var forms: [RepForm] = []
+                for index in 0...Int(motion.duration * 30) {
+                    let time = Double(index) / 10
+                    let joints = ExerciseDemoFigureView.plantedPushUpPose(
+                        for: motion.sample(at: time).angles, layout: .floor,
+                        upperArm: ExerciseDemoFigureView.upperArm * upper,
+                        forearm: ExerciseDemoFigureView.forearm * forearm).jointLocations
+                    let output = analyzer.process(Self.placed(joints, at: time, mirrored: mirrored, scale: scale),
+                                                  counting: true)
+                    reps += output.repEvents
+                    forms += output.repForms
+                }
+                XCTAssertEqual(reps.count, 3, name)
+                XCTAssertTrue(reps.allSatisfy { $0.sides == Set(BodySide.allCases) }, name)
+                XCTAssertEqual(forms.count, 3, name)
+                XCTAssertTrue(forms.allSatisfy { $0.flags.isEmpty }, "\(name): \(forms)")
+            }
+        }
+    }
+
+    func testSideDepthNeedsBothTheHeightAndTheElbowLines() {
+        let cases: [(SidePose, Int)] = [
+            (SidePose(height: 0.73, elbow: 105), 1), (SidePose(height: 0.77, elbow: 105), 0),
+            (SidePose(height: 0.70, elbow: 108), 1), (SidePose(height: 0.70, elbow: 112), 0)
+        ]
+        for (bottom, expected) in cases {
+            var player = sidePlayer()
+            player.rep(bottom: bottom)
+            XCTAssertEqual(player.reps.count, expected, "\(bottom)")
+            XCTAssertEqual(player.flags, expected == 1 ? [] : [.pushUpLower], "\(bottom)")
+        }
+    }
+
+    func testSideReturnNeedsBothUpLines() {
+        let cases: [(SidePose, Int)] = [
+            (SidePose(height: 0.82, elbow: 170), 1), (SidePose(height: 0.78, elbow: 170), 0),
+            (SidePose(height: 0.90, elbow: 152), 1), (SidePose(height: 0.90, elbow: 148), 0)
+        ]
+        for (top, expected) in cases {
+            var player = sidePlayer()
+            player.move(to: .down)
+            player.move(to: top)
+            XCTAssertEqual(player.reps.count, expected, "\(top)")
+        }
+    }
+
+    func testSideHoldingOrJitteringAtEitherEndCountsOnce() {
+        var player = sidePlayer()
+        player.move(to: .down, hold: 10)
+        player.move(to: SidePose(height: 0.76, elbow: 108), frames: 2, hold: 1)
+        player.move(to: .down, frames: 2)
+        player.move(to: .up, hold: 10)
+        player.move(to: SidePose(height: 0.78, elbow: 148), frames: 2, hold: 1)
+        player.move(to: .up, frames: 2, hold: 10)
+        XCTAssertEqual(player.reps.count, 1)
+    }
+
+    func testASlowSidePushUpWithALongPauseAtTheBottomCounts() {
+        var player = sidePlayer()
+        player.move(to: .down, frames: 20, hold: 90)
+        player.move(to: .up, frames: 20)
+        XCTAssertEqual(player.reps.count, 1, "\(player.rejections)")
+        XCTAssertEqual(player.rejections, [])
+        player.rep()
+        XCTAssertEqual(player.reps.count, 2, "The lock is taken again at the next Up.")
+    }
+
+    // MARK: Gaps and sides
+
+    func testSideGapDropsTheRepAndAMovedSmallerPoseCountsAfterwards() {
+        var player = sidePlayer()
+        player.move(to: .down)
+        player.time += 0.5
+        player.scale = 0.6
+        player.shift = CGPoint(x: -120, y: 200)
+        player.hold(.up)
+        XCTAssertEqual(player.reps.count, 0)
+        XCTAssertEqual(player.rejections.count, 1)
+        player.rep()
+        XCTAssertEqual(player.reps.count, 1)
+    }
+
+    func testSideBriefDropoutKeepsTheArmAndTheRep() {
+        var player = sidePlayer()
+        player.move(to: .down)
+        // The near arm is gone for a frame while the far one is seen: neither a switch nor a reset.
+        player.mirrored = true
+        player.hold(.down, 1)
+        player.mirrored = false
+        player.move(to: .up)
+        XCTAssertEqual(player.reps.count, 1, "\(player.rejections)")
+    }
+
+    func testSideTurningAroundAfterAGapStartsAfreshOnTheOtherArm() {
+        var player = sidePlayer()
+        player.move(to: .down)
+        player.time += 0.5
+        player.mirrored = true
+        player.current = .up
+        player.hold(.up)
+        XCTAssertEqual(player.reps.count, 0, "The half-finished push-up isn't carried over.")
+        player.rep()
+        XCTAssertEqual(player.reps.count, 1)
+        XCTAssertEqual(player.reps.first?.sides, Set(BodySide.allCases))
+    }
+
+    // MARK: Form
+
+    func testSideBodyLineCueFiresForSagAndPikeAtTheBottomOnly() {
+        for (bend, flagged) in [(23.0, true), (-23.0, true), (17.0, false), (-17.0, false)] {
+            var player = sidePlayer()
+            player.rep(bottom: SidePose.down.with(bend: bend))
+            XCTAssertEqual(player.reps.count, 1, "bend \(bend)")
+            XCTAssertEqual(player.flags, flagged ? [.pushUpBodyLine] : [], "bend \(bend)")
+        }
+
+        var sagAtTheTop = sidePlayer()
+        sagAtTheTop.hold(SidePose.up.with(bend: 30))
+        sagAtTheTop.rep()
+        XCTAssertEqual(sagAtTheTop.flags, [])
+    }
+
+    func testSideBodyLineIsSkippedWithoutTheAnkle() {
+        var player = sidePlayer()
+        player.includesAnkle = false
+        player.rep(bottom: SidePose.down.with(bend: 35))
+        XCTAssertEqual(player.reps.count, 1)
+        XCTAssertEqual(player.flags, [])
+    }
+
+    func testSideEstimatedHipSkipsFormButStillCounts() {
+        var player = sidePlayer()
+        player.estimated = [.leftHip]
+        player.rep(bottom: SidePose.down.with(bend: 35))
+        XCTAssertEqual(player.reps.count, 1)
+        XCTAssertEqual(player.forms, [])
+    }
+
+    func testSideReturnWithoutStraighteningAsksForTheFullPush() {
+        var player = sidePlayer()
+        player.move(to: .down)
+        player.move(to: SidePose(height: 0.78, elbow: 130))
+        player.move(to: .down)
+        player.move(to: .up)
+        XCTAssertEqual(player.reps.count, 1)
+        XCTAssertTrue(player.flags.contains(.pushUpFullExtension), "\(player.forms)")
+    }
+
+    // MARK: Camera-view hand-off
+
+    func testASidePushUpPastDownCountsInTheFloorViewAndBack() throws {
+        var side = sidePlayer()
+        side.move(to: .down)
+        let fromSide = try XCTUnwrap(side.analyzer.attemptInProgress())
+        let floor = floorView.makeAnalyzer(2)
+        let down = motion.sample(at: 2.5).angles
+        var reps = 0
+        _ = floor.process(pushUpFrame(down, at: side.time), counting: true)
+        floor.resume(fromSide)
+        for index in 1...4 {
+            reps += floor.process(pushUpFrame(motion.startAngles, at: side.time + Double(index) / 10),
+                                  counting: true).repEvents.count
+        }
+        XCTAssertEqual(reps, 1)
+
+        let source = floorView.makeAnalyzer(3)
+        let sequence = [motion.startAngles, motion.startAngles, down, down, down]
+        for (index, angles) in sequence.enumerated() {
+            _ = source.process(pushUpFrame(angles, at: Double(index) / 10), counting: true)
+        }
+        let fromFloor = try XCTUnwrap(source.attemptInProgress())
+        var target = SidePlayer(analyzer: sideView.makeAnalyzer(4))
+        target.time = 1
+        target.step(.down)
+        target.analyzer.resume(fromFloor)
+        target.current = .down
+        target.move(to: .up)
+        XCTAssertEqual(target.reps.count, 1)
+    }
+
+    /// The new view may confirm Up during its warm-up; the carried push-up then counts on its first live frame.
+    func testACarriedPushUpCountsWhenTheNewViewAlreadySawTheReturn() {
+        let attempt = RepAttemptInProgress(movementStart: 0, reachedEnd: 0.5, sides: Set(BodySide.allCases))
+        var side = SidePlayer(analyzer: sideView.makeAnalyzer(1))
+        side.time = 1
+        side.counting = false
+        side.hold(.up, 3)
+        side.analyzer.resume(attempt)
+        side.counting = true
+        side.hold(.up, 3)
+        XCTAssertEqual(side.reps.count, 1)
+
+        let floor = floorView.makeAnalyzer(2)
+        for index in 0..<3 {
+            _ = floor.process(pushUpFrame(motion.startAngles, at: 1 + Double(index) / 10), counting: false)
+        }
+        floor.resume(attempt)
+        var reps = 0
+        for index in 3..<6 {
+            reps += floor.process(pushUpFrame(motion.startAngles, at: 1 + Double(index) / 10),
+                                  counting: true).repEvents.count
+        }
+        XCTAssertEqual(reps, 1)
+    }
+
+    /// A view that has held Up since before the carried Down saw no push-up of its own to finish.
+    func testACarriedPushUpIsDroppedWhenTheNewViewWasUpBeforeIt() {
+        // Long enough before the frames below that a wrongly accepted attempt would count, not read as too fast.
+        let attempt = RepAttemptInProgress(movementStart: 0, reachedEnd: 5, sides: Set(BodySide.allCases))
+        var side = SidePlayer(analyzer: sideView.makeAnalyzer(1))
+        side.time = 2
+        side.hold(.up)
+        side.analyzer.resume(attempt)
+        side.hold(.up)
+        XCTAssertEqual(side.reps.count, 0)
+
+        let floor = floorView.makeAnalyzer(2)
+        var reps = 0
+        for index in 0..<6 {
+            if index == 3 { floor.resume(attempt) }
+            reps += floor.process(pushUpFrame(motion.startAngles, at: 2 + Double(index) / 10),
+                                  counting: true).repEvents.count
+        }
+        XCTAssertEqual(reps, 0)
+    }
+
+    func testNothingIsCarriedBeforeDownOrAfterCountingStops() {
+        var shallow = sidePlayer()
+        shallow.move(to: SidePose(height: 0.82, elbow: 130))
+        XCTAssertNil(shallow.analyzer.attemptInProgress())
+
+        var stopped = sidePlayer()
+        stopped.move(to: .down)
+        XCTAssertNotNil(stopped.analyzer.attemptInProgress())
+        stopped.counting = false
+        // The arm is hidden when counting stops, so the analyzer's cycle never hears of it.
+        _ = stopped.analyzer.process(PoseFrame(pose: BodyPose(landmarks: [:], imageWidth: 1080, imageHeight: 1920),
+                                               timestamp: stopped.time), counting: false)
+        XCTAssertNil(stopped.analyzer.attemptInProgress())
+
+        let floor = floorView.makeAnalyzer(2)
+        let down = motion.sample(at: 2.5).angles
+        for (index, angles) in [motion.startAngles, motion.startAngles, down, down].enumerated() {
+            _ = floor.process(pushUpFrame(angles, at: Double(index) / 10), counting: true)
+        }
+        XCTAssertNotNil(floor.attemptInProgress())
+        _ = floor.process(PoseFrame(pose: BodyPose(landmarks: [:], imageWidth: 1080, imageHeight: 1920),
+                                    timestamp: 0.4), counting: false)
+        XCTAssertNil(floor.attemptInProgress())
+    }
+
+    // MARK: The other planted push-ups
+
+    func testWallAndInclinePushUpsKeepTheirRules() {
+        let wall = PlantedPushUpConfiguration.wall
+        XCTAssertEqual([wall.upMinHorizontalRatio, wall.downMaxHorizontalRatio, wall.upMinElbowAngle,
+                        wall.downMaxElbowAngle], [0.75, 0.72, 150, 115])
+        let incline = PlantedPushUpConfiguration.incline
+        XCTAssertEqual([incline.upMinHorizontalRatio, incline.downMaxHorizontalRatio, incline.upMinElbowAngle,
+                        incline.downMaxElbowAngle], [0.85, 0.7, 150, 105])
+        XCTAssertEqual(PlantedPushUpConfiguration.Kind.wall.signalName, "h")
+        XCTAssertEqual(PlantedPushUpConfiguration.Kind.incline.signalName, "r")
+        XCTAssertEqual(PlantedPushUpConfiguration.Kind.wall.deeperCue, .wallPushUpDeeper)
+        XCTAssertEqual(PlantedPushUpConfiguration.Kind.wall.bodyLineCue, .wallPushUpBodyLine)
+        XCTAssertEqual(PlantedPushUpConfiguration.Kind.wall.lockoutCue, .wallPushUpLockout)
+        XCTAssertEqual(PlantedPushUpConfiguration.Kind.incline.deeperCue, .inclinePushUpDeeper)
+        XCTAssertEqual(PlantedPushUpConfiguration.Kind.incline.bodyLineCue, .inclinePushUpBodyLine)
+        XCTAssertEqual(PlantedPushUpConfiguration.Kind.incline.lockoutCue, .inclinePushUpLockout)
+    }
+
+    /// A wall push-up held away from Up too long is still dropped, and it never carries to another view.
+    func testAWallPushUpStillExpiresAndCarriesNothing() {
+        let analyzer = WallPushUpAnalyzer(epoch: 1)
+        let motion = WallPushUpExercise.definition().guide.motion
+        var rejections: [RepRejection] = []
+        var carried = false
+        for index in 0..<90 {
+            let angles = index < 4 ? motion.startAngles : motion.topAngles
+            let joints = ExerciseDemoFigureView.wallPushUpPose(for: angles).jointLocations
+            rejections += analyzer.process(Self.placed(joints, at: Double(index) / 10), counting: true).rejections
+            carried = carried || analyzer.attemptInProgress() != nil
+        }
+        XCTAssertEqual(rejections.map(\.reason), [.referenceExpired(stage: .reachedEnd)])
+        XCTAssertFalse(carried)
+    }
+
+    // MARK: Definitions
+
+    func testTheFloorViewIsUnchanged() {
+        let floor = floorView
+        XCTAssertEqual(floor.cameraView, .floor)
+        XCTAssertEqual(floor.usualView, .floor)
+        XCTAssertEqual(floor.setupLine,
+                       "Lay the phone on the floor a long step in front of your hands, tilted up to see you, and get into a plank facing it.")
+        XCTAssertEqual(floor.guide.summary, "2 sets × 10 reps · No equipment · Phone on the floor")
+        XCTAssertEqual(floor.coachingCues.map(\.id), [.pushUpLower, .pushUpFullExtension, .pushUpControlledLowering])
+        XCTAssertEqual(floor.requiredJoints,
+                       [.leftShoulder, .rightShoulder, .leftElbow, .rightElbow, .leftWrist, .rightWrist])
+        XCTAssertEqual(floor.anyOfRequiredJoints, [])
+        XCTAssertEqual(floor.maximumShoulderSpan, 0.23)
+        XCTAssertNotNil(floor.supportedShoulders)
+        XCTAssertFalse(floor.warnsAboutTilt)
+        XCTAssertNil(floor.guide.motion.plantedLayout)
+        XCTAssertTrue(floor.makeAnalyzer(1) is PushUpAnalyzer)
+    }
+
+    func testTheSideViewIsTheSamePushUp() {
+        let floor = floorView.withTarget(sets: 3, reps: 6...8)
+        let side = floor.inView(.side)
+        XCTAssertEqual(floor.views, [.floor, .side])
+        XCTAssertTrue(floor.hasViewChoice)
+        XCTAssertTrue(floor.choosesViewAtSetup)
+        XCTAssertTrue(side.choosesViewAtSetup)
+        XCTAssertEqual(floor.view(for: .facing), .floor)
+        XCTAssertEqual(floor.view(for: .sideOn), .side)
+        XCTAssertEqual(side.cameraView, .side)
+        XCTAssertEqual(side.id, floor.id)
+        XCTAssertEqual(side.displayName, floor.displayName)
+        XCTAssertEqual(side.spokenName, floor.spokenName)
+        XCTAssertEqual(side.presentation.shortName, floor.presentation.shortName)
+        XCTAssertEqual(side.voiceAliases, floor.voiceAliases)
+        XCTAssertEqual(side.sets, 3)
+        XCTAssertEqual(side.targetReps, 6...8)
+        XCTAssertEqual(side.restSeconds, floor.restSeconds)
+        XCTAssertEqual(side.coachingCues.map(\.id), [.pushUpLower, .pushUpFullExtension, .pushUpBodyLine])
+        XCTAssertEqual(side.plantedJoints, [.leftWrist, .rightWrist])
+        XCTAssertTrue(side.warnsAboutTilt)
+        XCTAssertEqual(side.guide.motion.plantedLayout, .floor)
+        XCTAssertEqual(side.inView(.floor).setupLine, floor.setupLine)
+    }
+
+    func testEachViewRebuildsFromItsRecordedTuning() throws {
+        var tuned = PlantedPushUpConfiguration.floor
+        tuned.downMaxHorizontalRatio = 0.66
+        let side = PushUpExercise.definition(view: .side, sideConfiguration: tuned)
+        let recorded = try XCTUnwrap(side.diagnostics?.configurationJSON)
+        let rebuilt = try XCTUnwrap(sideView.diagnostics).rebuild(Data(recorded.utf8))
+        XCTAssertEqual(rebuilt.cameraView, .side)
+        let json = try XCTUnwrap(rebuilt.diagnostics?.configurationJSON)
+        let configuration = try JSONDecoder().decode(PlantedPushUpConfiguration.self, from: Data(json.utf8))
+        XCTAssertEqual(configuration.kind, .floor)
+        XCTAssertEqual(configuration.downMaxHorizontalRatio, 0.66)
+
+        var floorTuned = PushUpConfiguration.standard
+        floorTuned.downMaxRatio = 0.44
+        let floorRecorded = try XCTUnwrap(PushUpExercise.definition(configuration: floorTuned).diagnostics?.configurationJSON)
+        let floorRebuilt = try XCTUnwrap(floorView.diagnostics).rebuild(Data(floorRecorded.utf8))
+        XCTAssertEqual(floorRebuilt.cameraView, .floor)
+        let floorJSON = try XCTUnwrap(floorRebuilt.diagnostics?.configurationJSON)
+        XCTAssertEqual(try JSONDecoder().decode(PushUpConfiguration.self, from: Data(floorJSON.utf8)).downMaxRatio, 0.44)
+    }
+
+    // MARK: The view is chosen at setup
+
+    /// Auto view, with hold-to-start off so each test says when its set starts.
+    @MainActor
+    private func autoHarness() -> WorkoutCoachHarness {
+        let harness = WorkoutCoachHarness.make(preferences: InMemoryPreferences(), initialExercise: .pushUp,
+                                               settings: WorkoutSettings(startByHolding: false))
+        harness.model.onAppear(isApplicationActive: true)
+        harness.camera.emit(.running)
+        return harness
+    }
+
+    /// Holds the view's own Ready pose in front of the camera.
+    @MainActor
+    private func show(_ exercise: ExerciseDefinition, to harness: WorkoutCoachHarness, seconds: Double) throws {
+        let variant = try XCTUnwrap(ReadyPoseFixtures.variants(for: exercise).first { $0.name == "full" })
+        for _ in 0..<Int(seconds * 10) {
+            harness.camera.emit(.frame(ReadyPoseFixtures.frame(variant, at: harness.clock.now)))
+            harness.clock.advance(by: 0.1)
+        }
+    }
+
+    @MainActor
+    func testBeforeTheSetTheStanceChoosesThePushUpView() throws {
+        let harness = autoHarness()
+        try show(floorView, to: harness, seconds: 2)
+        XCTAssertEqual(harness.model.session.phase, .ready)
+        XCTAssertEqual(harness.model.session.exercise?.cameraView, .floor)
+        try show(sideView, to: harness, seconds: 2)
+        XCTAssertEqual(harness.model.session.exercise?.cameraView, .side)
+        XCTAssertEqual(harness.model.session.phase, .ready)
+    }
+
+    @MainActor
+    func testTheStanceCannotSwitchThePushUpViewOnceASetStarts() throws {
+        for (first, other) in [(floorView, sideView), (sideView, floorView)] {
+            let name = first.cameraView.rawValue
+            let harness = autoHarness()
+            try show(first, to: harness, seconds: 2)
+            harness.model.send(.start)
+            XCTAssertEqual(harness.model.session.phase, .exercising, name)
+            XCTAssertEqual(harness.model.session.exercise?.cameraView, first.cameraView, name)
+            let epoch = harness.model.session.analyzerEpoch
+            try show(other, to: harness, seconds: 3)
+            XCTAssertEqual(harness.model.session.exercise?.cameraView, first.cameraView, name)
+            XCTAssertEqual(harness.model.session.analyzerEpoch, epoch, name)
+
+            harness.model.send(.nextSet)
+            XCTAssertEqual(harness.model.session.phase, .resting, name)
+            try show(other, to: harness, seconds: 3)
+            XCTAssertEqual(harness.model.session.exercise?.cameraView, first.cameraView, "\(name) at rest")
+        }
+    }
+
+    /// A stance read just before the set started can arrive just after it.
+    @MainActor
+    func testALateStanceReadingChangesNothingMidSet() throws {
+        let harness = autoHarness()
+        try show(floorView, to: harness, seconds: 2)
+        var session = harness.model.session
+        var ready = session
+        _ = ready.handle(.stanceObserved(StanceDetector.Observation(settled: .sideOn, turning: false)),
+                         at: harness.clock.now)
+        XCTAssertEqual(ready.exercise?.cameraView, .side, "At Ready it still follows the stance.")
+
+        harness.model.send(.start)
+        session = harness.model.session
+        let effects = session.handle(.stanceObserved(StanceDetector.Observation(settled: .sideOn, turning: true)),
+                                     at: harness.clock.now)
+        XCTAssertEqual(session.exercise?.cameraView, .floor)
+        XCTAssertFalse(session.isTurning)
+        XCTAssertTrue(effects.isEmpty)
+    }
+
+    /// A push-up never reads as turning, so setup guidance is never held back for one.
+    @MainActor
+    func testAPushUpIsNeverTurning() throws {
+        let harness = autoHarness()
+        var session = harness.model.session
+        _ = session.handle(.stanceObserved(StanceDetector.Observation(settled: nil, turning: true)),
+                           at: harness.clock.now)
+        XCTAssertFalse(session.isTurning)
+    }
+
+    func testThePipelineStopsReadingTheStanceDuringASet() throws {
+        let variant = try XCTUnwrap(ReadyPoseFixtures.variants(for: sideView).first { $0.name == "full" })
+        for (phase, reads) in [(WorkoutPhase.ready, true), (.exercising, false), (.resting, false)] {
+            var pipeline = WorkoutFramePipeline(exercise: floorView, analyzerEpoch: 1)
+            _ = pipeline.apply(.sessionPhase(phase))
+            var observed = false
+            for index in 0..<30 {
+                let time = Double(index) / 10
+                let output = pipeline.process(frame: ReadyPoseFixtures.frame(variant, at: time), at: time)
+                observed = observed || output.events.contains { event in
+                    if case .stanceObserved = event { return true }
+                    return false
+                }
+            }
+            XCTAssertEqual(observed, reads, "\(phase)")
+        }
+    }
+
+    @MainActor
+    func testTenSidePushUpsFinishTheSet() throws {
+        let harness = autoHarness()
+        try show(sideView, to: harness, seconds: 2)
+        XCTAssertEqual(harness.model.session.exercise?.cameraView, .side)
+        harness.model.send(.start)
+        let side = sideView
+        let motion = side.guide.motion
+        let frames = Int((motion.duration * 10.5 * 10).rounded())
+        for index in 0..<frames where harness.model.session.phase == .exercising {
+            harness.camera.emit(.frame(ReadyPoseFixtures.demoFrame(side, motionTime: Double(index) / 10,
+                                                                   at: harness.clock.now)))
+            harness.clock.advance(by: 0.1)
+        }
+        XCTAssertEqual(harness.model.session.phase, .resting)
+        XCTAssertEqual(harness.model.session.progress[.pushUp]?.roundSetReps, [10])
+    }
+}
