@@ -10,6 +10,40 @@ protocol NotificationPreviewScheduling {
     func schedule(_ content: CharacterNotificationContent, after delay: TimeInterval) async throws -> String
 }
 
+/// How a developer preview is addressed: the category, and payload, a real notification with this content would have.
+struct NotificationPreviewDelivery: Equatable {
+    let categoryIdentifier: String
+    let userInfo: [String: String]
+
+    /// A persona message about adaptive training gets the adaptive category and a made-up engagement trace, which
+    /// matches no stored decision. It carries nothing about a prescription or workout. Other previews have no payload.
+    static func make(for content: CharacterNotificationContent, traceID: UUID) -> NotificationPreviewDelivery {
+        guard isAdaptive(content) else {
+            return NotificationPreviewDelivery(categoryIdentifier: content.categoryIdentifier, userInfo: [:])
+        }
+        return NotificationPreviewDelivery(
+            categoryIdentifier: NotificationCategory.adaptive,
+            userInfo: PersonaNotificationRequest.traceUserInfo(
+                traceID: traceID,
+                observationKey: content.scenarioID + PersonaNotificationRequest.previewKeySuffix
+            )
+        )
+    }
+
+    /// The titles of the buttons a preview of this content offers.
+    static func actionTitles(for content: CharacterNotificationContent) -> [String] {
+        let category = isAdaptive(content) ? NotificationCategory.adaptive : content.categoryIdentifier
+        return NotificationCategoryRegistrar.categories()
+            .first { $0.identifier == category }?
+            .actions.map(\.title) ?? []
+    }
+
+    /// Persona content is identified by its content key, which has the same prefix as its observation keys.
+    private static func isAdaptive(_ content: CharacterNotificationContent) -> Bool {
+        content.kind == .persona && PersonaNotificationRequest.isAdaptive(observationKey: content.scenarioID)
+    }
+}
+
 /// The only adapter that sends developer preview notifications.
 ///
 /// Previews use the same content, category and image as real notifications, so they look and behave the same.
@@ -34,13 +68,24 @@ final class UserNotificationPreviewScheduler: NotificationPreviewScheduling {
         await authorization.requestAuthorization()
     }
 
-    func schedule(_ content: CharacterNotificationContent, after delay: TimeInterval) async throws -> String {
+    /// Everything about a preview notification except its image.
+    static func notificationContent(
+        for content: CharacterNotificationContent,
+        traceID: UUID
+    ) -> UNMutableNotificationContent {
+        let delivery = NotificationPreviewDelivery.make(for: content, traceID: traceID)
         let notification = UNMutableNotificationContent()
         notification.title = content.title
         notification.body = content.body
         notification.sound = .default
-        notification.categoryIdentifier = content.categoryIdentifier
-        notification.threadIdentifier = Self.identifierPrefix
+        notification.categoryIdentifier = delivery.categoryIdentifier
+        notification.userInfo = delivery.userInfo
+        notification.threadIdentifier = identifierPrefix
+        return notification
+    }
+
+    func schedule(_ content: CharacterNotificationContent, after delay: TimeInterval) async throws -> String {
+        let notification = Self.notificationContent(for: content, traceID: UUID())
         if let attachment = NotificationAttachmentFactory.makeAttachment(assetName: content.imageAssetName) {
             notification.attachments = [attachment]
         }

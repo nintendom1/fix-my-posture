@@ -7,7 +7,8 @@ enum PersonaCooling {
     /// last `strongCoolingUnanswered` fired messages all went unanswered for `noResponseHours`. Mild: at least
     /// `mildCoolingDismissals` dismissals and no taps among the lookback. Engagement and fired messages older than
     /// `coolingDecayDays` are ignored. A tap on the newest fired message clears cooling. Only standalone (active or
-    /// passive) traces count, because folded messages cannot report engagement.
+    /// passive) traces count. Most folded messages cannot report engagement. An adaptive fold can, and it is recorded,
+    /// but it does not count either.
     static func level(
         engagement: [PersonaEngagementEvent],
         sent: [PersonaDecisionTrace],
@@ -15,8 +16,8 @@ enum PersonaCooling {
         policy: PersonaPolicy = .standard
     ) -> PersonaCoolingLevel {
         let cutoff = now.addingTimeInterval(-TimeInterval(policy.coolingDecayDays) * 86_400)
-        // Only standalone persona notifications can report a tap or dismissal; folded messages ride on the
-        // acknowledgment, so counting them would read as "ignored" and mute her for no reason.
+        // Folded messages ride on the acknowledgment. Only adaptive ones report a tap or dismissal, so counting folds
+        // would mostly read as "ignored" and mute her for no reason.
         let recent = sent
             .filter { trace in
                 guard trace.delivery.isStandalone, let fireDate = trace.fireDate else { return false }

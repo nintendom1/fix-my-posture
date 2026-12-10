@@ -1,4 +1,5 @@
 import Foundation
+import UserNotifications
 import XCTest
 @testable import PostureAnalysisApp
 
@@ -68,6 +69,53 @@ final class NotificationDiagnosticsTests: XCTestCase {
         }
     }
 
+    func testReportShowsEachNotificationsCategoryAndActionsAfterItsCopy() {
+        let report = makeSnapshot().report
+
+        for fragment in [
+            "There we go. | category fixMyPosture.character.adaptive · actions: Open Today's Session",
+            "Hey. Want to start one with me? | category fixMyPosture.character.nudge · actions: none",
+            "Old body | category gone (not registered)"
+        ] {
+            XCTAssertTrue(report.contains(fragment), fragment)
+        }
+        XCTAssertEqual(NotificationDiagnosticsSnapshot.Category(identifier: "", actionTitles: nil).summary,
+                       "no category")
+    }
+
+    func testProviderSummariesReadTheCategoryAndRegisteredActionsButNeverThePayload() {
+        let content = UNMutableNotificationContent()
+        content.title = "Next step"
+        content.body = "Ready when you are."
+        content.categoryIdentifier = NotificationCategory.adaptive
+        content.userInfo = ["workoutReminder.targetID": "secret-prescription"]
+        let request = UNNotificationRequest(identifier: "adaptive-one", content: content, trigger: nil)
+        let registered = NotificationCategoryRegistrar.categories()
+        let expected = NotificationDiagnosticsSnapshot.Category(
+            identifier: NotificationCategory.adaptive, actionTitles: ["Open Today's Session"]
+        )
+
+        let pending = UserNotificationDiagnosticsProvider.pendingSummary(request, registered: registered)
+        let delivered = UserNotificationDiagnosticsProvider.deliveredSummary(
+            request, date: Date(timeIntervalSince1970: 1_800_000_000), registered: registered
+        )
+
+        XCTAssertEqual(pending.category, expected)
+        XCTAssertEqual(delivered.category, expected)
+        XCTAssertEqual(pending.body, "Ready when you are.")
+        XCTAssertEqual(delivered.body, "Ready when you are.")
+        let report = NotificationDiagnosticsSnapshot(
+            settings: [], pending: [pending], delivered: [delivered], recentEvents: [],
+            generatedAt: Date(timeIntervalSince1970: 1_800_000_000)
+        ).report
+        XCTAssertFalse(report.contains("secret-prescription"))
+        XCTAssertFalse(report.contains("workoutReminder"))
+
+        let unregistered = UserNotificationDiagnosticsProvider.pendingSummary(request, registered: [])
+        XCTAssertEqual(unregistered.category.identifier, NotificationCategory.adaptive)
+        XCTAssertNil(unregistered.category.actionTitles)
+    }
+
     func testRefreshReadsTheProviderAndWritesTheReportFile() async throws {
         let url = FileManager.default.temporaryDirectory.appendingPathComponent("diag-\(UUID().uuidString).txt")
         defer { try? FileManager.default.removeItem(at: url) }
@@ -123,11 +171,15 @@ final class NotificationDiagnosticsTests: XCTestCase {
             settings: ["Permission: authorized", "Lock Screen: enabled"],
             pending: [
                 .init(identifier: WorkoutReminderScheduleBuilder.identifierPrefix + "character.2026-10-24.0",
-                      title: "Shoulder Day · about 12 min", body: "Hey. Want to start one with me?", fireDate: fire),
+                      title: "Shoulder Day · about 12 min", body: "Hey. Want to start one with me?", fireDate: fire,
+                      category: .init(identifier: NotificationCategory.nudge, actionTitles: [])),
                 .init(identifier: WorkoutAcknowledgmentRequest.identifierPrefix + "abc",
-                      title: "Nice work", body: "There we go.", fireDate: fire.addingTimeInterval(3))
+                      title: "Nice work", body: "There we go.", fireDate: fire.addingTimeInterval(3),
+                      category: .init(identifier: NotificationCategory.adaptive,
+                                      actionTitles: ["Open Today's Session"]))
             ],
-            delivered: [.init(identifier: "x", title: "Old", body: "Old body", date: fire.addingTimeInterval(-60))],
+            delivered: [.init(identifier: "x", title: "Old", body: "Old body", date: fire.addingTimeInterval(-60),
+                              category: .init(identifier: "gone", actionTitles: nil))],
             recentEvents: ["2026-10-23 08:17:20 reconcile: character style, scheduling 14 reminders, first at none"],
             generatedAt: fire
         )

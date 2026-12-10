@@ -84,6 +84,47 @@ The planner visits calendar days from today forward until it has considered 14 p
 
 All thresholds and limits live in `NotificationPolicy`. The scenario copy and art source is documented in [notification-scenarios.md](notification-scenarios.md).
 
+## Categories and actions
+
+`NotificationCategoryRegistrar` registers four categories at launch.
+
+| Category | Used by | Buttons | Reports dismissals |
+|---|---|---|---|
+| `fixMyPosture.character.nudge` | Reminders | None | No |
+| `fixMyPosture.character.acknowledgment` | Post-workout messages | None | No |
+| `fixMyPosture.character.persona` | Extra Personable | None | Yes |
+| `fixMyPosture.character.adaptive` | Extra Personable messages about adaptive training | **Open Today's Session** | Yes |
+
+### Adaptive notifications
+
+A persona message about an `adaptive.` observation uses the adaptive category, whether it is sent on its own or folded
+into the post-workout acknowledgment. A folded one replaces or extends the acknowledgment's copy, and the
+acknowledgment takes the adaptive category and payload with it. Other folds leave the acknowledgment's category and
+empty payload unchanged.
+
+The payload is `persona.traceID` and `persona.observationKey`, nothing else. It never holds a prescription, variant,
+dose, exercise ID, or workout target.
+
+A tap or **Open Today's Session** opens the Train tab's root, where the Today's Session hero is. It clears any older
+Train stack and starts nothing. The hero reads the current session, and its **Start** button issues the current
+prescription. A workout or calibration already in progress is left alone. A dismissal opens nothing. Taps, the button,
+and dismissals count only as persona engagement; they never change adaptive training.
+
+A message queued by an earlier app version has the persona category and no button. A tap on it still opens the Train
+hero, because its observation key starts with `adaptive.`.
+
+## Developer tools
+
+Settings → Developer diagnostics → Notification preview sends any reminder or acknowledgment scenario, and any adaptive
+persona message under **Today's Session**. Persona debug can send the adaptive messages too. An adaptive preview has the
+adaptive category, the button, and a made-up trace that matches no stored decision, so tapping it opens what the real
+one opens. Its taps and dismissals are not recorded as engagement, so they never affect cooling. It carries no
+prescription.
+
+The preview page also lists what iOS holds: pending and delivered title and body, each with its category and the buttons
+registered for it. The same lines are written to `notification-diagnostics.txt` in Caches. Payloads are never shown or
+written.
+
 ## Where it runs
 
 `WorkoutReminderCoordinator.reconcileNow()` invokes the planner for Character-style real reminders and maps planned content into the existing local notification scheduler. After a workout save, the coordinator first reconciles the remaining reminder plan, then selects and schedules an acknowledgment through that scheduler. Plain reminders keep using `WorkoutReminderScheduleBuilder`.

@@ -166,6 +166,12 @@ The coordinator saves the engine's prescription and prepares its workout plan; t
 
 `AdaptiveTrainingCoordinator.todaySessionPlanID` is fixed at `70DA0000-0000-4000-8000-000000000001`; it matches no routine. Each plan item's ID is its corresponding prescription-item ID, and evidence carries that item ID and the prescription ID. `start` resolves the main exercise and dose unit before saving; an unresolvable or wrong-unit main item produces no prescription or launch. An unresolvable harder sample is removed from the prescription before it is issued. Only a successful `start` opens the `.todaySession` route, which reads the prepared launch. Today's Session does not enter routine rotation or consume the one-time Up Next override; only a saved routine workout clears that override.
 
+A notification never starts a session. Tapping an adaptive notification, or its **Open Today's Session** button, opens
+the Train hero and re-reads it. The hero's **Start** button then issues the current prescription, so an old
+notification can't start an outdated one. If no session is ready any more, the hero shows its current state.
+Dismissing or ignoring a notification changes nothing here: no evidence, no engagement fact, and no engine call. See
+[Adaptive notifications](notifications.md#adaptive-notifications).
+
 ## Train and the invitation
 
 When the coordinator is available, Train reads `TodaySessionStatus` and formats that answer for the hero. The app does

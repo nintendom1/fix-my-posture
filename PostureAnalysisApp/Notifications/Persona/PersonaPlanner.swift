@@ -122,13 +122,16 @@ enum PersonaPlanner {
             if leftDate != rightDate { return leftDate < rightDate }
             return lhs.identifier < rhs.identifier
         }
-        return PersonaPlan(immediate: state.immediate, scheduled: scheduled, traces: state.traces)
+        return PersonaPlan(
+            immediate: state.immediate, scheduled: scheduled, traces: state.traces, adaptiveFold: state.adaptiveFold
+        )
     }
 
     private struct PlanningState {
         var traces: [PersonaDecisionTrace] = []
         var scheduled: [PersonaNotificationRequest] = []
         var immediate: PersonaImmediate?
+        var adaptiveFold: PersonaFoldMetadata?
         var usedKeys: Set<String>
         /// Fire dates of committed messages and of this plan's winners, by `family.kind`, for the similar rule.
         var similarDates: [String: [Date]]
@@ -333,8 +336,10 @@ enum PersonaPlanner {
             switch delivery {
             case .foldedReplace:
                 state.immediate = .fold(.replace(composition.content))
+                state.adaptiveFold = adaptiveFold(for: candidate, traceID: winnerTraceID)
             case .foldedAppend:
                 state.immediate = .fold(.append(line: composition.content.body))
+                state.adaptiveFold = adaptiveFold(for: candidate, traceID: winnerTraceID)
             case .active, .passive:
                 let dateComponents = calendar.dateComponents([.year, .month, .day], from: fireDate)
                 let projected = !isImmediate
@@ -478,11 +483,9 @@ enum PersonaPlanner {
         trigger: PersonaNotificationRequest.Trigger,
         traceID: UUID
     ) -> PersonaNotificationRequest {
-        var userInfo = [
-            PersonaNotificationRequest.UserInfoKey.traceID: traceID.uuidString,
-            PersonaNotificationRequest.UserInfoKey.observationKey: observation.key.string,
-        ]
-        if let suggestion = observation.suggestion {
+        let isAdaptive = PersonaNotificationRequest.isAdaptive(observationKey: observation.key.string)
+        var userInfo = PersonaNotificationRequest.traceUserInfo(traceID: traceID, observationKey: observation.key.string)
+        if !isAdaptive, let suggestion = observation.suggestion {
             let target: WorkoutReminderTarget
             switch suggestion {
             case .routine(let id, _): target = .routine(id)
@@ -495,10 +498,19 @@ enum PersonaPlanner {
             title: composition.content.title,
             body: composition.content.body,
             imageAssetName: composition.content.imageAssetName,
-            categoryIdentifier: NotificationCategory.persona,
+            categoryIdentifier: isAdaptive ? NotificationCategory.adaptive : NotificationCategory.persona,
             interruption: delivery == .active ? .active : .passive,
             trigger: trigger,
             userInfo: userInfo
+        )
+    }
+
+    private static func adaptiveFold(for observation: PersonaObservation, traceID: UUID) -> PersonaFoldMetadata? {
+        let key = observation.key.string
+        guard PersonaNotificationRequest.isAdaptive(observationKey: key) else { return nil }
+        return PersonaFoldMetadata(
+            categoryIdentifier: NotificationCategory.adaptive,
+            userInfo: PersonaNotificationRequest.traceUserInfo(traceID: traceID, observationKey: key)
         )
     }
 

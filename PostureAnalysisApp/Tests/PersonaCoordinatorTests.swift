@@ -122,6 +122,79 @@ final class PersonaCoordinatorTests: XCTestCase {
         )
     }
 
+    func testAFoldedAdaptiveMessageKeepsItsCategoryAndTraceOnTheAcknowledgment() async throws {
+        let saved = PersonaFixtures.record(endingAt: date(day: 17, hour: 12), minutes: 20)
+        let scheduler = MemoryWorkoutReminderScheduler()
+        let traces = MemoryPersonaTraceStore()
+        let coordinator = makeCoordinator(
+            history: PersonaHistoryRepository(records: [saved]), scheduler: scheduler, traces: traces,
+            now: { saved.endedAt }, personaCatalog: adaptiveCatalog()
+        )
+        coordinator.adaptiveEventsDidOccur([
+            adaptiveEvent(.sessionCompleted, at: saved.endedAt.addingTimeInterval(-60), factID: 210),
+        ])
+        let acknowledged = expectation(description: "folded adaptive acknowledgment")
+        scheduler.onScheduleAcknowledgment = { acknowledged.fulfill() }
+        coordinator.workoutSaved(saved)
+        await fulfillment(of: [acknowledged], timeout: 2)
+
+        let acknowledgment = try XCTUnwrap(scheduler.acknowledgments.first)
+        let trace = try XCTUnwrap(traces.state.sent.first { $0.observation.contentKey == "adaptive.sessionCompleted" })
+        XCTAssertEqual(trace.delivery, .foldedReplace)
+        XCTAssertEqual(acknowledgment.title, "Title adaptive.sessionCompleted")
+        XCTAssertEqual(acknowledgment.categoryIdentifier, NotificationCategory.adaptive)
+        XCTAssertEqual(acknowledgment.userInfo, [
+            PersonaNotificationRequest.UserInfoKey.traceID: trace.id.uuidString,
+            PersonaNotificationRequest.UserInfoKey.observationKey: trace.observation.key.string,
+        ])
+
+        // The delivered request reads back as a persona tap on that trace, through the Today's Session action.
+        let engagement = WorkoutReminderAppDelegate.personaEngagement(
+            categoryIdentifier: try XCTUnwrap(acknowledgment.categoryIdentifier),
+            actionIdentifier: NotificationAction.openTodaySession,
+            userInfo: acknowledgment.userInfo, date: saved.endedAt
+        )
+        XCTAssertEqual(engagement?.traceID, trace.id)
+        XCTAssertEqual(engagement?.kind, .tapped)
+    }
+
+    func testAnAppendedAdaptiveLineAlsoMakesTheAcknowledgmentAdaptive() async throws {
+        let saved = PersonaFixtures.record(endingAt: date(day: 17, hour: 12), minutes: 20)
+        // Two dismissals cool the persona mildly, which lowers the event to an appended line.
+        let dismissed = (1...2).map { index in
+            sentTrace(observation: patternObservation("dismissed-\(index)"),
+                      at: saved.endedAt.addingTimeInterval(TimeInterval(-index) * 86_400))
+        }
+        let engagement = dismissed.map { trace in
+            PersonaEngagementEvent(
+                traceID: trace.id, observationKey: trace.observation.key.string, kind: .dismissed,
+                date: saved.endedAt.addingTimeInterval(-3_600)
+            )
+        }
+        let scheduler = MemoryWorkoutReminderScheduler()
+        let traces = MemoryPersonaTraceStore(state: PersonaTraceState(sent: dismissed, engagement: engagement))
+        let coordinator = makeCoordinator(
+            history: PersonaHistoryRepository(records: [saved]), scheduler: scheduler, traces: traces,
+            now: { saved.endedAt }, personaCatalog: adaptiveCatalog()
+        )
+        coordinator.adaptiveEventsDidOccur([
+            adaptiveEvent(.sessionCompleted, at: saved.endedAt.addingTimeInterval(-60), factID: 211),
+        ])
+        let acknowledged = expectation(description: "appended adaptive acknowledgment")
+        scheduler.onScheduleAcknowledgment = { acknowledged.fulfill() }
+        coordinator.workoutSaved(saved)
+        await fulfillment(of: [acknowledged], timeout: 2)
+
+        let acknowledgment = try XCTUnwrap(scheduler.acknowledgments.first)
+        let trace = try XCTUnwrap(traces.state.sent.first { $0.observation.contentKey == "adaptive.sessionCompleted" })
+        XCTAssertEqual(trace.delivery, .foldedAppend)
+        XCTAssertTrue(acknowledgment.body.contains("Body adaptive.sessionCompleted"))
+        XCTAssertEqual(acknowledgment.categoryIdentifier, NotificationCategory.adaptive)
+        XCTAssertEqual(
+            acknowledgment.userInfo[PersonaNotificationRequest.UserInfoKey.traceID], trace.id.uuidString
+        )
+    }
+
     func testAdaptiveEventFromAnUnsavedWorkoutDoesNotLeakIntoALaterSave() async {
         let unsavedEventTime = date(day: 16, hour: 11)
         let savedLater = PersonaFixtures.record(endingAt: date(day: 17, hour: 12), minutes: 20)
@@ -161,6 +234,11 @@ final class PersonaCoordinatorTests: XCTestCase {
 
         await fulfillment(of: [scheduled], timeout: 2)
         XCTAssertEqual(scheduler.immediatePersonaRequests.count, 1)
+        XCTAssertEqual(scheduler.immediatePersonaRequests.first?.categoryIdentifier, NotificationCategory.adaptive)
+        XCTAssertEqual(
+            scheduler.immediatePersonaRequests.first.map { Set($0.userInfo.keys) },
+            [PersonaNotificationRequest.UserInfoKey.traceID, PersonaNotificationRequest.UserInfoKey.observationKey]
+        )
         XCTAssertEqual(
             traces.state.sent.first { $0.observation.contentKey == "adaptive.calibrationCompleted" }?.delivery,
             .passive
@@ -271,6 +349,7 @@ final class PersonaCoordinatorTests: XCTestCase {
         let acknowledgment = try XCTUnwrap(scheduler.acknowledgments.first)
         XCTAssertEqual(acknowledgment.title, "Title achievement.pr.weight")
         XCTAssertEqual(acknowledgment.categoryIdentifier, NotificationCategory.acknowledgment)
+        XCTAssertTrue(acknowledgment.userInfo.isEmpty, "an ordinary fold leaves the acknowledgment payload empty")
         XCTAssertTrue(scheduler.immediatePersonaRequests.isEmpty, "a fold never sends a second notification")
         let trace = try XCTUnwrap(traces.state.sent.first { $0.observation.contentKey == "achievement.pr.weight" })
         XCTAssertEqual(trace.delivery, .foldedReplace)
@@ -454,6 +533,23 @@ final class PersonaCoordinatorTests: XCTestCase {
         XCTAssertEqual(traces.state.engagement, [event])
     }
 
+    func testPreviewEngagementTakesNoSlotInTheStore() {
+        let traces = MemoryPersonaTraceStore()
+        let coordinator = makeCoordinator(traces: traces, now: { self.date(day: 17) })
+
+        for kind in [PersonaEngagementEvent.Kind.tapped, .dismissed] {
+            coordinator.recordPersonaEngagement(PersonaEngagementEvent(
+                traceID: UUID(), observationKey: "adaptive.graduation.preview", kind: kind, date: date(day: 17)
+            ))
+        }
+        XCTAssertTrue(traces.state.engagement.isEmpty)
+
+        let real = PersonaEngagementEvent(traceID: UUID(), observationKey: "adaptive.preview.graduation", kind: .tapped,
+                                          date: date(day: 17))
+        coordinator.recordPersonaEngagement(real)
+        XCTAssertEqual(traces.state.engagement, [real], "only the suffix marks a preview")
+    }
+
     func testStatusReportsTheCapQuietHoursAndActivity() {
         let coordinator = makeCoordinator(traces: MemoryPersonaTraceStore(), now: { self.date(day: 17, hour: 23) })
 
@@ -472,7 +568,7 @@ final class PersonaCoordinatorTests: XCTestCase {
         let categories = NotificationCategoryRegistrar.categories()
         let persona = try XCTUnwrap(categories.first { $0.identifier == NotificationCategory.persona })
         XCTAssertTrue(persona.options.contains(.customDismissAction))
-        XCTAssertTrue(categories.filter { $0.identifier != NotificationCategory.persona }
+        XCTAssertTrue(categories.filter { !NotificationCategory.isPersona($0.identifier) }
             .allSatisfy { !$0.options.contains(.customDismissAction) })
     }
 

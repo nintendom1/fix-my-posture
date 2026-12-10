@@ -1,4 +1,6 @@
+import AdaptiveTraining
 import Foundation
+import UserNotifications
 import XCTest
 @testable import PostureAnalysisApp
 
@@ -383,6 +385,7 @@ final class CharacterReminderCoordinatorTests: XCTestCase {
         XCTAssertTrue(request.identifier.hasPrefix(WorkoutAcknowledgmentRequest.identifierPrefix))
         XCTAssertEqual(request.delaySeconds, 1)
         XCTAssertEqual(request.categoryIdentifier, NotificationCategory.acknowledgment)
+        XCTAssertTrue(request.userInfo.isEmpty)
         XCTAssertNotNil(request.imageAssetName)
         XCTAssertNil(WorkoutReminderAppDelegate.workoutTarget(from: [:]))
         XCTAssertNotEqual(WorkoutAcknowledgmentRequest.identifierPrefix,
@@ -539,6 +542,86 @@ final class CharacterReminderCoordinatorTests: XCTestCase {
                        WorkoutAcknowledgmentRequest.identifierPrefix + second.id.uuidString)
     }
 
+    func testAdaptiveTapAndOpenActionShowTheTrainHeroWithoutStartingASession() {
+        for action in [UNNotificationDefaultActionIdentifier, NotificationAction.openTodaySession] {
+            let harness = NotificationResponseHarness()
+
+            harness.deliver(category: NotificationCategory.adaptive, action: action)
+
+            XCTAssertEqual(harness.router.selectedTab, .train, action)
+            XCTAssertEqual(harness.router.path(for: .train), [], action)
+            XCTAssertNil(harness.router.presentedFullScreenRoute, action)
+            XCTAssertEqual(harness.todaySession.startCount, 0, action)
+            XCTAssertGreaterThan(harness.todaySession.statusCount, harness.statusCountBeforeDelivery, action)
+            XCTAssertEqual(harness.traces.state.engagement.map(\.kind), [.tapped], action)
+        }
+    }
+
+    func testAdaptiveDismissalRecordsEngagementWithoutRoutingOrStarting() {
+        let harness = NotificationResponseHarness()
+
+        harness.deliver(category: NotificationCategory.adaptive, action: UNNotificationDismissActionIdentifier,
+                        extra: WorkoutReminderTarget.exercise(.airSquat).payload)
+
+        harness.assertDidNotRoute()
+        XCTAssertEqual(harness.traces.state.engagement.map(\.kind), [.dismissed])
+    }
+
+    func testQueuedAdaptivePersonaTapOpensTheTrainHeroAndIgnoresItsStoredTarget() {
+        let harness = NotificationResponseHarness()
+
+        harness.deliver(category: NotificationCategory.persona, action: UNNotificationDefaultActionIdentifier,
+                        extra: WorkoutReminderTarget.exercise(.airSquat).payload)
+
+        XCTAssertEqual(harness.router.selectedTab, .train)
+        XCTAssertEqual(harness.router.path(for: .train), [])
+        XCTAssertNil(harness.router.presentedFullScreenRoute)
+        XCTAssertEqual(harness.todaySession.startCount, 0)
+        XCTAssertEqual(harness.traces.state.engagement.map(\.kind), [.tapped])
+    }
+
+    func testAdaptiveTapIgnoresAStoredWorkoutTarget() {
+        let harness = NotificationResponseHarness()
+
+        harness.deliver(category: NotificationCategory.adaptive, action: UNNotificationDefaultActionIdentifier,
+                        extra: WorkoutReminderTarget.exercise(.airSquat).payload)
+
+        XCTAssertNil(harness.router.presentedFullScreenRoute)
+        XCTAssertEqual(harness.router.path(for: .train), [])
+    }
+
+    func testUnknownAdaptiveActionNeitherRoutesNorRecordsEngagement() {
+        let harness = NotificationResponseHarness()
+
+        harness.deliver(category: NotificationCategory.adaptive, action: "unknown",
+                        extra: WorkoutReminderTarget.exercise(.airSquat).payload)
+
+        harness.assertDidNotRoute()
+        XCTAssertTrue(harness.traces.state.engagement.isEmpty)
+    }
+
+    func testAnIgnoredAdaptiveTapDoesNotReadTheTrainHero() {
+        let harness = NotificationResponseHarness()
+        let workout = AppRoute.workout(exerciseID: .airSquat, routineID: nil)
+        harness.router.present(workout)
+
+        harness.deliver(category: NotificationCategory.adaptive, action: UNNotificationDefaultActionIdentifier)
+
+        XCTAssertEqual(harness.router.presentedFullScreenRoute, workout)
+        XCTAssertEqual(harness.router.selectedTab, .progress)
+        XCTAssertEqual(harness.todaySession.statusCount, harness.statusCountBeforeDelivery)
+    }
+
+    func testReminderTapStillRoutesToItsStoredWorkoutTarget() {
+        let harness = NotificationResponseHarness()
+
+        harness.deliver(category: NotificationCategory.nudge, action: UNNotificationDefaultActionIdentifier,
+                        extra: WorkoutReminderTarget.exercise(.airSquat).payload)
+
+        XCTAssertEqual(harness.router.presentedFullScreenRoute, .workout(exerciseID: .airSquat, routineID: nil))
+        XCTAssertTrue(harness.traces.state.engagement.isEmpty)
+    }
+
     private func assertNoAcknowledgmentAfterSave(
         _ coordinator: WorkoutReminderCoordinator,
         scheduler: MemoryWorkoutReminderScheduler,
@@ -661,6 +744,79 @@ final class CharacterReminderCoordinatorTests: XCTestCase {
 
     private func date(_ year: Int, _ month: Int, _ day: Int, hour: Int = 0, minute: Int = 0) -> Date {
         calendar.date(from: DateComponents(year: year, month: month, day: day, hour: hour, minute: minute))!
+    }
+}
+
+/// Wires a private notification bridge the way `AppEnvironment` wires the shared one, with a Train stack that a
+/// route to Today's Session must clear.
+@MainActor
+private final class NotificationResponseHarness {
+    let router = AppRouter(selectedTab: .progress)
+    let traces = MemoryPersonaTraceStore()
+    let todaySession = CountingTodaySession()
+    let statusCountBeforeDelivery: Int
+    private let bridge = WorkoutReminderNotificationBridge()
+    private let coordinator: WorkoutReminderCoordinator
+    private let trainHome: TrainHomeViewModel
+
+    init() {
+        let coordinator = WorkoutReminderCoordinator(
+            preferences: InMemoryPreferences(), routines: nil, workoutHistory: nil,
+            exerciseCatalog: LiveExerciseCatalog(), router: router, scheduler: MemoryWorkoutReminderScheduler(),
+            scenarioCatalog: nil, personaTraces: traces
+        )
+        let trainHome = TrainHomeViewModel(
+            routines: nil, workoutHistory: nil, exerciseCatalog: LiveExerciseCatalog(),
+            preferences: InMemoryPreferences(), router: router, todaySession: todaySession
+        )
+        self.coordinator = coordinator
+        self.trainHome = trainHome
+        statusCountBeforeDelivery = todaySession.statusCount
+        router.setPath([.library], for: .train)
+        bridge.install { coordinator.handleTap($0) }
+        bridge.installEngagement { coordinator.recordPersonaEngagement($0) }
+        bridge.installTodaySession {
+            AppEnvironment.openTodaySessionHero(coordinator: coordinator, trainHome: trainHome)
+        }
+    }
+
+    func deliver(category: String, action: String, extra: [String: String] = [:]) {
+        var userInfo: [AnyHashable: Any] = [
+            PersonaNotificationRequest.UserInfoKey.traceID: UUID().uuidString,
+            PersonaNotificationRequest.UserInfoKey.observationKey: "adaptive.graduation",
+        ]
+        for (name, value) in extra { userInfo[name] = value }
+        WorkoutReminderAppDelegate.deliver(
+            categoryIdentifier: category, actionIdentifier: action, userInfo: userInfo,
+            date: Date(timeIntervalSince1970: 0), to: bridge
+        )
+    }
+
+    func assertDidNotRoute(file: StaticString = #filePath, line: UInt = #line) {
+        XCTAssertEqual(router.selectedTab, .progress, file: file, line: line)
+        XCTAssertEqual(router.path(for: .train), [.library], file: file, line: line)
+        XCTAssertNil(router.presentedFullScreenRoute, file: file, line: line)
+        XCTAssertEqual(todaySession.startCount, 0, file: file, line: line)
+        XCTAssertEqual(todaySession.statusCount, statusCountBeforeDelivery, file: file, line: line)
+    }
+}
+
+@MainActor
+private final class CountingTodaySession: TodaySessionHeroProviding {
+    private(set) var statusCount = 0
+    private(set) var startCount = 0
+    var lastStartProblem: String? { nil }
+
+    func status(asOf now: Date) -> TodaySessionStatus {
+        statusCount += 1
+        return .nothingOffered
+    }
+
+    func displayName(of variant: VariantID) -> String { variant.rawValue }
+
+    func start(asOf now: Date) -> TodaySessionLaunch? {
+        startCount += 1
+        return nil
     }
 }
 

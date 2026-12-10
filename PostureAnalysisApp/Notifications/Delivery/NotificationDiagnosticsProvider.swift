@@ -28,31 +28,59 @@ final class UserNotificationDiagnosticsProvider: NotificationDiagnosticsProvidin
         let settings = await center.notificationSettings()
         let pending = await center.pendingNotificationRequests()
         let delivered = await center.deliveredNotifications()
-        let pendingSummaries = pending.map { request in
-            NotificationDiagnosticsSnapshot.Pending(
-                identifier: request.identifier,
-                title: request.content.title,
-                body: request.content.body,
-                fireDate: (request.trigger as? UNCalendarNotificationTrigger)?.nextTriggerDate()
-                    ?? (request.trigger as? UNTimeIntervalNotificationTrigger)?.nextTriggerDate()
-            )
-        }
-        .sorted { ($0.fireDate ?? .distantFuture) < ($1.fireDate ?? .distantFuture) }
-        let deliveredSummaries = delivered.map { notification in
-            NotificationDiagnosticsSnapshot.Delivered(
-                identifier: notification.request.identifier,
-                title: notification.request.content.title,
-                body: notification.request.content.body,
-                date: notification.date
-            )
-        }
-        .sorted { $0.date > $1.date }
+        let categories = await center.notificationCategories()
+        let pendingSummaries = pending.map { Self.pendingSummary($0, registered: categories) }
+            .sorted { ($0.fireDate ?? .distantFuture) < ($1.fireDate ?? .distantFuture) }
+        let deliveredSummaries = delivered
+            .map { Self.deliveredSummary($0.request, date: $0.date, registered: categories) }
+            .sorted { $0.date > $1.date }
         return NotificationDiagnosticsSnapshot(
             settings: Self.settingLines(settings),
             pending: pendingSummaries,
             delivered: deliveredSummaries,
             recentEvents: eventLog.recentLines(40),
             generatedAt: now()
+        )
+    }
+
+    /// Copies the visible text and category of a queued request, never its payload.
+    static func pendingSummary(
+        _ request: UNNotificationRequest,
+        registered: Set<UNNotificationCategory>
+    ) -> NotificationDiagnosticsSnapshot.Pending {
+        NotificationDiagnosticsSnapshot.Pending(
+            identifier: request.identifier,
+            title: request.content.title,
+            body: request.content.body,
+            fireDate: (request.trigger as? UNCalendarNotificationTrigger)?.nextTriggerDate()
+                ?? (request.trigger as? UNTimeIntervalNotificationTrigger)?.nextTriggerDate(),
+            category: category(of: request, registered: registered)
+        )
+    }
+
+    /// The same for a request iOS has already delivered.
+    static func deliveredSummary(
+        _ request: UNNotificationRequest,
+        date: Date,
+        registered: Set<UNNotificationCategory>
+    ) -> NotificationDiagnosticsSnapshot.Delivered {
+        NotificationDiagnosticsSnapshot.Delivered(
+            identifier: request.identifier,
+            title: request.content.title,
+            body: request.content.body,
+            date: date,
+            category: category(of: request, registered: registered)
+        )
+    }
+
+    private static func category(
+        of request: UNNotificationRequest,
+        registered: Set<UNNotificationCategory>
+    ) -> NotificationDiagnosticsSnapshot.Category {
+        let identifier = request.content.categoryIdentifier
+        return NotificationDiagnosticsSnapshot.Category(
+            identifier: identifier,
+            actionTitles: registered.first { $0.identifier == identifier }?.actions.map(\.title)
         )
     }
 

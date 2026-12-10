@@ -541,6 +541,10 @@ The shared speech synthesizer, queue, and audio-session behavior are described i
 
 `WorkoutObserving` is a read-only, nonthrowing seam whose callbacks receive values, including a value identifying a newly opened Too Hard, effort, or bonus offer. `WorkoutCoachFactory` passes no presentation observer today, so `WorkoutPresentationEvent` and `WorkoutPresentationMapper` remain dormant internal tools. Production adaptive-event delivery is a separate connection: `AppEnvironment` attaches `WorkoutReminderCoordinator` to `AdaptiveTrainingCoordinator`; see [Events and cache](adaptive-training.md#events-and-cache) for buffering and save correlation.
 
+The route back is read-only. An adaptive notification's tap or **Open Today's Session** button opens the Train hero; only
+the hero's **Start** button issues a prescription and opens the coach. A tap during a workout or calibration is ignored.
+See [Adaptive notifications](notifications.md#adaptive-notifications).
+
 Callbacks follow their production action. `workoutDidHandle` follows effects and bookkeeping; synchronous speech activity can dispatch a nested event whose callback finishes before the outer one. The history callback follows repository commit and reminder update, and skips calibration probes and failed saves. Observers must not re-enter the model synchronously. In DEBUG, a model drops and logs only sends made while it is notifying its own observer; a model without an observer does not check or drop sends.
 
 `WorkoutGoldenTraceTests` and the model speech activity trace compare traces with no observer, a recording observer,
@@ -911,5 +915,15 @@ Simulator tests cannot validate the camera, Vision detections, speech, or audio 
       area, and **Nice work.** when there is no next area.
     - From a ready hero, tap **Start** and confirm Today's Session opens. When a routine is saved, tap **Or start …**
       and confirm the routine workout opens.
+
+- [ ] **57.** Adaptive notifications (turn on Character reminders):
+    - In Settings → Developer diagnostics → Notification preview, pick a message under **Today's Session**, send it, and
+      lock the phone. Long-press the notification and confirm it offers **Open Today's Session**.
+    - Tap the button, then repeat and tap the notification itself. Each opens the Train tab at the Today's Session card,
+      including when a Train detail page was open and from a closed app. Nothing starts until you tap **Start**.
+    - Send another and dismiss it. The app does not open.
+    - Send one, start a workout before it arrives, and tap it. The workout stays on screen.
+    - Back on Notification preview, tap **Refresh** under **On this iPhone**. A delivered adaptive message shows its
+      title, body, adaptive category, and **Open Today's Session**.
 
 These checks remain manual; a passing simulator run does not imply they were performed.
