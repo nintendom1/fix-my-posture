@@ -6,8 +6,8 @@ import Foundation
 /// `SitToStandAnalyzer`: the same seat and stand lines, rulers, and rep rule, with both sides credited. Like the
 /// front, the standing ruler never expires, so a slow rep still counts.
 ///
-/// The near side changes only after the other one is preferred for `confirmationSamples` frames in a row, and the
-/// rep in progress continues on it. Only a tracking gap releases the side and starts over.
+/// `NearLegSelector` picks the side and debounces a change, lending the other side while the near one is hidden.
+/// The rep in progress continues on whichever side is read. Only a tracking gap releases the side and starts over.
 final class SitToStandSideAnalyzer: ExerciseAnalyzing {
     let epoch: Int
     private let configuration: SitToStandConfiguration
@@ -16,12 +16,11 @@ final class SitToStandSideAnalyzer: ExerciseAnalyzing {
     private var lastSample: TimeInterval?
     /// The last frame processed without counting. A side unseen since then would have lost its attempt.
     private var countingStoppedAt: TimeInterval?
-    private var framesPreferringOtherSide = 0
-    /// Moves the tracked side's joints onto the side first tracked, so a switch doesn't read as the feet moving.
+    /// Moves the read side's joints onto the side first read, so changing sides doesn't read as the feet moving.
     /// The signal is a height above the ankle, which a shift doesn't change.
     private var offset = CGVector.zero
-    /// The ankle last given to the core, shifted.
-    private var lastAnkle: CGPoint?
+    /// The side last read, and the ankle it gave the core (shifted).
+    private var lastRead: (side: BodySide, ankle: CGPoint)?
     private var lastThresholds: [BodySide: ArmThresholds] = [:]
     private var lastFormReadings: [FormReading] = []
 
@@ -37,18 +36,19 @@ final class SitToStandSideAnalyzer: ExerciseAnalyzing {
         // After a gap the person may have turned around, so the side is chosen afresh.
         if let lastSample, time - lastSample > configuration.maximumSampleGap {
             nearLeg.release()
-            framesPreferringOtherSide = 0
             offset = .zero
-            lastAnkle = nil
+            lastRead = nil
         }
-        guard let (side, ankle) = trackedSide(in: frame) else {
+        guard let selected = nearLeg.select(in: withShoulders(frame),
+                                            minimumConfidence: configuration.minimumJointConfidence) else {
             var analysis = ExerciseAnalysis()
             analysis.thresholds = lastThresholds
             analysis.formReadings = lastFormReadings
             return analysis
         }
         lastSample = time
-        lastAnkle = CGPoint(x: ankle.x + offset.dx, y: ankle.y + offset.dy)
+        let side = selected.side
+        follow(side, ankle: selected.leg.ankle)
 
         let seen = core.process(mirrored(frame, from: side), counting: counting)
         var analysis = ExerciseAnalysis()
@@ -80,33 +80,13 @@ final class SitToStandSideAnalyzer: ExerciseAnalyzing {
 
     // MARK: - Private
 
-    /// The side to read this frame and its ankle; nil when the frame should be skipped.
-    private func trackedSide(in frame: PoseFrame) -> (BodySide, CGPoint)? {
-        let usable = withShoulders(frame)
-        var proposal = nearLeg
-        guard let best = proposal.select(in: usable, minimumConfidence: configuration.minimumJointConfidence) else {
-            return nil
+    /// Recomputes `offset` whenever the side read changes, whether the selector switched to it, only lent it, or
+    /// went back to the near side after lending.
+    private func follow(_ side: BodySide, ankle: CGPoint) {
+        if let lastRead, lastRead.side != side {
+            offset = CGVector(dx: lastRead.ankle.x - ankle.x, dy: lastRead.ankle.y - ankle.y)
         }
-        guard let current = nearLeg.side, best.side != current else {
-            nearLeg = proposal
-            framesPreferringOtherSide = 0
-            return (best.side, best.leg.ankle)
-        }
-        framesPreferringOtherSide += 1
-        if framesPreferringOtherSide < configuration.confirmationSamples {
-            // Keep reading the current side while it can still be seen; otherwise wait a frame.
-            var currentOnly = usable
-            currentOnly.pose.landmarks[best.side.hip] = nil
-            var held = nearLeg
-            return held.select(in: currentOnly, minimumConfidence: configuration.minimumJointConfidence)
-                .map { ($0.side, $0.leg.ankle) }
-        }
-        nearLeg = proposal
-        framesPreferringOtherSide = 0
-        if let lastAnkle {
-            offset = CGVector(dx: lastAnkle.x - best.leg.ankle.x, dy: lastAnkle.y - best.leg.ankle.y)
-        }
-        return (best.side, best.leg.ankle)
+        lastRead = (side, CGPoint(x: ankle.x + offset.dx, y: ankle.y + offset.dy))
     }
 
     /// The frame without the hip of any side whose shoulder is hidden, so only a side with every joint the signal

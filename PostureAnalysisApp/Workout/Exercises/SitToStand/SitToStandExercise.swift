@@ -66,6 +66,19 @@ struct SitToStandConfiguration: Codable {
         configuration.partial = true
         return configuration
     }
+
+    /// This configuration's reduced range. The Seat line and sit time keep their tuned distance from the stock full
+    /// values; every other field is unchanged. `standard` gives `partialRange`.
+    var reducedToPartialRange: SitToStandConfiguration {
+        guard !partial else { return self }
+        let full = Self.standard
+        let reduced = Self.partialRange
+        var configuration = self
+        configuration.seatedMaxRatio = reduced.seatedMaxRatio + (seatedMaxRatio - full.seatedMaxRatio)
+        configuration.minimumSitDuration = reduced.minimumSitDuration + (minimumSitDuration - full.minimumSitDuration)
+        configuration.partial = true
+        return configuration
+    }
 }
 
 enum SitToStandExercise {
@@ -145,7 +158,10 @@ enum SitToStandExercise {
                 return SitToStandAnalyzer(epoch: epoch, configuration: configuration)
             },
             diagnostics: diagnostics,
-            reducedRange: partial ? nil : { definition(configuration: .partialRange, view: selectedView) },
+            reducedRange: partial ? nil : {
+                definition(configuration: .partialRange, view: selectedView,
+                           sideConfiguration: side.reducedToPartialRange)
+            },
             views: [.front, .side],
             buildView: { definition(configuration: configuration, view: $0, sideConfiguration: side) }
         )

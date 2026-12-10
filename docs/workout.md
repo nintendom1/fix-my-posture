@@ -314,12 +314,13 @@ Sit-to-stands are filmed from the front or [side-on](#sit-to-stand-side-on) with
 Turn the chair side-on to the phone, facing either way, and sit near its front. Framing accepts either side's shoulder, hip, knee, and ankle. The side nearer the phone is tracked and each rep is credited to both side totals.
 
 - The rep rule is the front view's, read from one side: the same `u` and hip-to-ankle signals, Seat and Stand lines, cold start, rulers, relocation, and 1.2 s minimum. `SitToStandSideAnalyzer` feeds the near side to `SitToStandAnalyzer` as both sides. Thresholds are a second `SitToStandConfiguration`, recorded per view.
-- `NearLegSelector` chooses among sides whose shoulder is visible. The tracked side changes only after the other is preferred for 2 consecutive frames, so one bad frame never switches it, and the rep in progress continues on the new side. Only a gap over 0.28 s releases the side and drops the attempt.
+- `NearLegSelector` chooses among sides whose shoulder is visible. It switches after the other side's leg has been at least 0.2 more confident, or the only complete one, for 3 frames in a row. While the tracked leg is hidden, those frames are read from the other side. The rep in progress continues across every change of side. Only a gap over 0.28 s releases the side and drops the attempt.
 - No reference expires, so a slow rep with long pauses still counts.
 - **Seat ↓** and **Stand ↑** are drawn across the near shoulder.
 - Cues are "Stand all the way up." and "Sit down slowly." The gap between the knees can't be seen from the side.
 - **Partial Sit-to-Stand** has its own side-on definition with the `0.86` Seat line.
-- The ghost is a seated profile figure, sized from the shoulder, hip, knee, and ankle that Ready guarantees. It draws no seat line.
+- The ghost is a seated profile figure, sized from the shoulder, hip, knee, and ankle that Ready guarantees.
+- Known gap: the side ghost has no chair seat yet.
 - A turn carries a rep that has reached Stand, from a seat low enough to count with planted ankles. It counts once the new view sees you sit. If the new view only saw you already seated, it counts when you next stand.
 - Validation: `SitToStandSideAnalyzerTests` count the side guide from either side, facing either way, at ½× and 2× scale with thigh, shin, or torso ±15%. The side guide reads about `0.74` seated and `0.82` on the higher seat. These are prototype values to tune on device.
 
@@ -501,11 +502,11 @@ Side-on, "Squat a little deeper." and "Stand all the way up." work as above, and
 Reminders: "Weight in your heels.", "Brace your core.", "Breathe in on the way down."
 
 Sit-to-stand (`SitToStandFormMonitor`, drafted wording, for review):
-- "Stand all the way up." `sitstand.stand_tall` (50): an attempt rose at least 0.25 above where the hips rested, then sat back down without the tracker confirming Standing.
-- "Sit down slowly." `sitstand.control` (40): standing to seated took under 0.5 s, from the last sample above the standing line to the first below the seat line. The demo's lowering takes about 0.7 s.
+- "Stand all the way up." `sitstand.stand_tall` (50): an attempt raised the shoulders at least `0.12 × R` above where they rested, then sat back down without the tracker confirming Standing.
+- "Sit down slowly." `sitstand.control` (40): standing to seated took under 0.35 s (0.25 s partial), from the last sample above the standing line to the first below the seat line. The demo's lowering takes about 0.7 s.
 - "Keep your knees apart." `sitstand.knees` (30): while rising, the knee gap was under 70% of the ankle gap for 2 consecutive samples, counted from the first sample away from the seat. Needs both knees and ankles.
 
-An attempt starts after the seat has been left for 2 samples and ends on the first sample back at the seat, one frame before the rep counts, so the last rep's cue still reaches the set. A rise under 0.25 is leaning forward, not an attempt. An estimated hip, knee, or ankle drops the attempt and skips form until the next confirmed seat; counting continues. Reminders: "Feet flat on the floor.", "Lean forward to stand."
+An attempt starts after the seat has been left for 2 samples and ends on the first sample back at the seat, one frame before the rep counts, so the last rep's cue still reaches the set. A rise under `0.12 × R` is leaning forward, not an attempt. An estimated shoulder, hip, knee, or ankle drops the attempt and skips form until the next confirmed seat; counting continues. Reminders: "Feet flat on the floor.", "Lean forward to stand."
 
 Stiff-legged dumbbell deadlift:
 - "Hinge a little deeper." (50): an attempt rises at least 25° from standing but never reaches the 55° Hinge line.
@@ -825,6 +826,7 @@ Simulator tests cannot validate the camera, Vision detections, speech, or audio 
     - Rising partway and sitting back gets "Stand all the way up." Dropping into the chair gets "Sit down slowly."
     - With Today's Session on the floor rung, lowering only until you touch a higher seat counts side-on too.
     - Stand up facing the phone, turn the chair side-on, and sit: the rep counts once, and the counted reps stay. Try it the other way round.
+    - With Camera setup still on Auto, sit facing the phone and do 10 reps, leaning forward to stand each time: the set counts 10 and the coach never says “Side-on view.”
 - [ ] **33.** One-arm row:
     - Stand side-on with your left arm nearer the phone, bent forward with a hand on a bench. Holding the dumbbell straight down fills the Hold ring and starts "Set 1 of 2 · Left arm".
     - Keep your hip out of frame: the ghost figure still appears.

@@ -165,16 +165,53 @@ final class SitToStandSideAnalyzerTests: XCTestCase {
         XCTAssertEqual(after.from.y, before.from.y + 25, accuracy: 0.5)
     }
 
-    func testOneBadFrameNeverSwitchesSides() {
-        // The near side drops out for a frame, then the far side looks much better for a frame.
-        for (near, far) in [(0.2, 0.7), (0.6, 0.95)] {
-            let player = Player(side)
-            player.feed(1, count: 15, near: 0.7, far: 0.7)
-            let tracked = player.lastReadSide
-            let nearIsTracked = tracked == .left
-            player.feed(1, count: 1, near: nearIsTracked ? near : far, far: nearIsTracked ? far : near)
-            player.feed(1, count: 5, near: 0.7, far: 0.7)
-            XCTAssertEqual(player.readSides.count, 1, "near \(near), far \(far)")
+    func testAClearerFarSideTakesOverOnTheSelectorsThirdFrame() {
+        let player = Player(side)
+        player.feed(1, count: 15, far: 0.5)
+        for frame in 1..<NearLegSelector.switchFrames {
+            player.feed(1, near: 0.5, far: 0.95)
+            XCTAssertEqual(player.lastReadSide, .left, "frame \(frame)")
+        }
+        player.feed(1, near: 0.5, far: 0.95)
+        XCTAssertEqual(player.lastReadSide, .right)
+    }
+
+    func testEveryFrameIsReadWhileTheNearLegIsHidden() {
+        let player = Player(side)
+        player.feed(1, count: 15, far: 0.6)
+        for frame in 1...6 {
+            let before = player.signals.count
+            player.feed(1, near: 0.1, far: 0.6)
+            XCTAssertEqual(player.signals.count, before + 1, "frame \(frame)")
+            XCTAssertEqual(player.lastReadSide, .right, "frame \(frame)")
+        }
+    }
+
+    /// The far leg is lent, then switched to, and the near leg is lent back before the switch back.
+    func testANearLegDropoutMidRepKeepsTheRepAndTheLines() throws {
+        for dropout in 1...4 {
+            for shift in [CGPoint(x: 60, y: 0), CGPoint(x: -45, y: 25)] {
+                let label = "\(dropout) frames, \(shift)"
+                let player = Player(side)
+                player.farShift = shift
+                player.feed(1, count: 15, far: 0.6)
+                player.feed(0.74, count: 8, far: 0.6)
+                let before = try XCTUnwrap(player.thresholds[.left], label).startLine
+                player.move(0.74, 0.86, count: 5, far: 0.6)
+                player.move(0.86, 0.92, count: dropout, near: 0.1, far: 0.6)
+                XCTAssertEqual(player.lastReadSide, .right, label)
+                player.move(0.92, 1, count: 5, far: 0.6)
+                player.feed(1, count: 15, far: 0.6)
+                player.move(1, 0.74, far: 0.6)
+                player.feed(0.74, count: 8, far: 0.6)
+
+                XCTAssertEqual(player.reps.count, 1, label)
+                XCTAssertTrue(player.rejections.isEmpty, "\(label): \(player.rejections)")
+                XCTAssertEqual(player.lastReadSide, .left, label)
+                let after = try XCTUnwrap(player.thresholds[.left], label).startLine
+                XCTAssertEqual(after.from.x, before.from.x, accuracy: 0.5, label)
+                XCTAssertEqual(after.from.y, before.from.y, accuracy: 0.5, label)
+            }
         }
     }
 
@@ -327,6 +364,34 @@ final class SitToStandSideAnalyzerTests: XCTestCase {
         let rebuiltFront = try XCTUnwrap(front.diagnostics)
             .rebuild(JSONEncoder().encode(SitToStandConfiguration.standard))
         XCTAssertEqual(rebuiltFront.cameraView, .front)
+    }
+
+    func testTheSidePartialRangeKeepsATunedSideConfiguration() throws {
+        var tuning = SitToStandConfiguration.standard
+        tuning.seatedMaxRatio = 0.7
+        tuning.minimumSitDuration = 0.5
+        tuning.minimumRepDuration = 2
+        let tunedSide = SitToStandExercise.definition(view: .side, sideConfiguration: tuning)
+        let tunedFront = SitToStandExercise.definition(sideConfiguration: tuning)
+        let partials = [try XCTUnwrap(tunedSide.reducedRange?()),
+                        try XCTUnwrap(tunedFront.reducedRange?()).inView(.side)]
+        for partial in partials {
+            let recorded = try configuration(of: partial)
+            XCTAssertTrue(recorded.partial)
+            // As far from the stock partial values as the tuning is from the stock full ones.
+            XCTAssertEqual(recorded.seatedMaxRatio, 0.76, accuracy: 0.0001)
+            XCTAssertEqual(recorded.minimumSitDuration, 0.4, accuracy: 0.0001)
+            XCTAssertEqual(recorded.minimumRepDuration, 2)
+        }
+
+        let stock = try configuration(of: XCTUnwrap(side.reducedRange?()))
+        XCTAssertEqual(stock.seatedMaxRatio, SitToStandConfiguration.partialRange.seatedMaxRatio)
+        XCTAssertEqual(stock.minimumSitDuration, SitToStandConfiguration.partialRange.minimumSitDuration)
+    }
+
+    private func configuration(of definition: ExerciseDefinition) throws -> SitToStandConfiguration {
+        let json = try XCTUnwrap(definition.diagnostics).configurationJSON
+        return try JSONDecoder().decode(SitToStandConfiguration.self, from: Data(json.utf8))
     }
 
     // MARK: - Turning mid-rep
