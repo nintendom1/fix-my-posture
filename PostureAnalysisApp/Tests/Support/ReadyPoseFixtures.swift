@@ -63,7 +63,25 @@ enum ReadyPoseFixtures {
         let drawn = ExerciseDemoFigureView.pose(for: motion.sample(at: motionTime), forearmPlane: motion.forearmPlane,
                                                 cameraView: exercise.cameraView).jointLocations
         let reference = isMirrored ? mirrored(drawn) : drawn
-        return PoseFrame(pose: pose(for: Set(reference.keys), reference: reference, exercise: exercise), timestamp: time)
+        var body = pose(for: Set(reference.keys), reference: reference, exercise: exercise)
+        // `pose` centers each frame on the torso, which side-on travels over the feet. Sit-to-stand reads moving feet
+        // as the person relocating, so its feet stay where the start pose puts them.
+        if exercise.id == .sitToStand, exercise.cameraView == .side {
+            let startDrawn = ExerciseDemoFigureView.pose(for: motion.startSample, forearmPlane: motion.forearmPlane,
+                                                         cameraView: .side).jointLocations
+            let startReference = isMirrored ? mirrored(startDrawn) : startDrawn
+            let start = pose(for: Set(startReference.keys), reference: startReference, exercise: exercise)
+            if let planted = start[.leftAnkle], let ankle = body[.leftAnkle] {
+                let shift = planted.imageLocation.x - ankle.imageLocation.x
+                body.landmarks = body.landmarks.mapValues { landmark in
+                    var moved = landmark
+                    moved.imageLocation.x += shift
+                    moved.normalizedLocation.x += shift / body.imageWidth
+                    return moved
+                }
+            }
+        }
+        return PoseFrame(pose: body, timestamp: time)
     }
 
     static func pose(for joints: Set<LandmarkType>, reference: [LandmarkType: CGPoint],

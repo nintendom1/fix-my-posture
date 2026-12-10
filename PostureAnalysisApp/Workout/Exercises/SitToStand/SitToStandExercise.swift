@@ -66,11 +66,41 @@ struct SitToStandConfiguration: Codable {
         configuration.partial = true
         return configuration
     }
+
+    /// This configuration's reduced range. The Seat line and sit time keep their tuned distance from the stock full
+    /// values; every other field is unchanged. `standard` gives `partialRange`.
+    var reducedToPartialRange: SitToStandConfiguration {
+        guard !partial else { return self }
+        let full = Self.standard
+        let reduced = Self.partialRange
+        var configuration = self
+        configuration.seatedMaxRatio = reduced.seatedMaxRatio + (seatedMaxRatio - full.seatedMaxRatio)
+        configuration.minimumSitDuration = reduced.minimumSitDuration + (minimumSitDuration - full.minimumSitDuration)
+        configuration.partial = true
+        return configuration
+    }
 }
 
 enum SitToStandExercise {
-    static func definition(configuration: SitToStandConfiguration = .standard) -> ExerciseDefinition {
-        let name = configuration.partial ? "Partial Sit-to-Stand" : "Sit-to-Stand"
+    /// `sideConfiguration` tunes the side-on view; nil gives it the same range as `configuration`.
+    static func definition(configuration: SitToStandConfiguration = .standard,
+                           view: ExerciseCameraView = .front,
+                           sideConfiguration: SitToStandConfiguration? = nil) -> ExerciseDefinition {
+        let selectedView: ExerciseCameraView = view == .side ? .side : .front
+        let sideOn = selectedView == .side
+        let side = sideConfiguration ?? (configuration.partial ? .partialRange : .standard)
+        let partial = sideOn ? side.partial : configuration.partial
+        let name = partial ? "Partial Sit-to-Stand" : "Sit-to-Stand"
+        let diagnostics: ExerciseDiagnostics
+        if sideOn {
+            diagnostics = ExerciseDiagnostics(side) { recorded in
+                definition(configuration: configuration, view: .side, sideConfiguration: recorded)
+            }
+        } else {
+            diagnostics = ExerciseDiagnostics(configuration) { recorded in
+                definition(configuration: recorded, view: .front, sideConfiguration: side)
+            }
+        }
         return ExerciseDefinition(
             id: .sitToStand,
             displayName: name,
@@ -81,47 +111,118 @@ enum SitToStandExercise {
                 gradient: ExerciseGradient(token: .sitToStand, stops: ["#5b8def", "#9db8ff"], angle: 135),
                 symbolName: "figure.seated.side",
                 equipmentLine: "Bodyweight and a sturdy chair",
-                cameraSetupLine: "Front, full body, chair behind you",
+                cameraSetupLine: "Front or side-on, full body, chair",
                 watchesFor: [
                     WatchItem(cueID: .sitToStandTall, text: "Standing all the way up"),
                     WatchItem(cueID: .sitToStandControl, text: "Sitting down with control"),
                     WatchItem(cueID: .sitToStandKnees, text: "Knees apart as you rise")
                 ]
             ),
-            spokenName: configuration.partial ? "partial sit to stand" : "sit to stand",
+            spokenName: partial ? "partial sit to stand" : "sit to stand",
             sets: 2,
             targetReps: 5...10,
             autoCompleteReps: 10,
             targetRangeAnnouncementReps: 5,
             restSeconds: 60,
-            requiredJoints: [.leftShoulder, .rightShoulder, .leftHip, .rightHip, .leftAnkle, .rightAnkle],
-            focusSegments: [
-                FocusSegment(from: .leftHip, to: .leftKnee, style: .limb),
-                FocusSegment(from: .leftKnee, to: .leftAnkle, style: .limb),
-                FocusSegment(from: .rightHip, to: .rightKnee, style: .limb),
-                FocusSegment(from: .rightKnee, to: .rightAnkle, style: .limb),
-                FocusSegment(from: .leftHip, to: .rightHip, style: .reference),
-                FocusSegment(from: .leftShoulder, to: .rightShoulder, style: .reference)
-            ],
+            requiredJoints: sideOn ? [] : [.leftShoulder, .rightShoulder, .leftHip, .rightHip, .leftAnkle, .rightAnkle],
+            focusSegments: sideOn ? sideFocusSegments : frontFocusSegments,
             headroomArmLengths: nil,
             countsArmsIndependently: false,
-            setupLine: "Put a sturdy chair behind you, face the phone, and step back until your whole body is in view, head to feet.",
+            setupLine: sideOn
+                ? "Sit side-on to the phone on a sturdy chair, with your whole body in view, head to feet."
+                : "Put a sturdy chair behind you, face the phone, and step back until your whole body is in view, head to feet.",
             voiceAliases: ["sit to stand", "sit-to-stand", "sit to stands", "chair stand", "chair stands",
                            "chair squat", "chair squats"],
-            guide: guide(partial: configuration.partial),
-            coachingCues: coachingCues,
+            guide: sideOn ? sideOnGuide(partial: partial) : guide(partial: partial),
+            // The knees' gap can't be seen from the side.
+            coachingCues: sideOn ? coachingCues.filter { $0.id != .sitToStandKnees } : coachingCues,
             reminders: [
                 .reminder(CoachingCueID(rawValue: "sitstand.reminder.feet"), "Feet flat on the floor."),
                 .reminder(CoachingCueID(rawValue: "sitstand.reminder.lean"), "Lean forward to stand.")
             ],
             // From just above the head down to the feet, a little wider than the shoulders.
-            motionEnvelope: MotionEnvelope(above: 0.4, below: 2.4, outward: 0.3),
+            // Side-on, the knees reach forward and the hips travel back.
+            motionEnvelope: MotionEnvelope(above: 0.4, below: 2.4, outward: sideOn ? 0.9 : 0.3),
+            cameraView: selectedView,
+            // Either side's shoulder, hip, knee, and ankle: the signal needs the shoulder, and the ghost all four.
+            anyOfRequiredJoints: sideOn
+                ? [[.leftShoulder, .leftHip, .leftKnee, .leftAnkle], [.rightShoulder, .rightHip, .rightKnee, .rightAnkle]]
+                : [],
             startsByHolding: false,
             equipment: .bodyweight,
             plantedJoints: [.leftAnkle, .rightAnkle],
-            makeAnalyzer: { epoch in SitToStandAnalyzer(epoch: epoch, configuration: configuration) },
-            diagnostics: ExerciseDiagnostics(configuration, definition: definition(configuration:)),
-            reducedRange: configuration.partial ? nil : { definition(configuration: .partialRange) }
+            makeAnalyzer: { epoch in
+                if sideOn {
+                    return SitToStandSideAnalyzer(epoch: epoch, configuration: side)
+                }
+                return SitToStandAnalyzer(epoch: epoch, configuration: configuration)
+            },
+            diagnostics: diagnostics,
+            reducedRange: partial ? nil : {
+                definition(configuration: .partialRange, view: selectedView,
+                           sideConfiguration: side.reducedToPartialRange)
+            },
+            views: [.front, .side],
+            buildView: { definition(configuration: configuration, view: $0, sideConfiguration: side) }
+        )
+    }
+
+    private static var frontFocusSegments: [FocusSegment] {
+        [
+            FocusSegment(from: .leftHip, to: .leftKnee, style: .limb),
+            FocusSegment(from: .leftKnee, to: .leftAnkle, style: .limb),
+            FocusSegment(from: .rightHip, to: .rightKnee, style: .limb),
+            FocusSegment(from: .rightKnee, to: .rightAnkle, style: .limb),
+            FocusSegment(from: .leftHip, to: .rightHip, style: .reference),
+            FocusSegment(from: .leftShoulder, to: .rightShoulder, style: .reference)
+        ]
+    }
+
+    private static var sideFocusSegments: [FocusSegment] {
+        [
+            FocusSegment(from: .leftHip, to: .leftKnee, style: .limb),
+            FocusSegment(from: .leftKnee, to: .leftAnkle, style: .limb),
+            FocusSegment(from: .rightHip, to: .rightKnee, style: .limb),
+            FocusSegment(from: .rightKnee, to: .rightAnkle, style: .limb),
+            FocusSegment(from: .leftShoulder, to: .leftHip, style: .reference),
+            FocusSegment(from: .rightShoulder, to: .rightHip, style: .reference)
+        ]
+    }
+
+    /// The seated side figure puts the shoulders about 0.74 of standing height above the ankle, or 0.82 on the
+    /// higher seat, matching the front guide's readings.
+    private static func sideOnGuide(partial: Bool) -> ExerciseGuide {
+        let arms = ArmAngles(upperArmElevation: -85, forearmElevation: -85)
+        let seated = partial
+            ? FigureShape(torsoPitch: 10, hipShift: 0.75, hipDrop: 0.31)
+            : FigureShape(torsoPitch: 10, hipShift: 0.85, hipDrop: 0.46)
+        let lastStep = partial ? "Lower a little" : "Sit down"
+        let lastDetail = partial
+            ? "Use a higher seat, or lower only until you touch it. Then stand again. That's one rep."
+            : "Sit back down slowly, with control. That's one rep."
+        return ExerciseGuide(
+            summary: partial ? "2 sets × 5–10 reps · A sturdy chair · Sit side-on · Partial range"
+                : "2 sets × 5–10 reps · A sturdy chair · Sit side-on",
+            steps: [
+                GuideStep(title: "Start", detail: "Turn a sturdy chair side-on to the phone. Sit near the front of the chair with your feet flat on the floor and your whole body in view."),
+                GuideStep(title: "Stand up", detail: "Lean forward slightly and stand up without using your hands, if you can."),
+                GuideStep(title: "Stand tall", detail: "Stand all the way up."),
+                GuideStep(title: lastStep, detail: lastDetail)
+            ],
+            tip: "Say \u{201C}start\u{201D} or tap Start when you're seated. Side-on, the coach counts the side nearer the phone.",
+            walkthrough: "This is the \(partial ? "partial " : "")sit to stand, side-on. Turn a sturdy chair side-on to the phone. "
+                + "Sit near the front of the chair with your feet flat on the floor and your whole body in view. "
+                + "Lean forward slightly and stand up without using your hands, if you can. Stand all the way up. "
+                + (partial
+                    ? "Use a higher seat, or lower only until you touch it, then stand again. That's one rep."
+                    : "Then sit back down slowly, with control. That's one rep."),
+            startPositionInstruction: "Sit near the front of the chair, side-on",
+            motion: ArmMotion(keyframes: [
+                ArmKeyframe(angles: arms, moveDuration: 0, holdDuration: 1.0, stepIndex: 0, shape: seated),
+                ArmKeyframe(angles: arms, moveDuration: 1.2, holdDuration: 0, stepIndex: 1, shape: .neutral),
+                ArmKeyframe(angles: arms, moveDuration: 0, holdDuration: 0.4, stepIndex: 2, shape: .neutral),
+                ArmKeyframe(angles: arms, moveDuration: 1.5, holdDuration: 0, stepIndex: 3, shape: seated)
+            ], holdsDumbbells: false)
         )
     }
 
