@@ -305,6 +305,27 @@ final class WorkoutSessionTests: XCTestCase {
         XCTAssertEqual(session.progress[lateralRaise.id]?.setReps, [lateralRaise.autoCompleteReps])
     }
 
+    @MainActor
+    func testSideOnAirSquatCreditsBothSidesAndCompletesItsSessionTarget() {
+        let squat = AirSquatExercise.definition(view: .side)
+        var session = readySession(exercise: squat)
+        _ = session.handle(.command(.start), at: 2)
+
+        let analyzer = squat.makeAnalyzer(session.analyzerEpoch)
+        let sampleCount = Int(squat.guide.motion.duration * Double(squat.autoCompleteReps) * 10) + 10
+        for index in 0..<sampleCount {
+            let time = Double(index) / 10
+            let frame = ReadyPoseFixtures.demoFrame(squat, motionTime: time, at: time)
+            for event in analyzer.process(frame, counting: true).repEvents {
+                _ = session.handle(.repCompleted(event), at: time + 2)
+            }
+        }
+
+        XCTAssertTrue(analyzer is AirSquatSideAnalyzer)
+        XCTAssertEqual(session.phase, .resting)
+        XCTAssertEqual(session.progress[squat.id]?.setReps, [squat.autoCompleteReps])
+    }
+
     func testDumbbellShrugCreditsBothSidesAndCompletesItsSessionTarget() {
         let shrug = DumbbellShrugExercise.definition()
         var session = readySession(exercise: shrug)

@@ -165,8 +165,8 @@ enum AirSquatExercise {
 
     private static var sideOnGuide: ExerciseGuide {
         let hanging = ArmAngles(upperArmElevation: -88, forearmElevation: -88)
-        // Arms reach forward to balance the hips going back.
-        let reaching = ArmAngles(upperArmElevation: -15, forearmElevation: -10)
+        // Arms reach forward to balance the hips going back, angled down enough to stay on the figure's canvas.
+        let reaching = ArmAngles(upperArmElevation: -35, forearmElevation: -30)
         // Hips back and down with the knees forward, thighs close to level.
         let squat = FigureShape(torsoPitch: 38, hipShift: 0.55, hipDrop: 0.48)
         return ExerciseGuide(

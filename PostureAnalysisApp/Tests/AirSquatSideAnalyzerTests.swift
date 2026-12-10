@@ -266,25 +266,73 @@ final class AirSquatSideAnalyzerTests: XCTestCase {
 
     // MARK: - Losing an attempt
 
-    func testSwitchingLegsMidRepRejectsAndResetsBeforeCountingTheNewLeg() {
+    func testSwitchingLegsMidRepWithoutAGapKeepsTheRep() {
         let analyzer = AirSquatSideAnalyzer(epoch: 4)
         var result = Run()
-        for index in 0...40 {
+        var sidesRead: [BodySide] = []
+        let ratios = ramp([1, 0.2, 1])
+        for (index, ratio) in ratios.enumerated() {
             var body = Body()
-            body.rightLeg = index >= 13
-            let ratio: Double
-            switch index {
-            case 0...5, 13...22, 33...: ratio = 1
-            default: ratio = 0.2
+            // From halfway down, only the other leg is visible.
+            body.rightLeg = index >= 16
+            let analysis = analyzer.process(frame(ratio, body: body, at: Double(index) / 10), counting: true)
+            sidesRead += analysis.readings.keys
+            result.add(analysis)
+        }
+        XCTAssertEqual(sidesRead.last, .right)
+        XCTAssertEqual(result.events.map(\.sides), [both])
+        XCTAssertTrue(result.rejections.isEmpty, "\(result.rejections)")
+        XCTAssertEqual(result.forms.map(\.flags), [[]])
+    }
+
+    /// The far leg stands a little higher in the picture. Read against the near leg's knee height, its squat would
+    /// look shallow.
+    func testTheFarLegsSquatReadsTheSameDepthAfterASwitch() throws {
+        let analyzer = AirSquatSideAnalyzer(epoch: 4)
+        var result = Run()
+        var deepest = 1.0
+        for (index, ratio) in ramp([1, 0.2, 1]).enumerated() {
+            var body = Body()
+            if index >= 12 {
+                body.rightLeg = true
+                body.translation = CGPoint(x: 30, y: -30)
             }
+            let analysis = analyzer.process(frame(ratio, body: body, at: Double(index) / 10), counting: true)
+            if let reading = analysis.readings.values.first { deepest = min(deepest, reading.signal) }
+            result.add(analysis)
+        }
+        XCTAssertEqual(deepest, 0.2, accuracy: 0.02)
+        XCTAssertEqual(result.events.count, 1)
+    }
+
+    func testALegThatFlickersAtTheBottomNeitherSwitchesNorLosesTheRep() {
+        let analyzer = AirSquatSideAnalyzer(epoch: 4)
+        var result = Run()
+        for (index, ratio) in ramp([1, 0.2, 1]).enumerated() {
+            var body = Body()
+            body.rightLeg = ratio < 0.5 && index.isMultiple(of: 2)
             result.add(analyzer.process(frame(ratio, body: body, at: Double(index) / 10), counting: true))
+        }
+        XCTAssertEqual(result.events.count, 1)
+        XCTAssertTrue(result.rejections.isEmpty, "\(result.rejections)")
+    }
+
+    func testASwitchAfterAGapRejectsTheAttempt() {
+        let analyzer = AirSquatSideAnalyzer(epoch: 4)
+        var result = Run()
+        for index in 0...12 {
+            result.add(analyzer.process(frame(index <= 5 ? 1 : 0.2, at: Double(index) / 10), counting: true))
+        }
+        var turned = Body()
+        turned.rightLeg = true
+        for index in 20...30 {
+            result.add(analyzer.process(frame(1, body: turned, at: Double(index) / 10), counting: true))
         }
         XCTAssertTrue(result.rejections.contains { rejection in
             if case .sideSwitched(.reachedEnd) = rejection.reason { return true }
             return false
         })
-        XCTAssertEqual(result.events.count, 1)
-        XCTAssertTrue(result.events.allSatisfy { $0.sides == both })
+        XCTAssertTrue(result.events.isEmpty)
     }
 
     func testGapRejectsTheAttemptAndCountsAfterReacquiringAMovedPose() {
@@ -337,7 +385,7 @@ final class AirSquatSideAnalyzerTests: XCTestCase {
         XCTAssertEqual(events.count, 1)
     }
 
-    func testTooFastReturnAndReferenceTimeoutAreRejected() {
+    func testATooFastReturnIsRejected() {
         var configuration = AirSquatSideConfiguration.standard
         configuration.minimumRepDuration = 10
         let fast = run(ramp([1, 0.2, 1]), configuration: configuration)
@@ -346,12 +394,18 @@ final class AirSquatSideAnalyzerTests: XCTestCase {
             if case .tooFast = rejection.reason { return true }
             return false
         })
+    }
 
-        let held = run([1, 1, 1] + Array(repeating: 0.2, count: 90))
-        XCTAssertTrue(held.rejections.contains { rejection in
-            if case .referenceExpired(.reachedEnd) = rejection.reason { return true }
-            return false
-        })
+    /// Three seconds down and up, with a pause at the bottom that is short of or well past the 8 s lock.
+    func testASlowSquatWithAPauseAtTheBottomCountsOnce() {
+        for pause in [30, 100] {
+            let down = (1...30).map { 1 - 0.8 * Double($0) / 30 }
+            let standing = Array(repeating: 1.0, count: 10)
+            let result = run(standing + down + Array(repeating: 0.2, count: pause) + down.reversed() + standing)
+            XCTAssertEqual(result.events.map(\.sides), [both], "pause \(pause)")
+            XCTAssertTrue(result.rejections.isEmpty, "pause \(pause): \(result.rejections)")
+            XCTAssertEqual(result.forms.map(\.flags), [[]], "pause \(pause)")
+        }
     }
 
     func testCountingStopMidRepIsRecorded() {
@@ -402,6 +456,21 @@ final class AirSquatSideAnalyzerTests: XCTestCase {
                 XCTAssertEqual(behind, 120, accuracy: 0.001, "nose \(noseVisible), mirrored \(mirrored)")
             }
         }
+    }
+
+    func testTheFacingHoldsWhenTheNoseCrossesTheShoulderUntilAGap() throws {
+        let analyzer = AirSquatSideAnalyzer(epoch: 11)
+        /// How far the Squat line reaches toward smaller x from the ankle.
+        func reach(_ ratio: Double, noseOffset: CGFloat, at index: Int) throws -> CGFloat {
+            var body = Body()
+            body.noseOffset = noseOffset
+            let analysis = analyzer.process(frame(ratio, body: body, at: Double(index) / 10), counting: true)
+            return 500 - (try XCTUnwrap(analysis.thresholds[.left]?.topLine)).from.x
+        }
+
+        for index in 0..<5 { XCTAssertEqual(try reach(1, noseOffset: 14, at: index), 120, accuracy: 0.001) }
+        for index in 5..<10 { XCTAssertEqual(try reach(0.2, noseOffset: -14, at: index), 120, accuracy: 0.001) }
+        XCTAssertEqual(try reach(1, noseOffset: -14, at: 20), -120, accuracy: 0.001, "A gap reads the facing again.")
     }
 
     // MARK: - Camera-view hand-off
@@ -568,6 +637,8 @@ final class AirSquatSideAnalyzerTests: XCTestCase {
         var rightLeg = false
         var shoulder = true
         var nose = true
+        /// The nose's distance in front of the shoulder; negative puts it behind.
+        var noseOffset: CGFloat = 14
         var confidence = 0.9
         var estimated: Set<LandmarkType> = []
     }
@@ -587,7 +658,7 @@ final class AirSquatSideAnalyzerTests: XCTestCase {
         let side: BodySide = body.rightLeg ? .right : .left
         var joints: [LandmarkType: CGPoint] = [side.hip: hip, side.knee: knee, side.ankle: ankle]
         if body.shoulder { joints[side.shoulder] = shoulder }
-        if body.nose { joints[.nose] = CGPoint(x: shoulder.x + 14, y: shoulder.y - 34) }
+        if body.nose { joints[.nose] = CGPoint(x: shoulder.x + body.noseOffset, y: shoulder.y - 34) }
 
         let landmarks = Dictionary(uniqueKeysWithValues: joints.map { type, point in
             let x = body.mirrored ? 2 * ankle.x - point.x : point.x

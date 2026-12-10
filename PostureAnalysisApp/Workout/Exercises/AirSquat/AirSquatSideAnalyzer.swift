@@ -50,8 +50,11 @@ final class AirSquatSideAnalyzer: ExerciseAnalyzing {
     private var awayFromStartSince: TimeInterval?
     private var cycle: Cycle = .awaitingStart
     private var lastThresholds: [BodySide: ArmThresholds] = [:]
-    /// +1 when the person faces larger x.
-    private var lastFacing: CGFloat?
+    /// +1 when the person faces larger x. The first clear reading holds until a gap or leg switch, so neither a
+    /// turned head nor a lost nose can flip the lines.
+    private var heldFacing: CGFloat?
+    /// The leg and ankle height the knee reference was last measured against.
+    private var lastAnkle: (side: BodySide, y: CGFloat)?
     private var formMonitor: AirSquatSideFormMonitor
 
     private enum Cycle {
@@ -89,33 +92,27 @@ final class AirSquatSideAnalyzer: ExerciseAnalyzing {
 
         let side = selected.side
         let leg = selected.leg
-        let switched = trackingSide.map { $0 != side } ?? false
-        if switched || hadGap {
-            let stage = activeStage
-            if switched, let rejection = RepRejection.lost(at: time, .sideSwitched(stage: stage ?? .atStart)) {
-                analysis.rejections.append(rejection)
-            } else if hadGap, let rejection = RepRejection.lost(at: time, .trackingGap(
-                seconds: gap, maximum: configuration.maximumSampleGap, stage: stage ?? .atStart)) {
+        // The leg this frame is read from may be lent by the selector before it switches to it.
+        let chosenSide = nearLeg.side ?? side
+        let switched = trackingSide.map { $0 != chosenSide } ?? false
+        if hadGap {
+            let stage = activeStage ?? .atStart
+            let reason: RepRejectionReason = switched
+                ? .sideSwitched(stage: stage)
+                : .trackingGap(seconds: gap, maximum: configuration.maximumSampleGap, stage: stage)
+            if let rejection = RepRejection.lost(at: time, reason) {
                 analysis.rejections.append(rejection)
             }
             resetTracking()
+        } else if switched {
+            // Both legs make the same squat, so the attempt carries on. Only the facing is read again.
+            heldFacing = nil
         }
-        trackingSide = side
+        trackingSide = chosenSide
         lastSample = time
+        moveReference(to: side, ankleY: leg.ankle.y)
 
         let live = liveReference(for: leg)
-        if locked != nil, let awayFromStartSince,
-           time - awayFromStartSince > configuration.referenceTimeout {
-            if let rejection = RepRejection.lost(at: time, .referenceExpired(stage: activeStage ?? .atStart)) {
-                analysis.rejections.append(rejection)
-            }
-            tracker.reset()
-            startConfirmedAt = nil
-            cycle = .awaitingStart
-            locked = nil
-            self.awayFromStartSince = nil
-            formMonitor.invalidate()
-        }
         let reference = locked ?? live
         let signal = Double((reference.kneeY - leg.hip.y) / reference.ruler)
         let zone = classify(signal)
@@ -127,7 +124,9 @@ final class AirSquatSideAnalyzer: ExerciseAnalyzing {
                                              zone: zone)
         let shoulder = frame.point(side.shoulder, minimumConfidence: configuration.minimumJointConfidence)
         let thresholdReference = locked ?? live
-        let facing = facing(leg: leg, shoulder: shoulder, ruler: thresholdReference.ruler, in: frame)
+        heldFacing = heldFacing ?? clearFacing(leg: leg, shoulder: shoulder, ruler: thresholdReference.ruler, in: frame)
+        // Until there's a clear reading the lines follow the knee.
+        let facing = heldFacing ?? (leg.knee.x >= leg.hip.x ? 1 : -1)
         lastThresholds = [side: makeThresholds(leg: leg, facing: facing, reference: thresholdReference)]
         analysis.thresholds = lastThresholds
         analysis.endPositionSides = tracker.confirmed == .top ? [side] : []
@@ -216,8 +215,20 @@ final class AirSquatSideAnalyzer: ExerciseAnalyzing {
         locked = nil
         awayFromStartSince = nil
         lastThresholds = [:]
-        lastFacing = nil
+        heldFacing = nil
+        lastAnkle = nil
         formMonitor = AirSquatSideFormMonitor(configuration: configuration)
+    }
+
+    /// Both ankles are planted, but the far one sits a little higher or lower in the picture. When the frame is read
+    /// from the other leg, the knee reference moves by the difference, so the depth reads the same on either leg.
+    private func moveReference(to side: BodySide, ankleY: CGFloat) {
+        if let lastAnkle, lastAnkle.side != side {
+            let offset = ankleY - lastAnkle.y
+            locked?.kneeY += offset
+            smoothedKneeY? += offset
+        }
+        lastAnkle = (side, ankleY)
     }
 
     /// Standing is the start (`.bottom`); the squat is the counted end (`.top`).
@@ -239,6 +250,8 @@ final class AirSquatSideAnalyzer: ExerciseAnalyzing {
         return Reference(kneeY: kneeY, ruler: max(recentThighs.max() ?? leg.thighLength, 1))
     }
 
+    /// Refreshes the lock while standing and holds it while away. As from the front, a lock held too long is dropped
+    /// but the attempt carries on, so a slow squat still counts.
     private func updateLock(zone: MovementZone, live: Reference, at time: TimeInterval) {
         if tracker.confirmed == .bottom, zone == .bottom {
             locked = live
@@ -254,17 +267,15 @@ final class AirSquatSideAnalyzer: ExerciseAnalyzing {
         }
     }
 
-    /// The nose shows which way the person faces. Without it, a bent knee sits in front of the hip; a straight leg
-    /// says nothing, so the last answer is kept.
-    private func facing(leg: LegPoints, shoulder: CGPoint?, ruler: CGFloat, in frame: PoseFrame) -> CGFloat {
-        var facing = lastFacing ?? 1
+    /// +1 when the person faces larger x, from the nose. Without it, a clearly bent knee sits in front of the hip;
+    /// a straight leg says nothing.
+    private func clearFacing(leg: LegPoints, shoulder: CGPoint?, ruler: CGFloat, in frame: PoseFrame) -> CGFloat? {
         if let nose = frame.point(.nose, minimumConfidence: configuration.minimumJointConfidence), let shoulder {
-            facing = nose.x >= shoulder.x ? 1 : -1
-        } else if abs(leg.knee.x - leg.hip.x) > 0.2 * ruler {
-            facing = leg.knee.x >= leg.hip.x ? 1 : -1
+            return nose.x >= shoulder.x ? 1 : -1
         }
-        lastFacing = facing
-        return facing
+        let reach = leg.knee.x - leg.hip.x
+        guard abs(reach) > 0.2 * ruler else { return nil }
+        return reach > 0 ? 1 : -1
     }
 
     /// Lines at hip height, reaching back from the planted ankle to where the hips travel.

@@ -21,9 +21,44 @@ final class NearLegSelectorTests: XCTestCase {
         XCTAssertEqual(slightly?.side, .left)
         XCTAssertEqual(slightly?.switched, false)
 
-        let clearly = selector.select(in: frame(left: 0.7, right: 0.91), minimumConfidence: 0.4)
-        XCTAssertEqual(clearly?.side, .right)
-        XCTAssertEqual(clearly?.switched, true)
+        for index in 1...2 {
+            let clearly = selector.select(in: frame(left: 0.7, right: 0.91), minimumConfidence: 0.4)
+            XCTAssertEqual(clearly?.side, .left, "frame \(index)")
+            XCTAssertEqual(clearly?.switched, false, "frame \(index)")
+        }
+        let third = selector.select(in: frame(left: 0.7, right: 0.91), minimumConfidence: 0.4)
+        XCTAssertEqual(third?.side, .right)
+        XCTAssertEqual(third?.switched, true)
+        XCTAssertEqual(selector.side, .right)
+    }
+
+    func testAnInterruptedRunOfClearerFramesStartsOver() {
+        var selector = NearLegSelector()
+        _ = selector.select(in: frame(left: 0.7, right: 0.5), minimumConfidence: 0.4)
+        let clearer = frame(left: 0.5, right: 0.9)
+        for interruption in [frame(left: 0.7, right: 0.5), frame(left: 0.3, right: 0.3)] {
+            _ = selector.select(in: clearer, minimumConfidence: 0.4)
+            _ = selector.select(in: clearer, minimumConfidence: 0.4)
+            _ = selector.select(in: interruption, minimumConfidence: 0.4)
+            _ = selector.select(in: clearer, minimumConfidence: 0.4)
+            _ = selector.select(in: clearer, minimumConfidence: 0.4)
+            XCTAssertEqual(selector.side, .left)
+            _ = selector.select(in: frame(left: 0.7, right: 0.5), minimumConfidence: 0.4)
+        }
+    }
+
+    func testAHiddenLegBorrowsTheOtherAndSwitchesOnlyOnTheThirdFrame() {
+        var selector = NearLegSelector()
+        _ = selector.select(in: frame(left: 0.9, right: 0.5), minimumConfidence: 0.4)
+        let hidden = frame(left: 0.9, right: 0.5, hidden: [.leftAnkle])
+        for index in 1...2 {
+            let lent = selector.select(in: hidden, minimumConfidence: 0.4)
+            XCTAssertEqual(lent?.side, .right, "frame \(index)")
+            XCTAssertEqual(lent?.switched, false, "frame \(index)")
+            XCTAssertEqual(selector.side, .left, "frame \(index)")
+        }
+        XCTAssertEqual(selector.select(in: hidden, minimumConfidence: 0.4)?.switched, true)
+        XCTAssertEqual(selector.side, .right)
     }
 
     func testALegIsAsConfidentAsItsWeakestJoint() {

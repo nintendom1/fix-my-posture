@@ -286,12 +286,13 @@ Air squats are filmed from the front or [side-on](#air-squat-side-on) with the w
 
 ### Air squat side-on
 
-Stand side-on to the phone, facing either way. Framing accepts either side's shoulder, hip, knee, and ankle. `NearLegSelector` tracks the leg nearer the phone: the most confident complete hip–knee–ankle chain at confidence ≥ 0.4, kept until the other is at least 0.2 more confident. Each rep is credited to both side totals. Thresholds live in `AirSquatSideConfiguration`.
+Stand side-on to the phone, facing either way. Framing accepts either side's shoulder, hip, knee, and ankle. `NearLegSelector` tracks the leg nearer the phone: the most confident complete hip–knee–ankle chain at confidence ≥ 0.4, kept until the other is at least 0.2 more confident, or is the only complete one, for 3 frames in a row. While the tracked leg is hidden for fewer frames, the other leg is read in its place. Each rep is credited to both side totals. Thresholds live in `AirSquatSideConfiguration`.
 
 - Signal and thresholds are the front view's: `d` is the near hip's height above its knee in thigh lengths, Stand when `d ≥ 0.85`, Squat when `d ≤ 0.45`, 2 samples each, at least 1 s per rep. Side-on the thigh swings in the picture, so `d` is the cosine of its angle from vertical.
-- The ruler is the longest of the last 10 thigh lengths. Knee height and ruler are locked while you're away from standing. A lock expires after 8 s.
-- A gap over 0.28 s, a near-leg switch, or an expired lock drops the active attempt. A gap also releases the chosen leg, so the clearer one is picked afresh after you turn around.
-- **Stand ↑** and **Squat ↓** are drawn at hip height, reaching back from your ankle.
+- The ruler is the longest of the last 10 thigh lengths. Knee height and ruler are locked while you're away from standing. A lock expires after 8 s, but the attempt carries on, so a slow squat still counts.
+- A near-leg switch keeps the active attempt, since both legs make the same squat. The knee reference moves by the height difference between the two ankles.
+- A gap over 0.28 s drops the active attempt. It also releases the chosen leg, so the clearer one is picked afresh after you turn around.
+- **Stand ↑** and **Squat ↓** are drawn at hip height, reaching back from your ankle. Which way you face is read from your nose, or a bent knee, and held until a gap or leg switch.
 - The ghost is a profile figure that sits its hips back with the knees forward and reaches its arms out. It's sized from the shoulder, hip, knee, and ankle that Ready guarantees.
 - Validation: `AirSquatSideAnalyzerTests` count the guide's demonstration facing either way, and scripted squats at ½× and 2× speed with thigh or shin ±15%.
 
@@ -789,7 +790,8 @@ Simulator tests cannot validate the camera, Vision detections, speech, or audio 
 - [ ] **32b.** Air squats, side-on:
     - Leave Camera setup on Auto. Face the phone, then turn side-on at Ready: the coach says “Side-on view.”, the HUD tag shows “Side-on”, and the ghost redraws in profile, fitted to your body and facing your way. Say "start".
     - Do 10 squats facing each way, close to the phone and farther away; every set counts 10. Half squats don't count and get “Squat a little deeper.” Ten clean reps bring no corrective cues.
-    - **Stand ↑** and **Squat ↓** sit at hip height behind you and hold still while you move.
+    - **Stand ↑** and **Squat ↓** sit at hip height behind you and hold still while you move, even when you turn your head at the bottom.
+    - A slow squat counts once: 3 s down, 3 s paused, 3 s up, and again with a 10 s pause.
     - Fold well forward at the bottom of a few squats: “Keep your chest up.” A normal forward lean never triggers it.
     - Squatting again from halfway gets "Stand all the way up."
     - Turn mid-set from facing to side-on and back: the phase and counted reps stay, and there's no “I can't see you” prompt. Squat down, turn, stand: the rep counts once. Watch that squatting while facing the phone never switches the view.
