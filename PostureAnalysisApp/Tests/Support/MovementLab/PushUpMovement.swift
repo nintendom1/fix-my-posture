@@ -44,7 +44,7 @@ enum PushUpMovement {
         return ArmMotion(keyframes: keyframes, forearmPlane: guideMotion.forearmPlane,
                          holdsDumbbells: guideMotion.holdsDumbbells, torsoPitch: guideMotion.torsoPitch,
                          wallPushUp: guideMotion.wallPushUp, inclinePushUp: guideMotion.inclinePushUp,
-                         chair: guideMotion.chair)
+                         floorPushUp: guideMotion.floorPushUp, chair: guideMotion.chair)
     }
 
     private static func downKeyframeIndex(in motion: ArmMotion) -> Int? {

@@ -72,10 +72,12 @@ struct ArmMotionSample: Equatable {
     var wallPushUp = false
     /// Uses the planted-hand bench layout instead of the generic standing side figure.
     var inclinePushUp = false
+    /// Uses the planted-hand floor layout: a plank seen from the side.
+    var floorPushUp = false
 
     /// The planted-hand layout this sample draws, if it is a push-up against a fixed surface.
     var plantedLayout: PlantedBodyLayout? {
-        PlantedBodyLayout.layout(wallPushUp: wallPushUp, inclinePushUp: inclinePushUp)
+        PlantedBodyLayout.layout(wallPushUp: wallPushUp, inclinePushUp: inclinePushUp, floorPushUp: floorPushUp)
     }
 }
 
@@ -100,13 +102,15 @@ struct ArmMotion {
     var wallPushUp = false
     /// Draw a side-view incline push-up with fixed wrists on a bench and a straight body line.
     var inclinePushUp = false
+    /// Draw a side-view floor push-up with fixed wrists and a straight body line.
+    var floorPushUp = false
     /// Draw a seat line behind a front-view figure that starts seated. The ghost then sizes itself from the
     /// shins, which stay upright when seated, because a seated thigh points at the camera and looks short.
     var chair = false
 
     /// The planted-hand layout this motion draws, if it is a push-up against a fixed surface.
     var plantedLayout: PlantedBodyLayout? {
-        PlantedBodyLayout.layout(wallPushUp: wallPushUp, inclinePushUp: inclinePushUp)
+        PlantedBodyLayout.layout(wallPushUp: wallPushUp, inclinePushUp: inclinePushUp, floorPushUp: floorPushUp)
     }
 
     /// The chair's seat in guide-canvas points, just under the hips of the start pose; nil without a chair.
@@ -126,7 +130,7 @@ struct ArmMotion {
         guard let first = keyframes.first else {
             return ArmMotionSample(angles: startAngles, stepIndex: 0, legs: startLegs,
                                    shape: FigureShape(torsoPitch: torsoPitch), wallPushUp: wallPushUp,
-                                   inclinePushUp: inclinePushUp)
+                                   inclinePushUp: inclinePushUp, floorPushUp: floorPushUp)
         }
         return sample(of: first)
     }
@@ -179,7 +183,7 @@ struct ArmMotion {
     func sample(of keyframe: ArmKeyframe) -> ArmMotionSample {
         ArmMotionSample(angles: keyframe.angles, stepIndex: keyframe.stepIndex, legs: keyframe.legs,
                        shape: Self.resolvedShape(keyframe.shape, torsoPitch: torsoPitch),
-                       wallPushUp: wallPushUp, inclinePushUp: inclinePushUp)
+                       wallPushUp: wallPushUp, inclinePushUp: inclinePushUp, floorPushUp: floorPushUp)
     }
 
     func sample(at time: TimeInterval) -> ArmMotionSample {
@@ -198,7 +202,8 @@ struct ArmMotion {
                                        stepIndex: keyframe.stepIndex,
                                        legs: Self.interpolate(previous.legs, keyframe.legs, progress),
                                        shape: Self.interpolate(previousSample.shape, targetSample.shape, progress),
-                                       wallPushUp: wallPushUp, inclinePushUp: inclinePushUp)
+                                       wallPushUp: wallPushUp, inclinePushUp: inclinePushUp,
+                                       floorPushUp: floorPushUp)
             }
             elapsed -= keyframe.moveDuration
             if elapsed < keyframe.holdDuration {

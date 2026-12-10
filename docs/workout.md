@@ -135,7 +135,7 @@ Stale events are dropped. Every analyzer instance carries an epoch, and the sess
 
 ## Camera views
 
-Only an exercise with multiple camera definitions can follow stance or be locked. Dumbbell Shoulder Press, Hammer Curl, Air Squat, and Sit-to-Stand have both front and side-on definitions. The table lists all 14 camera-tracked exercises. For standing exercises, **Front** means facing the phone and **Side-on** means profile to it. **Floor** and **Lying side-on** are dedicated camera placements.
+Only an exercise with multiple camera definitions can follow stance or be locked. Dumbbell Shoulder Press, Hammer Curl, Air Squat, and Sit-to-Stand have both front and side-on definitions, and Push-Up has floor and side-on definitions. The table lists all 14 camera-tracked exercises. For standing exercises, **Front** means facing the phone and **Side-on** means profile to it. **Floor** and **Lying side-on** are dedicated camera placements.
 
 **Auto** reads the body's stance from pixel geometry, ignoring landmarks below 0.3 confidence. With both shoulders and a hip visible, it compares shoulder width with torso length: a ratio of 0.5 or more is facing, 0.3 or less is side-on, and the range between is unclear. Without a usable hip, it compares shoulder width with the longest visible upper arm: 0.75 or more is facing and 0.4 or less is side-on. With one shoulder, it accepts side-on only when a hip or elbow is also visible and the shoulder is inside 10% margins on all image edges. A new stance must hold for 1.0 s before Auto changes views.
 
@@ -143,9 +143,9 @@ An unclear or opposite stance lasting 0.2 s marks a turn. Framing doesn't wait f
 
 The per-exercise preference is **Auto**, **Front**, or **Side-on**. Set it with “side view” / “side-on view” / “side on”, “front view” / “front on”, or “auto view” / “automatic view”; tap the workout title; or choose Camera setup on the Exercise Detail screen. The choice is saved on this phone and loaded again after relaunch.
 
-An automatic change says “Side-on view.” or “Front view.” during framing or Ready. Automatic changes are silent while exercising and resting. A voice selection has a lock or Auto confirmation outside an active or paused set. The HUD title tag shows “Side-on” when Auto has selected the alternate view, and “Front, locked” or “Side-on, locked” for a lock. Auto in the usual front view has no tag.
+An automatic change says “Side-on view.” or “Front view.” during framing or Ready. Automatic changes are silent while exercising and resting. A voice selection has a lock or Auto confirmation outside an active or paused set. The HUD title tag shows “Side-on” when Auto has selected the alternate view, and “Front, locked” or “Side-on, locked” for a lock. Auto in the usual front view has no tag. An exercise with a floor view says “Floor” in place of “Front” in these lines and tags.
 
-Changing views starts a fresh analyzer for the new geometry, warmed from the frames that confirmed the turn. A rep started right after the switch counts. A shoulder press past the top carries across a turn the same way as a curl: from the front, the arms that reached the top carry, and the press counts there once both arms are back at the Start; side-on, it carries from the front only if both arms had reached the top. An air squat that reached the Squat line carries too, and counts once the new view sees you stand. A sit-to-stand that reached Stand from a low enough seat carries, and counts once the new view sees you sit. A curl that reached the top before a turn counts when it's lowered in the new view: the old view hands its uncredited attempt to the new analyzer, which credits it once, on a live frame, after confirming the start with its own thresholds. If the curl was lowered while the new stance held, it counts on the first frame after the switch. From the front, every arm past the top carries, including one hidden by the turn, unless counting stopped after it was last seen. Side-on counts the near arm for both sides, so a far arm's carried curl counts there only when it completes a pair (the near arm already credited in that pair); otherwise the near arm's next curl completes it. Side-on, the tracked arm's curl carries to each front arm the new view has already seen. A curl that hadn't reached the top may still be lost, and so may an arm the new view never saw before counting stopped. One arm's lone credit at a turn is still dropped when the arms are evened. Form tips wait until the turn ends. The current phase and counted reps stay. For exercises that are not counted per side, the reducer equalizes the left and right totals to the displayed count. Per-side exercise totals stay separate. A camera view keeps the same exercise identity, so adaptive training, routines, and workout history still refer to the same exercise.
+Changing views starts a fresh analyzer for the new geometry, warmed from the frames that confirmed the turn. A rep started right after the switch counts. A shoulder press past the top carries across a turn the same way as a curl: from the front, the arms that reached the top carry, and the press counts there once both arms are back at the Start; side-on, it carries from the front only if both arms had reached the top. An air squat that reached the Squat line carries too, and counts once the new view sees you stand. A sit-to-stand that reached Stand from a low enough seat carries, and counts once the new view sees you sit. A push-up changes views mid-set only by voice or tap; one that had reached Down carries, and counts once the new view confirms Up. A curl that reached the top before a turn counts when it's lowered in the new view: the old view hands its uncredited attempt to the new analyzer, which credits it once, on a live frame, after confirming the start with its own thresholds. If the curl was lowered while the new stance held, it counts on the first frame after the switch. From the front, every arm past the top carries, including one hidden by the turn, unless counting stopped after it was last seen. Side-on counts the near arm for both sides, so a far arm's carried curl counts there only when it completes a pair (the near arm already credited in that pair); otherwise the near arm's next curl completes it. Side-on, the tracked arm's curl carries to each front arm the new view has already seen. A curl that hadn't reached the top may still be lost, and so may an arm the new view never saw before counting stopped. One arm's lone credit at a turn is still dropped when the arms are evened. Form tips wait until the turn ends. The current phase and counted reps stay. For exercises that are not counted per side, the reducer equalizes the left and right totals to the displayed count. Per-side exercise totals stay separate. A camera view keeps the same exercise identity, so adaptive training, routines, and workout history still refer to the same exercise.
 
 | Exercise | Supported camera view(s) | Missing view and reason |
 |---|---|---|
@@ -160,9 +160,11 @@ Changing views starts a fresh analyzer for the new geometry, warmed from the fra
 | Dumbbell Rear Lunge | Side-on | From the front, the step and return go toward the camera. |
 | Glute Bridge | Lying side-on, with the phone upright at floor level | The movement is lying side-on; a standing front or side-on view does not apply. |
 | Dumbbell Shrug | Front | The front view keeps both shoulder and arm chains visible to compare the lift. |
-| Push-Up | Floor, with the phone facing toward the head | Side-on planned (#27); the supported floor view places the phone below the body. |
+| Push-Up | Floor (the phone in front, facing the head) and Side-on (the phone upright on the floor beside you) | — |
 | Wall Push-Up | Side-on | The wall blocks a front view. |
 | Incline Push-Up | Side-on | The support surface blocks a front view. |
+
+**Push-Up chooses its view during setup only** (`ExerciseDefinition.choosesViewAtSetup`), because nobody turns around in a plank. The floor view takes the place of a front view. Auto follows the stance during framing and Ready: facing picks the floor view and side-on picks the side view. While the stance reads as the other view but hasn't held for 1.0 s, the start position doesn't count as held, so a set can't start just before the view changes; the hold begins again once the stance settles. Once a set starts, the stance is not read again until the coach is back in setup, including during rest. If rest ends in setup and you stand up facing the phone, Auto may switch to the floor view and switch back when you're in a side-on plank again. Nothing is treated as a turn: framing keeps to the active view's joints and setup guidance is not delayed. A spoken or tapped choice still applies at any time. The HUD and spoken lines call the floor view **Floor**; the view menus and the “front view” command still say front.
 
 ## Framing
 
@@ -389,6 +391,18 @@ Push-ups are filmed by a phone lying on the floor a long step in front of the ha
   - The tilt warning is off (`ExerciseDefinition.warnsAboutTilt = false`), since the phone leans back on purpose.
   - Holding the plank with straight arms for a second starts the set.
 
+### Push-up side-on
+
+Stand the phone upright on the floor beside you, a few steps away, with your whole body in view. The arm nearer the phone is counted, and each rep credits both sides. `PlantedPushUpAnalyzer` runs with `PlantedPushUpConfiguration.floor`.
+
+- Signals: `e` is the 2D elbow angle. `h` is how high the shoulder is above the planted wrist, divided by upper-arm plus forearm length. The ruler is the longest measured arm length over the last second and locks at Up, refreshing only at a settled, straighter return (`h ≥ 0.9`, `e ≥ 160°`).
+- Up (the start) when `h ≥ 0.8` and `e ≥ 150°`. Down (the counted end) when `h ≤ 0.75` and `e ≤ 110°`. Each needs two 10 Hz samples, and a rep takes at least 0.8 s. The Up line and the elbow lines are the floor view's. The Down height differs because from the side `h` is the true shoulder height, which a 90° bend only brings to about 0.7.
+- A slow push-up, or a long pause at the bottom, still counts: after 6 s away from Up only the locked ruler is dropped, and the next Up locks a new one. Wall and incline push-ups still drop the attempt.
+- A gap over 0.28 s drops the active attempt, and the visible arm is chosen again. There is no bottom-gap bridging or faint-shoulder rule; those are for the floor view.
+- Body line: `pushup.body_line` is judged at the deepest sample from the shoulder–hip–ankle angle, so it catches hips that sag or pike. It's skipped without the hip or the ankle.
+- Threshold lines are level, at the heights the shoulder must pass. The ghost is a side figure with its hands on a floor line.
+- Changing views by voice or tap carries a push-up that had reached Down, which counts once the new view confirms Up.
+
 ## Wall push-up rep rule
 
 The shared wall/incline gap reset is described in [Shared rep tracking](#shared-rep-tracking).
@@ -469,6 +483,16 @@ Wall push-ups (`PlantedPushUpFormMonitor`) judge a single side-view arm while co
 | "Press all the way back." `wallpush.lockout` (30) | After Down, another Down is confirmed before Up is reached. | never |
 
 Reminders, visual only: "Hands at shoulder height." and "Breathe out as you press."
+
+Side-on push-ups use the same monitor with the push-up's cues.
+
+| Cue (priority) | Raised when | Guide demo |
+|---|---|---|
+| "Go a little lower." `pushup.lower` (50) | The attempt returns to Up without reaching the Down line. | never |
+| "Push all the way up." `pushup.full_extension` (40) | After Down, another Down is confirmed before Up is reached. | never |
+| "Keep your body in a straight line." `pushup.body_line` (35) | At the deepest sample, the shoulder–hip–ankle angle bends by more than 20°, sagging or piking. Needs the ankle. | 0° bend |
+
+"Lower with control." is judged from the floor view only.
 
 Incline push-ups use the same monitor with their own cues, judged by `r` instead of `h`.
 
@@ -846,6 +870,16 @@ Simulator tests cannot validate the camera, Vision detections, speech, or audio 
     - Hold the bottom for about five seconds with your face down, then push up. It counts once, and the coach never says "I can't see you."
     - Lower with your face down and keep it down as you push back to straight arms. Hold the top for a second before looking up. It counts once, and the coach never says "I can't see you."
     - Dropping fast gets "Lower with control."
+- [ ] **34a.** Push-ups, side-on:
+    - With Camera setup on Auto, stand the phone upright on the floor beside you, a few steps away, and get into a plank side-on to it. The coach says "Side-on view.", the HUD title shows **Side-on**, and Ready returns with a side ghost whose hands rest on a floor line.
+    - Ten push-ups count exactly 10, facing either way. Shallow ones get "Go a little lower."
+    - Let your hips sag at the bottom, then pike them: each gets "Keep your body in a straight line."
+    - Do one very slow push-up with an eight-second pause at the bottom. It counts once.
+    - Mid-set and during rest, kneel up facing the phone: the view does not change.
+    - Between workouts, put the phone back in front of you: setup returns to the floor view, and the coach says "Floor view."
+    - Starting from the floor view, get into the side-on plank quickly and hold still. The set starts only after "Side-on view.", never in the floor view.
+    - Say "side view" and "front view" during setup; each switches, and the choice is kept after relaunch.
+    - Show Measurements: compare `h` and the elbow angle at your real top and bottom with 0.8 / 150° and 0.75 / 110°.
 - [ ] **35.** Wall Push-Up, side-on:
     - Stand an arm's length from a wall with your feet hip-width apart, hands on the wall at shoulder height, and turn side-on to the phone. Framing accepts either side's shoulder, elbow, wrist, and hip; the ankle is optional.
     - The ghost shows a standing side figure leaning into a wall. Its hands stay on the wall line, and the shoulder, hip, knee, and ankle stay in one straight line through the bend.

@@ -86,6 +86,7 @@ struct PlantedBodyLayout: Equatable {
     enum Surface: Equatable {
         case wall
         case bench
+        case floor
     }
 
     var surface: Surface
@@ -104,14 +105,20 @@ struct PlantedBodyLayout: Equatable {
     static let incline = PlantedBodyLayout(surface: .bench, wrist: CGPoint(x: 370, y: 366),
                                            ankle: CGPoint(x: 30, y: 460))
 
-    static func layout(wallPushUp: Bool, inclinePushUp: Bool) -> PlantedBodyLayout? {
+    /// A plank on the floor, hands under the shoulders and level with the feet.
+    static let floor = PlantedBodyLayout(surface: .floor, wrist: CGPoint(x: 290, y: 440),
+                                         ankle: CGPoint(x: 60, y: 440))
+
+    static func layout(wallPushUp: Bool, inclinePushUp: Bool, floorPushUp: Bool = false) -> PlantedBodyLayout? {
         if wallPushUp { return .wall }
+        if floorPushUp { return .floor }
         return inclinePushUp ? .incline : nil
     }
 
     /// The surface as line segments around the planted wrist, in the caller's coordinates: the guide canvas with
     /// `scale` 1, or container points with `scale` set to the figure's body scale. `facing` is +1 when the figure
-    /// faces larger x. A wall runs the whole `verticalRange`; a bench has a top, one leg, and the floor.
+    /// faces larger x. A wall runs the whole `verticalRange`; a bench has a top, one leg, and the floor; the floor
+    /// is one line under the hands and feet.
     func surfaceSegments(wrist: CGPoint, ankle: CGPoint, facing: CGFloat, scale: CGFloat,
                          verticalRange: ClosedRange<CGFloat>) -> [(from: CGPoint, to: CGPoint)] {
         switch surface {
@@ -129,6 +136,9 @@ struct PlantedBodyLayout: Equatable {
                 (CGPoint(x: leg, y: top), CGPoint(x: leg, y: floor)),
                 (CGPoint(x: ankle.x - facing * 24 * scale, y: floor), CGPoint(x: far, y: floor))
             ]
+        case .floor:
+            let y = max(wrist.y, ankle.y) + 8 * scale
+            return [(CGPoint(x: ankle.x - facing * 24 * scale, y: y), CGPoint(x: wrist.x + facing * 40 * scale, y: y))]
         }
     }
 }
@@ -145,6 +155,7 @@ struct ExerciseDemoFigureView: View {
     var shape: FigureShape = .neutral
     var wallPushUp = false
     var inclinePushUp = false
+    var floorPushUp = false
     /// A chair seat drawn behind the figure, from `ArmMotion.chairSeat`; nil draws none.
     var seat: ChairSeat?
     /// Bounds from `bounds(for:cameraView:)`; the default keeps the original canvas framing.
@@ -329,9 +340,11 @@ struct ExerciseDemoFigureView: View {
     /// The smallest canvas-space rectangle that contains the original canvas and all poses in a motion.
     /// Nine samples per move capture wide or long intermediate shapes between keyframes.
     static func bounds(for motion: ArmMotion, cameraView: ExerciseCameraView) -> CGRect {
-        // A bench figure is wide and low, so its bounds hug the figure and bench instead of the tall default canvas.
+        // A bench or floor figure is wide and low, so its bounds hug the figure and surface instead of the tall
+        // default canvas.
         let layout = motion.plantedLayout
-        var result = layout?.surface == .bench ? CGRect.null : CGRect(origin: .zero, size: canvasSize)
+        let isLow = layout.map { $0.surface != .wall } ?? false
+        var result = isLow ? CGRect.null : CGRect(origin: .zero, size: canvasSize)
         guard !motion.keyframes.isEmpty else { return CGRect(origin: .zero, size: canvasSize) }
         var samples = [motion.startSample]
         var elapsed: TimeInterval = 0
@@ -366,7 +379,7 @@ struct ExerciseDemoFigureView: View {
                 }
             }
         }
-        if let layout, layout.surface == .bench {
+        if let layout, isLow {
             let segments = layout.surfaceSegments(wrist: layout.wrist, ankle: layout.ankle, facing: 1, scale: 1,
                                                   verticalRange: 0...canvasSize.height)
             for segment in segments {
@@ -476,7 +489,8 @@ struct ExerciseDemoFigureView: View {
     /// The same resolved sample and pose used by the guide and detail figure renderers.
     var displayedPose: ReferencePose {
         let sample = ArmMotionSample(angles: angles, stepIndex: 0, legs: legs, shape: resolvedShape,
-                                     wallPushUp: wallPushUp, inclinePushUp: inclinePushUp)
+                                     wallPushUp: wallPushUp, inclinePushUp: inclinePushUp,
+                                     floorPushUp: floorPushUp)
         return Self.pose(for: sample, forearmPlane: forearmPlane, cameraView: cameraView)
     }
 
@@ -492,7 +506,8 @@ struct ExerciseDemoFigureView: View {
             let fit = CoordinateConverter.aspectFitRect(for: bounds.size, in: size)
             let scale = fit.width / bounds.width
             ZStack {
-                if let layout = PlantedBodyLayout.layout(wallPushUp: wallPushUp, inclinePushUp: inclinePushUp),
+                if let layout = PlantedBodyLayout.layout(wallPushUp: wallPushUp, inclinePushUp: inclinePushUp,
+                                                         floorPushUp: floorPushUp),
                    let wrist = pose.jointLocations[.leftWrist], let ankle = pose.jointLocations[.leftAnkle] {
                     Canvas { context, _ in
                         var surface = Path()

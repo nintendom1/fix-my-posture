@@ -150,6 +150,39 @@ final class WorkoutGhostGeometryTests: XCTestCase {
         }
     }
 
+    /// On the floor the hand sits under the shoulder, so an arm alone can't say which way the body faces.
+    func testAFloorPushUpGhostSeeingOnlyTheArmKeepsTheLastFacing() throws {
+        let motion = PushUpExercise.definition(view: .side).guide.motion
+        /// 1 when the ghost's feet are at smaller x than its shoulder.
+        func facing(wristOffset: CGFloat, known: CGFloat?) throws -> CGFloat {
+            let overlay = makeOverlay([.leftShoulder: CGPoint(x: 0.5, y: 0.5),
+                                       .leftElbow: CGPoint(x: 0.47, y: 0.57),
+                                       .leftWrist: CGPoint(x: 0.5 + wristOffset, y: 0.64)])
+            XCTAssertNil(WorkoutGhostGeometry.floorPushUpFacing(in: overlay))
+            let figure = try XCTUnwrap(WorkoutGhostGeometry.calibrated(
+                fitOverlay: overlay, metrics: nil, motion: motion, cameraView: .side,
+                containerSize: containerSize, sample: motion.startSample, knownFacing: known))
+            let shoulder = try XCTUnwrap(figure.joints[.leftShoulder])
+            let ankle = try XCTUnwrap(figure.joints[.leftAnkle])
+            return shoulder.x >= ankle.x ? 1 : -1
+        }
+        for wristOffset: CGFloat in [-0.02, 0.02] {
+            XCTAssertEqual(try facing(wristOffset: wristOffset, known: -1), -1, "wrist \(wristOffset)")
+            XCTAssertEqual(try facing(wristOffset: wristOffset, known: 1), 1, "wrist \(wristOffset)")
+            XCTAssertEqual(try facing(wristOffset: wristOffset, known: nil), 1, "wrist \(wristOffset)")
+        }
+    }
+
+    func testAFloorPushUpFacingComesFromTheBodyBehindTheShoulder() {
+        for (hipX, expected) in [(CGFloat(0.3), CGFloat(1)), (0.7, -1)] {
+            let overlay = makeOverlay([.leftShoulder: CGPoint(x: 0.5, y: 0.5),
+                                       .leftElbow: CGPoint(x: 0.47, y: 0.57),
+                                       .leftWrist: CGPoint(x: 0.5, y: 0.64),
+                                       .leftHip: CGPoint(x: hipX, y: 0.55)])
+            XCTAssertEqual(WorkoutGhostGeometry.floorPushUpFacing(in: overlay), expected, "hip at \(hipX)")
+        }
+    }
+
     func testCalibratedWallGhostKeepsFormLimitsAcrossScalesProportionsAndFacings() throws {
         let wall = WallPushUpExercise.definition()
         let exercises = [wall, try XCTUnwrap(wall.reducedRange?())]
@@ -208,8 +241,8 @@ final class WorkoutGhostGeometryTests: XCTestCase {
                 XCTAssertGreaterThan(bounds.maxX, canvas.maxX)
                 XCTAssertEqual(bounds.minY, canvas.minY)
                 XCTAssertEqual(bounds.maxY, canvas.maxY)
-            } else if exercise.guide.motion.plantedLayout?.surface == .bench {
-                // A bench figure is wider than the canvas and low on it, so its bounds hug the figure and bench.
+            } else if let surface = exercise.guide.motion.plantedLayout?.surface, surface != .wall {
+                // A bench or floor figure is wider than the canvas and low on it, so its bounds hug it.
                 XCTAssertGreaterThan(bounds.maxX, canvas.maxX)
                 XCTAssertLessThan(bounds.height, canvas.height)
                 for sample in [exercise.guide.motion.startSample, exercise.guide.motion.topSample] {

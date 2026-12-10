@@ -163,6 +163,9 @@ struct ExerciseDefinition: Identifiable {
     var cameraView: ExerciseCameraView = .front
     /// Supported camera views, with the usual view first.
     let views: [ExerciseCameraView]
+    /// The stance picks the view only until a set starts, for an exercise nobody can turn around in, such as a
+    /// push-up. A spoken or tapped view choice still applies at any time.
+    var choosesViewAtSetup = false
     /// When not empty, tracking also needs one of these sets fully visible, such as either arm from the side.
     var anyOfRequiredJoints: [Set<LandmarkType>] = []
     /// Holding the start position for a moment begins a set. Off when the start position is just standing,

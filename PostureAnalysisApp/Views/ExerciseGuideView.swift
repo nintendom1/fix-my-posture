@@ -86,6 +86,7 @@ struct ExerciseGuideView: View {
                                    holdsDumbbells: guide.motion.holdsDumbbells, legs: sample.legs,
                                    torsoPitch: guide.motion.torsoPitch, shape: sample.shape,
                                    wallPushUp: guide.motion.wallPushUp, inclinePushUp: guide.motion.inclinePushUp,
+                                   floorPushUp: guide.motion.floorPushUp,
                                    seat: guide.motion.chairSeat,
                                    figureBounds: ExerciseDemoFigureView.bounds(for: guide.motion,
                                                                                cameraView: exercise.cameraView))
@@ -120,6 +121,7 @@ struct ExerciseGuideView: View {
                                    holdsDumbbells: guide.motion.holdsDumbbells, legs: sample.legs,
                                    torsoPitch: guide.motion.torsoPitch, shape: sample.shape,
                                    wallPushUp: guide.motion.wallPushUp, inclinePushUp: guide.motion.inclinePushUp,
+                                   floorPushUp: guide.motion.floorPushUp,
                                    seat: guide.motion.chairSeat,
                                    figureBounds: ExerciseDemoFigureView.bounds(for: guide.motion, cameraView: exercise.cameraView))
                 .frame(height: 200)
