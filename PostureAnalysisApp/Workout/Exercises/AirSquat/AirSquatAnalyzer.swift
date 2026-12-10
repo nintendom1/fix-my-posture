@@ -10,6 +10,10 @@ final class AirSquatAnalyzer: ExerciseAnalyzing {
     private let configuration: AirSquatConfiguration
     private var tracker: HysteresisPhaseTracker
     private var lastSample: TimeInterval?
+    /// When the tracker last confirmed standing.
+    private var startConfirmedAt: TimeInterval?
+    /// The last frame processed without counting. Legs unseen since then would have lost their attempt.
+    private var countingStoppedAt: TimeInterval?
     private var recentThighs: [CGFloat] = []
     private var smoothedKneeY: CGFloat?
     private var locked: Reference?
@@ -20,7 +24,8 @@ final class AirSquatAnalyzer: ExerciseAnalyzing {
 
     private enum Cycle {
         case awaitingStart
-        case active(movementStart: TimeInterval, reachedSquat: Bool)
+        /// `squatReachedAt` is when the squat was confirmed, nil until then.
+        case active(movementStart: TimeInterval, squatReachedAt: TimeInterval?)
     }
 
     /// Knee height and thigh length the hips are measured against.
@@ -48,6 +53,7 @@ final class AirSquatAnalyzer: ExerciseAnalyzing {
 
     func process(_ frame: PoseFrame, counting: Bool) -> ExerciseAnalysis {
         var analysis = ExerciseAnalysis()
+        if !counting { countingStoppedAt = frame.timestamp }
         guard let legs = legs(in: frame) else {
             analysis.thresholds = lastThresholds
             analysis.formReadings = formMonitor.readings
@@ -55,12 +61,13 @@ final class AirSquatAnalyzer: ExerciseAnalyzing {
         }
         let time = frame.timestamp
         if let last = lastSample, time - last > configuration.maximumSampleGap {
-            if case .active(_, let reachedSquat) = cycle, let lost = RepRejection.lost(at: time, .trackingGap(
+            if case .active(_, let squatReachedAt) = cycle, let lost = RepRejection.lost(at: time, .trackingGap(
                 seconds: time - last, maximum: configuration.maximumSampleGap,
-                stage: .of(reachedEnd: reachedSquat, zones: [tracker.lastZone ?? .bottom]))) {
+                stage: .of(reachedEnd: squatReachedAt != nil, zones: [tracker.lastZone ?? .bottom]))) {
                 analysis.rejections.append(lost)
             }
             tracker.reset()
+            startConfirmedAt = nil
             cycle = .awaitingStart
             locked = nil
             awayFromStartSince = nil
@@ -81,6 +88,7 @@ final class AirSquatAnalyzer: ExerciseAnalyzing {
         let ratio = ratios.values.reduce(0, +) / Double(max(ratios.count, 1))
         let zone = classify(ratio)
         let newlyConfirmed = tracker.update(zone)
+        if newlyConfirmed == .bottom { startConfirmedAt = time }
         updateLock(zone: zone, live: live, at: time)
 
         lastThresholds = [.left: makeThresholds(legs, reference: reference)]
@@ -101,8 +109,9 @@ final class AirSquatAnalyzer: ExerciseAnalyzing {
         analysis.formReadings = formMonitor.readings
 
         guard counting else {
-            if case .active(_, let reachedSquat) = cycle,
-               let lost = RepRejection.lost(at: time, .countingStopped(stage: .of(reachedEnd: reachedSquat, zones: [zone]))) {
+            if case .active(_, let squatReachedAt) = cycle,
+               let lost = RepRejection.lost(at: time, .countingStopped(
+                stage: .of(reachedEnd: squatReachedAt != nil, zones: [zone]))) {
                 analysis.rejections.append(lost)
             }
             cycle = .awaitingStart
@@ -110,23 +119,44 @@ final class AirSquatAnalyzer: ExerciseAnalyzing {
         }
         switch cycle {
         case .awaitingStart:
-            if tracker.confirmed == .bottom { cycle = .active(movementStart: time, reachedSquat: false) }
-        case .active(var movementStart, var reachedSquat):
-            if !reachedSquat, zone == .bottom { movementStart = time }
-            if newlyConfirmed == .top { reachedSquat = true }
-            if newlyConfirmed == .bottom {
-                if reachedSquat, time - movementStart >= configuration.minimumRepDuration {
+            if tracker.confirmed == .bottom { cycle = .active(movementStart: time, squatReachedAt: nil) }
+        case .active(var movementStart, var squatReachedAt):
+            if squatReachedAt == nil, zone == .bottom { movementStart = time }
+            if newlyConfirmed == .top { squatReachedAt = squatReachedAt ?? time }
+            // Only a resumed attempt can be past the squat while the tracker holds standing: this view confirmed the
+            // return during its warm-up, so the attempt ends on this first counting frame.
+            if newlyConfirmed == .bottom || (squatReachedAt != nil && tracker.confirmed == .bottom) {
+                if squatReachedAt != nil, time - movementStart >= configuration.minimumRepDuration {
                     analysis.repEvents.append(RepEvent(epoch: epoch, timestamp: time, sides: Set(BodySide.allCases)))
-                } else if reachedSquat {
+                } else if squatReachedAt != nil {
                     analysis.rejections.append(RepRejection(timestamp: time, reason: .tooFast(
                         duration: time - movementStart, minimum: configuration.minimumRepDuration)))
                 }
                 movementStart = time
-                reachedSquat = false
+                squatReachedAt = nil
             }
-            cycle = .active(movementStart: movementStart, reachedSquat: reachedSquat)
+            cycle = .active(movementStart: movementStart, squatReachedAt: squatReachedAt)
         }
         return analysis
+    }
+
+    // MARK: - Camera-view hand-off
+
+    /// A squat past the Squat line and not yet stood up from. It carries while the legs are hidden, unless counting
+    /// stopped after they were last seen.
+    func attemptInProgress() -> RepAttemptInProgress? {
+        guard case .active(let start, let squat?) = cycle, let lastSample,
+              countingStoppedAt.map({ $0 < lastSample }) ?? true else { return nil }
+        return RepAttemptInProgress(movementStart: start, reachedEnd: squat, sides: Set(BodySide.allCases))
+    }
+
+    /// A squat is one movement of the whole body, so any carried side continues here and counts once this view's
+    /// tracker confirms standing.
+    func resume(_ attempt: RepAttemptInProgress) {
+        guard !attempt.sides.isEmpty, lastSample != nil else { return }
+        if case .active(_, .some) = cycle { return }
+        if tracker.confirmed == .bottom, (startConfirmedAt ?? -.infinity) <= attempt.reachedEnd { return }
+        cycle = .active(movementStart: attempt.movementStart, squatReachedAt: attempt.reachedEnd)
     }
 
     private func legs(in frame: PoseFrame) -> Legs? {

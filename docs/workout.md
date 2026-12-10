@@ -135,7 +135,7 @@ Stale events are dropped. Every analyzer instance carries an epoch, and the sess
 
 ## Camera views
 
-Only an exercise with multiple camera definitions can follow stance or be locked. Dumbbell Shoulder Press and Hammer Curl have both front and side-on definitions. The table lists all 14 camera-tracked exercises. For standing exercises, **Front** means facing the phone and **Side-on** means profile to it. **Floor** and **Lying side-on** are dedicated camera placements.
+Only an exercise with multiple camera definitions can follow stance or be locked. Dumbbell Shoulder Press, Hammer Curl, and Air Squat have both front and side-on definitions. The table lists all 14 camera-tracked exercises. For standing exercises, **Front** means facing the phone and **Side-on** means profile to it. **Floor** and **Lying side-on** are dedicated camera placements.
 
 **Auto** reads the body's stance from pixel geometry, ignoring landmarks below 0.3 confidence. With both shoulders and a hip visible, it compares shoulder width with torso length: a ratio of 0.5 or more is facing, 0.3 or less is side-on, and the range between is unclear. Without a usable hip, it compares shoulder width with the longest visible upper arm: 0.75 or more is facing and 0.4 or less is side-on. With one shoulder, it accepts side-on only when a hip or elbow is also visible and the shoulder is inside 10% margins on all image edges. A new stance must hold for 1.0 s before Auto changes views.
 
@@ -145,7 +145,7 @@ The per-exercise preference is **Auto**, **Front**, or **Side-on**. Set it with 
 
 An automatic change says “Side-on view.” or “Front view.” during framing or Ready. Automatic changes are silent while exercising and resting. A voice selection has a lock or Auto confirmation outside an active or paused set. The HUD title tag shows “Side-on” when Auto has selected the alternate view, and “Front, locked” or “Side-on, locked” for a lock. Auto in the usual front view has no tag.
 
-Changing views starts a fresh analyzer for the new geometry, warmed from the frames that confirmed the turn. A rep started right after the switch counts. A shoulder press past the top carries across a turn the same way as a curl: from the front, the arms that reached the top carry, and the press counts there once both arms are back at the Start; side-on, it carries from the front only if both arms had reached the top. A curl that reached the top before a turn counts when it's lowered in the new view: the old view hands its uncredited attempt to the new analyzer, which credits it once, on a live frame, after confirming the start with its own thresholds. If the curl was lowered while the new stance held, it counts on the first frame after the switch. From the front, every arm past the top carries, including one hidden by the turn, unless counting stopped after it was last seen. Side-on counts the near arm for both sides, so a far arm's carried curl counts there only when it completes a pair (the near arm already credited in that pair); otherwise the near arm's next curl completes it. Side-on, the tracked arm's curl carries to each front arm the new view has already seen. A curl that hadn't reached the top may still be lost, and so may an arm the new view never saw before counting stopped. One arm's lone credit at a turn is still dropped when the arms are evened. Form tips wait until the turn ends. The current phase and counted reps stay. For exercises that are not counted per side, the reducer equalizes the left and right totals to the displayed count. Per-side exercise totals stay separate. A camera view keeps the same exercise identity, so adaptive training, routines, and workout history still refer to the same exercise.
+Changing views starts a fresh analyzer for the new geometry, warmed from the frames that confirmed the turn. A rep started right after the switch counts. A shoulder press past the top carries across a turn the same way as a curl: from the front, the arms that reached the top carry, and the press counts there once both arms are back at the Start; side-on, it carries from the front only if both arms had reached the top. An air squat that reached the Squat line carries too, and counts once the new view sees you stand. A curl that reached the top before a turn counts when it's lowered in the new view: the old view hands its uncredited attempt to the new analyzer, which credits it once, on a live frame, after confirming the start with its own thresholds. If the curl was lowered while the new stance held, it counts on the first frame after the switch. From the front, every arm past the top carries, including one hidden by the turn, unless counting stopped after it was last seen. Side-on counts the near arm for both sides, so a far arm's carried curl counts there only when it completes a pair (the near arm already credited in that pair); otherwise the near arm's next curl completes it. Side-on, the tracked arm's curl carries to each front arm the new view has already seen. A curl that hadn't reached the top may still be lost, and so may an arm the new view never saw before counting stopped. One arm's lone credit at a turn is still dropped when the arms are evened. Form tips wait until the turn ends. The current phase and counted reps stay. For exercises that are not counted per side, the reducer equalizes the left and right totals to the displayed count. Per-side exercise totals stay separate. A camera view keeps the same exercise identity, so adaptive training, routines, and workout history still refer to the same exercise.
 
 | Exercise | Supported camera view(s) | Missing view and reason |
 |---|---|---|
@@ -153,7 +153,7 @@ Changing views starts a fresh analyzer for the new geometry, warmed from the fra
 | Lateral Raise | Front | Side-on is not supported because the arm moves toward the camera from that stance. |
 | Hammer Curl | Front and Side-on | — |
 | Band Triceps Extension | Side-on | The hands hide behind the head from the front. |
-| Air Squat | Front | Side-on planned (#27). |
+| Air Squat | Front and Side-on | — |
 | Sit-to-Stand | Front | Side-on planned (#27). |
 | Dumbbell Row | Side-on | From the front, the row moves toward the camera. |
 | Stiff-Legged Dumbbell Deadlift | Side-on | From the front, the movement goes toward the camera. |
@@ -276,13 +276,24 @@ The overhead triceps extension is filmed from the side, because from the front t
 
 ## Air squat rep rule
 
-Air squats are filmed from the front with the whole body in view (hips, knees, and ankles are required; framing asks you to "Step back until your whole body is in view, head to feet"). Thresholds live in `AirSquatConfiguration`.
+Air squats are filmed from the front or [side-on](#air-squat-side-on) with the whole body in view. From the front, hips, knees, and ankles are required; framing asks you to "Step back until your whole body is in view, head to feet". Front thresholds live in `AirSquatConfiguration`.
 
 - Signal: `d` = how far the hips sit above the knees, in thigh lengths, averaged over both legs. Standing, the thigh is vertical and `d` ≈ 1. Squatting, the thigh points toward the camera, so on screen the hips sink to the knees' height and `d` falls toward 0. The thigh is its own ruler (the longest recent hip-to-knee length, locked while standing), so the rule is the same at any distance and for any build.
 - Standing is the start when `d ≥ 0.85`; the counted squat end is `d ≤ 0.45`. A rep takes at least 1 s. The lines are drawn across the hips as **Stand ↑** and **Squat ↓**.
 - Validation: the guide's demonstration reads 1.00 standing and 0.19 at the bottom, for any thigh length. It counts exactly one rep per loop at ½×/2× scale and with thigh or shin ±15%. A half-depth squat reads about 0.59 and doesn't count.
 - **No hold-to-start** (`ExerciseDefinition.startsByHolding = false`): standing is the start position, so holding it would start sets by accident. Say "start" or tap Start. The status line and prompts say so.
 - **Lower-body demonstrations**: keyframes carry a `LegPose` (hip drop and knee spread). The guide figure squats, and the ghost draws legs standing on your own ankles, scaled to your leg length, showing how low to go. Leg joints turn green at the counted squat, since only joints of the moving limbs turn green.
+
+### Air squat side-on
+
+Stand side-on to the phone, facing either way. Framing accepts either side's shoulder, hip, knee, and ankle. `NearLegSelector` tracks the leg nearer the phone: the most confident complete hip–knee–ankle chain at confidence ≥ 0.4, kept until the other is at least 0.2 more confident. Each rep is credited to both side totals. Thresholds live in `AirSquatSideConfiguration`.
+
+- Signal and thresholds are the front view's: `d` is the near hip's height above its knee in thigh lengths, Stand when `d ≥ 0.85`, Squat when `d ≤ 0.45`, 2 samples each, at least 1 s per rep. Side-on the thigh swings in the picture, so `d` is the cosine of its angle from vertical.
+- The ruler is the longest of the last 10 thigh lengths. Knee height and ruler are locked while you're away from standing. A lock expires after 8 s.
+- A gap over 0.28 s, a near-leg switch, or an expired lock drops the active attempt. A gap also releases the chosen leg, so the clearer one is picked afresh after you turn around.
+- **Stand ↑** and **Squat ↓** are drawn at hip height, reaching back from your ankle.
+- The ghost is a profile figure that sits its hips back with the knees forward and reaches its arms out. It's sized from the shoulder, hip, knee, and ankle that Ready guarantees.
+- Validation: `AirSquatSideAnalyzerTests` count the guide's demonstration facing either way, and scripted squats at ½× and 2× speed with thigh or shin ±15%.
 
 ## Sit-to-stand rep rule
 
@@ -469,6 +480,8 @@ Air squat (drafted wording, for review):
 - "Stand all the way up." (40): after the squat, rose at least 0.3 and squatted again without standing.
 - "Keep your knees in line with your toes." (20, continuous, while squatting below 0.6): a knee moved inside its ankle by more than 0.25 hip widths compared with standing.
 - "Keep your chest up." (10, continuous, while squatting below 0.6): the shoulders-to-hips height shrank below 75% of standing, which is a forward lean seen from the front. Needs shoulders.
+
+Side-on, "Squat a little deeper." and "Stand all the way up." work as above, and an attempt ends on the first sample back at standing, so its tip arrives before the rep counts. The knee cue doesn't apply: knees caving in can't be seen from the side. "Keep your chest up." (10) is judged once per rep, at the deepest point: the line from the near hip to the near shoulder is more than 55° from upright. The guide leans 38°. It needs the near shoulder.
 
 Reminders: "Weight in your heels.", "Brace your core.", "Breathe in on the way down."
 
@@ -773,6 +786,13 @@ Simulator tests cannot validate the camera, Vision detections, speech, or audio 
     - Fifteen squats to thighs-level count exactly 15, and half squats don't count ("Squat a little deeper.").
     - Squatting again from halfway gets "Stand all the way up."
     - Letting the knees cave in gets "Keep your knees in line with your toes."
+- [ ] **32b.** Air squats, side-on:
+    - Leave Camera setup on Auto. Face the phone, then turn side-on at Ready: the coach says “Side-on view.”, the HUD tag shows “Side-on”, and the ghost redraws in profile, fitted to your body and facing your way. Say "start".
+    - Do 10 squats facing each way, close to the phone and farther away; every set counts 10. Half squats don't count and get “Squat a little deeper.” Ten clean reps bring no corrective cues.
+    - **Stand ↑** and **Squat ↓** sit at hip height behind you and hold still while you move.
+    - Fold well forward at the bottom of a few squats: “Keep your chest up.” A normal forward lean never triggers it.
+    - Squatting again from halfway gets "Stand all the way up."
+    - Turn mid-set from facing to side-on and back: the phase and counted reps stay, and there's no “I can't see you” prompt. Squat down, turn, stand: the rep counts once. Watch that squatting while facing the phone never switches the view.
 - [ ] **32a.** Sit-to-stand, front-on with a sturdy chair behind you:
     - Stand in view until framing stops asking to see your whole body, then sit near the front of the chair. The ghost figure shows the seated pose with a seat line under the hips, sized to your shins. Sitting still doesn't start the set; the status says to say "start".
     - Press Start while seated, without standing first: ten stand-and-sit reps count exactly 10, the first included. Show Measurements reads about 0.2 seated and about 1 standing once you have stood, and **Seat ↓** and **Stand ↑** stay still while you move.
