@@ -430,8 +430,9 @@ final class WorkoutReminderCoordinator: WorkoutReminderManaging, WorkoutObservin
             title: content.title,
             body: content.body,
             imageAssetName: content.imageAssetName,
-            categoryIdentifier: content.categoryIdentifier,
-            delaySeconds: NotificationPolicy.standard.acknowledgmentDelaySeconds
+            categoryIdentifier: personaPlan?.adaptiveFold?.categoryIdentifier ?? content.categoryIdentifier,
+            delaySeconds: NotificationPolicy.standard.acknowledgmentDelaySeconds,
+            userInfo: personaPlan?.adaptiveFold?.userInfo ?? [:]
         ))
     }
 

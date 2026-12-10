@@ -376,6 +376,73 @@ final class PersonaPlannerTests: XCTestCase {
         XCTAssertEqual(request.categoryIdentifier, NotificationCategory.persona)
     }
 
+    func testAdaptiveStandaloneUsesTheAdaptiveCategoryAndCarriesOnlyTraceMetadata() throws {
+        // A suggestion on an ordinary observation becomes a workout target; on an adaptive one it must not.
+        let candidate = observation(
+            .adaptive, "progressed", salience: .high,
+            suggestion: .exercise(id: .airSquat, name: "Air Squat")
+        )
+        let plan = makePlan(context: savedContext(), immediate: [candidate])
+        guard case .standalone(let request)? = plan.immediate else {
+            return XCTFail("Expected an adaptive standalone notification.")
+        }
+        let trace = try XCTUnwrap(plan.traces.first)
+
+        XCTAssertEqual(request.categoryIdentifier, NotificationCategory.adaptive)
+        XCTAssertEqual(request.userInfo, [
+            PersonaNotificationRequest.UserInfoKey.traceID: trace.id.uuidString,
+            PersonaNotificationRequest.UserInfoKey.observationKey: candidate.key.string,
+        ])
+        XCTAssertNil(WorkoutReminderTarget(userInfo: request.userInfo))
+        XCTAssertNil(plan.adaptiveFold, "a standalone message folds into nothing")
+    }
+
+    func testAdaptiveEventPayloadHoldsNoPrescriptionDetails() throws {
+        let catalog = PersonaFixtures.catalog(keys: PersonaFixtures.contentKeys + AdaptiveEventDetector.contentKeys)
+        let plan = PersonaPlanner.plan(
+            context: makeContext(trigger: .adaptiveEvents([adaptiveEvent(.progressed, factID: 710)])),
+            quietHours: FixedQuietHours(startHour: 22, endHour: 8),
+            catalog: catalog
+        )
+        guard case .standalone(let request)? = plan.immediate else {
+            return XCTFail("Expected an adaptive standalone notification.")
+        }
+
+        XCTAssertEqual(request.categoryIdentifier, NotificationCategory.adaptive)
+        XCTAssertEqual(Set(request.userInfo.keys), [
+            PersonaNotificationRequest.UserInfoKey.traceID,
+            PersonaNotificationRequest.UserInfoKey.observationKey,
+        ])
+    }
+
+    func testAdaptiveFoldsKeepTheAdaptiveCategoryAndTraceForReplaceAndAppend() throws {
+        for salience in [PersonaSalience.medium, .low] {
+            let candidate = observation(.adaptive, "progressed", salience: salience)
+            let plan = makePlan(context: savedContext(acknowledgmentWillFire: true), immediate: [candidate])
+            let trace = try XCTUnwrap(plan.traces.first)
+
+            XCTAssertEqual(trace.delivery, salience == .low ? .foldedAppend : .foldedReplace)
+            XCTAssertEqual(plan.adaptiveFold, PersonaFoldMetadata(
+                categoryIdentifier: NotificationCategory.adaptive,
+                userInfo: [
+                    PersonaNotificationRequest.UserInfoKey.traceID: trace.id.uuidString,
+                    PersonaNotificationRequest.UserInfoKey.observationKey: candidate.key.string,
+                ]
+            ))
+        }
+    }
+
+    func testOrdinaryFoldsCarryNoAdaptiveMetadata() {
+        for salience in [PersonaSalience.medium, .low] {
+            let plan = makePlan(
+                context: savedContext(acknowledgmentWillFire: true),
+                immediate: [observation(.posture, "returned", salience: salience)]
+            )
+            guard case .fold? = plan.immediate else { return XCTFail("Expected a fold.") }
+            XCTAssertNil(plan.adaptiveFold)
+        }
+    }
+
     func testSuppressedTracesAreRecordedOnlyForImmediateAndTodaysProjection() {
         var policy = PersonaPolicy.standard
         policy.projectionHorizonDays = 2

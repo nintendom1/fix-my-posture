@@ -385,6 +385,7 @@ final class CharacterReminderCoordinatorTests: XCTestCase {
         XCTAssertTrue(request.identifier.hasPrefix(WorkoutAcknowledgmentRequest.identifierPrefix))
         XCTAssertEqual(request.delaySeconds, 1)
         XCTAssertEqual(request.categoryIdentifier, NotificationCategory.acknowledgment)
+        XCTAssertTrue(request.userInfo.isEmpty)
         XCTAssertNotNil(request.imageAssetName)
         XCTAssertNil(WorkoutReminderAppDelegate.workoutTarget(from: [:]))
         XCTAssertNotEqual(WorkoutAcknowledgmentRequest.identifierPrefix,

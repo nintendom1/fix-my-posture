@@ -125,7 +125,7 @@ final class UserNotificationWorkoutReminderScheduler: WorkoutReminderScheduling 
         content.title = request.title
         content.body = request.body
         content.sound = .default
-        content.userInfo = [:]
+        content.userInfo = request.userInfo
         if let categoryIdentifier = request.categoryIdentifier {
             content.categoryIdentifier = categoryIdentifier
         }
@@ -373,7 +373,8 @@ final class WorkoutReminderAppDelegate: NSObject, UIApplicationDelegate, UNUserN
                 || actionIdentifier == NotificationAction.openTodaySession
         case NotificationCategory.persona:
             let key = userInfo[PersonaNotificationRequest.UserInfoKey.observationKey] as? String
-            return actionIdentifier == UNNotificationDefaultActionIdentifier && key?.hasPrefix("adaptive.") == true
+            return actionIdentifier == UNNotificationDefaultActionIdentifier
+                && key.map(PersonaNotificationRequest.isAdaptive(observationKey:)) == true
         default:
             return false
         }
