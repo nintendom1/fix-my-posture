@@ -106,6 +106,9 @@ public struct AdaptiveEvidence: Codable, Hashable, Identifiable, Sendable {
     public let completion: CompletionReason
     /// Context only, such as "15 lb"; V1 never reads it.
     public let weightNote: String?
+    /// Supplemental camera evidence; nil in facts recorded without it. V1 reads it only when
+    /// `PolicyParameters.usesTrackingEvidence` is true.
+    public let trackingEvidence: TrackingEvidence?
 
     /// Normalizes confirmation: no confirmation source means no confirmed amount and no confirmed sets, and no
     /// confirmed amount means no confirmation source.
@@ -114,7 +117,8 @@ public struct AdaptiveEvidence: Codable, Hashable, Identifiable, Sendable {
         prescriptionID: UUID? = nil, prescriptionItemID: UUID? = nil, workoutID: UUID? = nil,
         calibrationID: UUID? = nil, prescribed: Dose? = nil, confirmed: WorkAmount?, confirmation: ConfirmationSource,
         setAmounts: [WorkAmount]? = nil, tracker: TrackerObservation, effort: EffortFeedback?,
-        midSetTooHard: Bool = false, bonus: BonusRecord? = nil, completion: CompletionReason, weightNote: String? = nil
+        midSetTooHard: Bool = false, bonus: BonusRecord? = nil, completion: CompletionReason, weightNote: String? = nil,
+        trackingEvidence: TrackingEvidence? = nil
     ) {
         let normalizedConfirmed = confirmation == .none ? nil : confirmed
         self.id = id
@@ -136,12 +140,13 @@ public struct AdaptiveEvidence: Codable, Hashable, Identifiable, Sendable {
         self.bonus = bonus
         self.completion = completion
         self.weightNote = weightNote
+        self.trackingEvidence = trackingEvidence
     }
 
     private enum CodingKeys: String, CodingKey {
         case id, recordedAt, source, family, variant, prescriptionID, prescriptionItemID, workoutID, calibrationID
         case prescribed, confirmed, confirmation, setAmounts, tracker, effort, midSetTooHard, bonus, completion
-        case weightNote
+        case weightNote, trackingEvidence
     }
 
     /// Decodes through the normalizing initializer, so stored JSON can't hold a contradictory confirmation.
@@ -165,6 +170,7 @@ public struct AdaptiveEvidence: Codable, Hashable, Identifiable, Sendable {
                   midSetTooHard: try c.decode(Bool.self, forKey: .midSetTooHard),
                   bonus: try c.decodeIfPresent(BonusRecord.self, forKey: .bonus),
                   completion: try c.decode(CompletionReason.self, forKey: .completion),
-                  weightNote: try c.decodeIfPresent(String.self, forKey: .weightNote))
+                  weightNote: try c.decodeIfPresent(String.self, forKey: .weightNote),
+                  trackingEvidence: try c.decodeIfPresent(TrackingEvidence.self, forKey: .trackingEvidence))
     }
 }

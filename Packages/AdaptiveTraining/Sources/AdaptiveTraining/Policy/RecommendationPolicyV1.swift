@@ -6,8 +6,47 @@ struct RecommendationPolicyV1 {
     let parameters: PolicyParameters
     let calendar: Calendar
 
+    /// Decides from the user's feedback first. Supplemental tracking evidence can only annotate that decision.
     func apply(_ evidence: AdaptiveEvidence, role: PrescriptionItemRole?, state original: MovementState?,
                isActive: Bool, streakFactIDs: [UUID], availability: Availability, at: Date) -> PolicyOutcome {
+        let decided = decide(evidence, role: role, state: original, isActive: isActive, streakFactIDs: streakFactIDs,
+                             availability: availability, at: at)
+        return supplemented(decided, with: evidence)
+    }
+
+    /// Applies tracking evidence (#115), only when the parameters turn it on and only to a completed item the user
+    /// rated Okay or Easy that changed or held the prescription. It moves confidence and adds a reason; the decision,
+    /// dose, rung, and streak stay as the user's feedback left them.
+    private func supplemented(_ outcome: PolicyOutcome, with evidence: AdaptiveEvidence) -> PolicyOutcome {
+        guard parameters.readsTrackingEvidence,
+              let tracking = evidence.trackingEvidence,
+              evidence.tracker.status == .tracked,
+              evidence.effort == .okay || evidence.effort == .easy,
+              !evidence.midSetTooHard,
+              evidence.completion == .completed,
+              outcome.kind != .recordOnly,
+              var state = outcome.state else { return outcome }
+        let code: ReasonCode
+        let note: String
+        switch TrackingAssessment(tracking) {
+        case .noContribution:
+            return outcome
+        case .corroborates:
+            state.confidence = state.confidence.raised
+            code = .trackingCorroborated
+            note = "Camera tracking agrees."
+        case .suggestsFormCheck:
+            state.confidence = state.confidence.lowered
+            code = .formRecheckSuggested
+            note = "A quick form check may help."
+        }
+        return PolicyOutcome(state: state, from: outcome.from, kind: outcome.kind, codes: outcome.codes + [code],
+                             factIDs: outcome.factIDs, target: outcome.target, why: "\(outcome.why) \(note)",
+                             openStreakFactIDs: outcome.openStreakFactIDs)
+    }
+
+    private func decide(_ evidence: AdaptiveEvidence, role: PrescriptionItemRole?, state original: MovementState?,
+                        isActive: Bool, streakFactIDs: [UUID], availability: Availability, at: Date) -> PolicyOutcome {
         guard var state = original, isActive,
               let family = catalog.family(evidence.family),
               let rung = catalog.rung(evidence.variant),

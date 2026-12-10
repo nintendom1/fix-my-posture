@@ -127,7 +127,25 @@ enum WorkoutOutcomeAdapter {
             tracker: tracker(of: item, completion: outcome),
             effort: answer?.effort,
             midSetTooHard: tooHard != nil, bonus: bonus,
-            completion: completion)
+            completion: completion,
+            trackingEvidence: trackingEvidence(of: item, completion: outcome, adjusted: adjusted))
+    }
+
+    /// The supplemental tracking evidence the session can already vouch for: whether the camera followed the item and
+    /// how many reps it observed, never what the user confirmed. A lost tracker is `failed`, and a count the user
+    /// corrected is `lowConfidence`. No form measures: the session doesn't keep any.
+    static func trackingEvidence(of item: FinishedWorkoutItem, completion: CompletionReason,
+                                 adjusted: Int?) -> TrackingEvidence {
+        guard item.tracking == .camera, completion != .notAttempted else { return .unavailable }
+        let status: TrackingEvidenceStatus
+        if item.trackingLost {
+            status = .failed
+        } else if let adjusted, adjusted != item.counted {
+            status = .lowConfidence
+        } else {
+            status = .reliable
+        }
+        return TrackingEvidence(status: status, trackedReps: item.counted)
     }
 
     /// How the item ended once the user's Too hard choice is counted. Stopping early is the user's choice, so even a
