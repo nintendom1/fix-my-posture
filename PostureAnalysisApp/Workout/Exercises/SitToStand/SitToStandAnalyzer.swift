@@ -19,6 +19,13 @@ final class SitToStandAnalyzer: ExerciseAnalyzing {
     private var relocation: Relocation?
     private var lastThresholds: [BodySide: ArmThresholds] = [:]
     private var formMonitor: SitToStandFormMonitor
+    /// When the tracker last confirmed the seat.
+    private var startConfirmedAt: TimeInterval?
+    /// The last frame processed without counting. Joints unseen since then would have lost their attempt.
+    private var countingStoppedAt: TimeInterval?
+    private var lastAnkleY: CGFloat?
+    /// A carried attempt whose return this view only recognized once the person stood again.
+    private var carriedReturn: (movementStart: TimeInterval, seatedAt: TimeInterval)?
 
     private static let bootstrapStabilityRatio: CGFloat = 0.02
     private static let bootstrapHipStabilityRatio: CGFloat = 0.03
@@ -33,6 +40,10 @@ final class SitToStandAnalyzer: ExerciseAnalyzing {
         var excursionQualified: Bool
         var ankleY: CGFloat
         var anklesPlanted = true
+        /// When standing was confirmed.
+        var standingAt: TimeInterval?
+        /// Handed over from another camera view, which already checked the seat and the rise.
+        var carried = false
     }
 
     private struct Measurement {
@@ -134,6 +145,7 @@ final class SitToStandAnalyzer: ExerciseAnalyzing {
 
     func process(_ frame: PoseFrame, counting: Bool) -> ExerciseAnalysis {
         var analysis = ExerciseAnalysis()
+        if !counting { countingStoppedAt = frame.timestamp }
         guard let legs = legs(in: frame) else {
             analysis.thresholds = lastThresholds
             analysis.formReadings = formMonitor.readings
@@ -150,10 +162,12 @@ final class SitToStandAnalyzer: ExerciseAnalyzing {
             }
             clearReference()
             tracker.reset()
+            startConfirmedAt = nil
             cycle = nil
             formMonitor.invalidate()
         }
         lastSample = time
+        lastAnkleY = legs.ankleMid.y
 
         switch updateRelocation(ankleMid: legs.ankleMid, height: legs.upperBodyHeight, at: time) {
         case .none:
@@ -165,6 +179,7 @@ final class SitToStandAnalyzer: ExerciseAnalyzing {
         case .settled:
             clearReference()
             tracker.reset()
+            startConfirmedAt = nil
             cycle = nil
             formMonitor.invalidate()
         }
@@ -175,6 +190,7 @@ final class SitToStandAnalyzer: ExerciseAnalyzing {
         let ratio = sample.ratio
         let zone = sample.zone
         let newlyConfirmed = sample.newlyConfirmed
+        if newlyConfirmed == .bottom { startConfirmedAt = time }
 
         for side in BodySide.allCases {
             guard let hip = legs.hips[side], let ankle = legs.ankles[side] else { continue }
@@ -221,7 +237,19 @@ final class SitToStandAnalyzer: ExerciseAnalyzing {
                 analysis.rejections.append(lost)
             }
             cycle = nil
+            carriedReturn = nil
             return analysis
+        }
+
+        if let carried = carriedReturn {
+            carriedReturn = nil
+            let duration = carried.seatedAt - carried.movementStart
+            if duration >= configuration.minimumRepDuration {
+                analysis.repEvents.append(RepEvent(epoch: epoch, timestamp: time, sides: Set(BodySide.allCases)))
+            } else {
+                analysis.rejections.append(RepRejection(timestamp: time, reason: .tooFast(
+                    duration: duration, minimum: configuration.minimumRepDuration)))
+            }
         }
 
         if cycle == nil, sample.seatRecognized {
@@ -235,20 +263,21 @@ final class SitToStandAnalyzer: ExerciseAnalyzing {
             }
             if newlyConfirmed == .top {
                 current.reachedStanding = true
+                current.standingAt = current.standingAt ?? time
             }
             if zone == .top, tracker.confirmed == .top {
                 let excursion = Double((height - current.seatedHeight) / max(sample.ruler, 1))
                 current.excursionQualified = current.excursionQualified
                     || excursion >= configuration.minimumRepExcursionRatio
             }
-            if newlyConfirmed == .bottom {
+            // A carried attempt can be past the stand while this view's tracker already holds the seat: the warm-up
+            // confirmed the return, so it ends on this first counting frame.
+            if newlyConfirmed == .bottom || (current.carried && tracker.confirmed == .bottom) {
                 if current.reachedStanding {
-                    let seatedRatio = Double(current.seatedHeight / max(sample.ruler, 1))
-                    let seatedHipRatio = Double(current.seatedHipHeight / max(sample.hipRuler, 1))
-                    let validSeat = seatedRatio <= configuration.seatedMaxRatio
-                        && seatedHipRatio <= configuration.hipSeatedMaxRatio
+                    let validRise = current.carried
+                        || (isSeat(current, ruler: sample.ruler, hipRuler: sample.hipRuler) && current.excursionQualified)
                     let duration = time - current.movementStart
-                    if validSeat, current.excursionQualified, current.anklesPlanted,
+                    if validRise, current.anklesPlanted,
                        duration >= configuration.minimumRepDuration {
                         analysis.repEvents.append(RepEvent(epoch: epoch, timestamp: time,
                                                            sides: Set(BodySide.allCases)))
@@ -270,6 +299,39 @@ final class SitToStandAnalyzer: ExerciseAnalyzing {
         return analysis
     }
 
+    // MARK: - Camera-view hand-off
+
+    /// A confirmed stand from a seat low enough to count, not yet sat down from. It carries while the body is hidden,
+    /// unless counting stopped after it was last seen.
+    func attemptInProgress() -> RepAttemptInProgress? {
+        guard let cycle, cycle.reachedStanding, let standingAt = cycle.standingAt, cycle.anklesPlanted,
+              let lastSample, countingStoppedAt.map({ $0 < lastSample }) ?? true else { return nil }
+        if !cycle.carried {
+            guard let lockedRuler, let lockedHipRuler, cycle.excursionQualified,
+                  isSeat(cycle, ruler: lockedRuler, hipRuler: lockedHipRuler) else { return nil }
+        }
+        return RepAttemptInProgress(movementStart: cycle.movementStart, reachedEnd: standingAt,
+                                    sides: Set(BodySide.allCases))
+    }
+
+    /// Standing up is one movement of the whole body, so any carried side continues here and counts once this view
+    /// sees the seat.
+    func resume(_ attempt: RepAttemptInProgress) {
+        guard !attempt.sides.isEmpty, lastSample != nil, let lastAnkleY, cycle?.reachedStanding != true else { return }
+        if tracker.confirmed == .bottom, (startConfirmedAt ?? -.infinity) <= attempt.reachedEnd { return }
+        cycle = Cycle(movementStart: attempt.movementStart, reachedStanding: true, seatedHeight: 0,
+                      seatedHipHeight: 0, excursionQualified: true, ankleY: lastAnkleY,
+                      standingAt: attempt.reachedEnd, carried: true)
+    }
+
+    // MARK: - Private
+
+    /// The cycle began low enough for both the shoulders and the hips.
+    private func isSeat(_ cycle: Cycle, ruler: CGFloat, hipRuler: CGFloat) -> Bool {
+        Double(cycle.seatedHeight / max(ruler, 1)) <= configuration.seatedMaxRatio
+            && Double(cycle.seatedHipHeight / max(hipRuler, 1)) <= configuration.hipSeatedMaxRatio
+    }
+
     private func legs(in frame: PoseFrame) -> Legs? {
         let confidence = configuration.minimumJointConfidence
         var shoulders: [BodySide: CGPoint] = [:]
@@ -289,6 +351,7 @@ final class SitToStandAnalyzer: ExerciseAnalyzing {
     }
 
     private func clearReference() {
+        carriedReturn = nil
         bootstrap = nil
         recentStandingHeights = []
         recentStandingHipHeights = []
@@ -415,9 +478,12 @@ final class SitToStandAnalyzer: ExerciseAnalyzing {
             lockedHipRuler = reference.hipHeight
             relocationAnchor = reference.ankleMid
             seedTracker(start: .top, end: .bottom)
-            cycle = Cycle(movementStart: time, reachedStanding: false, seatedHeight: plateau.height,
-                          seatedHipHeight: plateau.hipHeight, excursionQualified: false,
-                          ankleY: plateau.ankleMid.y)
+            // A carried attempt ends on this seat.
+            if cycle?.carried != true {
+                cycle = Cycle(movementStart: time, reachedStanding: false, seatedHeight: plateau.height,
+                              seatedHipHeight: plateau.hipHeight, excursionQualified: false,
+                              ankleY: plateau.ankleMid.y)
+            }
             bootstrap = nil
             return BootstrapEvent(zone: .bottom, newlyConfirmed: .bottom, seatRecognized: true,
                                   seededSeatHeight: nil, provisionalSeatHeld: false)
@@ -432,11 +498,15 @@ final class SitToStandAnalyzer: ExerciseAnalyzing {
             lockedHipRuler = standingHipHeight
             relocationAnchor = plateau.ankleMid
             seedTracker(start: .bottom, end: .top)
+            // The seat this rise began on was also the return of an attempt carried from before it.
+            if let pending = cycle, pending.carried, let standingAt = pending.standingAt, initial.since > standingAt {
+                carriedReturn = (pending.movementStart, initial.since)
+            }
             cycle = Cycle(movementStart: initial.since, reachedStanding: true,
                           seatedHeight: initial.height, seatedHipHeight: initial.hipHeight,
                           excursionQualified: Double((standingHeight - initial.height) / max(standingHeight, 1))
                             >= configuration.minimumRepExcursionRatio,
-                          ankleY: initial.ankleMid.y)
+                          ankleY: initial.ankleMid.y, standingAt: time)
             bootstrap = nil
             return BootstrapEvent(zone: .top, newlyConfirmed: .top, seatRecognized: false,
                                   seededSeatHeight: nil, provisionalSeatHeld: false)
