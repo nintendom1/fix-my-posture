@@ -393,7 +393,7 @@ final class ShoulderPressSideAnalyzerTests: XCTestCase {
     }
 
     @MainActor
-    func testTooFastReturnAndReferenceTimeoutAreRejected() {
+    func testTooFastReturnIsRejected() {
         var fastConfiguration = ShoulderPressSideConfiguration.standard
         fastConfiguration.minimumRepDuration = 10
         let fast = run(sideMotion, loops: 1, configuration: fastConfiguration)
@@ -402,17 +402,28 @@ final class ShoulderPressSideAnalyzerTests: XCTestCase {
             if case .tooFast = rejection.reason { return true }
             return false
         })
+    }
 
+    /// 3 s up, 1 s at the top and 3 s down, all of it away from the Start: longer than the 6 s a lock is held.
+    @MainActor
+    func testASlowPressOutlastingTheLockStillCounts() throws {
         let analyzer = ShoulderPressSideAnalyzer(epoch: 7)
+        let frames = Array(repeating: start, count: 6) + Array(repeating: halfway, count: 30)
+            + Array(repeating: top, count: 10) + Array(repeating: halfway, count: 30)
+            + Array(repeating: start, count: 3)
+        var events: [RepEvent] = []
         var rejections: [RepRejection] = []
-        for index in 0...70 {
-            rejections += analyzer.process(sideFrame(angles: index <= 2 ? start : top, at: Double(index) / 10),
-                                           counting: true).rejections
+        var locked: [Bool] = []
+        for (index, angles) in frames.enumerated() {
+            let analysis = analyzer.process(sideFrame(angles: angles, at: Double(index) / 10), counting: true)
+            events += analysis.repEvents
+            rejections += analysis.rejections
+            locked.append(try XCTUnwrap(analysis.thresholds[.left]).isLocked)
         }
-        XCTAssertTrue(rejections.contains { rejection in
-            if case .referenceExpired(.reachedEnd) = rejection.reason { return true }
-            return false
-        })
+        XCTAssertEqual(events.count, 1)
+        XCTAssertTrue(rejections.isEmpty, "\(rejections)")
+        XCTAssertEqual(locked.dropFirst(30).first, true, "The lock holds early in the press.")
+        XCTAssertEqual(locked.dropFirst(70).first, false, "It's dropped after 6 s away from the start.")
     }
 
     @MainActor
@@ -464,6 +475,59 @@ final class ShoulderPressSideAnalyzerTests: XCTestCase {
         XCTAssertEqual(pressing.topLine.y, atStart.topLine.y, accuracy: 0.001)
     }
 
+    // MARK: - Facing
+
+    /// The nose shows the facing, then drops out while the elbows sit behind the shoulders. A torso resting 8°
+    /// forward must not turn into 8° back, which would read as a 16° lean.
+    @MainActor
+    func testLosingTheNoseDoesNotFlipTheFacingOrTheLean() throws {
+        let analyzer = ShoulderPressSideAnalyzer(epoch: 23)
+        let elbowBehind = ArmAngles(upperArmElevation: -100, forearmElevation: 95)
+        var signals: Set<CoachingCueID> = []
+        var line: ThresholdLine?
+        for index in 0..<30 {
+            let noseVisible = index < 10
+            let analysis = analyzer.process(sideFrame(angles: noseVisible ? start : elbowBehind,
+                                                      noseVisible: noseVisible, lean: -8, at: Double(index) / 10),
+                                            counting: true)
+            signals.formUnion(analysis.formSignals)
+            line = analysis.thresholds[.left]?.topLine
+        }
+        XCTAssertTrue(signals.isEmpty, "\(signals)")
+        let last = try XCTUnwrap(line)
+        XCTAssertGreaterThan(last.to.x, last.from.x)
+    }
+
+    /// Without a nose, an elbow just behind the shoulder doesn't settle the facing; one clearly in front does.
+    @MainActor
+    func testAnElbowUnderTheShoulderDoesNotSettleTheFacing() throws {
+        let analyzer = ShoulderPressSideAnalyzer(epoch: 24)
+        let elbowUnder = ArmAngles(upperArmElevation: -92, forearmElevation: 95)
+        var analysis = ExerciseAnalysis()
+        for index in 0..<8 {
+            analysis = analyzer.process(sideFrame(angles: elbowUnder, noseVisible: false, at: Double(index) / 10),
+                                        counting: true)
+        }
+        XCTAssertEqual(analysis.formReadings.first { $0.label == "lean" }?.value, "–",
+                       "No lean is judged while the facing is unknown.")
+        for index in 8..<16 {
+            analysis = analyzer.process(sideFrame(angles: start, noseVisible: false, at: Double(index) / 10),
+                                        counting: true)
+        }
+        let line = try XCTUnwrap(analysis.thresholds[.left]?.topLine)
+        XCTAssertGreaterThan(line.to.x, line.from.x)
+    }
+
+    /// A gap releases the held facing, so turning around is read afresh.
+    @MainActor
+    func testAGapReadsTheFacingAfresh() throws {
+        let analyzer = ShoulderPressSideAnalyzer(epoch: 25)
+        _ = analyzer.process(sideFrame(angles: start, at: 0), counting: true)
+        let turned = analyzer.process(sideFrame(angles: start, mirrored: true, at: 1), counting: true)
+        let line = try XCTUnwrap(turned.thresholds[.left]?.topLine)
+        XCTAssertLessThan(line.to.x, line.from.x)
+    }
+
     // MARK: - Camera-view hand-off
 
     @MainActor
@@ -508,7 +572,7 @@ final class ShoulderPressSideAnalyzerTests: XCTestCase {
         let analyzer = warmedAtTheTop(epoch: 13)
         XCTAssertNil(analyzer.attemptInProgress())
 
-        analyzer.resume(RepAttemptInProgress(movementStart: -1, reachedEnd: -0.5, sides: [.left]))
+        analyzer.resume(RepAttemptInProgress(movementStart: -1, reachedEnd: -0.5, sides: Set(BodySide.allCases)))
         XCTAssertEqual(analyzer.attemptInProgress(),
                        RepAttemptInProgress(movementStart: -1, reachedEnd: -0.5, sides: Set(BodySide.allCases)))
 
@@ -520,14 +584,17 @@ final class ShoulderPressSideAnalyzerTests: XCTestCase {
     }
 
     @MainActor
-    func testAFarArmPressResumesOnlyWhenItCompletesAPair() {
-        let alone = warmedAtTheTop(epoch: 13)
-        alone.resume(RepAttemptInProgress(movementStart: -1, reachedEnd: -0.5, sides: [.right]))
-        XCTAssertNil(alone.attemptInProgress(), "The far arm alone isn't a pair.")
-
-        let completing = warmedAtTheTop(epoch: 13)
-        completing.resume(RepAttemptInProgress(movementStart: -1, reachedEnd: -0.5, sides: [.right], pairCredits: [.left]))
-        XCTAssertNotNil(completing.attemptInProgress())
+    func testAOneArmFrontPressDoesNotCarrySideOn() {
+        for arm in BodySide.allCases {
+            let analyzer = warmedAtTheTop(epoch: 13)
+            analyzer.resume(RepAttemptInProgress(movementStart: -1, reachedEnd: -0.5, sides: [arm]))
+            XCTAssertNil(analyzer.attemptInProgress(), "Only the \(arm) arm reached the top.")
+            var reps: [RepEvent] = []
+            for index in 3..<15 {
+                reps += analyzer.process(sideFrame(angles: start, at: Double(index) / 10), counting: true).repEvents
+            }
+            XCTAssertTrue(reps.isEmpty, "\(arm)")
+        }
     }
 
     @MainActor
@@ -537,7 +604,7 @@ final class ShoulderPressSideAnalyzerTests: XCTestCase {
             for (index, angles) in [top, top, halfway, start, start, start].enumerated() {
                 _ = analyzer.process(sideFrame(angles: angles, at: Double(index) / 10), counting: true)
             }
-            analyzer.resume(RepAttemptInProgress(movementStart: -1, reachedEnd: 0.1, sides: [.left]))
+            analyzer.resume(RepAttemptInProgress(movementStart: -1, reachedEnd: 0.1, sides: Set(BodySide.allCases)))
             var reps = analyzer.process(sideFrame(angles: start, at: 0.6), counting: firstFrameCounting).repEvents
             for index in 7..<20 {
                 reps += analyzer.process(sideFrame(angles: start, at: Double(index) / 10), counting: true).repEvents
@@ -555,7 +622,7 @@ final class ShoulderPressSideAnalyzerTests: XCTestCase {
         for (index, angles) in [start, start, start, halfway, halfway].enumerated() {
             _ = analyzer.process(sideFrame(angles: angles, at: Double(index) / 10), counting: true)
         }
-        analyzer.resume(RepAttemptInProgress(movementStart: -1, reachedEnd: 0.35, sides: [.left]))
+        analyzer.resume(RepAttemptInProgress(movementStart: -1, reachedEnd: 0.35, sides: Set(BodySide.allCases)))
         XCTAssertNil(analyzer.attemptInProgress())
         var reps: [RepEvent] = []
         for index in 5..<15 {

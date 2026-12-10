@@ -34,6 +34,9 @@ struct ShoulderPressSideConfiguration: Codable, Equatable {
     /// "Keep your body upright": the torso leaned back this many degrees from where it was at the start of the set.
     /// Skipped while the near hip isn't visible.
     var leanTolerance: Double = 12
+    /// Without a nose, the elbow shows which way the person faces only when it's at least this far in front of or
+    /// behind the shoulder, in forearm lengths.
+    var facingElbowReach: Double = 0.3
     /// "Press straight up": at the top, the wrist was this far in front of or behind the shoulder, in forearm lengths.
     var driftTolerance: Double = 0.6
     /// Samples at the Top within this height of the highest one count as "at the top" for the drift.
@@ -64,8 +67,9 @@ final class ShoulderPressSideAnalyzer: ExerciseAnalyzing {
     private var awayFromStartSince: TimeInterval?
     private var cycle: Cycle = .awaitingStart
     private var lastThresholds: [BodySide: ArmThresholds] = [:]
-    /// +1 when the person faces larger x. Taken at the start position, so leaning back can't turn it around.
-    private var facingAtStart: CGFloat?
+    /// +1 when the person faces larger x. The first clear reading holds until a gap or side switch, so neither leaning
+    /// back nor losing the nose can turn it around.
+    private var heldFacing: CGFloat?
     private var formMonitor: ShoulderPressFormMonitor
 
     private enum Cycle {
@@ -118,18 +122,6 @@ final class ShoulderPressSideAnalyzer: ExerciseAnalyzing {
         lastSample = time
 
         let live = liveReference(for: arm)
-        if locked != nil, let awayFromStartSince,
-           time - awayFromStartSince > configuration.referenceTimeout {
-            if let rejection = RepRejection.lost(at: time, .referenceExpired(stage: activeStage ?? .atStart)) {
-                analysis.rejections.append(rejection)
-            }
-            tracker.reset()
-            startConfirmedAt = nil
-            cycle = .awaitingStart
-            locked = nil
-            self.awayFromStartSince = nil
-            formMonitor.invalidate()
-        }
         let reference = locked ?? live
         let signal = Double((reference.shoulderY - arm.wrist.y) / reference.ruler)
         let zone = classify(signal: signal, elbowAngle: arm.elbowAngle, forearmPointsUp: arm.wrist.y < arm.elbow.y)
@@ -137,13 +129,9 @@ final class ShoulderPressSideAnalyzer: ExerciseAnalyzing {
         if newlyConfirmed == .bottom { startConfirmedAt = time }
         updateLock(zone: zone, live: live, at: time)
 
-        let facing: CGFloat
-        if let facingAtStart, !(tracker.confirmed == .bottom && zone == .bottom) {
-            facing = facingAtStart
-        } else {
-            facing = currentFacing(arm, in: frame)
-            facingAtStart = facing
-        }
+        heldFacing = heldFacing ?? clearFacing(arm, zone: zone, ruler: reference.ruler, in: frame)
+        // Until there's a clear reading the lines follow the elbow, and the lean isn't judged.
+        let facing = heldFacing ?? (arm.elbow.x >= arm.shoulder.x ? 1 : -1)
 
         analysis.readings[side] = ArmReading(signal: signal, elbowAngle: arm.elbowAngle, zone: zone)
         let thresholdReference = locked ?? live
@@ -165,7 +153,9 @@ final class ShoulderPressSideAnalyzer: ExerciseAnalyzing {
                 wristDrift: Double((arm.wrist.x - arm.shoulder.x) / reference.ruler)
             )
             let form = formMonitor.update(at: time, arms: [side: formSample],
-                                          torsoOffset: backwardLean(side: side, arm: arm, facing: facing, in: frame),
+                                          torsoOffset: heldFacing.flatMap {
+                                              backwardLean(side: side, arm: arm, facing: $0, in: frame)
+                                          },
                                           counting: counting)
             analysis.repForms = form.repForms
             analysis.formSignals = form.signals
@@ -219,13 +209,10 @@ final class ShoulderPressSideAnalyzer: ExerciseAnalyzing {
         return RepAttemptInProgress(movementStart: start, reachedEnd: top, sides: Set(BodySide.allCases))
     }
 
-    /// Any carried side continues on the tracked arm, which counts it once its own tracker confirms the start.
+    /// A carried press continues on the tracked arm, which counts it once its own tracker confirms the start. As from
+    /// the front, only a press both arms took to the top is a rep, so a one-arm front attempt is dropped.
     func resume(_ attempt: RepAttemptInProgress) {
-        guard !attempt.sides.isEmpty, let trackingSide, lastSample != nil else { return }
-        // Side-on credits both arms for each near-arm press, so the far arm's press counts here only when it completes
-        // a pair; otherwise the near arm's next press completes it.
-        let pairSides = attempt.sides.union(attempt.pairCredits)
-        guard attempt.sides.contains(trackingSide) || pairSides.isSuperset(of: BodySide.allCases) else { return }
+        guard attempt.sides.isSuperset(of: BodySide.allCases), lastSample != nil else { return }
         if case .active(_, .some) = cycle { return }
         if tracker.confirmed == .bottom, (startConfirmedAt ?? -.infinity) <= attempt.reachedEnd { return }
         cycle = .active(movementStart: attempt.movementStart, topReachedAt: attempt.reachedEnd)
@@ -245,7 +232,7 @@ final class ShoulderPressSideAnalyzer: ExerciseAnalyzing {
         locked = nil
         awayFromStartSince = nil
         lastThresholds = [:]
-        facingAtStart = nil
+        heldFacing = nil
         formMonitor = Self.makeFormMonitor(configuration)
     }
 
@@ -269,6 +256,8 @@ final class ShoulderPressSideAnalyzer: ExerciseAnalyzing {
         return Reference(shoulderY: shoulderY, ruler: max(recentForearms.max() ?? arm.forearmLength, 1))
     }
 
+    /// Refreshes the lock at the start and holds it while the arm is away. As from the front, a lock held too long is
+    /// dropped but the attempt carries on, so a slow press still counts.
     private func updateLock(zone: MovementZone, live: Reference, at time: TimeInterval) {
         if tracker.confirmed == .bottom, zone == .bottom {
             locked = live
@@ -302,13 +291,15 @@ final class ShoulderPressSideAnalyzer: ExerciseAnalyzing {
                              isLocked: locked != nil, confirmed: confirmed)
     }
 
-    /// +1 when the person faces larger x; fall back to the elbow, which sits in front at the start, when the nose is
-    /// outside the frame.
-    private func currentFacing(_ arm: ArmPoints, in frame: PoseFrame) -> CGFloat {
+    /// +1 when the person faces larger x, from the nose. Without it, the elbow counts only at the start position and
+    /// clearly to one side, where it sits in front; an elbow under the shoulder says nothing.
+    private func clearFacing(_ arm: ArmPoints, zone: MovementZone, ruler: CGFloat, in frame: PoseFrame) -> CGFloat? {
         if let nose = frame.point(.nose, minimumConfidence: configuration.minimumJointConfidence) {
             return nose.x >= arm.shoulder.x ? 1 : -1
         }
-        return arm.elbow.x >= arm.shoulder.x ? 1 : -1
+        let reach = arm.elbow.x - arm.shoulder.x
+        guard zone == .bottom, abs(reach) >= CGFloat(configuration.facingElbowReach) * ruler else { return nil }
+        return reach > 0 ? 1 : -1
     }
 
     /// Degrees the near shoulder sits behind the near hip, negative when leaning forward; nil without the hip.

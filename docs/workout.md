@@ -145,7 +145,7 @@ The per-exercise preference is **Auto**, **Front**, or **Side-on**. Set it with 
 
 An automatic change says “Side-on view.” or “Front view.” during framing or Ready. Automatic changes are silent while exercising and resting. A voice selection has a lock or Auto confirmation outside an active or paused set. The HUD title tag shows “Side-on” when Auto has selected the alternate view, and “Front, locked” or “Side-on, locked” for a lock. Auto in the usual front view has no tag.
 
-Changing views starts a fresh analyzer for the new geometry, warmed from the frames that confirmed the turn. A rep started right after the switch counts. A shoulder press past the top carries across a turn the same way as a curl: from the front, the arms that reached the top carry, and the press counts there once both arms are back at the Start. A curl that reached the top before a turn counts when it's lowered in the new view: the old view hands its uncredited attempt to the new analyzer, which credits it once, on a live frame, after confirming the start with its own thresholds. If the curl was lowered while the new stance held, it counts on the first frame after the switch. From the front, every arm past the top carries, including one hidden by the turn, unless counting stopped after it was last seen. Side-on counts the near arm for both sides, so a far arm's carried curl counts there only when it completes a pair (the near arm already credited in that pair); otherwise the near arm's next curl completes it. Side-on, the tracked arm's curl carries to each front arm the new view has already seen. A curl that hadn't reached the top may still be lost, and so may an arm the new view never saw before counting stopped. One arm's lone credit at a turn is still dropped when the arms are evened. Form tips wait until the turn ends. The current phase and counted reps stay. For exercises that are not counted per side, the reducer equalizes the left and right totals to the displayed count. Per-side exercise totals stay separate. A camera view keeps the same exercise identity, so adaptive training, routines, and workout history still refer to the same exercise.
+Changing views starts a fresh analyzer for the new geometry, warmed from the frames that confirmed the turn. A rep started right after the switch counts. A shoulder press past the top carries across a turn the same way as a curl: from the front, the arms that reached the top carry, and the press counts there once both arms are back at the Start; side-on, it carries from the front only if both arms had reached the top. A curl that reached the top before a turn counts when it's lowered in the new view: the old view hands its uncredited attempt to the new analyzer, which credits it once, on a live frame, after confirming the start with its own thresholds. If the curl was lowered while the new stance held, it counts on the first frame after the switch. From the front, every arm past the top carries, including one hidden by the turn, unless counting stopped after it was last seen. Side-on counts the near arm for both sides, so a far arm's carried curl counts there only when it completes a pair (the near arm already credited in that pair); otherwise the near arm's next curl completes it. Side-on, the tracked arm's curl carries to each front arm the new view has already seen. A curl that hadn't reached the top may still be lost, and so may an arm the new view never saw before counting stopped. One arm's lone credit at a turn is still dropped when the arms are evened. Form tips wait until the turn ends. The current phase and counted reps stay. For exercises that are not counted per side, the reducer equalizes the left and right totals to the displayed count. Per-side exercise totals stay separate. A camera view keeps the same exercise identity, so adaptive training, routines, and workout history still refer to the same exercise.
 
 | Exercise | Supported camera view(s) | Missing view and reason |
 |---|---|---|
@@ -166,7 +166,7 @@ Changing views starts a fresh analyzer for the new geometry, warmed from the fra
 
 ## Framing
 
-`FramingEvaluator` uses each exercise's required joints. For shoulder press and hammer curls those are both shoulders, elbows, and wrists at confidence ≥ 0.4. Hips aren't required, so users can stand closer for steadier tracking; when visible, they still help center the left/right guidance.
+`FramingEvaluator` uses each exercise's required joints. For shoulder press and hammer curls from the front those are both shoulders, elbows, and wrists at confidence ≥ 0.4; side-on, one arm's shoulder, elbow, and wrist are enough. Hips aren't required, so users can stand closer for steadier tracking; when visible, they still help center the left/right guidance.
 
 - Tracking becomes reliable after the required joints stay visible for 0.6 s. It becomes unreliable after they are missing for 0.3 s.
 - Guidance, in order: step into view; step back until both arms and shoulders are visible; leave room above the hands; step back to leave room for the full arm span; move a little left or right.
@@ -193,7 +193,7 @@ Analyzer rules use unmirrored geometry. A checkpoint is confirmed only after tha
 
 ## Shoulder press rep rule
 
-The press is filmed from the front, using pixel geometry and an independent hysteresis tracker per arm. All thresholds live in `ShoulderPressConfiguration` and are prototype heuristics to tune on device.
+The press can be filmed from the front or [side-on](#side-on). From the front, it uses pixel geometry and an independent hysteresis tracker per arm. The front thresholds live in `ShoulderPressConfiguration` and are prototype heuristics to tune on device.
 
 - Signals: `h` = wrist height above the shoulder in that arm's own length (upper arm + forearm), and the 2D elbow angle.
 - The ruler is the moving arm itself, so the rule is the same at any distance and for any body proportions, and it never needs the hips. Each arm's ruler is its longest measured length over the last second, which resists momentary foreshortening when an arm points toward the camera.
@@ -211,8 +211,10 @@ Side-on tracks the arm nearer the phone, chosen by `NearArmSelector` as for [ham
 
 - Signal `s` is the wrist's height above the shoulder divided by the longest of the last 10 forearm measurements. The forearm stays upright through a press, so it keeps its full length in the picture.
 - Start when `s ≤ 1.25`, elbow ≤ 115°, and the forearm points up. Top when `s ≥ 1.7` and elbow ≥ 140°. An arm is about 2.13 forearms long, so these are the front view's 0.6 and 0.8 arm lengths. Each checkpoint needs 2 consecutive samples.
-- Shoulder height is smoothed, and with the ruler it's locked while the arm is away from the Start. A lock expires after 6 s.
-- A Start-to-Start cycle under 0.8 s is rejected as too fast. A gap over 0.28 s, a near-arm switch, or an expired lock drops the active attempt; a gap or switch also rebuilds the ruler, lines, and form baseline.
+- Shoulder height is smoothed, and with the ruler it's locked while the arm is away from the Start. A lock held longer than 6 s is dropped, as from the front; the attempt carries on, so a slow press still counts.
+- A Start-to-Start cycle under 0.8 s is rejected as too fast. A gap over 0.28 s or a near-arm switch drops the active attempt and rebuilds the ruler, lines, facing, and form baseline.
+- Which way you face comes from the nose or, without it, from an elbow at least 0.3 forearm lengths in front of the shoulder at the Start. The first clear reading holds until a gap or arm switch. The lean isn't judged before it.
+- A press carried from the front counts side-on only if both arms had reached the Top.
 - The guide's demonstration reads `s` about 0.2 at the start and 2.1 at the top. `ShoulderPressSideAnalyzerTests` count it at ½× and 2× speed with each arm segment ±15%.
 
 ## Lateral raise rep rule
@@ -690,7 +692,9 @@ Simulator tests cannot validate the camera, Vision detections, speech, or audio 
   - [ ] Walk out of frame mid-set: counting pauses and the coach says it can't see you, as before.
 - [ ] **6a. Shoulder press, side-on:**
     - Leave Camera setup on Auto. Face the phone, then turn side-on at Ready: the coach says “Side-on view.”, the HUD tag shows “Side-on”, and the ghost redraws in profile and fits the arm nearer the phone. Hold the dumbbells just above your shoulders to start.
-    - Do 10 presses close to the phone and 10 farther away, facing each way; every set counts to 10. A half press doesn't count and, after the second, gets “Press all the way up.” Ten clean reps bring no corrective cues.
+    - Do 10 presses close to the phone and 10 farther away, facing each way; every set counts to 10. Ten clean reps bring no corrective cues.
+    - Do two half presses in a row: neither counts, and the coach says “Press all the way up.” after the second half press, not after the first.
+    - Press slowly, 3 s up, a 1 s hold, and 3 s down: every rep counts.
     - Lean back during a press: “Keep your body upright.” Finish a few presses with your hands well in front of your shoulders: “Press straight up.” With your hips out of view, the upright cue never appears.
     - Turn mid-set from facing to side-on and back: the phase and counted reps stay, and there's no “I can't see you” prompt. Press up, turn, lower: the rep counts once. Watch that pressing overhead while facing the phone never switches the view.
     - Lock Side-on by voice (“side view”), then lock Front by tapping the workout title; both keep the reps and survive a relaunch.
