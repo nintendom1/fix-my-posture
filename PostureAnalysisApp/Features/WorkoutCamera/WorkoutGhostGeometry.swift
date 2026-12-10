@@ -90,10 +90,11 @@ struct WorkoutGhostGeometry: Equatable {
                       seat: motion.chairSeat.map { ChairSeat(from: map($0.from), to: map($0.to)) })
     }
 
-    /// The figure fitted to the user: exact limbs from `make`, with the body placed around them.
+    /// The figure fitted to the user: exact limbs from `make`, with the body placed around them. `knownFacing` is
+    /// the last `floorPushUpFacing` seen, for a floor push-up frame that shows only the arm.
     static func calibrated(fitOverlay: WorkoutOverlayState?, metrics: GuideMetrics?, motion: ArmMotion,
                            cameraView: ExerciseCameraView, containerSize: CGSize,
-                           sample: ArmMotionSample) -> Figure? {
+                           sample: ArmMotionSample, knownFacing: CGFloat? = nil) -> Figure? {
         guard GhostCalibration.canFit(overlay: fitOverlay, metrics: metrics, motion: motion,
                                       cameraView: cameraView, sample: sample),
               let fitOverlay,
@@ -102,7 +103,8 @@ struct WorkoutGhostGeometry: Equatable {
 
         if cameraView == .side, let layout = motion.plantedLayout {
             guard let result = plantedPushUpBody(overlay: fitOverlay, motion: motion, layout: layout,
-                                                 containerSize: containerSize, sample: sample) else { return nil }
+                                                 containerSize: containerSize, sample: sample,
+                                                 knownFacing: knownFacing) else { return nil }
             return Figure(joints: result.joints, bodyScale: result.bodyScale,
                           dumbbells: result.dumbbells, forearmLength: result.forearmLength,
                           isCalibrated: true)
@@ -660,7 +662,8 @@ struct WorkoutGhostGeometry: Equatable {
     /// scale when visible; the guide's proportions provide a fallback when they are missing. The tracked wrist
     /// stays on the surface while the ideal shoulder and body line move through the rep.
     private static func plantedPushUpBody(overlay: WorkoutOverlayState, motion: ArmMotion, layout: PlantedBodyLayout,
-                                          containerSize: CGSize, sample: ArmMotionSample) -> SideBodyResult? {
+                                          containerSize: CGSize, sample: ArmMotionSample,
+                                          knownFacing: CGFloat? = nil) -> SideBodyResult? {
         guard overlay.imageSize.width > 0, overlay.imageSize.height > 0,
               containerSize.width > 0, containerSize.height > 0,
               let side = plantedPushUpSide(in: overlay),
@@ -672,16 +675,12 @@ struct WorkoutGhostGeometry: Equatable {
         let forearm = ArmGeometry.distance(observedElbow, observedWrist)
         guard upperArm > 1, forearm > 1 else { return nil }
         let facing: CGFloat
-        if let nose = overlay.pose[.nose] {
-            let nosePoint = CoordinateConverter.normalizedToContainer(normalized: nose.normalizedLocation,
-                                                                       imageSize: overlay.imageSize,
-                                                                       containerSize: containerSize)
-            facing = nosePoint.x >= observedShoulder.x ? 1 : -1
-        } else if layout.surface == .floor,
-                  let behind = point(side.ankle, in: overlay, containerSize: containerSize)
-                    ?? point(side.hip, in: overlay, containerSize: containerSize) {
-            // On the floor the hands sit under the shoulders, so the body behind them shows the way it faces.
-            facing = observedShoulder.x >= behind.x ? 1 : -1
+        if layout.surface == .floor {
+            // The hands sit under the shoulders, so an arm alone says nothing: keep the last facing seen, or the
+            // unmirrored one the ideal ghost shows.
+            facing = floorPushUpFacing(in: overlay) ?? knownFacing ?? 1
+        } else if let noseFacing = Self.facing(from: observedShoulder, in: overlay, containerSize: containerSize) {
+            facing = noseFacing
         } else {
             facing = observedWrist.x >= observedShoulder.x ? 1 : -1
         }
@@ -955,6 +954,19 @@ struct WorkoutGhostGeometry: Equatable {
             }
             return confidence(lhs) < confidence(rhs)
         }
+    }
+
+    /// Which way a floor push-up faces on screen (1 is toward larger x), from the nose or else the body behind the
+    /// shoulder; nil when the overlay shows neither.
+    static func floorPushUpFacing(in overlay: WorkoutOverlayState) -> CGFloat? {
+        // Only the order along x matters, which every aspect-fit container keeps.
+        let size = overlay.imageSize
+        guard size.width > 0, size.height > 0, let side = plantedPushUpSide(in: overlay),
+              let shoulder = point(side.shoulder, in: overlay, containerSize: size) else { return nil }
+        if let noseFacing = facing(from: shoulder, in: overlay, containerSize: size) { return noseFacing }
+        guard let behind = point(side.ankle, in: overlay, containerSize: size)
+                ?? point(side.hip, in: overlay, containerSize: size) else { return nil }
+        return shoulder.x >= behind.x ? 1 : -1
     }
 
     private static func sideBodyFacing(hip: CGPoint, knee: CGPoint, shoulder: CGPoint,

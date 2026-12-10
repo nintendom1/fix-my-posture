@@ -134,6 +134,7 @@ final class PushUpAnalyzer: ExerciseAnalyzing {
                 analysis.rejections.append(lost)
             }
             cycle = .awaitingStart
+            resumed = false
             return analysis
         }
         switch cycle {

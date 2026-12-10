@@ -11,6 +11,8 @@ struct WorkoutGhostOverlayView: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var glideStart: Date?
     @State private var lastFit: WorkoutOverlayState?
+    /// The way a floor push-up last faced, kept while only the arm is in view.
+    @State private var lastFloorFacing: CGFloat?
 
     static let ghostColor = Color(red: 0.76, green: 0.59, blue: 1)
 
@@ -42,6 +44,10 @@ struct WorkoutGhostOverlayView: View {
         .onChange(of: fitOverlay, initial: true) { _, newValue in
             if let newValue {
                 lastFit = newValue
+                if motion.plantedLayout?.surface == .floor,
+                   let facing = WorkoutGhostGeometry.floorPushUpFacing(in: newValue) {
+                    lastFloorFacing = facing
+                }
             }
         }
         .allowsHitTesting(false)
@@ -127,7 +133,8 @@ struct WorkoutGhostOverlayView: View {
         if let fitOverlay {
             guard let calibrated = WorkoutGhostGeometry.calibrated(fitOverlay: fitOverlay, metrics: metrics,
                                                                    motion: motion, cameraView: cameraView,
-                                                                   containerSize: size, sample: sample) else {
+                                                                   containerSize: size, sample: sample,
+                                                                   knownFacing: lastFloorFacing) else {
                 return ideal
             }
             return WorkoutGhostGeometry.blended(from: ideal, to: calibrated, progress: progress)
@@ -135,7 +142,8 @@ struct WorkoutGhostOverlayView: View {
         if progress < 1, let lastFit,
            let calibrated = WorkoutGhostGeometry.calibrated(fitOverlay: lastFit, metrics: metrics,
                                                             motion: motion, cameraView: cameraView,
-                                                            containerSize: size, sample: sample) {
+                                                            containerSize: size, sample: sample,
+                                                            knownFacing: lastFloorFacing) {
             return WorkoutGhostGeometry.blended(from: calibrated, to: ideal, progress: progress)
         }
         return ideal

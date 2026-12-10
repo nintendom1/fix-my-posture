@@ -212,9 +212,15 @@ struct WorkoutFramePipeline {
             if isCounting { endSides = analysis.endPositionSides }
             readings = analysis.readings
             thresholds = analysis.thresholds
-            if analysis.startPositionHeld != lastStartPositionHeld {
-                lastStartPositionHeld = analysis.startPositionHeld
-                events.append(.startPositionChanged(analysis.startPositionHeld))
+            // With the view chosen at setup, a set that starts keeps its view. So the start position doesn't count as
+            // held while the stance is part-way to choosing the other one; once it settles, the hold begins again.
+            let viewPending = exercise.choosesViewAtSetup && stanceReading?.stance.map {
+                $0 != exercise.cameraView.stance && $0 != stanceDetector.observation.settled
+            } == true
+            let startPositionHeld = analysis.startPositionHeld && !viewPending
+            if startPositionHeld != lastStartPositionHeld {
+                lastStartPositionHeld = startPositionHeld
+                events.append(.startPositionChanged(startPositionHeld))
             }
             events.append(contentsOf: analysis.repEvents.map(WorkoutEvent.repCompleted))
             if recordRepCredits(analysis.repEvents, exercise: exercise) { lastRepCreditTime = frame.timestamp }

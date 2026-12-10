@@ -1397,6 +1397,151 @@ extension PushUpAnalyzerTests {
         }
     }
 
+    // MARK: The start hold waits for the view
+
+    /// Auto view with hold-to-start on.
+    @MainActor
+    private func holdingHarness(settings: WorkoutSettings = WorkoutSettings()) -> WorkoutCoachHarness {
+        let harness = WorkoutCoachHarness.make(preferences: InMemoryPreferences(), initialExercise: .pushUp,
+                                               settings: settings)
+        harness.model.onAppear(isApplicationActive: true)
+        harness.camera.emit(.running)
+        return harness
+    }
+
+    /// A side-on plank with both arms seen, so either view can follow it. `shoulderGap` is the shoulder width over
+    /// the torso length: 0.1 reads side-on and 0.4 reads unclear.
+    @MainActor
+    private func showPlank(_ pose: SidePose = .up, shoulderGap: CGFloat = 0.1, to harness: WorkoutCoachHarness,
+                           frames: Int) throws {
+        for _ in 0..<frames {
+            let near = Self.sideFrame(pose, at: harness.clock.now, mirrored: false, scale: 0.5,
+                                      shift: CGPoint(x: -150, y: 0), includesAnkle: true, estimated: [])
+            let shoulder = try XCTUnwrap(near.pose[.leftShoulder]).imageLocation
+            let hip = try XCTUnwrap(near.pose[.leftHip]).imageLocation
+            let gap = shoulderGap * ArmGeometry.distance(shoulder, hip)
+            var joints = near.pose.landmarks.mapValues(\.imageLocation)
+            let pairs: [(LandmarkType, LandmarkType)] = [
+                (.leftShoulder, .rightShoulder), (.leftElbow, .rightElbow), (.leftWrist, .rightWrist),
+                (.leftHip, .rightHip), (.leftAnkle, .rightAnkle)
+            ]
+            for (left, right) in pairs {
+                if let point = joints[left] { joints[right] = CGPoint(x: point.x + gap, y: point.y) }
+            }
+            emit(joints, to: harness)
+        }
+    }
+
+    /// Standing, facing the phone, with the arms hanging: neither view's start position.
+    @MainActor
+    private func showStandingFacing(to harness: WorkoutCoachHarness, frames: Int) {
+        for _ in 0..<frames {
+            emit([.leftShoulder: CGPoint(x: 620, y: 700), .rightShoulder: CGPoint(x: 460, y: 700),
+                  .leftElbow: CGPoint(x: 640, y: 830), .rightElbow: CGPoint(x: 440, y: 830),
+                  .leftWrist: CGPoint(x: 645, y: 950), .rightWrist: CGPoint(x: 435, y: 950),
+                  .leftHip: CGPoint(x: 590, y: 980), .rightHip: CGPoint(x: 490, y: 980)], to: harness)
+        }
+    }
+
+    /// Emits one frame of pixel joints, then moves the clock on 0.1 s.
+    @MainActor
+    private func emit(_ joints: [LandmarkType: CGPoint], to harness: WorkoutCoachHarness) {
+        let landmarks = Dictionary(uniqueKeysWithValues: joints.map { type, pixel in
+            (type, Landmark(type: type,
+                            normalizedLocation: CoordinateConverter.imagePixelToNormalized(
+                                pixel: pixel, imageWidth: 1080, imageHeight: 1920),
+                            imageLocation: pixel, confidence: 0.9))
+        })
+        harness.camera.emit(.frame(PoseFrame(pose: BodyPose(landmarks: landmarks, imageWidth: 1080, imageHeight: 1920),
+                                             timestamp: harness.clock.now)))
+        harness.clock.advance(by: 0.1)
+    }
+
+    /// One unclear frame restarts the stance's 1.0 s hold, so the floor view's start hold would finish first.
+    @MainActor
+    func testTheStartHoldWaitsWhileTheStanceIsChoosingTheSideView() throws {
+        let harness = holdingHarness()
+        try showPlank(to: harness, frames: 8)
+        try showPlank(shoulderGap: 0.4, to: harness, frames: 1)
+        try showPlank(to: harness, frames: 9)
+        XCTAssertEqual(harness.model.session.phase, .ready, "The floor view hasn't started a set on a side-on body.")
+        XCTAssertEqual(harness.model.session.exercise?.cameraView, .floor)
+
+        try showPlank(to: harness, frames: 25)
+        XCTAssertEqual(harness.model.session.phase, .exercising)
+        XCTAssertEqual(harness.model.session.exercise?.cameraView, .side)
+    }
+
+    /// Locked to the floor view, the stance settles without a switch and the hold goes ahead.
+    @MainActor
+    func testTheStartHoldGoesAheadOnceTheStanceSettlesWithoutASwitch() throws {
+        let harness = holdingHarness(settings: WorkoutSettings(viewPreferences: [.pushUp: .locked(.facing)]))
+        try showPlank(to: harness, frames: 19)
+        XCTAssertEqual(harness.model.session.phase, .ready, "The hold begins when the stance settles at 1.0 s.")
+
+        try showPlank(to: harness, frames: 8)
+        XCTAssertEqual(harness.model.session.phase, .exercising)
+        XCTAssertEqual(harness.model.session.exercise?.cameraView, .floor)
+    }
+
+    /// Setting up again, standing up to face the phone flips the view; the set still starts in the view of the plank.
+    @MainActor
+    func testStandingUpDuringSetupDoesNotLeaveTheViewFlipped() throws {
+        let harness = holdingHarness()
+        try showPlank(.down, to: harness, frames: 20)
+        XCTAssertEqual(harness.model.session.exercise?.cameraView, .side)
+        showStandingFacing(to: harness, frames: 15)
+        XCTAssertEqual(harness.model.session.exercise?.cameraView, .floor)
+        XCTAssertNotEqual(harness.model.session.phase, .exercising)
+
+        try showPlank(to: harness, frames: 5)
+        try showPlank(shoulderGap: 0.4, to: harness, frames: 1)
+        try showPlank(to: harness, frames: 35)
+        XCTAssertEqual(harness.model.session.phase, .exercising)
+        XCTAssertEqual(harness.model.session.exercise?.cameraView, .side)
+    }
+
+    // MARK: The floor view's name
+
+    func testThePushUpCallsItsFacingViewFloor() {
+        let exercise = floorView
+        var session = WorkoutSession(exercises: [exercise], initialExercise: exercise.id)
+        _ = session.handle(.opened, at: 0)
+        _ = session.handle(.framingChanged(FramingStatus(isReliable: true, guidance: nil)), at: 1)
+        func spoken(_ event: WorkoutEvent, at time: TimeInterval) -> [String] {
+            session.handle(event, at: time).compactMap { effect in
+                guard case .speak(let utterance) = effect else { return nil }
+                return utterance.text
+            }
+        }
+
+        XCTAssertEqual(spoken(.stanceObserved(.init(settled: .sideOn, turning: false)), at: 2), ["Side-on view."])
+        XCTAssertEqual(spoken(.stanceObserved(.init(settled: .facing, turning: false)), at: 3), ["Floor view."])
+        XCTAssertEqual(spoken(.command(.setCameraView(.locked(.facing))), at: 4), ["Floor view, locked."])
+        XCTAssertEqual(session.cameraViewTag, "Floor, locked")
+        XCTAssertEqual(spoken(.command(.setCameraView(.auto)), at: 5), ["Auto view, floor for now."])
+    }
+
+    // MARK: A carried attempt ends when counting stops
+
+    func testStoppingCountingForgetsThatAPushUpWasCarried() {
+        let floor = floorView.makeAnalyzer(1)
+        let up = motion.startAngles
+        let down = motion.topAngles
+        let middle = ArmAngles(upperArmElevation: -45, forearmElevation: -135)
+        _ = floor.process(pushUpFrame(down, at: 0.6), counting: true)
+        floor.resume(RepAttemptInProgress(movementStart: 0, reachedEnd: 0.5, sides: Set(BodySide.allCases)))
+        for time in [0.7, 0.8, 0.9] { _ = floor.process(pushUpFrame(up, at: time), counting: false) }
+
+        // 0.85 s from the last Up to the return. A leftover carried flag would restart the clock a frame late.
+        var reps = 0
+        for (angles, time) in [(up, 1.0), (middle, 1.1), (down, 1.25), (down, 1.4), (middle, 1.55), (up, 1.7),
+                               (up, 1.85)] {
+            reps += floor.process(pushUpFrame(angles, at: time), counting: true).repEvents.count
+        }
+        XCTAssertEqual(reps, 1)
+    }
+
     @MainActor
     func testTenSidePushUpsFinishTheSet() throws {
         let harness = autoHarness()
