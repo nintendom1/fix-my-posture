@@ -512,6 +512,10 @@
 		A10000012B00000000000523 /* CameraViewTurnTests.swift in TestSources */ = {isa = PBXBuildFile; fileRef = B10000012B00000000000523 /* CameraViewTurnTests.swift */; };
 		A10000012B00000000000524 /* ShoulderPressSideAnalyzer.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000012B00000000000524 /* ShoulderPressSideAnalyzer.swift */; };
 		A10000012B00000000000525 /* ShoulderPressSideAnalyzerTests.swift in TestSources */ = {isa = PBXBuildFile; fileRef = B10000012B00000000000525 /* ShoulderPressSideAnalyzerTests.swift */; };
+		A10000012B00000000000526 /* NearLegSelector.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000012B00000000000526 /* NearLegSelector.swift */; };
+		A10000012B00000000000527 /* AirSquatSideAnalyzer.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000012B00000000000527 /* AirSquatSideAnalyzer.swift */; };
+		A10000012B00000000000528 /* AirSquatSideAnalyzerTests.swift in TestSources */ = {isa = PBXBuildFile; fileRef = B10000012B00000000000528 /* AirSquatSideAnalyzerTests.swift */; };
+		A10000012B00000000000529 /* NearLegSelectorTests.swift in TestSources */ = {isa = PBXBuildFile; fileRef = B10000012B00000000000529 /* NearLegSelectorTests.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -1032,6 +1036,10 @@
 		B10000012B00000000000523 /* CameraViewTurnTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CameraViewTurnTests.swift; sourceTree = "<group>"; };
 		B10000012B00000000000524 /* ShoulderPressSideAnalyzer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ShoulderPressSideAnalyzer.swift; sourceTree = "<group>"; };
 		B10000012B00000000000525 /* ShoulderPressSideAnalyzerTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ShoulderPressSideAnalyzerTests.swift; sourceTree = "<group>"; };
+		B10000012B00000000000526 /* NearLegSelector.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NearLegSelector.swift; sourceTree = "<group>"; };
+		B10000012B00000000000527 /* AirSquatSideAnalyzer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AirSquatSideAnalyzer.swift; sourceTree = "<group>"; };
+		B10000012B00000000000528 /* AirSquatSideAnalyzerTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AirSquatSideAnalyzerTests.swift; sourceTree = "<group>"; };
+		B10000012B00000000000529 /* NearLegSelectorTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NearLegSelectorTests.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -1340,6 +1348,8 @@
 				B10000012B00000000000522 /* CameraViewSessionTests.swift */,
 				B10000012B00000000000523 /* CameraViewTurnTests.swift */,
 				B10000012B00000000000525 /* ShoulderPressSideAnalyzerTests.swift */,
+				B10000012B00000000000528 /* AirSquatSideAnalyzerTests.swift */,
+				B10000012B00000000000529 /* NearLegSelectorTests.swift */,
 			);
 			path = Tests;
 			sourceTree = "<group>";
@@ -1418,6 +1428,7 @@
 				B10000012B00000000000116 /* NearArmSelector.swift */,
 				B10000012B00000000000393 /* OffscreenJointEstimator.swift */,
 				B10000012B00000000000518 /* StanceDetector.swift */,
+				B10000012B00000000000526 /* NearLegSelector.swift */,
 			);
 			path = Analysis;
 			sourceTree = "<group>";
@@ -1519,6 +1530,7 @@
 			children = (
 				B10000012B00000000000112 /* AirSquatExercise.swift */,
 				B10000012B00000000000113 /* AirSquatAnalyzer.swift */,
+				B10000012B00000000000527 /* AirSquatSideAnalyzer.swift */,
 			);
 			path = AirSquat;
 			sourceTree = "<group>";
@@ -2565,6 +2577,8 @@
 				A10000012B00000000000518 /* StanceDetector.swift in Sources */,
 				A10000012B00000000000519 /* HammerCurlSideAnalyzer.swift in Sources */,
 				A10000012B00000000000524 /* ShoulderPressSideAnalyzer.swift in Sources */,
+				A10000012B00000000000526 /* NearLegSelector.swift in Sources */,
+				A10000012B00000000000527 /* AirSquatSideAnalyzer.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -2754,6 +2768,8 @@
 				A10000012B00000000000522 /* CameraViewSessionTests.swift in TestSources */,
 				A10000012B00000000000523 /* CameraViewTurnTests.swift in TestSources */,
 				A10000012B00000000000525 /* ShoulderPressSideAnalyzerTests.swift in TestSources */,
+				A10000012B00000000000528 /* AirSquatSideAnalyzerTests.swift in TestSources */,
+				A10000012B00000000000529 /* NearLegSelectorTests.swift in TestSources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

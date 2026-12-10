@@ -53,8 +53,23 @@ struct AirSquatConfiguration: Codable {
 }
 
 enum AirSquatExercise {
-    static func definition(configuration: AirSquatConfiguration = .standard) -> ExerciseDefinition {
-        ExerciseDefinition(
+    static func definition(configuration: AirSquatConfiguration = .standard,
+                           view: ExerciseCameraView = .front,
+                           sideConfiguration: AirSquatSideConfiguration = .standard) -> ExerciseDefinition {
+        let selectedView: ExerciseCameraView = view == .side ? .side : .front
+        let sideOn = selectedView == .side
+        let diagnostics: ExerciseDiagnostics
+        if sideOn {
+            diagnostics = ExerciseDiagnostics(sideConfiguration) { recorded in
+                definition(configuration: configuration, view: .side, sideConfiguration: recorded)
+            }
+        } else {
+            diagnostics = ExerciseDiagnostics(configuration) { recorded in
+                definition(configuration: recorded, view: .front, sideConfiguration: sideConfiguration)
+            }
+        }
+
+        return ExerciseDefinition(
             id: .airSquat,
             displayName: "Air Squat",
             presentation: ExercisePresentation(
@@ -64,7 +79,7 @@ enum AirSquatExercise {
                 gradient: ExerciseGradient(token: .squat, stops: ["#ff6f91", "#ffa36c"], angle: 135),
                 symbolName: "figure.strengthtraining.traditional",
                 equipmentLine: "Bodyweight",
-                cameraSetupLine: "Front, full body",
+                cameraSetupLine: "Front or side-on, full body",
                 watchesFor: [
                     WatchItem(cueID: .squatDeeper, text: "Depth of each squat"),
                     WatchItem(cueID: .squatKneesOut, text: "Knees tracking outward"),
@@ -77,33 +92,100 @@ enum AirSquatExercise {
             autoCompleteReps: 15,
             targetRangeAnnouncementReps: nil,
             restSeconds: 60,
-            requiredJoints: [.leftHip, .rightHip, .leftKnee, .rightKnee, .leftAnkle, .rightAnkle],
-            focusSegments: [
-                FocusSegment(from: .leftHip, to: .leftKnee, style: .limb),
-                FocusSegment(from: .leftKnee, to: .leftAnkle, style: .limb),
-                FocusSegment(from: .rightHip, to: .rightKnee, style: .limb),
-                FocusSegment(from: .rightKnee, to: .rightAnkle, style: .limb),
-                FocusSegment(from: .leftHip, to: .rightHip, style: .reference),
-                FocusSegment(from: .leftShoulder, to: .rightShoulder, style: .reference)
-            ],
+            requiredJoints: sideOn ? [] : [.leftHip, .rightHip, .leftKnee, .rightKnee, .leftAnkle, .rightAnkle],
+            focusSegments: sideOn ? sideFocusSegments : frontFocusSegments,
             headroomArmLengths: nil,
             countsArmsIndependently: false,
-            setupLine: "Face the phone and step back until your whole body is in view, feet about shoulder-width apart.",
+            setupLine: sideOn
+                ? "Stand side-on to the phone with your whole body in view. The leg nearer the phone is counted."
+                : "Face the phone and step back until your whole body is in view, feet about shoulder-width apart.",
             voiceAliases: ["air squats", "air squat", "squats", "squat", "bodyweight squats"],
-            guide: guide,
-            coachingCues: coachingCues,
+            guide: sideOn ? sideOnGuide : guide,
+            coachingCues: sideOn ? sideCoachingCues : coachingCues,
             reminders: [
                 .reminder(CoachingCueID(rawValue: "squat.reminder.heels"), "Weight in your heels."),
                 .reminder(CoachingCueID(rawValue: "squat.reminder.brace"), "Brace your core."),
                 .reminder(CoachingCueID(rawValue: "squat.reminder.breathe"), "Breathe in on the way down.")
             ],
             // From just above the head down to the feet, a little wider than the shoulders.
-            motionEnvelope: MotionEnvelope(above: 0.4, below: 2.4, outward: 0.3),
+            // Side-on, the hips travel back and the arms reach forward.
+            motionEnvelope: MotionEnvelope(above: 0.4, below: 2.4, outward: sideOn ? 0.9 : 0.3),
+            cameraView: selectedView,
+            // The shoulder sizes the side ghost and judges the chest.
+            anyOfRequiredJoints: sideOn
+                ? [[.leftShoulder, .leftHip, .leftKnee, .leftAnkle], [.rightShoulder, .rightHip, .rightKnee, .rightAnkle]]
+                : [],
             startsByHolding: false,
             equipment: .bodyweight,
             plantedJoints: [.leftAnkle, .rightAnkle],
-            makeAnalyzer: { epoch in AirSquatAnalyzer(epoch: epoch, configuration: configuration) },
-            diagnostics: ExerciseDiagnostics(configuration, definition: definition(configuration:))
+            makeAnalyzer: { epoch in
+                if sideOn {
+                    return AirSquatSideAnalyzer(epoch: epoch, configuration: sideConfiguration)
+                }
+                return AirSquatAnalyzer(epoch: epoch, configuration: configuration)
+            },
+            diagnostics: diagnostics,
+            views: [.front, .side],
+            buildView: { definition(configuration: configuration, view: $0, sideConfiguration: sideConfiguration) }
+        )
+    }
+
+    private static var frontFocusSegments: [FocusSegment] {
+        [
+            FocusSegment(from: .leftHip, to: .leftKnee, style: .limb),
+            FocusSegment(from: .leftKnee, to: .leftAnkle, style: .limb),
+            FocusSegment(from: .rightHip, to: .rightKnee, style: .limb),
+            FocusSegment(from: .rightKnee, to: .rightAnkle, style: .limb),
+            FocusSegment(from: .leftHip, to: .rightHip, style: .reference),
+            FocusSegment(from: .leftShoulder, to: .rightShoulder, style: .reference)
+        ]
+    }
+
+    private static var sideFocusSegments: [FocusSegment] {
+        [
+            FocusSegment(from: .leftHip, to: .leftKnee, style: .limb),
+            FocusSegment(from: .leftKnee, to: .leftAnkle, style: .limb),
+            FocusSegment(from: .rightHip, to: .rightKnee, style: .limb),
+            FocusSegment(from: .rightKnee, to: .rightAnkle, style: .limb),
+            FocusSegment(from: .leftShoulder, to: .leftHip, style: .reference),
+            FocusSegment(from: .rightShoulder, to: .rightHip, style: .reference)
+        ]
+    }
+
+    /// Side-on, the knees' sideways travel can't be seen, and the lean is judged once at the bottom of each rep.
+    private static var sideCoachingCues: [CoachingCue] {
+        let legs: Set<LandmarkType> = [.leftHip, .rightHip, .leftKnee, .rightKnee]
+        return [
+            .corrective(.squatDeeper, "Squat a little deeper.", trigger: .perRep, priority: 50, joints: legs),
+            .corrective(.squatStandUp, "Stand all the way up.", trigger: .perRep, priority: 40, joints: legs),
+            .corrective(.squatChestUp, "Keep your chest up.", trigger: .perRep, priority: 10,
+                        joints: [.leftShoulder, .rightShoulder, .leftHip, .rightHip])
+        ]
+    }
+
+    private static var sideOnGuide: ExerciseGuide {
+        let hanging = ArmAngles(upperArmElevation: -88, forearmElevation: -88)
+        // Arms reach forward to balance the hips going back, angled down enough to stay on the figure's canvas.
+        let reaching = ArmAngles(upperArmElevation: -35, forearmElevation: -30)
+        // Hips back and down with the knees forward, thighs close to level.
+        let squat = FigureShape(torsoPitch: 38, hipShift: 0.55, hipDrop: 0.48)
+        return ExerciseGuide(
+            summary: "2 sets × 15 reps · No equipment · Stand side-on, head to feet",
+            steps: [
+                GuideStep(title: "Start", detail: "Stand tall, side-on to the phone, with your whole body in view and your feet about shoulder-width apart."),
+                GuideStep(title: "Squat", detail: "Push your hips back and bend your knees until your thighs are about level with the floor, chest up."),
+                GuideStep(title: "Stand", detail: "Drive through your heels to stand all the way up. That's one rep.")
+            ],
+            tip: "Side-on, the coach sees your depth and whether your chest stays up. It counts the leg nearer the phone.",
+            walkthrough: "This is the air squat, side-on. Stand tall, side-on to the phone, with your whole body in view. "
+                + "Push your hips back and bend your knees until your thighs are about level with the floor, keeping your chest up. "
+                + "Then drive through your heels to stand all the way up. That's one rep. The coach counts the leg nearer the phone.",
+            startPositionInstruction: "Stand tall, side-on to the phone",
+            motion: ArmMotion(keyframes: [
+                ArmKeyframe(angles: hanging, moveDuration: 0, holdDuration: 1.0, stepIndex: 0, shape: .neutral),
+                ArmKeyframe(angles: reaching, moveDuration: 1.2, holdDuration: 0.3, stepIndex: 1, shape: squat),
+                ArmKeyframe(angles: hanging, moveDuration: 1.2, holdDuration: 0, stepIndex: 2, shape: .neutral)
+            ], holdsDumbbells: false)
         )
     }
 
