@@ -472,7 +472,7 @@ final class PersonaCoordinatorTests: XCTestCase {
         let categories = NotificationCategoryRegistrar.categories()
         let persona = try XCTUnwrap(categories.first { $0.identifier == NotificationCategory.persona })
         XCTAssertTrue(persona.options.contains(.customDismissAction))
-        XCTAssertTrue(categories.filter { $0.identifier != NotificationCategory.persona }
+        XCTAssertTrue(categories.filter { !NotificationCategory.isPersona($0.identifier) }
             .allSatisfy { !$0.options.contains(.customDismissAction) })
     }
 

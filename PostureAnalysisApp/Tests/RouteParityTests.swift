@@ -74,6 +74,56 @@ final class RouteParityTests: XCTestCase {
         ])
     }
 
+    func testTodaySessionTapShowsTheTrainRootAndClearsOnlyTheStaleTrainStack() {
+        let router = AppRouter(selectedTab: .progress)
+        router.setPath([.library, .exercise(id: .airSquat)], for: .train)
+        router.setPath([.history], for: .progress)
+
+        notificationCoordinator(router: router).handleTodaySessionTap()
+
+        XCTAssertEqual(state(router),
+                       "tab=train;train=[];routines=[];progress=[history];posture=[];cover=none;calibrating=false")
+    }
+
+    func testTodaySessionTapClosesSettingsAndTheLivePostureCheck() {
+        for cover in [AppRoute.settings, .livePostureCheck] {
+            let router = AppRouter()
+            router.setPath([.library], for: .train)
+            router.present(cover)
+
+            notificationCoordinator(router: router).handleTodaySessionTap()
+
+            XCTAssertEqual(state(router),
+                           "tab=train;train=[];routines=[];progress=[];posture=[];cover=none;calibrating=false")
+        }
+    }
+
+    func testTodaySessionTapLeavesAWorkoutOrCalibrationInProgress() {
+        let covers: [AppRoute] = [.workout(exerciseID: .airSquat, routineID: nil), .todaySession, .calibration]
+        for cover in covers {
+            let router = AppRouter(selectedTab: .routines)
+            router.setPath([.library], for: .train)
+            router.present(cover)
+            let before = state(router)
+
+            notificationCoordinator(router: router).handleTodaySessionTap()
+
+            XCTAssertEqual(state(router), before)
+        }
+    }
+
+    func testTodaySessionTapLeavesACalibrationInsideSettings() {
+        let router = AppRouter()
+        router.setPath([.library], for: .train)
+        router.present(.settings)
+        router.isCalibratingInSettings = true
+        let before = state(router)
+
+        notificationCoordinator(router: router).handleTodaySessionTap()
+
+        XCTAssertEqual(state(router), before)
+    }
+
     func testReselectingTabPopsOnlyThatTabPath() {
         let router = AppRouter(selectedTab: .routines)
         router.setPath([.routine(id: routineID)], for: .routines)
@@ -105,6 +155,13 @@ final class RouteParityTests: XCTestCase {
             "tab=train;train=[];routines=[];progress=[];posture=[];cover=workout(air_squat,-);calibrating=false",
             "tab=train;train=[];routines=[];progress=[];posture=[];cover=none;calibrating=false"
         ])
+    }
+
+    private func notificationCoordinator(router: AppRouter) -> WorkoutReminderCoordinator {
+        WorkoutReminderCoordinator(
+            preferences: InMemoryPreferences(), routines: nil, workoutHistory: nil,
+            exerciseCatalog: LiveExerciseCatalog(), router: router, scenarioCatalog: nil
+        )
     }
 
     private func state(_ router: AppRouter) -> String {

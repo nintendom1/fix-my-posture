@@ -238,6 +238,8 @@ final class WorkoutReminderNotificationBridge {
     private var handler: ((WorkoutReminderTarget) -> Void)?
     private var pendingEngagement: [PersonaEngagementEvent] = []
     private var engagementHandler: ((PersonaEngagementEvent) -> Void)?
+    private var hasPendingTodaySessionTap = false
+    private var todaySessionHandler: (() -> Void)?
 
     /// Internal so tests can exercise buffering without the shared instance; the app uses `shared`.
     init() {}
@@ -256,6 +258,22 @@ final class WorkoutReminderNotificationBridge {
             return
         }
         engagementHandler(engagement)
+    }
+
+    /// Installs the Today's Session router and delivers a tap buffered before launch finished.
+    func installTodaySession(handler: @escaping () -> Void) {
+        todaySessionHandler = handler
+        guard hasPendingTodaySessionTap else { return }
+        hasPendingTodaySessionTap = false
+        handler()
+    }
+
+    func receiveTodaySessionTap() {
+        guard let todaySessionHandler else {
+            hasPendingTodaySessionTap = true
+            return
+        }
+        todaySessionHandler()
     }
 
     func install(handler: @escaping (WorkoutReminderTarget) -> Void) {
@@ -304,7 +322,7 @@ final class WorkoutReminderAppDelegate: NSObject, UIApplicationDelegate, UNUserN
         interruptionLevel: UNNotificationInterruptionLevel = .active
     ) -> UNNotificationPresentationOptions {
         guard NotificationCategory.showsInForeground(categoryIdentifier) else { return [] }
-        if categoryIdentifier == NotificationCategory.persona && interruptionLevel == .passive {
+        if NotificationCategory.isPersona(categoryIdentifier) && interruptionLevel == .passive {
             return [.banner, .list]
         }
         return [.banner, .list, .sound]
@@ -322,7 +340,7 @@ final class WorkoutReminderAppDelegate: NSObject, UIApplicationDelegate, UNUserN
         userInfo: [AnyHashable: Any],
         date: Date
     ) -> PersonaEngagementEvent? {
-        guard categoryIdentifier == NotificationCategory.persona,
+        guard NotificationCategory.isPersona(categoryIdentifier),
               let traceText = userInfo[PersonaNotificationRequest.UserInfoKey.traceID] as? String,
               let traceID = UUID(uuidString: traceText),
               let key = userInfo[PersonaNotificationRequest.UserInfoKey.observationKey] as? String else { return nil }
@@ -330,6 +348,7 @@ final class WorkoutReminderAppDelegate: NSObject, UIApplicationDelegate, UNUserN
         switch actionIdentifier {
         case UNNotificationDefaultActionIdentifier: kind = .tapped
         case UNNotificationDismissActionIdentifier: kind = .dismissed
+        case NotificationAction.openTodaySession where categoryIdentifier == NotificationCategory.adaptive: kind = .tapped
         default: return nil
         }
         return PersonaEngagementEvent(traceID: traceID, observationKey: key, kind: kind, date: date)
@@ -340,25 +359,76 @@ final class WorkoutReminderAppDelegate: NSObject, UIApplicationDelegate, UNUserN
         WorkoutReminderTarget(userInfo: userInfo)
     }
 
+    /// Whether this response opens the Train tab at Today's Session. The adaptive category does so on a tap or its
+    /// action. Adaptive messages queued before that category existed use the persona category, so their observation
+    /// key is read as a route hint for a tap. A dismissal never routes.
+    static func opensTodaySession(
+        categoryIdentifier: String,
+        actionIdentifier: String,
+        userInfo: [AnyHashable: Any]
+    ) -> Bool {
+        switch categoryIdentifier {
+        case NotificationCategory.adaptive:
+            return actionIdentifier == UNNotificationDefaultActionIdentifier
+                || actionIdentifier == NotificationAction.openTodaySession
+        case NotificationCategory.persona:
+            let key = userInfo[PersonaNotificationRequest.UserInfoKey.observationKey] as? String
+            return actionIdentifier == UNNotificationDefaultActionIdentifier && key?.hasPrefix("adaptive.") == true
+        default:
+            return false
+        }
+    }
+
+    /// Hands one notification response to the bridge: persona engagement first, then at most one route. A Today's
+    /// Session response never runs a workout target stored in its payload.
+    @MainActor
+    static func deliver(
+        categoryIdentifier: String,
+        actionIdentifier: String,
+        userInfo: [AnyHashable: Any],
+        date: Date,
+        to bridge: WorkoutReminderNotificationBridge
+    ) {
+        if let engagement = personaEngagement(
+            categoryIdentifier: categoryIdentifier,
+            actionIdentifier: actionIdentifier,
+            userInfo: userInfo,
+            date: date
+        ) {
+            bridge.receive(engagement: engagement)
+        }
+        if opensTodaySession(
+            categoryIdentifier: categoryIdentifier,
+            actionIdentifier: actionIdentifier,
+            userInfo: userInfo
+        ) {
+            bridge.receiveTodaySessionTap()
+        } else if categoryIdentifier != NotificationCategory.adaptive,
+                  shouldRouteToWorkout(actionIdentifier: actionIdentifier),
+                  let target = workoutTarget(from: userInfo) {
+            bridge.receive(target)
+        }
+    }
+
     func userNotificationCenter(
         _ center: UNUserNotificationCenter,
         didReceive response: UNNotificationResponse,
         withCompletionHandler completionHandler: @escaping () -> Void
     ) {
         let content = response.notification.request.content
-        let engagement = Self.personaEngagement(
-            categoryIdentifier: content.categoryIdentifier,
-            actionIdentifier: response.actionIdentifier,
-            userInfo: content.userInfo,
-            date: Date()
-        )
-        let target = Self.shouldRouteToWorkout(actionIdentifier: response.actionIdentifier)
-            ? Self.workoutTarget(from: content.userInfo)
-            : nil
+        let categoryIdentifier = content.categoryIdentifier
+        let actionIdentifier = response.actionIdentifier
+        let userInfo = content.userInfo
+        let date = Date()
         // A dismissal can wake the app in the background; finish the work before telling iOS we are done.
         Task { @MainActor in
-            if let engagement { WorkoutReminderNotificationBridge.shared.receive(engagement: engagement) }
-            if let target { WorkoutReminderNotificationBridge.shared.receive(target) }
+            Self.deliver(
+                categoryIdentifier: categoryIdentifier,
+                actionIdentifier: actionIdentifier,
+                userInfo: userInfo,
+                date: date,
+                to: .shared
+            )
             completionHandler()
         }
     }
