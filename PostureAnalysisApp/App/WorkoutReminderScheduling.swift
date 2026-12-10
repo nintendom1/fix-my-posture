@@ -404,8 +404,7 @@ final class WorkoutReminderAppDelegate: NSObject, UIApplicationDelegate, UNUserN
             userInfo: userInfo
         ) {
             bridge.receiveTodaySessionTap()
-        } else if categoryIdentifier != NotificationCategory.adaptive,
-                  shouldRouteToWorkout(actionIdentifier: actionIdentifier),
+        } else if shouldRouteToWorkout(actionIdentifier: actionIdentifier),
                   let target = workoutTarget(from: userInfo) {
             bridge.receive(target)
         }

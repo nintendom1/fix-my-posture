@@ -296,10 +296,13 @@ final class WorkoutReminderCoordinator: WorkoutReminderManaging, WorkoutObservin
     }
 
     /// Shows the Train root, where Today's Session is, after an adaptive notification tap. It starts nothing: the
-    /// hero's Start button prepares the current prescription.
-    func handleTodaySessionTap() {
-        guard !isSessionInProgress else { return }
+    /// hero's Start button prepares the current prescription. Returns false when the tap is ignored because a session
+    /// is in progress.
+    @discardableResult
+    func handleTodaySessionTap() -> Bool {
+        guard !isSessionInProgress else { return false }
         router.showTrainRoot()
+        return true
     }
 
     /// A notification tap never replaces a workout or a calibration in progress, including one pushed inside Settings.
@@ -583,9 +586,11 @@ final class WorkoutReminderCoordinator: WorkoutReminderManaging, WorkoutObservin
         )
     }
 
-    /// Records a persona notification tap or dismissal. Frequency signal only.
+    /// Records a persona notification tap or dismissal. Frequency signal only. Developer previews are skipped, so they
+    /// can't push real events out of the capped store.
     func recordPersonaEngagement(_ event: PersonaEngagementEvent) {
-        guard let personaTraces else { return }
+        guard let personaTraces,
+              !PersonaNotificationRequest.isPreview(observationKey: event.observationKey) else { return }
         var state = personaTraces.load()
         state.record(event, policy: personaPolicy)
         personaTraces.save(state)

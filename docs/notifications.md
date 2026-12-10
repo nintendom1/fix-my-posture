@@ -117,8 +117,9 @@ hero, because its observation key starts with `adaptive.`.
 
 Settings → Developer diagnostics → Notification preview sends any reminder or acknowledgment scenario, and any adaptive
 persona message under **Today's Session**. Persona debug can send the adaptive messages too. An adaptive preview has the
-adaptive category, the button, and a made-up trace that matches no stored decision, so tapping it behaves like the real
-one without affecting cooling. It carries no prescription.
+adaptive category, the button, and a made-up trace that matches no stored decision, so tapping it opens what the real
+one opens. Its taps and dismissals are not recorded as engagement, so they never affect cooling. It carries no
+prescription.
 
 The preview page also lists what iOS holds: pending and delivered title and body, each with its category and the buttons
 registered for it. The same lines are written to `notification-diagnostics.txt` in Caches. Payloads are never shown or

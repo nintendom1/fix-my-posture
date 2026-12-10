@@ -420,8 +420,11 @@ final class WorkoutRemindersTests: XCTestCase {
         let early = WorkoutReminderNotificationBridge()
         var opened = 0
         early.receiveTodaySessionTap()
+        XCTAssertEqual(opened, 0)
         early.installTodaySession { opened += 1 }
         XCTAssertEqual(opened, 1)
+        early.installTodaySession { opened += 1 }
+        XCTAssertEqual(opened, 1, "a delivered tap is not replayed")
         early.receiveTodaySessionTap()
         XCTAssertEqual(opened, 2)
 

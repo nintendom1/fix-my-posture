@@ -50,6 +50,13 @@ struct PersonaNotificationRequest: Equatable {
         observationKey.hasPrefix(adaptiveKeyPrefix)
     }
 
+    /// Observation keys with this suffix come from developer previews, which match no stored decision.
+    static let previewKeySuffix = ".preview"
+
+    static func isPreview(observationKey: String) -> Bool {
+        observationKey.hasSuffix(previewKeySuffix)
+    }
+
     /// The payload the delegate needs to record engagement. It is the whole payload of an adaptive message.
     static func traceUserInfo(traceID: UUID, observationKey: String) -> [String: String] {
         [UserInfoKey.traceID: traceID.uuidString, UserInfoKey.observationKey: observationKey]

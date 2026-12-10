@@ -600,6 +600,18 @@ final class CharacterReminderCoordinatorTests: XCTestCase {
         XCTAssertTrue(harness.traces.state.engagement.isEmpty)
     }
 
+    func testAnIgnoredAdaptiveTapDoesNotReadTheTrainHero() {
+        let harness = NotificationResponseHarness()
+        let workout = AppRoute.workout(exerciseID: .airSquat, routineID: nil)
+        harness.router.present(workout)
+
+        harness.deliver(category: NotificationCategory.adaptive, action: UNNotificationDefaultActionIdentifier)
+
+        XCTAssertEqual(harness.router.presentedFullScreenRoute, workout)
+        XCTAssertEqual(harness.router.selectedTab, .progress)
+        XCTAssertEqual(harness.todaySession.statusCount, harness.statusCountBeforeDelivery)
+    }
+
     func testReminderTapStillRoutesToItsStoredWorkoutTarget() {
         let harness = NotificationResponseHarness()
 

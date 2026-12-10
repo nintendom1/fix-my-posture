@@ -215,9 +215,9 @@ final class AppEnvironment {
     }
 
     /// Opens the Train root for an adaptive notification tap and re-reads the hero, which may have been drawn on an
-    /// earlier day. Reading it issues no prescription.
+    /// earlier day. Reading it issues no prescription. An ignored tap does neither.
     static func openTodaySessionHero(coordinator: WorkoutReminderCoordinator, trainHome: any TrainHomeViewModeling) {
-        coordinator.handleTodaySessionTap()
+        guard coordinator.handleTodaySessionTap() else { return }
         trainHome.send(.appeared)
     }
 

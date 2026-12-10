@@ -533,6 +533,23 @@ final class PersonaCoordinatorTests: XCTestCase {
         XCTAssertEqual(traces.state.engagement, [event])
     }
 
+    func testPreviewEngagementTakesNoSlotInTheStore() {
+        let traces = MemoryPersonaTraceStore()
+        let coordinator = makeCoordinator(traces: traces, now: { self.date(day: 17) })
+
+        for kind in [PersonaEngagementEvent.Kind.tapped, .dismissed] {
+            coordinator.recordPersonaEngagement(PersonaEngagementEvent(
+                traceID: UUID(), observationKey: "adaptive.graduation.preview", kind: kind, date: date(day: 17)
+            ))
+        }
+        XCTAssertTrue(traces.state.engagement.isEmpty)
+
+        let real = PersonaEngagementEvent(traceID: UUID(), observationKey: "adaptive.preview.graduation", kind: .tapped,
+                                          date: date(day: 17))
+        coordinator.recordPersonaEngagement(real)
+        XCTAssertEqual(traces.state.engagement, [real], "only the suffix marks a preview")
+    }
+
     func testStatusReportsTheCapQuietHoursAndActivity() {
         let coordinator = makeCoordinator(traces: MemoryPersonaTraceStore(), now: { self.date(day: 17, hour: 23) })
 

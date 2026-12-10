@@ -25,7 +25,7 @@ struct NotificationPreviewDelivery: Equatable {
             categoryIdentifier: NotificationCategory.adaptive,
             userInfo: PersonaNotificationRequest.traceUserInfo(
                 traceID: traceID,
-                observationKey: content.scenarioID + ".preview"
+                observationKey: content.scenarioID + PersonaNotificationRequest.previewKeySuffix
             )
         )
     }
