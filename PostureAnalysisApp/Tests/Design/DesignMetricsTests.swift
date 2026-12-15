@@ -129,8 +129,9 @@ final class DesignMetricsTests: XCTestCase {
         XCTAssertEqual(snapshotMeasuredFrame.height, anchorTestedFrame.height, accuracy: 0.01)
         XCTAssertEqual(imageMeasuredFrame.minX, anchorTestedFrame.minX, accuracy: 0.5)
         XCTAssertEqual(imageMeasuredFrame.minY, anchorTestedFrame.minY, accuracy: 0.5)
-        XCTAssertEqual(imageMeasuredFrame.width, 3, accuracy: 0.5)
-        XCTAssertEqual(imageMeasuredFrame.height, 3, accuracy: 0.5)
+        // The 3 pt marker is found by pixel color; CI's simulator renders its edges as 2.33 pt (7 px of 9).
+        XCTAssertEqual(imageMeasuredFrame.width, 3, accuracy: 1.0)
+        XCTAssertEqual(imageMeasuredFrame.height, 3, accuracy: 1.0)
     }
 
     @MainActor
