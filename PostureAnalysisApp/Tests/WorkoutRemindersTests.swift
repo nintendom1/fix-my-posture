@@ -1,4 +1,5 @@
 import Foundation
+import UserNotifications
 import XCTest
 @testable import PostureAnalysisApp
 
@@ -347,6 +348,90 @@ final class WorkoutRemindersTests: XCTestCase {
         coordinator.handleTap(.exercise(.airSquat))
 
         XCTAssertEqual(router.presentedFullScreenRoute, .workout(exerciseID: .airSquat, routineID: nil))
+    }
+
+    func testAdaptiveCategoryOffersOneForegroundOpenActionAndReportsDismissals() throws {
+        let categories = NotificationCategoryRegistrar.categories()
+        let adaptive = try XCTUnwrap(categories.first { $0.identifier == NotificationCategory.adaptive })
+
+        XCTAssertTrue(adaptive.options.contains(.customDismissAction))
+        XCTAssertEqual(adaptive.actions.map(\.identifier), [NotificationAction.openTodaySession])
+        XCTAssertEqual(adaptive.actions.first?.title, "Open Today's Session")
+        XCTAssertEqual(adaptive.actions.first?.options, [.foreground])
+        XCTAssertTrue(categories.filter { $0.identifier != NotificationCategory.adaptive }
+            .allSatisfy { $0.actions.isEmpty })
+        XCTAssertEqual(
+            Set(categories.filter { $0.options.contains(.customDismissAction) }.map(\.identifier)),
+            [NotificationCategory.persona, NotificationCategory.adaptive]
+        )
+    }
+
+    func testAdaptiveNotificationsShowInTheForegroundLikePersonaOnes() {
+        XCTAssertEqual(
+            WorkoutReminderAppDelegate.foregroundPresentation(
+                forCategory: NotificationCategory.adaptive, interruptionLevel: .active
+            ),
+            [.banner, .list, .sound]
+        )
+        XCTAssertEqual(
+            WorkoutReminderAppDelegate.foregroundPresentation(
+                forCategory: NotificationCategory.adaptive, interruptionLevel: .passive
+            ),
+            [.banner, .list]
+        )
+    }
+
+    func testOnlyATapOrTheOpenActionOnAnAdaptiveNotificationOpensTodaysSession() {
+        func opens(_ action: String) -> Bool {
+            WorkoutReminderAppDelegate.opensTodaySession(
+                categoryIdentifier: NotificationCategory.adaptive, actionIdentifier: action, userInfo: [:]
+            )
+        }
+
+        XCTAssertTrue(opens(UNNotificationDefaultActionIdentifier))
+        XCTAssertTrue(opens(NotificationAction.openTodaySession))
+        XCTAssertFalse(opens(UNNotificationDismissActionIdentifier))
+        XCTAssertFalse(opens("unknown"))
+    }
+
+    func testAQueuedPersonaNotificationOpensTodaysSessionOnlyForATapOnAnAdaptiveObservation() {
+        func opens(
+            observation: String?,
+            action: String = UNNotificationDefaultActionIdentifier,
+            category: String = NotificationCategory.persona
+        ) -> Bool {
+            var userInfo: [AnyHashable: Any] = [:]
+            userInfo[PersonaNotificationRequest.UserInfoKey.observationKey] = observation
+            return WorkoutReminderAppDelegate.opensTodaySession(
+                categoryIdentifier: category, actionIdentifier: action, userInfo: userInfo
+            )
+        }
+
+        XCTAssertTrue(opens(observation: "adaptive.graduation"))
+        XCTAssertFalse(opens(observation: "adaptively.graduation"))
+        XCTAssertFalse(opens(observation: "lapse.adaptive."))
+        XCTAssertFalse(opens(observation: nil))
+        XCTAssertFalse(opens(observation: "adaptive.graduation", action: UNNotificationDismissActionIdentifier))
+        XCTAssertFalse(opens(observation: "adaptive.graduation", action: NotificationAction.openTodaySession))
+        XCTAssertFalse(opens(observation: "adaptive.graduation", category: NotificationCategory.nudge))
+    }
+
+    func testTheBridgeBuffersOneTodaysSessionTapUntilItsHandlerIsInstalled() {
+        let early = WorkoutReminderNotificationBridge()
+        var opened = 0
+        early.receiveTodaySessionTap()
+        XCTAssertEqual(opened, 0)
+        early.installTodaySession { opened += 1 }
+        XCTAssertEqual(opened, 1)
+        early.installTodaySession { opened += 1 }
+        XCTAssertEqual(opened, 1, "a delivered tap is not replayed")
+        early.receiveTodaySessionTap()
+        XCTAssertEqual(opened, 2)
+
+        let untapped = WorkoutReminderNotificationBridge()
+        var unprompted = 0
+        untapped.installTodaySession { unprompted += 1 }
+        XCTAssertEqual(unprompted, 0)
     }
 
     func testEnablingRequestsAuthorizationOnlyWhenStatusIsNotDetermined() async {

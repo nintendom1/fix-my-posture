@@ -24,6 +24,13 @@ enum NotificationCategory {
     static let nudge = "fixMyPosture.character.nudge"
     static let acknowledgment = "fixMyPosture.character.acknowledgment"
     static let persona = "fixMyPosture.character.persona"
+    /// A persona message about Today's Session. It offers a foreground action that opens the Train hero.
+    static let adaptive = "fixMyPosture.character.adaptive"
+
+    /// Persona categories report engagement (taps and dismissals) and follow persona presentation rules.
+    static func isPersona(_ categoryIdentifier: String) -> Bool {
+        categoryIdentifier == persona || categoryIdentifier == adaptive
+    }
 
     static func identifier(for kind: NotificationScenario.Kind) -> String {
         switch kind {
@@ -36,8 +43,14 @@ enum NotificationCategory {
     /// iOS hides banners for local notifications while the app is open unless the app opts in. Acknowledgments and
     /// persona observations opt in, so they pop up over the workout summary; nudges appear only after the user leaves.
     static func showsInForeground(_ categoryIdentifier: String) -> Bool {
-        categoryIdentifier == acknowledgment || categoryIdentifier == persona
+        categoryIdentifier == acknowledgment || isPersona(categoryIdentifier)
     }
+}
+
+/// Custom notification actions.
+enum NotificationAction {
+    static let openTodaySession = "adaptive.openTodaySession"
+    static let openTodaySessionTitle = "Open Today's Session"
 }
 
 /// A character notification ready to be handed to the system.

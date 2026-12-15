@@ -87,6 +87,39 @@ final class PersonaDebugViewModelTests: XCTestCase {
     }
 
     @MainActor
+    func testAnAdaptiveEntryIsPreviewedAndSentWithTheAdaptiveCategoryAndButton() async throws {
+        let scheduler = FakePreviewScheduler()
+        let catalog = try PersonaContentCatalog.bundled(bundle: Bundle(for: AppEnvironment.self))
+        let viewModel = PersonaDebugViewModel(
+            catalog: catalog,
+            loadError: nil,
+            provider: nil,
+            scheduler: scheduler,
+            preferences: InMemoryPreferences(),
+            now: { FixedClock.date },
+            calendar: FixedClock.calendar
+        )
+        let key = try XCTUnwrap(viewModel.contentKeys.first { $0.hasPrefix("adaptive.") })
+        let other = try XCTUnwrap(viewModel.contentKeys.first { !$0.hasPrefix("adaptive.") })
+
+        viewModel.selectContentKey(key)
+
+        let preview = try XCTUnwrap(viewModel.preview)
+        XCTAssertEqual(viewModel.previewCategoryIdentifier, NotificationCategory.adaptive)
+        XCTAssertEqual(viewModel.previewActionTitles, ["Open Today's Session"])
+
+        await viewModel.send()
+
+        XCTAssertEqual(scheduler.scheduled.map(\.content), [preview.content])
+        let sent = UserNotificationPreviewScheduler.notificationContent(for: preview.content, traceID: UUID())
+        XCTAssertEqual(sent.categoryIdentifier, NotificationCategory.adaptive)
+
+        viewModel.selectContentKey(other)
+        XCTAssertEqual(viewModel.previewCategoryIdentifier, NotificationCategory.persona)
+        XCTAssertEqual(viewModel.previewActionTitles, [])
+    }
+
+    @MainActor
     func testRunDetectorsAndResetCallProviderThenRefresh() async {
         let provider = FakePersonaDebugProvider()
         let viewModel = makeViewModel(provider: provider)

@@ -19,6 +19,7 @@ struct NotificationPreviewScreen: View {
                     .padding(.horizontal, 4)
                 scenarioGroup(title: "Reminders", kind: .nudge)
                 scenarioGroup(title: "After a workout", kind: .acknowledgment)
+                if !viewModel.adaptiveEntries.isEmpty { adaptiveGroup }
             }
         }
         .safeAreaInset(edge: .bottom) {
@@ -68,9 +69,15 @@ struct NotificationPreviewScreen: View {
                             .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
                             .accessibilityHidden(true)
                     }
-                    Text("\(preview.artLabel) · \(viewModel.selectedScenario?.kind.rawValue ?? "")")
+                    Text("\(preview.artLabel) · \(preview.kind.rawValue)")
                         .font(.system(size: 12, weight: .bold, design: .rounded))
                         .foregroundStyle(ColorTokens.palette().textSubtle)
+                    if !viewModel.previewActionTitles.isEmpty {
+                        Text("Button: \(viewModel.previewActionTitles.joined(separator: ", "))")
+                            .font(.system(size: 12, weight: .bold, design: .rounded))
+                            .foregroundStyle(ColorTokens.palette().textSubtle)
+                            .accessibilityIdentifier("notificationPreviewAction")
+                    }
                 }
                 variantRow
             }
@@ -144,10 +151,24 @@ struct NotificationPreviewScreen: View {
                             + "Delivered: \(diagnostics.delivered.count)"
                     )
                     ForEach(Array(diagnostics.pending.prefix(5).enumerated()), id: \.offset) { _, pending in
-                        diagnosticsLine("\(pending.fireDate.map(shortDate) ?? "no date") · \(pending.title)", muted: true)
+                        diagnosticsEntry(
+                            "\(pending.fireDate.map(shortDate) ?? "no date") · \(pending.title)",
+                            body: pending.body,
+                            category: pending.category
+                        )
                     }
                     if diagnostics.pending.count > 5 {
                         diagnosticsLine("and \(diagnostics.pending.count - 5) more", muted: true)
+                    }
+                    if !diagnostics.delivered.isEmpty {
+                        diagnosticsLine("Delivered, newest first")
+                        ForEach(Array(diagnostics.delivered.prefix(5).enumerated()), id: \.offset) { _, delivered in
+                            diagnosticsEntry(
+                                "\(shortDate(delivered.date)) · \(delivered.title)",
+                                body: delivered.body,
+                                category: delivered.category
+                            )
+                        }
                     }
                     ForEach(Array(diagnostics.recentEvents.suffix(6).enumerated()), id: \.offset) { _, event in
                         Text(event)
@@ -170,6 +191,21 @@ struct NotificationPreviewScreen: View {
             .fixedSize(horizontal: false, vertical: true)
     }
 
+    private func diagnosticsEntry(
+        _ heading: String,
+        body: String,
+        category: NotificationDiagnosticsSnapshot.Category
+    ) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
+            diagnosticsLine(heading, muted: true)
+            diagnosticsLine(body, muted: true)
+            Text(category.summary)
+                .font(.system(size: 11, weight: .regular, design: .monospaced))
+                .foregroundStyle(ColorTokens.palette().textSubtle)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+    }
+
     private func shortDate(_ date: Date) -> String {
         date.formatted(date: .abbreviated, time: .shortened)
     }
@@ -177,6 +213,35 @@ struct NotificationPreviewScreen: View {
     // MARK: Scenarios
 
     private func scenarioGroup(title: String, kind: NotificationScenario.Kind) -> some View {
+        let scenarios = viewModel.scenarios(of: kind)
+        return group(title: title) {
+            ForEach(Array(scenarios.enumerated()), id: \.element.id) { index, scenario in
+                selectionRow(
+                    id: scenario.id,
+                    name: scenario.name,
+                    imageAssetName: scenario.art[0].assetName,
+                    artLabel: scenario.art[0].label,
+                    showsSeparator: index > 0
+                )
+            }
+        }
+    }
+
+    private var adaptiveGroup: some View {
+        group(title: "Today's Session") {
+            ForEach(Array(viewModel.adaptiveEntries.enumerated()), id: \.element.id) { index, entry in
+                selectionRow(
+                    id: entry.id,
+                    name: entry.id,
+                    imageAssetName: entry.imageAssetName,
+                    artLabel: entry.artLabel,
+                    showsSeparator: index > 0
+                )
+            }
+        }
+    }
+
+    private func group<Rows: View>(title: String, @ViewBuilder rows: () -> Rows) -> some View {
         VStack(alignment: .leading, spacing: 6) {
             Text(title)
                 .font(.system(size: 13, weight: .black, design: .rounded))
@@ -184,36 +249,37 @@ struct NotificationPreviewScreen: View {
                 .textCase(.uppercase)
                 .foregroundStyle(ColorTokens.palette().textMuted)
                 .padding(.horizontal, 4)
-            VStack(spacing: 0) {
-                let scenarios = viewModel.scenarios(of: kind)
-                ForEach(Array(scenarios.enumerated()), id: \.element.id) { index, scenario in
-                    scenarioRow(scenario, showsSeparator: index > 0)
-                }
-            }
+            VStack(spacing: 0, content: rows)
             .background(ColorTokens.palette().backgroundCard)
             .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
         }
         .padding(.top, 8)
     }
 
-    private func scenarioRow(_ scenario: NotificationScenario, showsSeparator: Bool) -> some View {
-        let isSelected = viewModel.selectedID == scenario.id
+    private func selectionRow(
+        id: String,
+        name: String,
+        imageAssetName: String,
+        artLabel: String,
+        showsSeparator: Bool
+    ) -> some View {
+        let isSelected = viewModel.selectedID == id
         return Button {
-            viewModel.select(scenario.id)
+            viewModel.select(id)
         } label: {
             HStack(spacing: 12) {
-                Image(scenario.art[0].assetName)
+                Image(imageAssetName)
                     .resizable()
                     .scaledToFill()
                     .frame(width: 44, height: 44)
                     .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
                     .accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(scenario.name)
+                    Text(name)
                         .font(.system(size: 15, weight: .heavy, design: .rounded))
                         .foregroundStyle(ColorTokens.palette().textPrimary)
                         .multilineTextAlignment(.leading)
-                    Text(scenario.art[0].label)
+                    Text(artLabel)
                         .font(.system(size: 12, weight: .semibold, design: .rounded))
                         .foregroundStyle(ColorTokens.palette().textSubtle)
                 }
@@ -233,7 +299,7 @@ struct NotificationPreviewScreen: View {
             }
         }
         .buttonStyle(.plain)
-        .accessibilityIdentifier("notificationPreviewScenario.\(scenario.id)")
+        .accessibilityIdentifier("notificationPreviewScenario.\(id)")
         .accessibilityAddTraits(isSelected ? .isSelected : [])
     }
 

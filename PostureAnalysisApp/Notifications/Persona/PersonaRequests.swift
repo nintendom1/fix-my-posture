@@ -38,9 +38,29 @@ struct PersonaNotificationRequest: Equatable {
     let interruption: NotificationInterruption
     let trigger: Trigger
     /// Persona trace keys plus, when the observation carries a suggestion, the `WorkoutReminderTarget.payload` keys.
+    /// Adaptive messages carry the trace keys only, so a tap can't run an outdated workout.
     let userInfo: [String: String]
 
     var isProjected: Bool { identifier.hasPrefix(Self.projectedPrefix) }
+
+    /// Observation keys with this prefix come from adaptive training events.
+    static let adaptiveKeyPrefix = "adaptive."
+
+    static func isAdaptive(observationKey: String) -> Bool {
+        observationKey.hasPrefix(adaptiveKeyPrefix)
+    }
+
+    /// Observation keys with this suffix come from developer previews, which match no stored decision.
+    static let previewKeySuffix = ".preview"
+
+    static func isPreview(observationKey: String) -> Bool {
+        observationKey.hasSuffix(previewKeySuffix)
+    }
+
+    /// The payload the delegate needs to record engagement. It is the whole payload of an adaptive message.
+    static func traceUserInfo(traceID: UUID, observationKey: String) -> [String: String] {
+        [UserInfoKey.traceID: traceID.uuidString, UserInfoKey.observationKey: observationKey]
+    }
 
     /// `fixMyPosture.persona.plan.2026-10-26.pattern.weekday.1.2026-W44` (projected) or
     /// `fixMyPosture.persona.now.2026-10-24.achievement.pr.weight.dumbbell_row.2026-10-24` (immediate).
@@ -66,6 +86,13 @@ enum PersonaImmediate: Equatable {
     case inAppOnly
 }
 
+/// What an acknowledgment takes on when an adaptive observation folds into it, so it keeps the Today's Session
+/// action and its engagement trace.
+struct PersonaFoldMetadata: Equatable {
+    let categoryIdentifier: String
+    let userInfo: [String: String]
+}
+
 /// The planner's whole answer for one evaluation.
 struct PersonaPlan: Equatable {
     /// The decision for the current event, or nil when nothing should happen now.
@@ -74,6 +101,8 @@ struct PersonaPlan: Equatable {
     let scheduled: [PersonaNotificationRequest]
     /// One trace per candidate considered: sent (immediate, folded, or scheduled) or suppressed with a reason.
     let traces: [PersonaDecisionTrace]
+    /// Set only when `immediate` folds an adaptive observation. Other folds leave the acknowledgment unchanged.
+    var adaptiveFold: PersonaFoldMetadata? = nil
 
     static let empty = PersonaPlan(immediate: nil, scheduled: [], traces: [])
 }

@@ -207,6 +207,18 @@ final class AppEnvironment {
         WorkoutReminderNotificationBridge.shared.installEngagement { [weak reminderCoordinator] event in
             reminderCoordinator?.recordPersonaEngagement(event)
         }
+        let trainHome = trainHomeViewModel
+        WorkoutReminderNotificationBridge.shared.installTodaySession { [weak reminderCoordinator, weak trainHome] in
+            guard let reminderCoordinator, let trainHome else { return }
+            Self.openTodaySessionHero(coordinator: reminderCoordinator, trainHome: trainHome)
+        }
+    }
+
+    /// Opens the Train root for an adaptive notification tap and re-reads the hero, which may have been drawn on an
+    /// earlier day. Reading it issues no prescription. An ignored tap does neither.
+    static func openTodaySessionHero(coordinator: WorkoutReminderCoordinator, trainHome: any TrainHomeViewModeling) {
+        guard coordinator.handleTodaySessionTap() else { return }
+        trainHome.send(.appeared)
     }
 
     func makePersonaDebugViewModel() -> PersonaDebugViewModel {
@@ -244,6 +256,7 @@ final class AppEnvironment {
         NotificationPreviewViewModel(
             catalog: notificationScenarioCatalog,
             loadError: notificationScenarioError,
+            personaCatalog: personaContentCatalog,
             preferences: preferences,
             scheduler: UserNotificationPreviewScheduler(),
             diagnostics: UserNotificationDiagnosticsProvider(eventLog: notificationEventLog),

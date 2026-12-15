@@ -52,6 +52,13 @@ final class AppRouter {
         presentedFullScreenRoute = route
     }
 
+    /// Returns to the Train tab's root: closes any full-screen route and clears the Train stack. Other tabs keep theirs.
+    func showTrainRoot() {
+        presentedFullScreenRoute = nil
+        paths[.train] = []
+        selectedTab = .train
+    }
+
     func dismissFullScreen() {
         presentedFullScreenRoute = nil
     }

@@ -13,8 +13,18 @@ final class NotificationPreviewViewModel {
         case failed(String)
     }
 
+    /// One of the persona catalog's messages about Today's Session.
+    struct AdaptiveEntry: Equatable, Identifiable {
+        /// The content key, such as `adaptive.progressed`.
+        let id: String
+        let imageAssetName: String
+        let artLabel: String
+    }
+
     /// Every scenario, in file order. Empty when the scenario data could not be loaded.
     let scenarios: [NotificationScenario]
+    /// Every adaptive message, by content key. Empty without persona content or scenario data.
+    let adaptiveEntries: [AdaptiveEntry]
     /// Why the scenario data could not be loaded, if it could not.
     let loadError: String?
 
@@ -35,6 +45,7 @@ final class NotificationPreviewViewModel {
         }
     }
 
+    private let personaCatalog: PersonaContentCatalog?
     private let sampleSuggestion: String
     private let preferences: any AppPreferencesStoring
     private let scheduler: any NotificationPreviewScheduling
@@ -46,6 +57,7 @@ final class NotificationPreviewViewModel {
     init(
         catalog: NotificationScenarioCatalog?,
         loadError: String? = nil,
+        personaCatalog: PersonaContentCatalog? = nil,
         preferences: any AppPreferencesStoring,
         scheduler: any NotificationPreviewScheduling,
         openSettings: @escaping () -> Void = NotificationPreviewViewModel.openSystemSettings,
@@ -57,6 +69,8 @@ final class NotificationPreviewViewModel {
         self.loadError = catalog == nil ? (loadError ?? "The notification scenarios could not be loaded.") : nil
         sampleSuggestion = catalog?.sampleSuggestion ?? ""
         selectedID = catalog?.scenarios.first?.id
+        self.personaCatalog = personaCatalog
+        adaptiveEntries = catalog == nil ? [] : Self.adaptiveEntries(in: personaCatalog)
         self.preferences = preferences
         self.scheduler = scheduler
         self.openSettings = openSettings
@@ -71,12 +85,28 @@ final class NotificationPreviewViewModel {
     }
 
     var variantCount: Int {
-        selectedScenario?.copy.count ?? 0
+        if let selectedScenario { return selectedScenario.copy.count }
+        guard let personaCatalog, let selectedID, let entry = personaCatalog.entry(selectedID) else { return 0 }
+        return PersonaCopyComposer.variantCount(
+            catalog: personaCatalog,
+            contentKey: selectedID,
+            tone: entry.defaultTone,
+            familiarity: Self.adaptiveFamiliarity
+        )
+    }
+
+    /// The buttons the sent preview will offer.
+    var previewActionTitles: [String] {
+        preview.map(NotificationPreviewDelivery.actionTitles(for:)) ?? []
     }
 
     /// The notification the Send button would deliver, built the same way as a real one.
     var preview: CharacterNotificationContent? {
-        guard let scenario = selectedScenario else { return nil }
+        guard let scenario = selectedScenario else {
+            return selectedID.flatMap {
+                Self.adaptiveContent(in: personaCatalog, contentKey: $0, variant: variantIndex)
+            }
+        }
         return NotificationContentBuilder.make(
             scenario: scenario,
             variant: variantIndex,
@@ -88,8 +118,10 @@ final class NotificationPreviewViewModel {
         scenarios.filter { $0.kind == kind }
     }
 
+    /// Selects a scenario by its ID or an adaptive message by its content key.
     func select(_ id: String) {
-        guard scenarios.contains(where: { $0.id == id }) else { return }
+        guard scenarios.contains(where: { $0.id == id }) || adaptiveEntries.contains(where: { $0.id == id })
+        else { return }
         selectedID = id
         variantIndex = 0
         resetFinishedState()
@@ -151,6 +183,36 @@ final class NotificationPreviewViewModel {
         }
         sendState = .sent
         await refreshDiagnostics()
+    }
+
+    /// The highest familiarity, so every variant can be stepped through. Persona debug previews the others.
+    private static let adaptiveFamiliarity = PersonaFamiliarity.longTerm
+
+    private static func adaptiveContent(
+        in catalog: PersonaContentCatalog?,
+        contentKey: String,
+        variant: Int
+    ) -> CharacterNotificationContent? {
+        guard let catalog, PersonaNotificationRequest.isAdaptive(observationKey: contentKey),
+              let entry = catalog.entry(contentKey) else { return nil }
+        return PersonaCopyComposer.compose(
+            catalog: catalog,
+            contentKey: contentKey,
+            tone: entry.defaultTone,
+            familiarity: adaptiveFamiliarity,
+            values: entry.sample,
+            variant: variant,
+            intro: false
+        )?.content
+    }
+
+    /// Adaptive messages that compose from their sample values.
+    private static func adaptiveEntries(in catalog: PersonaContentCatalog?) -> [AdaptiveEntry] {
+        (catalog?.contentKeys ?? []).compactMap { key in
+            adaptiveContent(in: catalog, contentKey: key, variant: 0).map {
+                AdaptiveEntry(id: key, imageAssetName: $0.imageAssetName, artLabel: $0.artLabel)
+            }
+        }
     }
 
     private func resetFinishedState() {

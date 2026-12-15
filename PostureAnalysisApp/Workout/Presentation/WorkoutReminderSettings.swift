@@ -191,6 +191,9 @@ struct WorkoutAcknowledgmentRequest: Equatable {
     let imageAssetName: String?
     let categoryIdentifier: String?
     let delaySeconds: Int
+    /// Persona trace keys when an adaptive message rides on this acknowledgment; otherwise empty. Never a workout
+    /// target.
+    var userInfo: [String: String] = [:]
 }
 
 /// Builds the bounded set of local calendar notifications for the supported v1 recurrences.

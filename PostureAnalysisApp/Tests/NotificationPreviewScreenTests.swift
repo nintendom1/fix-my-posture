@@ -24,6 +24,17 @@ final class NotificationPreviewScreenTests: XCTestCase {
         XCTAssertEqual(viewModel.preview?.imageAssetName, "NotificationCharacter/sad-hoodie-close")
     }
 
+    func testPageRendersAnAdaptiveSelectionWithItsButton() throws {
+        let viewModel = makeViewModel()
+        let key = try XCTUnwrap(viewModel.adaptiveEntries.first?.id)
+        viewModel.select(key)
+
+        let result = try SnapshotHost.render(screen(viewModel), frameId: "notification-preview-adaptive", testCase: self)
+
+        XCTAssertTrue(hasVisibleContent(result.image))
+        XCTAssertEqual(viewModel.previewActionTitles, ["Open Today's Session"])
+    }
+
     func testPageRendersTheErrorWhenScenarioDataIsMissing() throws {
         let viewModel = NotificationPreviewViewModel(
             catalog: nil,
@@ -42,6 +53,7 @@ final class NotificationPreviewScreenTests: XCTestCase {
     private func makeViewModel() -> NotificationPreviewViewModel {
         NotificationPreviewViewModel(
             catalog: try? NotificationScenarioCatalog.bundled(bundle: Bundle(for: AppEnvironment.self)),
+            personaCatalog: try? PersonaContentCatalog.bundled(bundle: Bundle(for: AppEnvironment.self)),
             preferences: InMemoryPreferences(),
             scheduler: FakePreviewScheduler(),
             openSettings: {},

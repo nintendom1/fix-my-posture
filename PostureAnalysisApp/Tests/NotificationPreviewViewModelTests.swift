@@ -179,9 +179,94 @@ final class NotificationPreviewViewModelTests: XCTestCase {
         XCTAssertEqual(opened, 1)
     }
 
+    func testListsEveryAdaptiveMessageAndNoOtherPersonaContent() throws {
+        let catalog = try personaCatalog()
+        let viewModel = makeViewModel(personaCatalog: catalog)
+        let adaptiveKeys = catalog.contentKeys.filter { $0.hasPrefix("adaptive.") }
+
+        XCTAssertFalse(adaptiveKeys.isEmpty)
+        XCTAssertEqual(viewModel.adaptiveEntries.map(\.id), adaptiveKeys)
+        XCTAssertLessThan(adaptiveKeys.count, catalog.contentKeys.count)
+        XCTAssertEqual(viewModel.selectedID, "ordinary", "the first scenario stays the default")
+        XCTAssertTrue(makeViewModel().adaptiveEntries.isEmpty, "nothing to list without persona content")
+
+        let other = try XCTUnwrap(catalog.contentKeys.first { !$0.hasPrefix("adaptive.") })
+        viewModel.select(other)
+        XCTAssertEqual(viewModel.selectedID, "ordinary")
+    }
+
+    func testAnAdaptiveMessageIsPreviewedAndSentWithItsButton() async throws {
+        let scheduler = FakePreviewScheduler()
+        let viewModel = makeViewModel(personaCatalog: try personaCatalog(), scheduler: scheduler)
+        let key = try XCTUnwrap(viewModel.adaptiveEntries.first?.id)
+
+        viewModel.select(key)
+
+        let preview = try XCTUnwrap(viewModel.preview)
+        XCTAssertEqual(preview.scenarioID, key)
+        XCTAssertEqual(preview.kind, .persona)
+        XCTAssertGreaterThanOrEqual(viewModel.variantCount, 1)
+        XCTAssertEqual(viewModel.previewActionTitles, ["Open Today's Session"])
+
+        await viewModel.send()
+
+        XCTAssertEqual(scheduler.scheduled.map(\.content), [preview])
+    }
+
+    func testAnAdaptivePreviewHasTheAdaptiveCategoryAndOnlyAMadeUpTrace() throws {
+        let viewModel = makeViewModel(personaCatalog: try personaCatalog())
+        let traceID = UUID()
+        XCTAssertFalse(viewModel.adaptiveEntries.isEmpty)
+
+        for entry in viewModel.adaptiveEntries {
+            viewModel.select(entry.id)
+            let preview = try XCTUnwrap(viewModel.preview, entry.id)
+
+            let sent = UserNotificationPreviewScheduler.notificationContent(for: preview, traceID: traceID)
+
+            XCTAssertEqual(sent.categoryIdentifier, NotificationCategory.adaptive, entry.id)
+            XCTAssertEqual(sent.title, preview.title)
+            XCTAssertEqual(sent.body, preview.body)
+            XCTAssertEqual(sent.userInfo as? [String: String], [
+                PersonaNotificationRequest.UserInfoKey.traceID: traceID.uuidString,
+                PersonaNotificationRequest.UserInfoKey.observationKey: entry.id + ".preview"
+            ], entry.id)
+            XCTAssertTrue(WorkoutReminderAppDelegate.opensTodaySession(
+                categoryIdentifier: sent.categoryIdentifier,
+                actionIdentifier: NotificationAction.openTodaySession,
+                userInfo: sent.userInfo
+            ))
+        }
+    }
+
+    func testOtherPreviewsKeepTheirCategoryAndCarryNoPayloadOrButton() throws {
+        let viewModel = makeViewModel(personaCatalog: try personaCatalog())
+        let nudge = try XCTUnwrap(viewModel.preview)
+        XCTAssertEqual(viewModel.previewActionTitles, [])
+
+        let sent = UserNotificationPreviewScheduler.notificationContent(for: nudge, traceID: UUID())
+
+        XCTAssertEqual(sent.categoryIdentifier, NotificationCategory.nudge)
+        XCTAssertTrue(sent.userInfo.isEmpty)
+
+        let persona = CharacterNotificationContent(
+            scenarioID: "achievement.pr.weight", kind: .persona, title: "T", body: "B",
+            imageAssetName: nudge.imageAssetName, artLabel: nudge.artLabel
+        )
+        let sentPersona = UserNotificationPreviewScheduler.notificationContent(for: persona, traceID: UUID())
+        XCTAssertEqual(sentPersona.categoryIdentifier, NotificationCategory.persona)
+        XCTAssertTrue(sentPersona.userInfo.isEmpty)
+        XCTAssertEqual(NotificationPreviewDelivery.actionTitles(for: persona), [])
+    }
+
     // MARK: Helpers
 
+    private func personaCatalog() throws -> PersonaContentCatalog {
+        try PersonaContentCatalog.bundled(bundle: Bundle(for: AppEnvironment.self))
+    }
+
     private func makeViewModel(
+        personaCatalog: PersonaContentCatalog? = nil,
         preferences: any AppPreferencesStoring = InMemoryPreferences(),
         scheduler: FakePreviewScheduler? = nil,
         openSettings: @escaping () -> Void = {},
@@ -189,6 +274,7 @@ final class NotificationPreviewViewModelTests: XCTestCase {
     ) -> NotificationPreviewViewModel {
         NotificationPreviewViewModel(
             catalog: try! NotificationScenarioCatalog(data: Self.catalogJSON),
+            personaCatalog: personaCatalog,
             preferences: preferences,
             scheduler: scheduler ?? FakePreviewScheduler(),
             openSettings: openSettings,

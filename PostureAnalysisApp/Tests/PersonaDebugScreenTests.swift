@@ -66,6 +66,27 @@ final class PersonaDebugScreenTests: XCTestCase {
         )
     }
 
+    @MainActor
+    func testAdaptivePreviewRenders() throws {
+        let viewModel = PersonaDebugViewModel(
+            catalog: try PersonaContentCatalog.bundled(bundle: Bundle(for: AppEnvironment.self)),
+            loadError: nil,
+            provider: nil,
+            scheduler: FakePreviewScheduler(),
+            preferences: InMemoryPreferences(),
+            now: { FixedClock.date },
+            calendar: FixedClock.calendar
+        )
+        viewModel.selectContentKey(try XCTUnwrap(viewModel.contentKeys.first { $0.hasPrefix("adaptive.") }))
+
+        _ = try SnapshotHost.render(
+            PersonaDebugScreen(viewModel: viewModel),
+            frameId: "persona-debug-adaptive",
+            testCase: self
+        )
+        XCTAssertEqual(viewModel.previewActionTitles, ["Open Today's Session"])
+    }
+
     private func makeTrace(
         decisionID: UUID,
         date: Date,
