@@ -26,6 +26,13 @@
   "menuTargetLufs": -23,
   "provisional": true,
   "schemaVersion": 1,
+  "storyMoods": {
+    "arrival": "Loading 2 (juanjo_sound).mp3",
+    "meeting": "low fi (juanjo_sound).mp3",
+    "silence": null,
+    "unease": "try to rebuild (juanjo_sound).mp3",
+    "warmth": "hopeful flute eventually (juanjo_sound).mp3"
+  },
   "tracks": {
     "castle-grounds": {
       "decodedFrames": 325801,

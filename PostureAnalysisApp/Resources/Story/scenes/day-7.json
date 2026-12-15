@@ -1,0 +1,15 @@
+{
+  "id": "day-7",
+  "kind": "progression",
+  "order": 0,
+  "title": "Day 7",
+  "placeholder": true,
+  "placeholderNote": "Owner draft, 2026-12-15",
+  "entry": "d7-001",
+  "nodes": [
+    {"type": "music", "id": "d7-001", "mood": "unease"},
+    {"type": "stage", "id": "d7-002", "backdrop": {"visible": true, "focus": 1, "blur": 0, "scale": 1.25}, "sprite": {"visible": true, "expression": "sad", "scale": 1.6}, "effect": "zoomToFace", "duration": 1},
+    {"type": "line", "id": "d7-003", "speaker": "companion", "expression": "sad", "text": "\"I have amnesia\""},
+    {"type": "end", "id": "d7-004"}
+  ]
+}
