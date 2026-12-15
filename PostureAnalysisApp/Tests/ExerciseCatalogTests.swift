@@ -33,7 +33,7 @@ final class ExerciseCatalogTests: XCTestCase {
     }
 
     func testSingleViewDefinitionsIgnoreSameAndUnsupportedViews() throws {
-        let exercise = try XCTUnwrap(ExerciseCatalog.definition(for: .airSquat))
+        let exercise = try XCTUnwrap(ExerciseCatalog.definition(for: .lateralRaise))
         XCTAssertFalse(exercise.hasViewChoice)
         XCTAssertEqual(exercise.views, [exercise.cameraView])
 
