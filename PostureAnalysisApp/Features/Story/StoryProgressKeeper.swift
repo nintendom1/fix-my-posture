@@ -77,6 +77,11 @@ final class StoryProgressKeeper: StoryWorkoutSink {
         apply(.tick)
     }
 
+    /// Developer: ends the current week now.
+    func resetWeek() {
+        apply(.resetWeek)
+    }
+
     /// The app came to the front.
     func tick() {
         apply(.tick)
@@ -121,7 +126,7 @@ final class StoryProgressKeeper: StoryWorkoutSink {
         guard var rating = StoryProgress.weekRating(cycleNumber: cycleNumber, state: state, now: now(),
                                                     calendar: calendar, config: config) else { return nil }
         if rating.highlights.isEmpty, state.currentCycle?.number == cycleNumber {
-            rating.highlights = highlights(dayKeys: rating.dayKeys)
+            rating.highlights = highlights(cycleNumber: cycleNumber, dayKeys: rating.dayKeys)
         }
         return rating
     }
@@ -154,17 +159,25 @@ final class StoryProgressKeeper: StoryWorkoutSink {
         for cycle in state.archivedCycles where cycle.score >= 1 {
             let before = previous.archivedCycles.first { $0.number == cycle.number }
             guard before?.finishedSets != cycle.finishedSets else { continue }
-            let found = highlights(dayKeys: cycle.dayKeys)
+            let found = highlights(cycleNumber: cycle.number, dayKeys: cycle.dayKeys)
             guard !found.isEmpty else { continue }
             state = StoryProgress.apply(.highlightsComputed(cycleNumber: cycle.number, highlights: found), to: state,
                                         now: now(), calendar: calendar, config: config)
         }
     }
 
-    private func highlights(dayKeys: [String]) -> [StoryHighlight] {
+    /// A week reset shares its day with the next week, so each one's history is cut at the moment of the reset.
+    private func highlights(cycleNumber: Int, dayKeys: [String]) -> [StoryHighlight] {
         guard let first = dayKeys.first.flatMap(date(forDayKey:)), let last = dayKeys.last.flatMap(date(forDayKey:)),
               let end = calendar.date(byAdding: .day, value: 1, to: last) else { return [] }
-        return highlighter.highlights(history: history?() ?? [], weekStart: first, weekEnd: end, calendar: calendar)
+        let resetBefore = state.archivedCycles.filter { $0.number < cycleNumber }.compactMap(\.endedEarlyAt).max()
+        let endedEarly = state.archivedCycles.first { $0.number == cycleNumber }?.endedEarlyAt
+        let records = (history?() ?? []).filter { record in
+            if let resetBefore, record.startedAt >= first, record.startedAt < resetBefore { return false }
+            if let endedEarly, record.startedAt >= endedEarly { return false }
+            return true
+        }
+        return highlighter.highlights(history: records, weekStart: first, weekEnd: end, calendar: calendar)
     }
 
     func date(forDayKey key: String) -> Date? {

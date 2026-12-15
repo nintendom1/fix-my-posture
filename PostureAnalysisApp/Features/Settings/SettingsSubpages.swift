@@ -229,6 +229,24 @@ struct SettingsDeveloperDiagnosticsPage: View {
                     .homeGlass(opacity: 0.6)
                     .accessibilityIdentifier("settingsWorkoutRecordingsButton")
             }
+
+            if viewModel.canResetWeek {
+                Button("Reset week", action: viewModel.requestWeekReset)
+                    .font(HomeStyle.sans(.body, weight: .medium))
+                    .foregroundStyle(ColorTokens.palette(for: .light).tabActive)
+                    .frame(maxWidth: .infinity, minHeight: 52)
+                    .homeGlass(opacity: 0.6)
+                    .accessibilityIdentifier("settingsResetWeekButton")
+            }
+        }
+        .alert("Reset week?", isPresented: Binding(
+            get: { viewModel.isWeekResetConfirmationPresented },
+            set: { if !$0 { viewModel.cancelWeekReset() } }
+        )) {
+            Button("Reset", role: .destructive, action: viewModel.confirmWeekReset)
+            Button("Cancel", role: .cancel, action: viewModel.cancelWeekReset)
+        } message: {
+            Text("The current story week ends now and is rated. The next one starts at Day 1. Your workouts stay.")
         }
     }
 }

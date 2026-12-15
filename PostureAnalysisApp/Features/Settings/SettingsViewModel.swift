@@ -114,6 +114,7 @@ final class SettingsViewModel {
 
     private(set) var reminderAuthorization: WorkoutReminderAuthorizationStatus = .notDetermined
     private(set) var isPersonaResetConfirmationPresented = false
+    private(set) var isWeekResetConfirmationPresented = false
 
     let latestAssessmentID: UUID?
     /// The developer notification preview, when it could be built.
@@ -130,6 +131,10 @@ final class SettingsViewModel {
     var homeSections: [SettingsHomeSection] {
         adaptiveTraining == nil ? [] : [.adaptiveTraining]
     }
+
+    /// Ends the story's current week; nil where there is no story, and the button is then hidden.
+    private let endStoryWeek: (@MainActor () -> Void)?
+    var canResetWeek: Bool { endStoryWeek != nil }
 
     private let preferences: any AppPreferencesStoring
     private let router: AppRouter
@@ -149,6 +154,7 @@ final class SettingsViewModel {
         workoutRecordings: WorkoutRecordingsViewModel? = nil,
         adaptiveTraining: AdaptiveTrainingSettingsViewModel? = nil,
         soundDidChange: (@MainActor () -> Void)? = nil,
+        endStoryWeek: (@MainActor () -> Void)? = nil,
         makeCalibration: ((CalibrationKind, @escaping @MainActor () -> Void) -> CalibrationViewModel?)? = nil
     ) {
         self.preferences = preferences
@@ -162,6 +168,7 @@ final class SettingsViewModel {
         self.adaptiveTraining = adaptiveTraining
         self.makeCalibration = makeCalibration
         self.soundDidChange = soundDidChange
+        self.endStoryWeek = endStoryWeek
         musicEnabled = preferences.musicEnabled
         effectsEnabled = preferences.effectsEnabled
         musicDuringWorkouts = preferences.musicDuringWorkouts
@@ -272,6 +279,19 @@ final class SettingsViewModel {
 
     func cancelPersonaReset() {
         isPersonaResetConfirmationPresented = false
+    }
+
+    func requestWeekReset() {
+        isWeekResetConfirmationPresented = true
+    }
+
+    func confirmWeekReset() {
+        isWeekResetConfirmationPresented = false
+        endStoryWeek?()
+    }
+
+    func cancelWeekReset() {
+        isWeekResetConfirmationPresented = false
     }
 
     func refreshReminderAuthorization() async {

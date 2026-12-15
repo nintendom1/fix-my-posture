@@ -44,6 +44,8 @@ public enum StoryEvent: Codable, Equatable, Sendable {
     case highlightsComputed(cycleNumber: Int, highlights: [StoryHighlight])
     /// App launch or foreground. Archives an expired week; never starts one.
     case tick
+    /// Developer: end the current week now, as a normal week end. Does nothing without a running week.
+    case resetWeek
     /// Resets story state only.
     case newPlaythrough
 }

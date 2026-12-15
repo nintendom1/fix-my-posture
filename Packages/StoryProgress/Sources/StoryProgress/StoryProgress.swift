@@ -57,6 +57,8 @@ public enum StoryProgress {
             if let index = s.archivedCycles.firstIndex(where: { $0.number == number }) {
                 s.archivedCycles[index].highlights = Array(highlights.prefix(3))
             }
+        case .resetWeek:
+            resetWeek(&s, now: now, calendar: calendar, config: config)
         case .newPlaythrough:
             s = StoryState()
         }
@@ -97,7 +99,7 @@ public enum StoryProgress {
         // A story visit starts the week, even if the player then picks "Not today". `first-run` starts it at its workout.
         // After a clock rollback the new week must not overlap an archived one: start only past its last day.
         let today = dayKey(for: now, calendar: calendar)
-        if s.introDone, s.currentCycle == nil, today > (s.archivedCycles.compactMap { $0.dayKeys.last }.max() ?? "") {
+        if s.introDone, s.currentCycle == nil, canStartWeek(onDayKey: today, s) {
             startWeek(&s, onDayKey: today, calendar: calendar, config: config)
         }
         // A wipe pending after Day 7 is cleared silently: the story has no wipe scene for it.
@@ -115,7 +117,7 @@ public enum StoryProgress {
         let stash = s.preIntroWorkouts
         s.preIntroWorkouts = []
         for w in stash where w.dayKey == today {
-            credit(id: w.id, dayKey: w.dayKey, finishedSets: w.finishedSets, poorFinishedSets: w.poorFinishedSets, &s, config: config)
+            credit(id: w.id, startedAt: nil, dayKey: w.dayKey,finishedSets: w.finishedSets, poorFinishedSets: w.poorFinishedSets, &s, config: config)
         }
         if var visit = s.activeVisit {
             visit.cycleNumber = s.currentCycle?.number
@@ -174,10 +176,12 @@ public enum StoryProgress {
                 expire(&s, asOfDayKey: key, calendar: calendar, config: config)
             }
             // The first workout after a week ends starts the next one. A stray rep (no finished set) does not.
-            if s.currentCycle == nil, r.startedAt <= now, r.finishedSets > 0, key > (s.archivedCycles.last?.dayKeys.last ?? "") {
+            // A workout already credited, or from before a week reset, never starts one.
+            if s.currentCycle == nil, r.startedAt <= now, r.finishedSets > 0, !s.creditedWorkoutIDs.contains(r.id),
+               !startedBeforeReset(r.startedAt, s), canStartWeek(onDayKey: key, s) {
                 startWeek(&s, onDayKey: key, calendar: calendar, config: config)
             }
-            credit(id: r.id, dayKey: key, finishedSets: r.finishedSets, poorFinishedSets: r.poorFinishedSets, &s, config: config)
+            credit(id: r.id, startedAt: r.startedAt, dayKey: key,finishedSets: r.finishedSets, poorFinishedSets: r.poorFinishedSets, &s, config: config)
         }
         expireIfNeeded(&s, now: now, calendar: calendar, config: config)
     }
@@ -203,6 +207,7 @@ public enum StoryProgress {
     /// A day scores with at least one finished set; set counts are kept for every credited workout.
     private static func credit(
         id: String,
+        startedAt: Date?,
         dayKey: String,
         finishedSets: Int,
         poorFinishedSets: Int,
@@ -210,8 +215,10 @@ public enum StoryProgress {
         config: StoryConfig
     ) {
         guard !s.creditedWorkoutIDs.contains(id) else { return }
-        guard var cycle = s.currentCycle, cycle.dayKeys.contains(dayKey) else {
-            creditArchived(id: id, dayKey: dayKey, finishedSets: finishedSets, poorFinishedSets: poorFinishedSets, &s, config: config)
+        // A workout from before a week reset belongs to the week that was running then, never the new one.
+        let beforeReset = startedAt.map { startedBeforeReset($0, s) } ?? false
+        guard !beforeReset, var cycle = s.currentCycle, cycle.dayKeys.contains(dayKey) else {
+            creditArchived(id: id, startedAt: startedAt, dayKey: dayKey,finishedSets: finishedSets, poorFinishedSets: poorFinishedSets, &s, config: config)
             return
         }
         s.creditedWorkoutIDs.insert(id)
@@ -234,13 +241,19 @@ public enum StoryProgress {
     /// A workout that started before every archived week matches none and is ignored.
     private static func creditArchived(
         id: String,
+        startedAt: Date?,
         dayKey: String,
         finishedSets: Int,
         poorFinishedSets: Int,
         _ s: inout StoryState,
         config: StoryConfig
     ) {
-        guard let index = s.archivedCycles.firstIndex(where: { $0.dayKeys.contains(dayKey) }) else { return }
+        // A week ended early does not take workouts that started after it ended.
+        guard let index = s.archivedCycles.firstIndex(where: { cycle in
+            guard cycle.dayKeys.contains(dayKey) else { return false }
+            guard let ended = cycle.endedEarlyAt, let startedAt else { return true }
+            return startedAt < ended
+        }) else { return }
         var archived = s.archivedCycles[index]
         s.creditedWorkoutIDs.insert(id)
         archived.finishedSets += finishedSets
@@ -271,6 +284,36 @@ public enum StoryProgress {
     /// the first workout or story visit. A week with no finished set is archived without a grade.
     private static func expire(_ s: inout StoryState, asOfDayKey key: String, calendar: Calendar, config: StoryConfig) {
         guard let cycle = s.currentCycle, let lastDay = cycle.dayKeys.last, key > lastDay else { return }
+        endWeek(cycle, &s, config: config)
+    }
+
+    /// Ends the running week today. It is an ordinary week end, plus what lets the next week start the same day.
+    private static func resetWeek(_ s: inout StoryState, now: Date, calendar: Calendar, config: StoryConfig) {
+        expireIfNeeded(&s, now: now, calendar: calendar, config: config)
+        guard let cycle = s.currentCycle else { return }
+        let today = dayKey(for: now, calendar: calendar)
+        endWeek(cycle, &s, config: config)
+        let last = s.archivedCycles.count - 1
+        s.archivedCycles[last].endedEarlyAt = now
+        s.archivedCycles[last].endedEarlyDayKey = today
+        // The old week's workouts are spent: day 1 does not offer them as "Use today's workout", or look done.
+        s.usedWorkoutIDs.formUnion(s.creditedWorkoutIDs)
+        s.storyDoneDayKeys.removeAll { $0 == today }
+    }
+
+    private static func startedBeforeReset(_ startedAt: Date, _ s: StoryState) -> Bool {
+        s.archivedCycles.contains { cycle in cycle.endedEarlyAt.map { startedAt < $0 } ?? false }
+    }
+
+    /// A new week never overlaps an archived one (after a clock rollback), except from the day a reset ended it.
+    private static func canStartWeek(onDayKey key: String, _ s: StoryState) -> Bool {
+        s.archivedCycles.allSatisfy { cycle in
+            if let ended = cycle.endedEarlyDayKey { return key >= ended }
+            return key > (cycle.dayKeys.last ?? "")
+        }
+    }
+
+    private static func endWeek(_ cycle: StoryCycle, _ s: inout StoryState, config: StoryConfig) {
         s.archivedCycles.append(ArchivedCycle(
             number: cycle.number,
             dayKeys: cycle.dayKeys,
