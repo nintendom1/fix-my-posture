@@ -9,6 +9,9 @@ struct EmptyStateTile: View {
     /// Reskinned screens pass `.light`.
     var appearance: ColorAppearance = .dark
 
+    private var palette: ColorPalette { ColorTokens.palette(for: appearance) }
+    private var isLight: Bool { appearance == .light }
+
     var body: some View {
         let palette = ColorTokens.palette(for: appearance)
         return VStack(spacing: Metrics.Spacing.medium) {
@@ -20,28 +23,55 @@ struct EmptyStateTile: View {
 
             VStack(spacing: Metrics.Spacing.xSmall) {
                 Text(title)
-                    .textStyle(.headline)
+                    .modifier(EmptyStateText(isLight: isLight, light: HomeStyle.sectionHeading, dark: .headline))
                     .foregroundStyle(palette.textPrimary)
+                    .multilineTextAlignment(.center)
                 Text(message)
-                    .textStyle(.caption1)
+                    .modifier(EmptyStateText(isLight: isLight, light: HomeStyle.body, dark: .caption1))
                     .foregroundStyle(palette.textSecondary)
                     .multilineTextAlignment(.center)
                     .fixedSize(horizontal: false, vertical: true)
             }
 
             if let actionTitle, let action {
-                CapsuleButton(title: actionTitle, action: action)
+                CapsuleButton(title: actionTitle, appearance: appearance, action: action)
             }
         }
         .frame(maxWidth: .infinity)
         .padding(Metrics.Spacing.large)
-        .background {
-            RoundedRectangle(cornerRadius: Metrics.Radius.card)
-                .fill(palette.backgroundCard)
-                .overlay {
-                    RoundedRectangle(cornerRadius: Metrics.Radius.card)
-                        .strokeBorder(palette.borderCard, lineWidth: 1)
-                }
+        .modifier(EmptyStateSurface(isLight: isLight))
+    }
+}
+
+private struct EmptyStateText: ViewModifier {
+    let isLight: Bool
+    let light: Font
+    let dark: Typography.Style
+
+    func body(content: Content) -> some View {
+        if isLight {
+            content.font(light)
+        } else {
+            content.textStyle(dark)
+        }
+    }
+}
+
+private struct EmptyStateSurface: ViewModifier {
+    let isLight: Bool
+
+    func body(content: Content) -> some View {
+        if isLight {
+            content.homeGlass(opacity: 0.6)
+        } else {
+            content.background {
+                RoundedRectangle(cornerRadius: Metrics.Radius.card)
+                    .fill(ColorTokens.palette().backgroundCard)
+                    .overlay {
+                        RoundedRectangle(cornerRadius: Metrics.Radius.card)
+                            .strokeBorder(ColorTokens.palette().borderCard, lineWidth: 1)
+                    }
+            }
         }
     }
 }

@@ -3,8 +3,16 @@ import SwiftUI
 struct CapsuleButton: View {
     let title: String
     var icon: String? = nil
-    var tint: Color = ColorTokens.palette().textPrimary
+    /// nil uses the appearance's primary text color.
+    var tint: Color? = nil
+    var appearance: ColorAppearance = .dark
     let action: () -> Void
+
+    private var palette: ColorPalette { ColorTokens.palette(for: appearance) }
+
+    private var shape: AnyShape {
+        appearance == .light ? AnyShape(RePhaseButtonShape()) : AnyShape(Capsule())
+    }
 
     var body: some View {
         Button(action: action) {
@@ -14,14 +22,17 @@ struct CapsuleButton: View {
                         .font(.system(size: 16, weight: .bold, design: .rounded))
                 }
                 Text(title)
-                    .font(.system(size: 14, weight: .black, design: .rounded))
+                    .font(appearance == .light ? HomeStyle.button : .system(size: 14, weight: .black, design: .rounded))
             }
             .padding(.horizontal, Metrics.Spacing.medium)
             .frame(minHeight: Metrics.Size.capsuleButtonVisual)
-            .background(ColorTokens.palette().backgroundPrimary.opacity(0.55), in: Capsule())
-            .foregroundStyle(tint)
+            .background(
+                appearance == .light ? RePhaseColors.memoryGlass : palette.backgroundPrimary.opacity(0.55),
+                in: shape
+            )
+            .foregroundStyle(tint ?? palette.textPrimary)
             .frame(minHeight: Metrics.Size.tapTarget)
-            .contentShape(Capsule())
+            .contentShape(shape)
         }
         .buttonStyle(.plain)
     }

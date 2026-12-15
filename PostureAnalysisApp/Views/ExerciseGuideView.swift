@@ -15,7 +15,7 @@ struct ExerciseGuideView: View {
     @ScaledMetric(relativeTo: .headline) private var badgeSize: CGFloat = 28
 
     private var guide: ExerciseGuide { exercise.guide }
-    private var palette: ColorPalette { ColorTokens.palette() }
+    private var palette: ColorPalette { ColorTokens.palette(for: .light) }
 
     var body: some View {
         VStack(spacing: 0) {
@@ -23,10 +23,10 @@ struct ExerciseGuideView: View {
                 VStack(alignment: .leading, spacing: 16) {
                     VStack(alignment: .leading, spacing: 4) {
                         Text(exercise.displayName)
-                            .textStyle(.title2)
+                            .font(HomeStyle.storyHeading)
                             .foregroundStyle(palette.textPrimary)
                         Text(guide.summary)
-                            .textStyle(.body)
+                            .font(HomeStyle.body)
                             .foregroundStyle(palette.textSecondary)
                     }
 
@@ -45,22 +45,22 @@ struct ExerciseGuideView: View {
 
                     if let tip = guide.tip {
                         Label(tip, systemImage: "lightbulb")
-                            .textStyle(.caption1)
+                            .font(HomeStyle.metadata)
                             .foregroundStyle(palette.warning)
                     }
                     voiceCommandsRow
                     Text("The coach counts reps from the camera's view of your arms. It doesn't judge form or safety.")
-                        .textStyle(.caption1)
+                        .font(HomeStyle.metadata)
                         .foregroundStyle(palette.textMuted)
                 }
                 .padding(20)
             }
             .scrollIndicators(.hidden)
-            .background(palette.backgroundPrimary)
 
             VStack(spacing: 10) {
                 PrimaryButton(title: hasStarted ? "Back to Workout" : "Start Workout",
                               icon: hasStarted ? "arrow.uturn.backward" : "play.fill",
+                              variant: .rePhase,
                               action: onDone)
                 .accessibilityIdentifier("exerciseGuideDoneButton")
 
@@ -68,16 +68,17 @@ struct ExerciseGuideView: View {
                     CapsuleButton(title: isSpeaking ? "Stop Reading" : "Read Aloud",
                                   icon: isSpeaking ? "stop.fill" : "speaker.wave.2.fill",
                                   tint: palette.tabActive,
+                                  appearance: .light,
                                   action: readingAction)
                     .accessibilityIdentifier("exerciseGuideReadAloudButton")
                 }
             }
             .padding(.horizontal, 20)
             .padding(.vertical, 12)
-            .background(Color(hex: 0x1A1526))
+            .background(palette.backgroundPrimary)
         }
-        .background(palette.backgroundPrimary)
-        .environment(\.colorScheme, .dark)
+        .rePhaseMenuScreen()
+        .presentationBackground(palette.backgroundPrimary)
     }
 
     private func animatedDemonstration(_ sample: ArmMotionSample) -> some View {
@@ -93,7 +94,7 @@ struct ExerciseGuideView: View {
                 .frame(maxWidth: .infinity)
                 .frame(height: 240)
             Text(guide.steps.indices.contains(sample.stepIndex) ? guide.steps[sample.stepIndex].title : "")
-                .textStyle(.headline)
+                .font(HomeStyle.sans(.callout, weight: .medium))
                 .foregroundStyle(palette.textSecondary)
         }
         .frame(maxWidth: .infinity)
@@ -126,7 +127,7 @@ struct ExerciseGuideView: View {
                                    figureBounds: ExerciseDemoFigureView.bounds(for: guide.motion, cameraView: exercise.cameraView))
                 .frame(height: 200)
             Text(title)
-                .textStyle(.headline)
+                .font(HomeStyle.sans(.callout, weight: .medium))
                 .foregroundStyle(palette.textSecondary)
         }
     }
@@ -137,27 +138,26 @@ struct ExerciseGuideView: View {
                 let isActive = index == activeIndex
                 HStack(alignment: .top, spacing: 12) {
                     Text("\(index + 1)")
-                        .textStyle(.headline)
+                        .font(HomeStyle.sans(.subheadline, weight: .medium))
                         .monospacedDigit()
                         .frame(width: badgeSize, height: badgeSize)
-                        .background(Circle().fill(isActive ? palette.brand : Color.white.opacity(0.08)))
+                        .background(Circle().fill(isActive ? palette.brand : RePhaseColors.memoryGlass))
                         .foregroundStyle(isActive ? .white : palette.textPrimary)
                     VStack(alignment: .leading, spacing: 2) {
                         Text(step.title)
-                            .textStyle(.headline)
+                            .font(HomeStyle.sans(.callout, weight: .medium))
                             .foregroundStyle(palette.textPrimary)
                         Text(step.detail)
-                            .textStyle(.body)
+                            .font(HomeStyle.body)
                             .foregroundStyle(palette.textSecondary)
                             .fixedSize(horizontal: false, vertical: true)
                     }
                 }
                 .padding(10)
                 .frame(maxWidth: .infinity, alignment: .leading)
-                .background(RoundedRectangle(cornerRadius: 18, style: .continuous)
-                    .fill(isActive ? palette.brand.opacity(0.14) : palette.backgroundCard))
-                .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous)
-                    .strokeBorder(isActive ? palette.tabActive.opacity(0.25) : palette.borderCard, lineWidth: 1))
+                .background(RePhasePanelShape().fill(RePhaseColors.mint.opacity(isActive ? 0.3 : 0)))
+                .homeGlass(opacity: 0.6)
+                .overlay(RePhasePanelShape().stroke(palette.tabActive.opacity(isActive ? 0.35 : 0), lineWidth: 1))
                 .accessibilityElement(children: .combine)
             }
         }
@@ -166,20 +166,18 @@ struct ExerciseGuideView: View {
     private var voiceCommandsRow: some View {
         VStack(alignment: .leading, spacing: 8) {
             Label("Voice commands: say \u{201C}what can I say\u{201D} anytime.", systemImage: "mic")
-                .textStyle(.body)
+                .font(HomeStyle.body)
                 .foregroundStyle(palette.textPrimary)
             if let onShowVoiceCommands {
                 Button("Show Voice Commands", action: onShowVoiceCommands)
-                    .font(.system(size: 14, weight: .heavy, design: .rounded))
+                    .font(HomeStyle.button)
                     .foregroundStyle(palette.tabActive)
                     .accessibilityIdentifier("exerciseGuideVoiceCommandsButton")
             }
         }
         .padding(12)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(palette.backgroundCard, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
-        .overlay(RoundedRectangle(cornerRadius: 20, style: .continuous)
-            .strokeBorder(palette.borderCard, lineWidth: 1))
+        .homeGlass(opacity: 0.6)
     }
 
     private var demonstrationLabel: String {

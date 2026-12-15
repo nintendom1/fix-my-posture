@@ -4,20 +4,29 @@ struct SectionHeader: View {
     let title: String
     var actionTitle: String? = nil
     var action: (() -> Void)? = nil
+    var appearance: ColorAppearance = .dark
+
+    private var palette: ColorPalette { ColorTokens.palette(for: appearance) }
 
     var body: some View {
         HStack(alignment: .firstTextBaseline) {
-            Text(title)
-                .textStyle(.title2)
-                .foregroundStyle(ColorTokens.palette().textPrimary)
+            if appearance == .light {
+                Text(title)
+                    .font(HomeStyle.sectionHeading)
+                    .foregroundStyle(palette.textPrimary)
+            } else {
+                Text(title)
+                    .textStyle(.title2)
+                    .foregroundStyle(palette.textPrimary)
+            }
 
             Spacer(minLength: Metrics.Spacing.small)
 
             if let actionTitle, let action {
                 Button(action: action) {
                     Text(actionTitle)
-                        .font(.system(size: 15, weight: .heavy, design: .rounded))
-                        .foregroundStyle(ColorTokens.palette().tabActive)
+                        .font(appearance == .light ? HomeStyle.button : .system(size: 15, weight: .heavy, design: .rounded))
+                        .foregroundStyle(palette.tabActive)
                         .frame(minHeight: Metrics.Size.tapTarget)
                         .contentShape(Rectangle())
                 }

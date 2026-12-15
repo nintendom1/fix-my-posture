@@ -4,6 +4,10 @@ struct RoutineEditorScreen: View {
     let state: RoutineEditorState
     let send: (RoutineEditorIntent) -> Void
 
+    @Environment(\.playCue) private var playCue
+
+    private var palette: ColorPalette { ColorTokens.palette(for: .light) }
+
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
@@ -46,12 +50,13 @@ struct RoutineEditorScreen: View {
         .scrollIndicators(.hidden)
         .toolbar(.hidden, for: .navigationBar)
         .toolbar(.hidden, for: .tabBar)
+        .rePhaseMenuScreen()
         .sheet(isPresented: pickerBinding) {
             AddExerciseSheet(state: state, send: send)
                 .presentationDetents([.height(724)])
                 .presentationCornerRadius(32)
                 .presentationDragIndicator(.hidden)
-                .presentationBackground(Color(hex: 0x1A1526))
+                .presentationBackground(RePhaseColors.porcelain)
         }
         .alert(deleteTitle, isPresented: deleteConfirmationBinding) {
             Button("Delete Routine", role: .destructive) { send(.confirmDelete) }
@@ -63,10 +68,13 @@ struct RoutineEditorScreen: View {
 
     private var navigationHeader: some View {
         HStack(spacing: 0) {
-            Button { send(.cancel) } label: {
+            Button {
+                playCue(.menuBack)
+                send(.cancel)
+            } label: {
                 Text("Cancel")
-                    .font(.system(size: 17, weight: .heavy, design: .rounded))
-                    .foregroundStyle(ColorTokens.palette().tabActive)
+                    .font(HomeStyle.button)
+                    .foregroundStyle(palette.tabActive)
                     .fixedSize()
                     .designAnchor("editor.cancel")
             }
@@ -75,48 +83,53 @@ struct RoutineEditorScreen: View {
             Spacer(minLength: 0)
 
             Text(state.title)
-                .font(.system(size: 17, weight: .black, design: .rounded))
-                .tracking(-0.25)
-                .foregroundStyle(ColorTokens.palette().textPrimary)
-                .fixedSize()
+                .font(HomeStyle.serif(.headline, weight: .medium))
+                .foregroundStyle(palette.textPrimary)
+                .lineLimit(1)
+                .minimumScaleFactor(0.6)
                 .designAnchor("editor.title")
 
             Spacer(minLength: 0)
 
-            Button { send(.save) } label: {
+            Button {
+                playCue(.menuSelect)
+                send(.save)
+            } label: {
                 Text("Save")
-                    .font(.system(size: 17, weight: .black, design: .rounded))
-                    .foregroundStyle(state.isSaveEnabled ? ColorTokens.palette().tabActive : Color(hex: 0x5C5570))
+                    .font(HomeStyle.button)
+                    .foregroundStyle(state.isSaveEnabled ? palette.tabActive : palette.textMuted.opacity(0.5))
                     .fixedSize()
                     .designAnchor("editor.save")
             }
             .buttonStyle(.plain)
             .disabled(!state.isSaveEnabled)
         }
-        .frame(height: 44)
+        .frame(minHeight: 44)
+        // Like a system navigation bar, the three labels stop growing before they crowd each other out.
+        .dynamicTypeSize(...DynamicTypeSize.xxLarge)
     }
 
     private var nameField: some View {
         VStack(alignment: .leading, spacing: 6) {
             Text("Name")
-                .font(.system(size: 13, weight: .black, design: .rounded))
+                .font(HomeStyle.metadata)
                 .tracking(1)
                 .textCase(.uppercase)
-                .foregroundStyle(ColorTokens.palette().textMuted)
+                .foregroundStyle(palette.textMuted)
                 .padding(.leading, 4)
-                .frame(height: 16, alignment: .leading)
+                .frame(minHeight: 16, alignment: .leading)
 
             TextField("e.g. Morning Strength", text: nameBinding)
-                .font(.system(size: 18, weight: .heavy, design: .rounded))
-                .foregroundStyle(ColorTokens.palette().textPrimary)
+                .font(HomeStyle.sans(.body, weight: .medium))
+                .foregroundStyle(palette.textPrimary)
                 .textInputAutocapitalization(.words)
                 .autocorrectionDisabled()
                 .padding(.horizontal, 16)
-                .frame(height: 54.5)
-                .background(Color.white.opacity(0.06), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+                .frame(minHeight: 54.5)
+                .homeGlass(opacity: 0.7)
                 .overlay {
-                    RoundedRectangle(cornerRadius: 16, style: .continuous)
-                        .strokeBorder(ColorTokens.palette().tabActive.opacity(0.25), lineWidth: 1.5)
+                    RePhasePanelShape()
+                        .stroke(palette.tabActive.opacity(0.3), lineWidth: 1.5)
                 }
                 .designAnchor("editor.name")
         }
@@ -126,58 +139,49 @@ struct RoutineEditorScreen: View {
         HStack(spacing: 12) {
             VStack(alignment: .leading, spacing: 1) {
                 Text(state.summary)
-                    .font(.system(size: 20, weight: .black, design: .rounded))
-                    .foregroundStyle(ColorTokens.palette().textPrimary)
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.8)
-                    .frame(height: 24, alignment: .leading)
+                    .font(HomeStyle.serif(.title3, weight: .medium))
+                    .foregroundStyle(palette.textPrimary)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .frame(minHeight: 24, alignment: .leading)
                 Text(state.timeEstimateSummary)
-                    .font(.system(size: state.items.isEmpty ? 13 : 12.8, weight: .bold, design: .rounded))
-                    .tracking(state.items.isEmpty ? 0.1 : 0)
-                    .foregroundStyle(ColorTokens.palette().textSecondary)
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.8)
-                    .frame(height: 15.5, alignment: .leading)
+                    .font(HomeStyle.metadata)
+                    .foregroundStyle(palette.textSecondary)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .frame(minHeight: 15.5, alignment: .leading)
                     .designAnchor("editor.time")
             }
                 .frame(maxWidth: .infinity, alignment: .leading)
 
             Image(material: "timer")
-                .font(.system(size: 28, weight: .black, design: .rounded))
-                .foregroundStyle(Color(hex: 0xE4D9FF))
+                .font(.system(size: 28, weight: .regular))
+                .foregroundStyle(palette.tabActive)
                 .accessibilityHidden(true)
         }
         .padding(.horizontal, 16)
-        .frame(height: 67)
-        .background(
-            LinearGradient(
-                colors: [Color(hex: 0x6A3DF0, alpha: 0.35), Color(hex: 0xFF7F9E, alpha: 0.2)],
-                startPoint: .topLeading,
-                endPoint: .bottomTrailing
-            ),
-            in: RoundedRectangle(cornerRadius: 20, style: .continuous)
-        )
+        .padding(.vertical, 10)
+        .frame(minHeight: 67)
+        .rePhasePanel()
         .designAnchor("editor.summary")
     }
 
     private var exercisesHeading: some View {
         HStack(alignment: .firstTextBaseline) {
             Text("Exercises, in order")
-                .font(.system(size: 13, weight: .black, design: .rounded))
+                .font(HomeStyle.metadata)
                 .tracking(1)
                 .textCase(.uppercase)
-                .foregroundStyle(ColorTokens.palette().textMuted)
+                .foregroundStyle(palette.textMuted)
             Spacer()
             HStack(spacing: 4) {
                 Image(material: "drag_indicator")
-                    .font(.system(size: 14, weight: .bold, design: .rounded))
+                    .font(.system(size: 14))
                 Text("Drag to reorder")
-                    .font(.system(size: 13, weight: .bold, design: .rounded))
+                    .font(HomeStyle.caption)
             }
-            .foregroundStyle(ColorTokens.palette().textSubtle)
+            .foregroundStyle(palette.textSubtle)
         }
         .padding(.horizontal, 4)
-        .frame(height: 16)
+        .frame(minHeight: 16)
     }
 
     private var emptyState: some View {
@@ -186,48 +190,46 @@ struct RoutineEditorScreen: View {
                 .font(.system(size: 30, weight: .regular, design: .rounded))
                 .foregroundStyle(.white)
                 .frame(width: 56, height: 56)
-                .background(GradientTokens.workoutActive, in: Circle())
+                .background(RePhaseColors.buttonGradient, in: Circle())
 
             Text("Add your first exercise")
-                .font(.system(size: 17, weight: .black, design: .rounded))
-                .foregroundStyle(ColorTokens.palette().textPrimary)
+                .font(HomeStyle.sectionHeading)
+                .foregroundStyle(palette.textPrimary)
+                .multilineTextAlignment(.center)
                 .padding(.top, 12)
 
             Text("The coach runs them in this order, with rest between sets.")
-                .font(.system(size: 14, weight: .bold, design: .rounded))
-                .foregroundStyle(ColorTokens.palette().textMuted)
+                .font(HomeStyle.body)
+                .foregroundStyle(palette.textMuted)
                 .multilineTextAlignment(.center)
                 .frame(maxWidth: 240)
+                .fixedSize(horizontal: false, vertical: true)
                 .padding(.top, 6)
         }
-        .frame(maxWidth: .infinity)
-        .frame(height: 188)
+        .padding(16)
+        .frame(maxWidth: .infinity, minHeight: 188)
         .background {
-            RoundedRectangle(cornerRadius: 24, style: .continuous)
-                .strokeBorder(
-                    ColorTokens.palette().tabActive.opacity(0.35),
-                    style: StrokeStyle(lineWidth: 2, dash: [7, 6])
-                )
+            RePhasePanelShape()
+                .stroke(palette.tabActive.opacity(0.5), style: StrokeStyle(lineWidth: 1.5, dash: [7, 6]))
         }
         .designAnchor("editor.emptyState")
     }
 
     private var addExerciseButton: some View {
-        Button { send(.presentPicker) } label: {
+        Button {
+            playCue(.menuSelect)
+            send(.presentPicker)
+        } label: {
             HStack(spacing: 6) {
                 Image(material: "add")
-                    .font(.system(size: 22, weight: .bold, design: .rounded))
+                    .font(.system(size: 22, weight: .bold))
                 Text("Add Exercise")
-                    .font(.system(size: 16, weight: .black, design: .rounded))
+                    .font(HomeStyle.button)
             }
-            .foregroundStyle(Color(hex: 0xE4D9FF))
-            .frame(maxWidth: .infinity)
-            .frame(height: 52)
-            .background(Color(hex: 0x7C4DFF, alpha: 0.12), in: Capsule())
-            .overlay {
-                Capsule().strokeBorder(ColorTokens.palette().tabActive.opacity(0.4), lineWidth: 1.5)
-            }
-            .contentShape(Capsule())
+            .foregroundStyle(RePhaseColors.ink)
+            .frame(maxWidth: .infinity, minHeight: 52)
+            .background(RePhaseColors.startButtonGradient, in: RePhaseButtonShape())
+            .contentShape(RePhaseButtonShape())
             .designAnchor("editor.addExercise")
         }
         .buttonStyle(.plain)
@@ -235,25 +237,24 @@ struct RoutineEditorScreen: View {
 
     private var helperText: some View {
         Text("Weights are logged set by set during the workout, so you can change them as you get stronger. The same exercise can appear more than once.")
-            .font(.system(size: 12, weight: .semibold, design: .rounded))
-            .foregroundStyle(ColorTokens.palette().textSubtle)
+            .font(HomeStyle.caption)
+            .foregroundStyle(palette.textSubtle)
             .lineSpacing(1.5)
             .fixedSize(horizontal: false, vertical: true)
             .padding(.horizontal, 4)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .frame(height: 50.5, alignment: .topLeading)
+            .frame(maxWidth: .infinity, minHeight: 50.5, alignment: .topLeading)
             .designAnchor("editor.helper")
             .accessibilityLabel("Weights are logged set by set during the workout, so you can change them as you get stronger. The same exercise can appear more than once.")
     }
 
     private var editingActions: some View {
         HStack(spacing: 10) {
-            editorAction(title: "Duplicate", icon: "content_copy", tint: ColorTokens.palette().tabActive) {
+            editorAction(title: "Duplicate", icon: "content_copy", tint: palette.tabActive) {
                 send(.duplicate)
             }
             .designAnchor("editor.duplicate")
 
-            editorAction(title: "Delete Routine", icon: "delete", tint: ColorTokens.palette().danger) {
+            editorAction(title: "Delete Routine", icon: "delete", tint: palette.danger) {
                 send(.requestDelete)
             }
             .designAnchor("editor.delete")
@@ -265,15 +266,15 @@ struct RoutineEditorScreen: View {
         Button(action: action) {
             HStack(spacing: 6) {
                 Image(material: icon)
-                    .font(.system(size: 20, weight: .bold, design: .rounded))
+                    .font(.system(size: 20, weight: .bold))
                 Text(title)
-                    .font(.system(size: 14, weight: .heavy, design: .rounded))
+                    .font(HomeStyle.button)
+                    .multilineTextAlignment(.center)
             }
             .foregroundStyle(tint)
-            .frame(maxWidth: .infinity)
-            .frame(height: 48)
-            .background(Color.white.opacity(0.06), in: Capsule())
-            .contentShape(Capsule())
+            .frame(maxWidth: .infinity, minHeight: 48)
+            .homeGlass(opacity: 0.6)
+            .contentShape(RePhasePanelShape())
         }
         .buttonStyle(.plain)
     }
@@ -310,7 +311,7 @@ private struct RoutineEditorItemRow: View {
     let itemIDs: [UUID]
     let send: (RoutineEditorIntent) -> Void
 
-    private var rowGradient: LinearGradient { GradientTokens.linearGradient(from: item.gradient) }
+    private var palette: ColorPalette { ColorTokens.palette(for: .light) }
     private var editFieldsLabel: String { item.isTimed ? "sets and hold duration" : "sets and reps" }
 
     var body: some View {
@@ -318,7 +319,7 @@ private struct RoutineEditorItemRow: View {
             HStack(spacing: 10) {
                 Image(material: "drag_indicator")
                     .font(.system(size: 22, weight: .regular, design: .rounded))
-                    .foregroundStyle(ColorTokens.palette().textSubtle)
+                    .foregroundStyle(palette.textSubtle)
                     .frame(width: 22, height: 40)
                     .contentShape(Rectangle())
                     .draggable(item.id.uuidString)
@@ -326,21 +327,19 @@ private struct RoutineEditorItemRow: View {
                     .accessibilityHint("Drag to change the order. Move up and Move down are also available.")
 
                 Text("\(number)")
-                    .font(.system(size: 13, weight: .black, design: .rounded))
+                    .font(.system(size: 13, weight: .semibold))
                     .foregroundStyle(.white)
                     .frame(width: 28, height: 28)
-                    .background(rowGradient, in: Circle())
+                    .background(RePhaseColors.buttonGradient, in: Circle())
 
                 Button { send(.toggleExpanded(item.id)) } label: {
                     VStack(alignment: .leading, spacing: 2) {
                         Text(item.name)
-                            .font(.system(size: 16, weight: .black, design: .rounded))
-                            .foregroundStyle(ColorTokens.palette().textPrimary)
-                            .lineLimit(1)
+                            .font(HomeStyle.sans(.callout, weight: .medium))
+                            .foregroundStyle(palette.textPrimary)
                         Text(item.targetLabel)
-                            .font(.system(size: 13, weight: .bold, design: .rounded))
-                            .foregroundStyle(ColorTokens.palette().textSecondary)
-                            .lineLimit(1)
+                            .font(HomeStyle.metadata)
+                            .foregroundStyle(palette.textSecondary)
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .contentShape(Rectangle())
@@ -351,10 +350,10 @@ private struct RoutineEditorItemRow: View {
 
                 Button { send(.toggleExpanded(item.id)) } label: {
                     Image(material: item.isExpanded ? "expand_less" : "tune")
-                        .font(.system(size: 22, weight: .bold, design: .rounded))
-                        .foregroundStyle(ColorTokens.palette().textSecondary)
+                        .font(.system(size: 22, weight: .bold))
+                        .foregroundStyle(palette.textSecondary)
                         .frame(width: 40, height: 40)
-                        .background(Color.white.opacity(0.08), in: Circle())
+                        .background(RePhaseColors.memoryGlass.opacity(0.7), in: Circle())
                         .contentShape(Circle())
                 }
                 .buttonStyle(.plain)
@@ -371,13 +370,12 @@ private struct RoutineEditorItemRow: View {
                     .accessibilityLabel("Edit \(editFieldsLabel)")
             }
         }
-        .frame(maxWidth: .infinity, alignment: .topLeading)
-        .frame(height: item.isExpanded ? 283.5 : 62.5, alignment: .top)
-        .background(item.isExpanded ? Color(hex: 0x7C4DFF, alpha: 0.14) : Color.white.opacity(0.06))
-        .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
+        .frame(maxWidth: .infinity, minHeight: item.isExpanded ? 283.5 : 62.5, alignment: .top)
+        .background(RePhasePanelShape().fill(RePhaseColors.mint.opacity(item.isExpanded ? 0.22 : 0)))
+        .homeGlass(opacity: 0.6)
         .overlay {
-            RoundedRectangle(cornerRadius: 20, style: .continuous)
-                .strokeBorder(item.isExpanded ? ColorTokens.palette().tabActive.opacity(0.45) : Color.white.opacity(0.07), lineWidth: 1.5)
+            RePhasePanelShape()
+                .stroke(palette.tabActive.opacity(item.isExpanded ? 0.5 : 0), lineWidth: 1.5)
         }
         .designAnchor(rowAnchor)
         .dropDestination(for: String.self) { values, _ in
@@ -413,10 +411,10 @@ private struct RoutineEditorItemRow: View {
                 }
                 Button { send(.removeExercise(item.id)) } label: {
                     Image(material: "delete")
-                        .font(.system(size: 20, weight: .bold, design: .rounded))
-                        .foregroundStyle(ColorTokens.palette().danger)
+                        .font(.system(size: 20, weight: .bold))
+                        .foregroundStyle(palette.danger)
                         .frame(width: 40, height: 40)
-                        .background(ColorTokens.palette().danger.opacity(0.16), in: Circle())
+                        .background(palette.danger.opacity(0.14), in: Circle())
                         .contentShape(Circle())
                 }
                 .buttonStyle(.plain)
@@ -435,15 +433,15 @@ private struct RoutineEditorItemRow: View {
     ) -> some View {
         HStack {
             Text(title)
-                .font(.system(size: 15, weight: .heavy, design: .rounded))
-                .foregroundStyle(ColorTokens.palette().textPrimary)
+                .font(HomeStyle.sans(.subheadline, weight: .medium))
+                .foregroundStyle(palette.textPrimary)
             Spacer(minLength: 8)
             Button { change(-1) } label: {
                 Image(material: "remove")
-                    .font(.system(size: 20, weight: .bold, design: .rounded))
-                    .foregroundStyle(.white)
+                    .font(.system(size: 20, weight: .bold))
+                    .foregroundStyle(palette.textPrimary)
                     .frame(width: 36, height: 36)
-                    .background(Color.white.opacity(0.1), in: Circle())
+                    .background(RePhaseColors.memoryGlass, in: Circle())
             }
             .buttonStyle(.plain)
             .disabled(value <= lowerBound)
@@ -451,26 +449,26 @@ private struct RoutineEditorItemRow: View {
             .accessibilityLabel("Decrease \(title)")
 
             Text("\(value)")
-                .font(.system(size: 18, weight: .black, design: .rounded).monospacedDigit())
-                .foregroundStyle(ColorTokens.palette().textPrimary)
+                .font(HomeStyle.sans(.body, weight: .medium).monospacedDigit())
+                .foregroundStyle(palette.textPrimary)
                 .frame(minWidth: 24)
                 .accessibilityLabel("\(title): \(value)")
 
             Button { change(1) } label: {
                 Image(material: "add")
-                    .font(.system(size: 20, weight: .bold, design: .rounded))
-                    .foregroundStyle(.white)
+                    .font(.system(size: 20, weight: .bold))
+                    .foregroundStyle(palette.textPrimary)
                     .frame(width: 36, height: 36)
-                    .background(Color.white.opacity(0.1), in: Circle())
+                    .background(RePhaseColors.memoryGlass, in: Circle())
             }
             .buttonStyle(.plain)
             .disabled(value >= upperBound)
             .opacity(value >= upperBound ? 0.4 : 1)
             .accessibilityLabel("Increase \(title)")
         }
-        .frame(height: 50)
+        .frame(minHeight: 50)
         .overlay(alignment: .top) {
-            Rectangle().fill(Color.white.opacity(0.07)).frame(height: 1)
+            Rectangle().fill(palette.textMuted.opacity(0.18)).frame(height: 1)
         }
     }
 
@@ -478,16 +476,15 @@ private struct RoutineEditorItemRow: View {
         Button(action: action) {
             HStack(spacing: 4) {
                 Image(material: icon)
-                    .font(.system(size: 18, weight: .bold, design: .rounded))
+                    .font(.system(size: 18, weight: .bold))
                 Text(title)
-                    .font(.system(size: 13, weight: .heavy, design: .rounded))
-                    .lineLimit(1)
+                    .font(HomeStyle.metadata)
+                    .lineLimit(2)
                     .minimumScaleFactor(0.8)
             }
-            .foregroundStyle(Color(hex: 0xE4DDF0))
-            .frame(maxWidth: .infinity)
-            .frame(height: 40)
-            .background(Color.white.opacity(0.08), in: Capsule())
+            .foregroundStyle(RePhaseColors.ink)
+            .frame(maxWidth: .infinity, minHeight: 40)
+            .background(RePhaseColors.memoryGlass, in: RePhaseButtonShape())
         }
         .buttonStyle(.plain)
         .disabled(!enabled)
