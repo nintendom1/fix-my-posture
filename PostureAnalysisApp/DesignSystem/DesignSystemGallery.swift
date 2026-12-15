@@ -19,6 +19,7 @@ struct DesignSystemGallery: View {
                     typography
                     icons
                     components
+                    RePhaseGallerySection()
                 }
                 .padding(Metrics.Spacing.screenMargin)
             }

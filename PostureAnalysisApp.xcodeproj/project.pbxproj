@@ -528,6 +528,20 @@
 		A10000012B00000000000536 /* TrainHomeQuickStart.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000012B00000000000536 /* TrainHomeQuickStart.swift */; };
 		A10000012B00000000000537 /* TrainHomeLastWorkout.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000012B00000000000537 /* TrainHomeLastWorkout.swift */; };
 		A10000012B00000000000538 /* AppEnvironmentConfigurationTests.swift in TestSources */ = {isa = PBXBuildFile; fileRef = B10000012B00000000000538 /* AppEnvironmentConfigurationTests.swift */; };
+		A10000012B00000000000539 /* RePhaseColors.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000012B00000000000539 /* RePhaseColors.swift */; };
+		A10000012B00000000000540 /* Branding.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000012B00000000000540 /* Branding.swift */; };
+		A10000012B00000000000541 /* OpeningTimeline.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000012B00000000000541 /* OpeningTimeline.swift */; };
+		A10000012B00000000000542 /* StoryTransitionTimeline.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000012B00000000000542 /* StoryTransitionTimeline.swift */; };
+		A10000012B00000000000543 /* RePhasePanel.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000012B00000000000543 /* RePhasePanel.swift */; };
+		A10000012B00000000000544 /* RePhaseButtonStyles.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000012B00000000000544 /* RePhaseButtonStyles.swift */; };
+		A10000012B00000000000545 /* RePhaseArt.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000012B00000000000545 /* RePhaseArt.swift */; };
+		A10000012B00000000000546 /* CompanionSpriteView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000012B00000000000546 /* CompanionSpriteView.swift */; };
+		A10000012B00000000000547 /* GymBackdrop.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000012B00000000000547 /* GymBackdrop.swift */; };
+		A10000012B00000000000548 /* BackdropCredit.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000012B00000000000548 /* BackdropCredit.swift */; };
+		A10000012B00000000000549 /* RePhaseGallerySection.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000012B00000000000549 /* RePhaseGallerySection.swift */; };
+		A10000012B00000000000550 /* RePhaseContrastTests.swift in TestSources */ = {isa = PBXBuildFile; fileRef = B10000012B00000000000550 /* RePhaseContrastTests.swift */; };
+		A10000012B00000000000551 /* RePhaseTimelineTests.swift in TestSources */ = {isa = PBXBuildFile; fileRef = B10000012B00000000000551 /* RePhaseTimelineTests.swift */; };
+		A10000012B00000000000552 /* RePhaseDesignTests.swift in TestSources */ = {isa = PBXBuildFile; fileRef = B10000012B00000000000552 /* RePhaseDesignTests.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -1064,6 +1078,20 @@
 		B10000012B00000000000536 /* TrainHomeQuickStart.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TrainHomeQuickStart.swift; sourceTree = "<group>"; };
 		B10000012B00000000000537 /* TrainHomeLastWorkout.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TrainHomeLastWorkout.swift; sourceTree = "<group>"; };
 		B10000012B00000000000538 /* AppEnvironmentConfigurationTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppEnvironmentConfigurationTests.swift; sourceTree = "<group>"; };
+		B10000012B00000000000539 /* RePhaseColors.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RePhaseColors.swift; sourceTree = "<group>"; };
+		B10000012B00000000000540 /* Branding.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Branding.swift; sourceTree = "<group>"; };
+		B10000012B00000000000541 /* OpeningTimeline.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OpeningTimeline.swift; sourceTree = "<group>"; };
+		B10000012B00000000000542 /* StoryTransitionTimeline.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StoryTransitionTimeline.swift; sourceTree = "<group>"; };
+		B10000012B00000000000543 /* RePhasePanel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RePhasePanel.swift; sourceTree = "<group>"; };
+		B10000012B00000000000544 /* RePhaseButtonStyles.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RePhaseButtonStyles.swift; sourceTree = "<group>"; };
+		B10000012B00000000000545 /* RePhaseArt.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RePhaseArt.swift; sourceTree = "<group>"; };
+		B10000012B00000000000546 /* CompanionSpriteView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CompanionSpriteView.swift; sourceTree = "<group>"; };
+		B10000012B00000000000547 /* GymBackdrop.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GymBackdrop.swift; sourceTree = "<group>"; };
+		B10000012B00000000000548 /* BackdropCredit.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BackdropCredit.swift; sourceTree = "<group>"; };
+		B10000012B00000000000549 /* RePhaseGallerySection.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RePhaseGallerySection.swift; sourceTree = "<group>"; };
+		B10000012B00000000000550 /* RePhaseContrastTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RePhaseContrastTests.swift; sourceTree = "<group>"; };
+		B10000012B00000000000551 /* RePhaseTimelineTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RePhaseTimelineTests.swift; sourceTree = "<group>"; };
+		B10000012B00000000000552 /* RePhaseDesignTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RePhaseDesignTests.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -1591,6 +1619,9 @@
 				B10000012B00000000000149 /* PendingFrames.swift */,
 				B10000012B00000000000150 /* DesignMetricsTests.swift */,
 				B10000012B00000000000151 /* DesignCoverageTests.swift */,
+				B10000012B00000000000550 /* RePhaseContrastTests.swift */,
+				B10000012B00000000000551 /* RePhaseTimelineTests.swift */,
+				B10000012B00000000000552 /* RePhaseDesignTests.swift */,
 			);
 			path = Design;
 			sourceTree = "<group>";
@@ -1606,6 +1637,11 @@
 				B10000012B00000000000195 /* AuraBackground.swift */,
 				B10000012B00000000000196 /* DesignSystemGallery.swift */,
 				H10000012B00000000000036 /* Components */,
+				B10000012B00000000000540 /* Branding.swift */,
+				H10000012B00000000000075 /* Motion */,
+				B10000012B00000000000545 /* RePhaseArt.swift */,
+				B10000012B00000000000548 /* BackdropCredit.swift */,
+				B10000012B00000000000549 /* RePhaseGallerySection.swift */,
 			);
 			path = DesignSystem;
 			sourceTree = "<group>";
@@ -1707,6 +1743,7 @@
 				B10000012B00000000000190 /* ColorTokens.swift */,
 				B10000012B00000000000191 /* GradientTokens.swift */,
 				B10000012B00000000000192 /* Metrics.swift */,
+				B10000012B00000000000539 /* RePhaseColors.swift */,
 			);
 			path = Tokens;
 			sourceTree = "<group>";
@@ -1729,6 +1766,10 @@
 				B10000012B00000000000257 /* EdgeGlow.swift */,
 				B10000012B00000000000298 /* SettingsRow.swift */,
 				B10000012B00000000000348 /* ExerciseThumbnailView.swift */,
+				B10000012B00000000000543 /* RePhasePanel.swift */,
+				B10000012B00000000000544 /* RePhaseButtonStyles.swift */,
+				B10000012B00000000000546 /* CompanionSpriteView.swift */,
+				B10000012B00000000000547 /* GymBackdrop.swift */,
 			);
 			path = Components;
 			sourceTree = "<group>";
@@ -2198,6 +2239,15 @@
 			path = MovementLab;
 			sourceTree = "<group>";
 		};
+		H10000012B00000000000075 /* Motion */ = {
+			isa = PBXGroup;
+			children = (
+				B10000012B00000000000541 /* OpeningTimeline.swift */,
+				B10000012B00000000000542 /* StoryTransitionTimeline.swift */,
+			);
+			path = Motion;
+			sourceTree = "<group>";
+		};
 /* End PBXGroup section */
 
 /* Begin PBXNativeTarget section */
@@ -2624,6 +2674,17 @@
 				A10000012B00000000000535 /* TrainHomeHero.swift in Sources */,
 				A10000012B00000000000536 /* TrainHomeQuickStart.swift in Sources */,
 				A10000012B00000000000537 /* TrainHomeLastWorkout.swift in Sources */,
+				A10000012B00000000000539 /* RePhaseColors.swift in Sources */,
+				A10000012B00000000000540 /* Branding.swift in Sources */,
+				A10000012B00000000000541 /* OpeningTimeline.swift in Sources */,
+				A10000012B00000000000542 /* StoryTransitionTimeline.swift in Sources */,
+				A10000012B00000000000543 /* RePhasePanel.swift in Sources */,
+				A10000012B00000000000544 /* RePhaseButtonStyles.swift in Sources */,
+				A10000012B00000000000545 /* RePhaseArt.swift in Sources */,
+				A10000012B00000000000546 /* CompanionSpriteView.swift in Sources */,
+				A10000012B00000000000547 /* GymBackdrop.swift in Sources */,
+				A10000012B00000000000548 /* BackdropCredit.swift in Sources */,
+				A10000012B00000000000549 /* RePhaseGallerySection.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -2818,6 +2879,9 @@
 				A10000012B00000000000531 /* SitToStandSideAnalyzerTests.swift in TestSources */,
 				A10000012B00000000000533 /* CharacterArtCreditsTests.swift in TestSources */,
 				A10000012B00000000000538 /* AppEnvironmentConfigurationTests.swift in TestSources */,
+				A10000012B00000000000550 /* RePhaseContrastTests.swift in TestSources */,
+				A10000012B00000000000551 /* RePhaseTimelineTests.swift in TestSources */,
+				A10000012B00000000000552 /* RePhaseDesignTests.swift in TestSources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

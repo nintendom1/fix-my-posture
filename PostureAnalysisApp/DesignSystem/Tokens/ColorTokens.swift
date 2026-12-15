@@ -66,8 +66,10 @@ enum ColorTokens {
 
     static func palette(for appearance: ColorAppearance = .dark) -> ColorPalette {
         switch appearance {
-        case .dark, .light:
+        case .dark:
             return darkPalette
+        case .light:
+            return RePhaseColors.lightPalette
         }
     }
 

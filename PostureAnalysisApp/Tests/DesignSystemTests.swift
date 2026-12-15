@@ -29,16 +29,14 @@ final class DesignSystemTests: XCTestCase {
         assertRGBA(colors.filterUnselectedText, hex: 0xE4DDF0)
     }
 
-    func testLightPaletteFallsBackToDarkPalette() {
-        let dark = ColorTokens.palette(for: .dark)
+    func testLightPaletteIsTheRePhasePaletteAndDarkStaysTheDefault() {
         let light = ColorTokens.palette(for: .light)
-        let darkColors = dark.allColors
-        let lightColors = light.allColors
-
-        XCTAssertEqual(darkColors.count, lightColors.count)
-        for (darkColor, lightColor) in zip(darkColors, lightColors) {
-            assertRGBA(lightColor, matches: darkColor)
-        }
+        assertRGBA(light.backgroundPrimary, hex: 0xF4F6F8)
+        assertRGBA(light.textPrimary, hex: 0x26394D)
+        assertRGBA(light.accent, hex: 0xA5D9C5)
+        assertRGBA(light.brand, hex: 0x385674)
+        assertRGBA(ColorTokens.palette().backgroundPrimary, hex: 0x0E0B16)
+        XCTAssertEqual(light.allColors.count, ColorTokens.palette(for: .dark).allColors.count)
     }
 
     func testColorHexInitializerRoundTripsRGBA() throws {
