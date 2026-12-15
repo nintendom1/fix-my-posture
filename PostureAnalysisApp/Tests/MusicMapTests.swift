@@ -1,3 +1,4 @@
+import AVFoundation
 import CryptoKit
 import XCTest
 @testable import PostureAnalysisApp
@@ -32,6 +33,23 @@ final class MusicMapTests: XCTestCase {
             let digest = SHA256.hash(data: try Data(contentsOf: url))
             let hex = digest.map { String(format: "%02x", $0) }.joined()
             XCTAssertEqual(hex, track.sha256, "\(key) hash")
+        }
+    }
+
+    /// The fanfares' exact scheduled lengths are measured on the shipped files: decoded frames minus the 31 ms
+    /// encoder delay the player trims (1,367 frames at 44.1 kHz).
+    func testFanfareDecodedFramesMatchTheShippedFiles() throws {
+        let map = try loadMap()
+        for name in map.fanfares.keys {
+            let fanfare = try XCTUnwrap(map.fanfares[name])
+            let track = try XCTUnwrap(map.tracks[fanfare.track])
+            let url = try XCTUnwrap(MusicLibrary.url(for: track, bundle: .main))
+            let file = try AVAudioFile(forReading: url)
+            let rate = file.processingFormat.sampleRate
+            XCTAssertEqual(track.decodedSampleRate, rate, "\(name) sample rate")
+            let kept = MusicLoopTiming.keptFrames(totalFrames: Int(file.length), sampleRate: rate)
+            XCTAssertEqual(track.decodedFrames, kept, "\(name) decoded frames")
+            XCTAssertEqual(track.playbackSeconds, Double(kept) / rate, accuracy: 1e-9)
         }
     }
 

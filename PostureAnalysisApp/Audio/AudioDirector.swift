@@ -48,6 +48,8 @@ protocol AudioBackend: AnyObject {
     var onNeedsRebuild: (() -> Void)? { get set }
     /// Called with a description of a failure that left something silent.
     var onError: ((String) -> Void)? { get set }
+    /// Called when the last buffer of a fanfare has played out.
+    var onFanfareFinished: (() -> Void)? { get set }
     /// Builds the graph if needed and starts the engine.
     func start() throws
     /// Drops the whole graph and starts it again.
@@ -119,6 +121,16 @@ final class AudioDirector: AudioDirecting, WorkoutAudioHandover {
     /// Set once at construction and never cleared, so a missing map stays visible after the engine starts.
     private let mapError: String?
     private var sessionActive = false
+    /// A configuration change or media-services reset arrived while the workout owned the session, so the graph must
+    /// be rebuilt, not just restarted, before the next ambient start.
+    private var graphNeedsRebuild = false
+    private var handover: Handover?
+
+    /// One workout handover: every `prepareForWorkout` caller waits on the same stop and deactivation.
+    private final class Handover {
+        var completions: [@MainActor () -> Void] = []
+        var isFinished = false
+    }
 
     init(preferences: any AppPreferencesStoring,
          session: any AmbientAudioSession,
@@ -146,6 +158,7 @@ final class AudioDirector: AudioDirecting, WorkoutAudioHandover {
         lastError = mapError
         backend.onNeedsRebuild = { [weak self] in self?.rebuildEngine() }
         backend.onError = { [weak self] message in self?.lastError = message }
+        backend.onFanfareFinished = { [weak self] in self?.fanfareFinished() }
         readPreferences()
     }
 
@@ -196,10 +209,14 @@ final class AudioDirector: AudioDirecting, WorkoutAudioHandover {
         self.scheduler = scheduler
         if !actions.isEmpty { ensureEngineIfAudible() }
         apply(actions)
+        // A navigation is also a chance to recover from a failed start.
+        if gate.engineFailed { evaluate() }
         scheduleWake()
     }
 
     func play(_ cue: SynthCue) {
+        // A failed start must not silence effects for good: try again before reading the gain.
+        if gate.engineFailed { ensureEngine() }
         let gain = gate.effectsGain
         guard gain > 0 else { return }
         guard ensureEngine() else { return }
@@ -241,9 +258,17 @@ final class AudioDirector: AudioDirecting, WorkoutAudioHandover {
     func prepareForWorkout(completion: @escaping @MainActor () -> Void) {
         workoutDepth += 1
         guard workoutDepth == 1 else {
-            completion()
+            // A later workout waits for the same stop and deactivation as the first.
+            if let handover, !handover.isFinished {
+                handover.completions.append(completion)
+            } else {
+                completion()
+            }
             return
         }
+        let handover = Handover()
+        handover.completions = [completion]
+        self.handover = handover
         gate.isInWorkout = true
         handoverToken += 1
         let token = handoverToken
@@ -257,16 +282,18 @@ final class AudioDirector: AudioDirecting, WorkoutAudioHandover {
         wasAudible = false
         wakeTask?.cancel()
         let release: @MainActor () -> Void = { [weak self] in
-            guard let self, token == self.handoverToken, self.workoutDepth > 0 else {
-                completion()
-                return
+            if let self, token == self.handoverToken, self.workoutDepth > 0 {
+                self.backend.stop()
+                if self.sessionActive {
+                    self.session.deactivate()
+                    self.sessionActive = false
+                }
             }
-            self.backend.stop()
-            if self.sessionActive {
-                self.session.deactivate()
-                self.sessionActive = false
-            }
-            completion()
+            // Whether or not the workout is still open, everyone who asked for this handover is released together.
+            handover.isFinished = true
+            let waiting = handover.completions
+            handover.completions = []
+            waiting.forEach { $0() }
         }
         if fading {
             afterDelay(MusicTiming.workoutFade, release)
@@ -295,11 +322,16 @@ final class AudioDirector: AudioDirecting, WorkoutAudioHandover {
 
     /// Starts or silences music to match the gate, and pushes volumes to the engine.
     private func evaluate() {
+        // Whether music is wanted is separate from whether the engine is healthy: a failed start is retried here, on
+        // every foreground check, preference change and area change, and cleared once it succeeds.
+        var wanted = gate
+        wanted.engineFailed = false
+        if wanted.isMusicAudible { ensureEngine() }
         let audible = gate.isMusicAudible
         if audible != wasAudible {
             wasAudible = audible
             if audible {
-                if ensureEngine(), var scheduler {
+                if var scheduler {
                     let actions = scheduler.resume(now: clock())
                     self.scheduler = scheduler
                     apply(actions)
@@ -325,11 +357,16 @@ final class AudioDirector: AudioDirecting, WorkoutAudioHandover {
     @discardableResult
     private func ensureEngine() -> Bool {
         guard !gate.isInWorkout else { return false }
-        if backend.isRunning, sessionActive { return true }
+        if backend.isRunning, sessionActive, !graphNeedsRebuild, !gate.engineFailed { return true }
         do {
             try session.activateAmbient()
             sessionActive = true
-            try backend.start()
+            if graphNeedsRebuild {
+                try backend.rebuild()
+                graphNeedsRebuild = false
+            } else {
+                try backend.start()
+            }
             gate.engineFailed = false
             lastError = mapError
             return true
@@ -341,7 +378,11 @@ final class AudioDirector: AudioDirecting, WorkoutAudioHandover {
     }
 
     private func rebuildEngine() {
-        guard !gate.isInWorkout else { return }
+        guard !gate.isInWorkout else {
+            // The workout owns the session. Rebuild before the next ambient start rather than losing the reset.
+            graphNeedsRebuild = true
+            return
+        }
         if var scheduler, wasAudible {
             _ = scheduler.suspend(now: clock(), fade: 0)
             self.scheduler = scheduler
@@ -350,8 +391,10 @@ final class AudioDirector: AudioDirecting, WorkoutAudioHandover {
             try session.activateAmbient()
             sessionActive = true
             try backend.rebuild()
+            graphNeedsRebuild = false
             gate.engineFailed = false
         } catch {
+            graphNeedsRebuild = true
             gate.engineFailed = true
             lastError = String(describing: error)
         }
@@ -380,6 +423,15 @@ final class AudioDirector: AudioDirecting, WorkoutAudioHandover {
             guard !Task.isCancelled else { return }
             self?.tick()
         }
+    }
+
+    /// The engine says the fanfare's last buffer has played out: return to the follow-up music now.
+    private func fanfareFinished() {
+        guard var scheduler else { return }
+        let actions = scheduler.fanfareDidFinish(now: clock())
+        self.scheduler = scheduler
+        apply(actions)
+        scheduleWake()
     }
 
     /// Advances the scheduler to the current time. The timer calls this; tests call it directly.

@@ -20,6 +20,9 @@ enum MusicTiming {
     static let streamTail = 3.2
     /// MP3 encoder delay at the start of every Starlight loop.
     static let encoderSilence = 0.031
+    /// Safety net after a fanfare's exact end: the engine normally reports completion first, and this only covers a
+    /// lost report.
+    static let fanfareGrace = 1.0
 
     /// Where the second playback of a streamed track begins (178.8 s for the 182 s Sparkling Twilight).
     static func restartPoint(trackSeconds: Double) -> Double {
@@ -78,8 +81,13 @@ struct MusicScheduler {
     }
 
     struct FanfareRun: Equatable {
+        /// When the exact decoded audio ends, from the start of playback.
         let endsAt: Double
         let thenArea: MusicArea
+        /// The area-request count when the fanfare began; a later request is navigation that overrides `thenArea`.
+        let requestVersion: Int
+        /// When `tick` gives up waiting for the engine's completion report.
+        var deadline: Double { endsAt + MusicTiming.fanfareGrace }
     }
 
     let map: MusicMap
@@ -93,6 +101,8 @@ struct MusicScheduler {
     private(set) var committedArea: MusicArea?
     /// The latest area asked for, even while a fanfare or a suspension holds it back.
     private(set) var requestedArea: MusicArea?
+    /// Counts `setArea` calls, so a request made during a fanfare is told apart from one made before it.
+    private var requestVersion = 0
     private(set) var isSuspended = false
     private var resumePositions: [String: Double] = [:]
 
@@ -108,6 +118,7 @@ struct MusicScheduler {
 
     mutating func setArea(_ area: MusicArea, now: Double) -> [Action] {
         requestedArea = area
+        requestVersion += 1
         guard !isSuspended else {
             committedArea = area
             pending = nil
@@ -137,8 +148,32 @@ struct MusicScheduler {
         let plays = max(1, fanfareSpec.plays)
         let actions = startForeground(key: fanfareSpec.track, now: now, fadeIn: MusicTiming.crossfade,
                                       replacing: foreground, mode: .fanfare(plays: plays), recordsResume: true)
-        fanfare = FanfareRun(endsAt: now + Double(plays) * track.seconds, thenArea: thenArea)
+        fanfare = FanfareRun(endsAt: now + Double(plays) * track.playbackSeconds, thenArea: thenArea,
+                             requestVersion: requestVersion)
         return actions
+    }
+
+    /// The engine reports the fanfare's last buffer has played out: move on at once.
+    mutating func fanfareDidFinish(now: Double) -> [Action] {
+        guard !isSuspended, let run = fanfare else { return [] }
+        return endFanfare(run, now: now)
+    }
+
+    /// The area to return to: `thenArea`, unless the user navigated after the fanfare began.
+    private func areaAfter(_ run: FanfareRun) -> MusicArea {
+        requestVersion == run.requestVersion ? run.thenArea : (requestedArea ?? run.thenArea)
+    }
+
+    private mutating func endFanfare(_ run: FanfareRun, now: Double) -> [Action] {
+        fanfare = nil
+        foreground = nil
+        tails = []
+        let area = areaAfter(run)
+        requestedArea = area
+        committedArea = area
+        pending = nil
+        guard let key = map.trackKey(for: area), map.tracks[key] != nil else { return [] }
+        return startForeground(key: key, now: now, fadeIn: MusicTiming.crossfade, replacing: nil)
     }
 
     /// Fades everything out and remembers where the track was.
@@ -156,7 +191,7 @@ struct MusicScheduler {
         tails = []
         if let fanfare {
             // The fanfare is abandoned; its follow-up area is the one to come back to.
-            requestedArea = requestedArea ?? fanfare.thenArea
+            requestedArea = areaAfter(fanfare)
             committedArea = requestedArea
             self.fanfare = nil
         }
@@ -180,17 +215,8 @@ struct MusicScheduler {
 
         tails = tails.filter { naturalEnd(of: $0) > now }
 
-        if let fanfareRun = fanfare, now >= fanfareRun.endsAt {
-            fanfare = nil
-            foreground = nil
-            tails = []
-            let area = requestedArea ?? fanfareRun.thenArea
-            committedArea = area
-            pending = nil
-            if let key = map.trackKey(for: area), map.tracks[key] != nil {
-                actions += startForeground(key: key, now: now, fadeIn: MusicTiming.crossfade, replacing: nil)
-            }
-            return actions
+        if let fanfareRun = fanfare, now >= fanfareRun.deadline {
+            return endFanfare(fanfareRun, now: now)
         }
 
         if let pendingArea = pending, now - pendingArea.since >= MusicTiming.dwell {
@@ -231,7 +257,7 @@ struct MusicScheduler {
         guard !isSuspended else { return nil }
         var times: [Double] = []
         if let pending { times.append(pending.since + MusicTiming.dwell) }
-        if let fanfare { times.append(fanfare.endsAt) }
+        if let fanfare { times.append(fanfare.deadline) }
         for tail in tails { times.append(naturalEnd(of: tail)) }
         if fanfare == nil, let foreground, foreground.mode == .stream, let track = map.tracks[foreground.key] {
             times.append(restartTime(of: foreground, trackSeconds: track.seconds))
@@ -259,7 +285,8 @@ struct MusicScheduler {
         switch voice.mode {
         case .loop: return .infinity
         case .stream: return voice.startedAt + max(0, seconds - voice.offset)
-        case .fanfare(let plays): return voice.startedAt + Double(plays) * seconds
+        case .fanfare(let plays):
+            return voice.startedAt + Double(plays) * (map.tracks[voice.key]?.playbackSeconds ?? seconds)
         }
     }
 

@@ -22,6 +22,29 @@ struct MusicMap: Codable, Equatable {
         let loops: Bool
         let seconds: Double
         let sha256: String
+        /// Exact frames the player schedules after the encoder delay is trimmed (non-looping fanfares only).
+        let decodedFrames: Int?
+        /// Sample rate of the file, so `decodedFrames / decodedSampleRate` is the exact scheduled duration.
+        let decodedSampleRate: Double?
+
+        init(file: String, gainDb: Double, loops: Bool, seconds: Double, sha256: String,
+             decodedFrames: Int? = nil, decodedSampleRate: Double? = nil) {
+            self.file = file
+            self.gainDb = gainDb
+            self.loops = loops
+            self.seconds = seconds
+            self.sha256 = sha256
+            self.decodedFrames = decodedFrames
+            self.decodedSampleRate = decodedSampleRate
+        }
+
+        /// The duration one playback really lasts: exact decoded frames when known, else the rounded manifest seconds.
+        var playbackSeconds: Double {
+            if let decodedFrames, let decodedSampleRate, decodedSampleRate > 0 {
+                return Double(decodedFrames) / decodedSampleRate
+            }
+            return seconds
+        }
     }
 
     struct Fanfare: Codable, Equatable {

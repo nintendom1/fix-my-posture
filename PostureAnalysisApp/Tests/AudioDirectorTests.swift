@@ -265,15 +265,112 @@ final class AudioDirectorTests: XCTestCase {
         let director = try makeDirector()
         director.setArea(.home)
         director.refreshExternalAudio()
-        director.prepareForWorkout {}
+        var firstCompleted = false
+        director.prepareForWorkout { firstCompleted = true }
         var secondCompleted = false
         director.prepareForWorkout { secondCompleted = true }
+        XCTAssertFalse(secondCompleted, "the second workout waits for the same fade, stop and deactivation")
+        XCTAssertEqual(delays, [0.4], "one handover, one fade")
+        fireDelayed()
+        XCTAssertTrue(firstCompleted)
         XCTAssertTrue(secondCompleted)
+        XCTAssertEqual(session.deactivateCount, 1)
         director.workoutDidEnd()
         XCTAssertTrue(director.snapshot.isInWorkout, "one workout is still open")
-        fireDelayed()
         director.workoutDidEnd()
         XCTAssertFalse(director.snapshot.isInWorkout)
+    }
+
+    func testTwoWorkoutSessionsPreparedWithinTheFadeConfigureNothingBeforeTheEngineStops() throws {
+        let director = try makeDirector()
+        director.setArea(.home)
+        director.refreshExternalAudio()
+        let firstOwner = FakeAudioSession()
+        let secondOwner = FakeAudioSession()
+        let first = DirectedWorkoutAudioSession(owner: firstOwner, handover: director)
+        let second = DirectedWorkoutAudioSession(owner: secondOwner, handover: director)
+
+        first.configureBaseCategory()
+        second.configureBaseCategory()
+        XCTAssertTrue(backend.isRunning, "the ambient engine is still fading out")
+        XCTAssertTrue(firstOwner.calls.isEmpty)
+        XCTAssertTrue(secondOwner.calls.isEmpty, "the second session must not configure while the engine runs")
+
+        fireDelayed()
+        XCTAssertFalse(backend.isRunning)
+        XCTAssertEqual(firstOwner.calls, [.configureBaseCategory])
+        XCTAssertEqual(secondOwner.calls, [.configureBaseCategory])
+    }
+
+    // MARK: - Recovery
+
+    func testAFailedStartIsRetriedWhenTheAppReturnsToTheForeground() throws {
+        backend.failsToStart = true
+        let director = try makeDirector()
+        director.setArea(.home)
+        director.refreshExternalAudio()
+        XCTAssertEqual(director.snapshot.silenceReasons, ["engineFailure"])
+        XCTAssertTrue(backend.startedKeys.isEmpty)
+
+        backend.failsToStart = false
+        director.refreshExternalAudio()
+        XCTAssertEqual(director.snapshot.silenceReasons, [])
+        XCTAssertNil(director.snapshot.lastError)
+        XCTAssertEqual(backend.startedKeys, ["sparkling-twilight"])
+        director.play(.menuSelect)
+        XCTAssertEqual(backend.played.count, 1, "effects come back with the engine")
+    }
+
+    func testAFailedStartIsAlsoRetriedByAPreferenceChangeAnAreaChangeAndAnEffect() throws {
+        backend.failsToStart = true
+        let director = try makeDirector()
+        director.setArea(.home)
+        director.refreshExternalAudio()
+        backend.failsToStart = false
+        preferences.musicVolume = 0.5
+        director.preferencesChanged()
+        XCTAssertEqual(backend.startedKeys, ["sparkling-twilight"])
+
+        // An effect alone retries too.
+        let effectsOnly = try makeDirector()
+        backend.failsToStart = true
+        preferences.musicEnabled = false
+        effectsOnly.preferencesChanged()
+        effectsOnly.play(.menuSelect)
+        XCTAssertTrue(backend.played.isEmpty)
+        backend.failsToStart = false
+        effectsOnly.play(.menuSelect)
+        XCTAssertEqual(backend.played.count, 1)
+    }
+
+    func testAResetDuringAWorkoutRebuildsTheGraphBeforeTheNextAmbientStart() throws {
+        let director = try makeDirector()
+        director.setArea(.home)
+        director.refreshExternalAudio()
+        director.prepareForWorkout {}
+        fireDelayed()
+        backend.onNeedsRebuild?()
+        XCTAssertEqual(backend.rebuildCount, 0, "the workout owns the session; nothing is touched now")
+        director.workoutDidEnd()
+        XCTAssertEqual(backend.rebuildCount, 1)
+        XCTAssertEqual(backend.startedKeys.count, 2)
+        XCTAssertEqual(director.snapshot.silenceReasons, [])
+    }
+
+    func testAResetDuringTheHandoverFadeAlsoRebuildsAfterDeactivation() throws {
+        let director = try makeDirector()
+        director.setArea(.home)
+        director.refreshExternalAudio()
+        director.prepareForWorkout {}
+        backend.onNeedsRebuild?()
+        fireDelayed()
+        director.workoutDidEnd()
+        XCTAssertEqual(backend.rebuildCount, 1)
+        // The flag is spent: a later ordinary workout cycle only starts the engine.
+        director.prepareForWorkout {}
+        fireDelayed()
+        director.workoutDidEnd()
+        XCTAssertEqual(backend.rebuildCount, 1)
     }
 
     func testEndingAWorkoutBeforeTheFadeFinishesStillCompletes() throws {

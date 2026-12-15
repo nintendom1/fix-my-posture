@@ -8,6 +8,7 @@ final class FakeAudioBackend: AudioBackend {
     var isRunning = false
     var onNeedsRebuild: (() -> Void)?
     var onError: ((String) -> Void)?
+    var onFanfareFinished: (() -> Void)?
     var failsToStart = false
     /// Everything the director asked for, in order, as short strings.
     private(set) var log: [String] = []

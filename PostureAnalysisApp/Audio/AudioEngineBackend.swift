@@ -9,6 +9,7 @@ final class AudioEngineBackend: AudioBackend {
 
     var onNeedsRebuild: (() -> Void)?
     var onError: ((String) -> Void)?
+    var onFanfareFinished: (() -> Void)?
 
     private let bundle: Bundle
     private let map: MusicMap?
@@ -24,10 +25,21 @@ final class AudioEngineBackend: AudioBackend {
     /// Bumped on every start or fade, so a late fade or decode finishing for an older playback does nothing.
     private var nodeGeneration: [MusicNode: Int] = [:]
     private var rampTasks: [MusicNode: Task<Void, Never>] = [:]
-    private var nodeIsFading: Set<MusicNode> = []
+    /// Each node's fade envelope, 0...1. The node's volume is always base gain times user volume times envelope, so a
+    /// slider change during a fade keeps the fade and a fade never overwrites the slider.
+    private var nodeEnvelope: [MusicNode: Float] = [:]
 
     private var loopBuffers: [String: AVAudioPCMBuffer] = [:]
     private var decoding: Set<String> = []
+    /// The newest request per node that is waiting for its track to decode. Only the latest generation plays.
+    private var waitingForDecode: [MusicNode: DecodeWaiter] = [:]
+
+    private struct DecodeWaiter {
+        let key: String
+        let generation: Int
+        let offset: Double
+        let plays: Int?
+    }
 
     private var effectBuffers: [SynthCue: AVAudioPCMBuffer] = [:]
     private var effectFormat: AVAudioFormat?
@@ -68,7 +80,10 @@ final class AudioEngineBackend: AudioBackend {
     func stop() {
         rampTasks.values.forEach { $0.cancel() }
         rampTasks = [:]
-        nodeIsFading = []
+        nodeEnvelope = [:]
+        waitingForDecode = [:]
+        // Anything still decoding or about to report completion belongs to a playback that no longer exists.
+        for node in MusicNode.allCases { _ = bumpGeneration(node) }
         for node in musicNodes + effectNodes { node.stop() }
         engine.stop()
     }
@@ -116,10 +131,13 @@ final class AudioEngineBackend: AudioBackend {
 
     func setMusicVolume(_ volume: Float) {
         userMusicVolume = max(0, min(1, volume))
-        for node in MusicNode.allCases where !nodeIsFading.contains(node) {
-            guard let base = nodeBaseGain[node], musicNodes.indices.contains(node.rawValue) else { continue }
-            musicNodes[node.rawValue].volume = base * userMusicVolume
-        }
+        for node in MusicNode.allCases { applyVolume(node) }
+    }
+
+    /// Sets the node's volume from its base gain, the user's volume and its current fade envelope.
+    private func applyVolume(_ node: MusicNode) {
+        guard let base = nodeBaseGain[node], musicNodes.indices.contains(node.rawValue) else { return }
+        musicNodes[node.rawValue].volume = base * userMusicVolume * (nodeEnvelope[node] ?? 1)
     }
 
     func startMusic(_ action: MusicScheduler.Action, userVolume: Float) {
@@ -129,12 +147,11 @@ final class AudioEngineBackend: AudioBackend {
         let player = musicNodes[node.rawValue]
         let generation = bumpGeneration(node)
         rampTasks[node]?.cancel()
-        nodeIsFading.remove(node)
+        waitingForDecode[node] = nil
         player.stop()
-        let base = Float(pow(10, gainDb / 20))
-        nodeBaseGain[node] = base
-        let target = base * userMusicVolume
-        player.volume = fadeIn > 0 ? 0 : target
+        nodeBaseGain[node] = Float(pow(10, gainDb / 20))
+        nodeEnvelope[node] = fadeIn > 0 ? 0 : 1
+        applyVolume(node)
 
         guard let url = MusicLibrary.url(for: track, bundle: bundle) else {
             onError?("Missing music file: \(track.file)")
@@ -148,12 +165,11 @@ final class AudioEngineBackend: AudioBackend {
         case .fanfare(let plays):
             startBuffered(key: key, url: url, node: node, generation: generation, offset: 0, plays: plays)
         }
-        if fadeIn > 0 { ramp(node, to: target, duration: fadeIn, stopsAtEnd: false) }
+        if fadeIn > 0 { ramp(node, to: 1, duration: fadeIn, stopsAtEnd: false) }
     }
 
     func fadeOutMusic(node: MusicNode, duration: Double) {
         guard musicNodes.indices.contains(node.rawValue) else { return }
-        nodeIsFading.insert(node)
         ramp(node, to: 0, duration: duration, stopsAtEnd: true)
     }
 
@@ -163,32 +179,39 @@ final class AudioEngineBackend: AudioBackend {
         return next
     }
 
-    /// Linear ramp in 30 Hz steps. A newer start or fade on the node cancels this one.
+    /// Linear ramp of the node's envelope in 30 Hz steps. A newer start or fade on the node cancels this one.
     private func ramp(_ node: MusicNode, to target: Float, duration: Double, stopsAtEnd: Bool) {
         let generation = stopsAtEnd ? bumpGeneration(node) : (nodeGeneration[node] ?? 0)
         rampTasks[node]?.cancel()
         guard musicNodes.indices.contains(node.rawValue) else { return }
         let player = musicNodes[node.rawValue]
         guard duration > 0 else {
-            player.volume = target
-            if stopsAtEnd { player.stop(); nodeIsFading.remove(node) }
+            nodeEnvelope[node] = target
+            applyVolume(node)
+            if stopsAtEnd { player.stop() }
             return
         }
-        let startVolume = player.volume
+        let startEnvelope = nodeEnvelope[node] ?? 1
         let steps = max(1, Int(duration * 30))
         rampTasks[node] = Task { @MainActor [weak self] in
             for step in 1...steps {
                 try? await Task.sleep(nanoseconds: UInt64(duration / Double(steps) * 1_000_000_000))
                 guard !Task.isCancelled, let self, self.nodeGeneration[node] == generation else { return }
-                player.volume = startVolume + (target - startVolume) * Float(step) / Float(steps)
+                self.nodeEnvelope[node] = startEnvelope + (target - startEnvelope) * Float(step) / Float(steps)
+                self.applyVolume(node)
             }
             guard let self, self.nodeGeneration[node] == generation else { return }
-            if stopsAtEnd {
-                player.stop()
-                self.nodeIsFading.remove(node)
-            }
+            if stopsAtEnd { player.stop() }
         }
     }
+
+    #if DEBUG
+    /// Test hooks for the envelope rules, which need no running engine.
+    func debugEnvelope(_ node: MusicNode) -> Float? { nodeEnvelope[node] }
+    func debugNodeVolume(_ node: MusicNode) -> Float? {
+        musicNodes.indices.contains(node.rawValue) ? musicNodes[node.rawValue].volume : nil
+    }
+    #endif
 
     private func startStream(url: URL, node: MusicNode, offset: Double) {
         let player = musicNodes[node.rawValue]
@@ -209,9 +232,12 @@ final class AudioEngineBackend: AudioBackend {
 
     private func startBuffered(key: String, url: URL, node: MusicNode, generation: Int, offset: Double, plays: Int?) {
         if let buffer = loopBuffers[key] {
-            scheduleBuffered(buffer, node: node, offset: offset, plays: plays)
+            scheduleBuffered(buffer, node: node, generation: generation, offset: offset, plays: plays)
             return
         }
+        // Remember the newest request for the node. If this track is already decoding for an earlier request, that
+        // decode's completion plays whichever request is current instead of the one that started it.
+        waitingForDecode[node] = DecodeWaiter(key: key, generation: generation, offset: offset, plays: plays)
         guard !decoding.contains(key) else { return }
         decoding.insert(key)
         Task.detached(priority: .userInitiated) { [weak self] in
@@ -220,16 +246,42 @@ final class AudioEngineBackend: AudioBackend {
                 guard let self else { return }
                 self.decoding.remove(key)
                 guard let decoded else {
+                    self.waitingForDecode = self.waitingForDecode.filter { $0.value.key != key }
                     self.onError?("Could not decode \(url.lastPathComponent)")
                     return
                 }
                 self.loopBuffers[key] = decoded
-                // Start only if nothing newer took the node while decoding.
-                guard self.nodeGeneration[node] == generation, self.engine.isRunning else { return }
-                self.scheduleBuffered(decoded, node: node, offset: offset, plays: plays)
+                self.playDecoded(key: key, buffer: decoded)
             }
         }
     }
+
+    /// Schedules every waiting request for `key` that is still the newest on its node.
+    private func playDecoded(key: String, buffer: AVAudioPCMBuffer) {
+        for (node, waiter) in waitingForDecode where waiter.key == key {
+            waitingForDecode[node] = nil
+            guard nodeGeneration[node] == waiter.generation, engine.isRunning,
+                  musicNodes.indices.contains(node.rawValue) else { continue }
+            scheduleBuffered(buffer, node: node, generation: waiter.generation, offset: waiter.offset,
+                             plays: waiter.plays)
+        }
+    }
+
+    #if DEBUG
+    /// Test hook: finishes a decode without reading a file.
+    func debugFinishDecode(key: String, buffer: AVAudioPCMBuffer) {
+        decoding.remove(key)
+        loopBuffers[key] = buffer
+        playDecoded(key: key, buffer: buffer)
+    }
+
+    func debugWaitingGeneration(_ node: MusicNode) -> Int? { waitingForDecode[node]?.generation }
+    func debugCurrentGeneration(_ node: MusicNode) -> Int { nodeGeneration[node] ?? 0 }
+    func debugMarkDecoding(_ key: String) { decoding.insert(key) }
+    func debugIsPlaying(_ node: MusicNode) -> Bool {
+        musicNodes.indices.contains(node.rawValue) && musicNodes[node.rawValue].isPlaying
+    }
+    #endif
 
     /// Reads the whole file and drops the encoder delay at the start, so the loop point has no gap.
     nonisolated private static func decodeTrimmed(url: URL) -> AVAudioPCMBuffer? {
@@ -255,11 +307,25 @@ final class AudioEngineBackend: AudioBackend {
         return result
     }
 
-    private func scheduleBuffered(_ buffer: AVAudioPCMBuffer, node: MusicNode, offset: Double, plays: Int?) {
+    private func scheduleBuffered(_ buffer: AVAudioPCMBuffer, node: MusicNode, generation: Int, offset: Double,
+                                  plays: Int?) {
         let player = musicNodes[node.rawValue]
         reconnect(node, format: buffer.format)
         if let plays {
-            for _ in 0..<max(1, plays) { player.scheduleBuffer(buffer, at: nil, options: [], completionHandler: nil) }
+            let count = max(1, plays)
+            for index in 0..<count {
+                if index == count - 1 {
+                    // The last buffer reports when it has really played out, so the follow-up never cuts it short.
+                    player.scheduleBuffer(buffer, at: nil, options: [], completionCallbackType: .dataPlayedBack) { [weak self] _ in
+                        Task { @MainActor in
+                            guard let self, self.nodeGeneration[node] == generation else { return }
+                            self.onFanfareFinished?()
+                        }
+                    }
+                } else {
+                    player.scheduleBuffer(buffer, at: nil, options: [], completionHandler: nil)
+                }
+            }
         } else {
             let sampleRate = buffer.format.sampleRate
             let start = MusicLoopTiming.startFrame(offsetSeconds: offset, keptFrames: Int(buffer.frameLength),

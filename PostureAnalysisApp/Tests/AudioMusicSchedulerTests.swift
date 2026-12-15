@@ -136,9 +136,11 @@ final class AudioMusicSchedulerTests: XCTestCase {
             .fadeOut(node: .a, duration: 0.8),
             .start(key: "castle-grounds", node: .b, mode: .fanfare(plays: 2), offset: 0, fadeIn: 0.8, gainDb: -6.9)
         ])
-        XCTAssertEqual(try XCTUnwrap(scheduler.nextWakeup(now: 50)), 64, accuracy: 1e-9)
-        XCTAssertEqual(scheduler.tick(now: 63.9), [])
-        let after = scheduler.tick(now: 64)
+        // Two plays of the exact decoded length (325,801 frames at 44.1 kHz), not the rounded 7 seconds.
+        let ends = 50 + 2.0 * 325_801 / 44_100
+        XCTAssertEqual(try XCTUnwrap(scheduler.nextWakeup(now: 50)), ends + MusicTiming.fanfareGrace, accuracy: 1e-9)
+        XCTAssertEqual(scheduler.tick(now: ends + 0.9), [])
+        let after = scheduler.tick(now: ends + MusicTiming.fanfareGrace)
         XCTAssertEqual(after, [
             .start(key: "sparkling-twilight", node: .a, mode: .stream, offset: 50, fadeIn: 0.8, gainDb: -5.6)
         ])
@@ -149,9 +151,33 @@ final class AudioMusicSchedulerTests: XCTestCase {
         var scheduler = try makeScheduler()
         _ = scheduler.setArea(.progress, now: 0)
         _ = scheduler.playFanfare("gradeReveal", now: 5)
-        XCTAssertEqual(try XCTUnwrap(scheduler.nextWakeup(now: 5)), 21, accuracy: 1e-9)
-        let after = scheduler.tick(now: 21)
-        XCTAssertEqual(startKeys(after), ["loading-2"])
+        // 333,865 frames at 44.1 kHz twice is 15.141 s, not the 16 s the rounded manifest implies.
+        let ends = 5 + 2.0 * 333_865 / 44_100
+        XCTAssertEqual(try XCTUnwrap(scheduler.nextWakeup(now: 5)), ends + MusicTiming.fanfareGrace, accuracy: 1e-9)
+        XCTAssertEqual(startKeys(scheduler.fanfareDidFinish(now: ends)), ["loading-2"])
+        XCTAssertNil(scheduler.fanfare)
+    }
+
+    func testFanfareDurationsAreTheExactDecodedLengthsNotTheRoundedSeconds() throws {
+        let map = try AudioTestMap.load()
+        let castle = try XCTUnwrap(map.tracks["castle-grounds"])
+        let house = try XCTUnwrap(map.tracks["random-house-joint"])
+        XCTAssertEqual(castle.playbackSeconds, 7.387778, accuracy: 1e-6)
+        XCTAssertEqual(house.playbackSeconds, 7.570635, accuracy: 1e-6)
+        XCTAssertEqual(castle.playbackSeconds, 325_801.0 / 44_100.0)
+        XCTAssertEqual(house.playbackSeconds, 333_865.0 / 44_100.0)
+        // Tracks without exact frames keep their manifest seconds.
+        XCTAssertEqual(try XCTUnwrap(map.tracks["loading"]).playbackSeconds, 27)
+    }
+
+    func testTheScheduledFanfareNeverEndsEarlierThanItsAudio() throws {
+        var scheduler = try makeScheduler()
+        _ = scheduler.setArea(.progress, now: 0)
+        _ = scheduler.playFanfare("gradeReveal", now: 0)
+        let run = try XCTUnwrap(scheduler.fanfare)
+        XCTAssertEqual(run.endsAt, 2 * 333_865.0 / 44_100.0, accuracy: 1e-9)
+        // The engine's completion report moves on at once, well inside the 0.5 s allowed gap.
+        XCTAssertEqual(startKeys(scheduler.fanfareDidFinish(now: run.endsAt + 0.01)), ["loading-2"])
     }
 
     func testAnAreaChosenDuringAFanfareWinsWhenItEnds() throws {
@@ -159,7 +185,47 @@ final class AudioMusicSchedulerTests: XCTestCase {
         _ = scheduler.setArea(.home, now: 0)
         _ = scheduler.playFanfare("workoutResults", now: 10)
         XCTAssertEqual(scheduler.setArea(.routines, now: 12), [])
-        XCTAssertEqual(startKeys(scheduler.tick(now: 24)), ["loading"])
+        XCTAssertEqual(startKeys(scheduler.tick(now: 10 + 15.775556 + 0.01)), ["loading"])
+    }
+
+    func testAFanfareStartedFromAnotherAreaReturnsToItsOwnFollowUp() throws {
+        // The results fanfare belongs to Home even when it starts while Routines is the current area.
+        var results = try makeScheduler()
+        _ = results.setArea(.routines, now: 0)
+        _ = results.playFanfare("workoutResults", now: 10)
+        XCTAssertEqual(startKeys(results.fanfareDidFinish(now: 25)), ["sparkling-twilight"])
+        XCTAssertEqual(results.committedArea, .home)
+
+        // The grade fanfare belongs to Progress even when it starts on Home.
+        var grade = try makeScheduler()
+        _ = grade.setArea(.home, now: 0)
+        _ = grade.playFanfare("gradeReveal", now: 10)
+        XCTAssertEqual(startKeys(grade.tick(now: 10 + 15.141270 + MusicTiming.fanfareGrace + 0.01)), ["loading-2"])
+        XCTAssertEqual(grade.committedArea, .progress)
+    }
+
+    func testNavigationAfterTheFanfareBeganStillOverridesItsFollowUp() throws {
+        var scheduler = try makeScheduler()
+        _ = scheduler.setArea(.routines, now: 0)
+        _ = scheduler.playFanfare("workoutResults", now: 10)
+        _ = scheduler.setArea(.progress, now: 12)
+        XCTAssertEqual(startKeys(scheduler.fanfareDidFinish(now: 25)), ["loading-2"])
+    }
+
+    func testSuspendingAFanfareReturnsToItsFollowUpUnlessNavigationOverrides() throws {
+        var fromRoutines = try makeScheduler()
+        _ = fromRoutines.setArea(.routines, now: 0)
+        _ = fromRoutines.playFanfare("workoutResults", now: 10)
+        _ = fromRoutines.suspend(now: 12, fade: 0.4)
+        XCTAssertEqual(fromRoutines.committedArea, .home)
+        XCTAssertEqual(startKeys(fromRoutines.resume(now: 20)), ["sparkling-twilight"])
+
+        var navigated = try makeScheduler()
+        _ = navigated.setArea(.routines, now: 0)
+        _ = navigated.playFanfare("workoutResults", now: 10)
+        _ = navigated.setArea(.progress, now: 11)
+        _ = navigated.suspend(now: 12, fade: 0.4)
+        XCTAssertEqual(startKeys(navigated.resume(now: 20)), ["loading-2"])
     }
 
     func testSuspendFadesOutAndResumeContinuesFromTheSamePlace() throws {

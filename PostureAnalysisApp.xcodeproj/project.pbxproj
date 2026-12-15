@@ -560,6 +560,7 @@
 		A10000012B00000000000568 /* AudioDirectorTests.swift in TestSources */ = {isa = PBXBuildFile; fileRef = B10000012B00000000000568 /* AudioDirectorTests.swift */; };
 		A10000012B00000000000569 /* AudioWorkoutHandoverTests.swift in TestSources */ = {isa = PBXBuildFile; fileRef = B10000012B00000000000569 /* AudioWorkoutHandoverTests.swift */; };
 		A10000012B00000000000570 /* AudioSoundPreferencesTests.swift in TestSources */ = {isa = PBXBuildFile; fileRef = B10000012B00000000000570 /* AudioSoundPreferencesTests.swift */; };
+		A10000012B00000000000571 /* AudioEngineBackendTests.swift in TestSources */ = {isa = PBXBuildFile; fileRef = B10000012B00000000000571 /* AudioEngineBackendTests.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -1128,6 +1129,7 @@
 		B10000012B00000000000568 /* AudioDirectorTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AudioDirectorTests.swift; sourceTree = "<group>"; };
 		B10000012B00000000000569 /* AudioWorkoutHandoverTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AudioWorkoutHandoverTests.swift; sourceTree = "<group>"; };
 		B10000012B00000000000570 /* AudioSoundPreferencesTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AudioSoundPreferencesTests.swift; sourceTree = "<group>"; };
+		B10000012B00000000000571 /* AudioEngineBackendTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AudioEngineBackendTests.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -1453,6 +1455,7 @@
 				B10000012B00000000000568 /* AudioDirectorTests.swift */,
 				B10000012B00000000000569 /* AudioWorkoutHandoverTests.swift */,
 				B10000012B00000000000570 /* AudioSoundPreferencesTests.swift */,
+				B10000012B00000000000571 /* AudioEngineBackendTests.swift */,
 			);
 			path = Tests;
 			sourceTree = "<group>";
@@ -2962,6 +2965,7 @@
 				A10000012B00000000000568 /* AudioDirectorTests.swift in TestSources */,
 				A10000012B00000000000569 /* AudioWorkoutHandoverTests.swift in TestSources */,
 				A10000012B00000000000570 /* AudioSoundPreferencesTests.swift in TestSources */,
+				A10000012B00000000000571 /* AudioEngineBackendTests.swift in TestSources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
