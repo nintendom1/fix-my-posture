@@ -171,6 +171,33 @@ final class RePhaseTimelineTests: XCTestCase {
         XCTAssertTrue(StoryTransitionTimeline.frame(at: 2.76).isReady)
     }
 
+    func testStoryReflectionAndGlassSweeps() {
+        let f = StoryTransitionTimeline.self
+        XCTAssertEqual(f.frame(at: 0.04).reflectionOpacity, 0, accuracy: acc)
+        XCTAssertEqual(f.frame(at: 0.52).reflectionOpacity, 1, accuracy: acc)
+        XCTAssertEqual(f.frame(at: 1.18).reflectionOpacity, 0, accuracy: acc)
+        XCTAssertEqual(f.frame(at: 1.24).reflectionOpacity, 0, accuracy: acc)
+        XCTAssertEqual(f.frame(at: 1.61).reflectionOpacity, 1, accuracy: acc)
+        XCTAssertEqual(f.frame(at: 2.31).reflectionOpacity, 0, accuracy: acc)
+        XCTAssertEqual(f.frame(at: 0).reflectionTravel, -95, accuracy: acc)
+        XCTAssertEqual(f.frame(at: 1.21).reflectionTravel, -95, accuracy: acc)
+        XCTAssertEqual(f.frame(at: 2.41).reflectionTravel, 95, accuracy: acc)
+        XCTAssertEqual(f.frame(at: 0.605).reflectionTravel, 0, accuracy: acc)
+        XCTAssertEqual(f.frame(at: 0.08).glassOpacity, 0, accuracy: acc)
+        XCTAssertEqual(f.frame(at: 0.51).glassOpacity, 0.9, accuracy: acc)
+        XCTAssertEqual(f.frame(at: 1.18).glassOpacity, 0, accuracy: acc)
+        XCTAssertEqual(f.frame(at: 0).glassTravel, 100, accuracy: acc)
+        XCTAssertEqual(f.frame(at: 0.58).glassTravel, 0, accuracy: acc)
+        XCTAssertEqual(f.frame(at: 1.16).glassTravel, -100, accuracy: acc)
+        for t in [0.0, 0.52, 0.51, 1.61, 3.0] {
+            let reduced = f.frame(at: t, reduced: true)
+            XCTAssertEqual(reduced.reflectionOpacity, 0)
+            XCTAssertEqual(reduced.reflectionTravel, 0)
+            XCTAssertEqual(reduced.glassOpacity, 0)
+            XCTAssertEqual(reduced.glassTravel, 0)
+        }
+    }
+
     func testStoryClampsOutsideTheTimeline() {
         XCTAssertEqual(StoryTransitionTimeline.frame(at: -5), StoryTransitionTimeline.frame(at: 0))
         XCTAssertEqual(StoryTransitionTimeline.frame(at: 500), StoryTransitionTimeline.frame(at: 50))

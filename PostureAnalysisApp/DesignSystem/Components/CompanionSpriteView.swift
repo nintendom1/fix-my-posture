@@ -30,8 +30,20 @@ struct CompanionSpriteView: View {
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
         .scaleEffect(scale, anchor: .bottom)
-        .offset(offset)
+        .offset(Self.clampedOffset(offset))
         .blur(radius: blur)
         .accessibilityHidden(true)
+    }
+
+    /// The sprite is cropped at the waist, so its bottom edge must never rise above the container
+    /// bottom. Scaling anchors at the bottom edge; the vertical offset may only move it down.
+    static func clampedOffset(_ offset: CGSize) -> CGSize {
+        CGSize(width: offset.width, height: max(0, offset.height))
+    }
+
+    /// Where the bottom edge lands relative to the container bottom (never negative).
+    static func bottomEdgeShift(scale: CGFloat, offsetY: CGFloat) -> CGFloat {
+        // Scale anchors at the bottom edge, so it leaves that edge in place.
+        clampedOffset(CGSize(width: 0, height: offsetY)).height
     }
 }

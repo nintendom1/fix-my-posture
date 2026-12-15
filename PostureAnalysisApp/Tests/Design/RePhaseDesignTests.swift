@@ -29,9 +29,20 @@ final class RePhaseDesignTests: XCTestCase {
 
     // MARK: Art lookup
 
-    /// Skips real-asset tests until the art folder reference is in the app bundle.
+    /// Fails (never skips) when the shipped art is missing from the app bundle.
     private func requireBundledArt() throws {
-        try XCTSkipIf(RePhaseArt.spriteBaseURL(.full) == nil, "Art/ is not in the app bundle yet")
+        _ = try XCTUnwrap(RePhaseArt.spriteBaseURL(.full), "Art/ is missing from the app bundle")
+    }
+
+    func testSpriteBottomEdgeNeverRisesAboveTheContainer() {
+        for scale in [CGFloat(0.8), 1, 1.5] {
+            for y in [CGFloat(-40), -1, 0, 12] {
+                let shift = CompanionSpriteView.bottomEdgeShift(scale: scale, offsetY: y)
+                XCTAssertGreaterThanOrEqual(shift, 0, "scale \(scale) offset \(y)")
+            }
+        }
+        XCTAssertEqual(CompanionSpriteView.clampedOffset(CGSize(width: 5, height: -9)), CGSize(width: 5, height: 0))
+        XCTAssertEqual(CompanionSpriteView.clampedOffset(CGSize(width: 5, height: 9)), CGSize(width: 5, height: 9))
     }
 
     func testLookupFindsArtInAFakeBundleRoot() throws {
@@ -77,9 +88,11 @@ final class RePhaseDesignTests: XCTestCase {
     func testFacesShareTheirBaseCanvas() throws {
         try requireBundledArt()
         for art in RePhaseArt.SpriteArt.allCases {
-            let base = try XCTUnwrap(RePhaseArt.image(at: RePhaseArt.spriteBaseURL(art)))
+            let baseURL = try XCTUnwrap(RePhaseArt.spriteBaseURL(art), "\(art) base URL")
+            let base = try XCTUnwrap(RePhaseArt.image(at: baseURL), "\(art) base image")
             for expression in RePhaseArt.expressions {
-                let face = try XCTUnwrap(RePhaseArt.image(at: RePhaseArt.spriteFaceURL(art, expression: expression)))
+                let faceURL = try XCTUnwrap(RePhaseArt.spriteFaceURL(art, expression: expression), "\(art) \(expression) URL")
+                let face = try XCTUnwrap(RePhaseArt.image(at: faceURL), "\(art) \(expression) image")
                 XCTAssertEqual(face.size, base.size, "\(art) \(expression)")
             }
         }
@@ -88,7 +101,8 @@ final class RePhaseDesignTests: XCTestCase {
     func testBothBackdropsResolve() throws {
         try requireBundledArt()
         for backdrop in RePhaseArt.Backdrop.allCases {
-            XCTAssertNotNil(RePhaseArt.backdropURL(backdrop), "\(backdrop)")
+            let url = try XCTUnwrap(RePhaseArt.backdropURL(backdrop), "\(backdrop)")
+            XCTAssertNotNil(RePhaseArt.image(at: url), "\(backdrop) image")
         }
     }
 

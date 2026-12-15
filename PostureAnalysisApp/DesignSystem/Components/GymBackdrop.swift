@@ -19,7 +19,7 @@ struct GymBackdrop: View {
                 RePhaseColors.ambientGradient
             } else {
                 if let blurred {
-                    photo(blurred).opacity(sharp == nil ? 1 : 1 - clamped)
+                    photo(blurred)
                 }
                 if let sharp {
                     photo(sharp).opacity(blurred == nil ? 1 : clamped)
