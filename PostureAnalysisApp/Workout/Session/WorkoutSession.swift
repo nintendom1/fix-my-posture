@@ -304,10 +304,16 @@ struct WorkoutSession {
         case .auto:
             return activeView == base.usualView ? nil : "Side-on"
         case .locked(.facing):
-            return "Front, locked"
+            return "\(facingViewName), locked"
         case .locked(.sideOn):
             return "Side-on, locked"
         }
+    }
+
+    /// What labels and spoken lines call the view for facing the phone: an exercise with a floor view has no front one.
+    private var facingViewName: String {
+        resolvedExercise?.views.contains(.floor) == true ? ExerciseCameraView.floor.displayName
+            : ExerciseCameraView.front.displayName
     }
 
     /// The exercise's hold-to-start choice combined with the workout-wide preference.
@@ -444,9 +450,11 @@ struct WorkoutSession {
                 isTurning = false
                 return []
             }
+            // Chosen at setup: a stance read once a set is under way, or resting, changes nothing.
+            if exercise.choosesViewAtSetup, phase != .framing, phase != .ready { return [] }
             let previousView = activeView
             settledStance = observation.settled
-            isTurning = viewPreference(for: id) == .auto && observation.turning
+            isTurning = !exercise.choosesViewAtSetup && viewPreference(for: id) == .auto && observation.turning
             return previousView == activeView ? [] : viewChanged(at: now)
         case .coachSpeakingChanged(let speaking):
             isCoachSpeaking = speaking
@@ -572,10 +580,11 @@ struct WorkoutSession {
             effects.append(.rememberViewPreference(id, preference))
             let confirmation: String
             switch preference {
-            case .locked(.facing): confirmation = "Front view, locked."
+            case .locked(.facing): confirmation = "\(facingViewName) view, locked."
             case .locked(.sideOn): confirmation = "Side-on view, locked."
             case .auto:
-                confirmation = activeView == .side ? "Auto view, side-on for now." : "Auto view, front for now."
+                confirmation = activeView == .side ? "Auto view, side-on for now."
+                    : "Auto view, \(facingViewName.lowercased()) for now."
             }
             effects.append(.speak(Utterance(text: confirmation, isInstruction: false)))
             return effects
@@ -1225,7 +1234,7 @@ struct WorkoutSession {
         coaching = Self.scheduler(for: exercise)
         effects.append(.clearFeedback)
         if phase == .framing || phase == .ready {
-            let line = exercise?.cameraView == .side ? "Side-on view." : "Front view."
+            let line = exercise?.cameraView == .side ? "Side-on view." : "\(facingViewName) view."
             effects.append(.speak(Utterance(text: line)))
         }
         return effects
