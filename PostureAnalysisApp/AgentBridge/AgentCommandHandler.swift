@@ -112,6 +112,15 @@ final class AgentCommandHandler {
             "counts": .object(recordCounts())
         ]
         if let seed = config.seed { data["seed"] = .int(seed) }
+        if router.isStoryOpen {
+            let story = environment.story
+            data["story"] = .object([
+                "scene": story.currentSceneID.map { .string($0) } ?? .null,
+                "node": story.model?.currentNode.map { .string($0) } ?? .null,
+                "phase": .string(story.model?.phaseName ?? "none"),
+                "problem": story.problem.map { .string($0) } ?? .null
+            ])
+        }
         return .success(n: n, command: "state", data: data)
     }
 
@@ -210,9 +219,29 @@ final class AgentCommandHandler {
             router.closeStory()
         case "skipOpening":
             environment.opening.skip()
+        case "openScene":
+            guard let scene = command.argument, !scene.isEmpty else {
+                return .failure(n: n, command: "action", "openScene needs the scene id as its argument, such as first-run.")
+            }
+            router.closeStory()
+            router.dismissFullScreen()
+            router.selectedTab = .train
+            router.setPath([], for: .train)
+            router.openStory(scene: scene)
+        case "storyAdvance":
+            // Finishes typing the line, then moves to the next one.
+            environment.story.model?.revealAll()
+            environment.story.model?.advance()
+        case "storySkip":
+            environment.story.model?.skip()
+        case "storyWorkout":
+            guard let raw = command.argument, let choice = StoryWorkoutChoice(rawValue: raw) else {
+                return .failure(n: n, command: "action", "storyWorkout needs complete, rough or notToday.")
+            }
+            environment.story.chooseWorkout(choice)
         default:
             return .failure(n: n, command: "action",
-                            "Unknown action. Use selectTab, popToRoot, dismissFullScreen, continueStory, closeStory or skipOpening.")
+                            "Unknown action. Use selectTab, popToRoot, dismissFullScreen, continueStory, closeStory, openScene, storyAdvance, storySkip, storyWorkout or skipOpening.")
         }
         return state(n: n).with(command: "action")
     }

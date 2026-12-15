@@ -25,6 +25,9 @@ struct AudioDirectorSnapshot: Equatable {
 @MainActor
 protocol AudioDirecting: AnyObject {
     func setArea(_ area: MusicArea)
+    /// A story scene's music node. `nil` keeps the track; `silence` fades out; other moods map through the music
+    /// map's `storyMoods` and crossfade at once. Only audible while the story area is up.
+    func setStoryMood(_ mood: String?)
     func play(_ cue: SynthCue)
     func playFanfare(_ fanfare: MusicFanfare)
     func preferencesChanged()
@@ -225,6 +228,15 @@ final class AudioDirector: AudioDirecting, WorkoutAudioHandover {
         apply(actions)
         // A navigation is also a chance to recover from a failed start.
         if gate.engineFailed { evaluate() }
+        scheduleWake()
+    }
+
+    func setStoryMood(_ mood: String?) {
+        guard let mood, var scheduler else { return }
+        let actions = scheduler.setStoryMood(scheduler.map.target(forMood: mood), now: clock())
+        self.scheduler = scheduler
+        if !actions.isEmpty { ensureEngineIfAudible() }
+        apply(actions)
         scheduleWake()
     }
 

@@ -1,5 +1,10 @@
 import Foundation
 
+enum StoryMoodName {
+    /// A music node with this mood fades the music out. A node with no mood keeps the track.
+    static let silence = "silence"
+}
+
 /// Where in the app music plays. Each area names one track in `music-map.json`.
 enum MusicArea: String, CaseIterable, Codable {
     case opening
@@ -54,6 +59,23 @@ struct MusicMap: Codable, Equatable {
         let then: String
     }
 
+    /// The track a story mood plays: a key into `tracks`, or JSON `null` for no music.
+    struct StoryMood: Codable, Equatable {
+        let track: String?
+
+        init(track: String?) { self.track = track }
+
+        init(from decoder: Decoder) throws {
+            let container = try decoder.singleValueContainer()
+            track = container.decodeNil() ? nil : try container.decode(String.self)
+        }
+
+        func encode(to encoder: Encoder) throws {
+            var container = encoder.singleValueContainer()
+            if let track { try container.encode(track) } else { try container.encodeNil() }
+        }
+    }
+
     let schemaVersion: Int
     let provisional: Bool
     let menuTargetLufs: Double
@@ -61,6 +83,42 @@ struct MusicMap: Codable, Equatable {
     let areas: [String: String]
     let fanfares: [String: Fanfare]
     let unusedSources: [String]
+    /// Scenes name a mood, never a file; this table maps each mood to a track. Absent in older maps.
+    let storyMoods: [String: StoryMood]
+
+    private enum CodingKeys: String, CodingKey {
+        case schemaVersion, provisional, menuTargetLufs, tracks, areas, fanfares, unusedSources, storyMoods
+    }
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        schemaVersion = try c.decode(Int.self, forKey: .schemaVersion)
+        provisional = try c.decode(Bool.self, forKey: .provisional)
+        menuTargetLufs = try c.decode(Double.self, forKey: .menuTargetLufs)
+        tracks = try c.decode([String: Track].self, forKey: .tracks)
+        areas = try c.decode([String: String].self, forKey: .areas)
+        fanfares = try c.decode([String: Fanfare].self, forKey: .fanfares)
+        unusedSources = try c.decode([String].self, forKey: .unusedSources)
+        storyMoods = try c.decodeIfPresent([String: StoryMood].self, forKey: .storyMoods) ?? [:]
+    }
+
+    /// What a story mood asks of the music.
+    enum MoodTarget: Equatable {
+        /// The mood is not in the table: keep whatever plays.
+        case unknown
+        /// No music: fade out.
+        case silence
+        case track(String)
+    }
+
+    /// The `silence` mood and a `null` entry both mean no music. An unknown mood, or one naming a missing track,
+    /// leaves the music alone.
+    func target(forMood mood: String) -> MoodTarget {
+        if mood == StoryMoodName.silence { return .silence }
+        guard let entry = storyMoods[mood] else { return .unknown }
+        guard let track = entry.track else { return .silence }
+        return tracks[track] == nil ? .unknown : .track(track)
+    }
 
     /// The track key for an area, or nil if the map has no entry for it.
     func trackKey(for area: MusicArea) -> String? {

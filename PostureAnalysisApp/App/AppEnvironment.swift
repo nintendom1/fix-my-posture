@@ -74,6 +74,8 @@ final class AppEnvironment {
     let opening: OpeningModel
     /// The cycle and day Home shows. A stub until the story data is linked.
     let storyHome: any StoryHomeStateProviding
+    /// Plays the Continue Story scenes. Its story state is in memory only until package 14 persists it.
+    let story: StoryHost
 
     /// The clock the app reads the current time from.
     let now: () -> Date
@@ -104,6 +106,7 @@ final class AppEnvironment {
             map: musicMap
         )
         audioDirector = director
+        story = StoryHost(audio: director, now: configuration.clock)
         do {
             notificationScenarioCatalog = try NotificationScenarioCatalog.bundled()
             notificationScenarioError = nil

@@ -119,6 +119,8 @@ struct MusicScheduler {
     private var requestVersion = 0
     private(set) var isSuspended = false
     private var resumePositions: [String: Double] = [:]
+    /// What the story scene asked for while the story area is up. Cleared when the area changes away from `.story`.
+    private(set) var storyMood: MusicMap.MoodTarget?
 
     /// A suspended scheduler remembers the requested area and starts it on `resume`.
     init(map: MusicMap, suspended: Bool = false) {
@@ -130,16 +132,55 @@ struct MusicScheduler {
 
     // MARK: - Requests
 
+    /// The track an area plays: the story mood's track while the story area has one, else the map's.
+    private func trackKey(for area: MusicArea) -> String? {
+        if area == .story, let storyMood {
+            switch storyMood {
+            case .track(let key): return key
+            case .silence: return nil
+            case .unknown: break
+            }
+        }
+        return map.trackKey(for: area)
+    }
+
+    /// A story scene's music node. It takes effect at once, with the normal crossfade and without the dwell used
+    /// between screens: `silence` fades the music out, a track crossfades to it, and an unknown mood changes nothing.
+    /// It only plays under the story area; if the story is not up yet, the mood waits for it.
+    mutating func setStoryMood(_ target: MusicMap.MoodTarget, now: Double) -> [Action] {
+        guard target != .unknown else { return [] }
+        storyMood = target
+        guard requestedArea == .story, !isSuspended, fanfare == nil else { return [] }
+        pending = nil
+        committedArea = .story
+        guard case .track(let key) = target else {
+            // Silence: fade out whatever plays and stay quiet until the area changes.
+            var actions: [Action] = []
+            if let foreground {
+                remember(foreground, now: now)
+                actions.append(.fadeOut(node: foreground.node, duration: MusicTiming.crossfade))
+            }
+            for tail in tails { actions.append(.fadeOut(node: tail.node, duration: MusicTiming.crossfade)) }
+            foreground = nil
+            tails = []
+            return actions
+        }
+        if foreground?.key == key { return [] }
+        return startForeground(key: key, now: now, fadeIn: MusicTiming.crossfade, replacing: foreground,
+                               recordsResume: true)
+    }
+
     mutating func setArea(_ area: MusicArea, now: Double) -> [Action] {
         requestedArea = area
         requestVersion += 1
+        if area != .story { storyMood = nil }
         guard !isSuspended else {
             committedArea = area
             pending = nil
             return []
         }
         guard fanfare == nil else { return [] }
-        guard let key = map.trackKey(for: area), map.tracks[key] != nil else { return [] }
+        guard let key = trackKey(for: area), map.tracks[key] != nil else { return [] }
         guard let foreground else {
             committedArea = area
             pending = nil
@@ -198,7 +239,7 @@ struct MusicScheduler {
         pending = nil
         var actions: [Action] = []
         if stopsPlayback { actions.append(.fadeOut(node: run.node, duration: 0)) }
-        guard let key = map.trackKey(for: area), map.tracks[key] != nil else { return actions }
+        guard let key = trackKey(for: area), map.tracks[key] != nil else { return actions }
         return actions + startForeground(key: key, now: now, fadeIn: MusicTiming.crossfade, replacing: nil)
     }
 
@@ -228,7 +269,7 @@ struct MusicScheduler {
         guard isSuspended else { return [] }
         isSuspended = false
         guard let area = requestedArea ?? committedArea,
-              let key = map.trackKey(for: area), map.tracks[key] != nil else { return [] }
+              let key = trackKey(for: area), map.tracks[key] != nil else { return [] }
         committedArea = area
         return startForeground(key: key, now: now, fadeIn: MusicTiming.crossfade, replacing: nil)
     }
@@ -247,7 +288,7 @@ struct MusicScheduler {
 
         if let pendingArea = pending, now - pendingArea.since >= MusicTiming.dwell {
             pending = nil
-            if let key = map.trackKey(for: pendingArea.area), map.tracks[key] != nil {
+            if let key = trackKey(for: pendingArea.area), map.tracks[key] != nil {
                 committedArea = pendingArea.area
                 if foreground?.key != key {
                     actions += startForeground(key: key, now: now, fadeIn: MusicTiming.crossfade,
@@ -272,7 +313,7 @@ struct MusicScheduler {
         }
 
         if foreground == nil, fanfare == nil, let area = committedArea,
-           let key = map.trackKey(for: area), map.tracks[key] != nil {
+           let key = trackKey(for: area), map.tracks[key] != nil {
             actions += startForeground(key: key, now: now, fadeIn: 0, replacing: nil)
         }
         return actions

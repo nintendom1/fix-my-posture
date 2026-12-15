@@ -6,10 +6,7 @@ import XCTest
 final class ContinueStoryOverlayTests: XCTestCase {
     private let screen = DesignWindow.fixedSize
 
-    func testThePlaceholderSceneIsOneBracketedLine() {
-        XCTAssertEqual(ContinueStoryFrameView.placeholderLine, "[A moment of recognition.]")
-        XCTAssertTrue(ContinueStoryFrameView.placeholderLine.hasPrefix("["))
-        XCTAssertTrue(ContinueStoryFrameView.placeholderLine.hasSuffix("]"))
+    func testTheCloseControlKeepsItsAccessibilityLabel() {
         XCTAssertEqual(HomeAccessibility.closeStory, "Close")
     }
 
@@ -29,7 +26,7 @@ final class ContinueStoryOverlayTests: XCTestCase {
         XCTAssertLessThanOrEqual(dialogue.maxY, screen.height)
         XCTAssertGreaterThanOrEqual(close.height, 44)
         XCTAssertGreaterThanOrEqual(close.width, 44)
-        XCTAssertTrue(dialogue.contains(close))
+        XCTAssertLessThan(close.maxY, dialogue.minY, "Close sits above the dialogue, not inside it")
     }
 
     func testTheTransitionDrawsAtOneAndOneAndAHalfSeconds() throws {
@@ -54,6 +51,18 @@ final class ContinueStoryOverlayTests: XCTestCase {
         _ = try render(frame, id: "continue-story-reduced")
     }
 
+    func testThePlayerRidesTheTransitionAndTheSceneBackdropWaitsForReady() {
+        let early = StoryEntrance(frame: StoryTransitionTimeline.frame(at: 0.5))
+        XCTAssertFalse(early.isReady)
+        XCTAssertEqual(early.backdropOpacity, 0, "the transition's own gym shows until it is ready")
+
+        let ready = StoryEntrance(frame: StoryTransitionTimeline.frame(at: StoryTransitionTimeline.readyAt))
+        XCTAssertTrue(ready.isReady)
+        XCTAssertEqual(ready.backdropOpacity, 1)
+        XCTAssertEqual(ready.dialogueOpacity, 1, accuracy: 0.0001)
+        XCTAssertEqual(ready.companionOpacity, 1, accuracy: 0.0001)
+    }
+
     func testClosingTheOverlayThroughTheRouterReturnsHome() {
         let router = AppRouter()
         router.openStory()
@@ -67,16 +76,24 @@ final class ContinueStoryOverlayTests: XCTestCase {
     }
 
     private func render(_ frame: StoryTransitionTimeline.Frame, id: String) throws -> SnapshotResult {
+        let model = try StoryTestFixtures.model(seed: 3)
+        model.revealsInstantly = true
+        model.resume(scene: "fixture", node: "n06", picks: [:], result: nil)
+        model.revealAll()
         let result = try SnapshotHost.render(
             ZStack {
                 RePhaseColors.porcelain.ignoresSafeArea()
-                ContinueStoryFrameView(frame: frame).ignoresSafeArea()
+                ContinueStoryFrameView(frame: frame) { entrance in
+                    StoryPlayerView(model: model, entrance: entrance,
+                                    safeInsets: EdgeInsets(top: 59, leading: 0, bottom: 34, trailing: 0), onClose: {})
+                }
+                .ignoresSafeArea()
             },
             frameId: id,
             testCase: self,
             motionPolicy: .full
         )
-        HomeSnapshotOutput.write(result.image, name: id)
+        StorySnapshotOutput.write(result.image, name: id)
         return result
     }
 }
