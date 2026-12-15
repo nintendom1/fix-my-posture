@@ -10,6 +10,7 @@ final class AudioEngineBackend: AudioBackend {
     var onNeedsRebuild: (() -> Void)?
     var onError: ((String) -> Void)?
     var onFanfareFinished: (() -> Void)?
+    var onFanfareStarted: (() -> Void)?
 
     private let bundle: Bundle
     private let map: MusicMap?
@@ -336,6 +337,8 @@ final class AudioEngineBackend: AudioBackend {
             player.scheduleBuffer(buffer, at: nil, options: .loops, completionHandler: nil)
         }
         player.play()
+        // Decoding may have taken a while: the fanfare's clock starts only now that its audio really plays.
+        if plays != nil { onFanfareStarted?() }
     }
 
     /// A player node's connection format must match the audio scheduled on it.

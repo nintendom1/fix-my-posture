@@ -50,6 +50,8 @@ protocol AudioBackend: AnyObject {
     var onError: ((String) -> Void)? { get set }
     /// Called when the last buffer of a fanfare has played out.
     var onFanfareFinished: (() -> Void)? { get set }
+    /// Called when a fanfare's audio has really begun, after any decode.
+    var onFanfareStarted: (() -> Void)? { get set }
     /// Builds the graph if needed and starts the engine.
     func start() throws
     /// Drops the whole graph and starts it again.
@@ -159,6 +161,7 @@ final class AudioDirector: AudioDirecting, WorkoutAudioHandover {
         backend.onNeedsRebuild = { [weak self] in self?.rebuildEngine() }
         backend.onError = { [weak self] message in self?.lastError = message }
         backend.onFanfareFinished = { [weak self] in self?.fanfareFinished() }
+        backend.onFanfareStarted = { [weak self] in self?.fanfareStarted() }
         readPreferences()
     }
 
@@ -216,7 +219,8 @@ final class AudioDirector: AudioDirecting, WorkoutAudioHandover {
 
     func play(_ cue: SynthCue) {
         // A failed start must not silence effects for good: try again before reading the gain.
-        if gate.engineFailed { ensureEngine() }
+        // A successful retry also reconciles music, which stayed suspended while the engine was down.
+        if gate.engineFailed, ensureEngine() { evaluate() }
         let gain = gate.effectsGain
         guard gain > 0 else { return }
         guard ensureEngine() else { return }
@@ -423,6 +427,14 @@ final class AudioDirector: AudioDirecting, WorkoutAudioHandover {
             guard !Task.isCancelled else { return }
             self?.tick()
         }
+    }
+
+    /// The engine says the fanfare's audio began: its exact end now counts from this moment.
+    private func fanfareStarted() {
+        guard var scheduler else { return }
+        scheduler.fanfareDidStart(now: clock())
+        self.scheduler = scheduler
+        scheduleWake()
     }
 
     /// The engine says the fanfare's last buffer has played out: return to the follow-up music now.

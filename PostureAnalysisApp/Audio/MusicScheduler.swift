@@ -20,9 +20,11 @@ enum MusicTiming {
     static let streamTail = 3.2
     /// MP3 encoder delay at the start of every Starlight loop.
     static let encoderSilence = 0.031
-    /// Safety net after a fanfare's exact end: the engine normally reports completion first, and this only covers a
-    /// lost report.
-    static let fanfareGrace = 1.0
+    /// Safety net after a fanfare's exact end, counted from the confirmed start of playback: the engine normally
+    /// reports completion first, and this only covers a lost report. Kept inside the 0.5 s gap the spec allows.
+    static let fanfareGrace = 0.25
+    /// How long a fanfare may wait for its decode to report that playback began before it is abandoned.
+    static let fanfareStartTimeout = 10.0
 
     /// Where the second playback of a streamed track begins (178.8 s for the 182 s Sparkling Twilight).
     static func restartPoint(trackSeconds: Double) -> Double {
@@ -81,13 +83,25 @@ struct MusicScheduler {
     }
 
     struct FanfareRun: Equatable {
-        /// When the exact decoded audio ends, from the start of playback.
-        let endsAt: Double
+        /// The node the fanfare plays on.
+        let node: MusicNode
+        let plays: Int
+        /// Exact decoded seconds of one play.
+        let playSeconds: Double
+        /// When the fanfare was requested; the engine may take a while to decode before it really starts.
+        let requestedAt: Double
+        /// When the engine confirmed playback began. Nil while the track is still decoding.
+        var startedAt: Double?
         let thenArea: MusicArea
         /// The area-request count when the fanfare began; a later request is navigation that overrides `thenArea`.
         let requestVersion: Int
-        /// When `tick` gives up waiting for the engine's completion report.
-        var deadline: Double { endsAt + MusicTiming.fanfareGrace }
+        /// When the exact decoded audio ends, counted from the confirmed start of playback.
+        var endsAt: Double? { startedAt.map { $0 + Double(plays) * playSeconds } }
+        /// When `tick` gives up waiting for the engine: shortly after the exact end once playback is confirmed, or a
+        /// start timeout after the request while it is not.
+        var deadline: Double {
+            endsAt.map { $0 + MusicTiming.fanfareGrace } ?? requestedAt + MusicTiming.fanfareStartTimeout
+        }
     }
 
     let map: MusicMap
@@ -148,15 +162,22 @@ struct MusicScheduler {
         let plays = max(1, fanfareSpec.plays)
         let actions = startForeground(key: fanfareSpec.track, now: now, fadeIn: MusicTiming.crossfade,
                                       replacing: foreground, mode: .fanfare(plays: plays), recordsResume: true)
-        fanfare = FanfareRun(endsAt: now + Double(plays) * track.playbackSeconds, thenArea: thenArea,
-                             requestVersion: requestVersion)
+        fanfare = FanfareRun(node: foreground?.node ?? .a, plays: plays, playSeconds: track.playbackSeconds,
+                             requestedAt: now, startedAt: nil, thenArea: thenArea, requestVersion: requestVersion)
         return actions
+    }
+
+    /// The engine confirms the fanfare's audio began (after any decode): its exact end counts from now.
+    mutating func fanfareDidStart(now: Double) {
+        guard !isSuspended, var run = fanfare, run.startedAt == nil else { return }
+        run.startedAt = now
+        fanfare = run
     }
 
     /// The engine reports the fanfare's last buffer has played out: move on at once.
     mutating func fanfareDidFinish(now: Double) -> [Action] {
         guard !isSuspended, let run = fanfare else { return [] }
-        return endFanfare(run, now: now)
+        return endFanfare(run, now: now, stopsPlayback: false)
     }
 
     /// The area to return to: `thenArea`, unless the user navigated after the fanfare began.
@@ -164,7 +185,10 @@ struct MusicScheduler {
         requestVersion == run.requestVersion ? run.thenArea : (requestedArea ?? run.thenArea)
     }
 
-    private mutating func endFanfare(_ run: FanfareRun, now: Double) -> [Action] {
+    /// Ends the fanfare. `stopsPlayback` is true when the engine never said it finished: the fanfare's node is then
+    /// stopped explicitly, which also invalidates a decode or completion still pending for it, so it can neither be
+    /// cut short by the follow-up nor overlap it.
+    private mutating func endFanfare(_ run: FanfareRun, now: Double, stopsPlayback: Bool) -> [Action] {
         fanfare = nil
         foreground = nil
         tails = []
@@ -172,8 +196,10 @@ struct MusicScheduler {
         requestedArea = area
         committedArea = area
         pending = nil
-        guard let key = map.trackKey(for: area), map.tracks[key] != nil else { return [] }
-        return startForeground(key: key, now: now, fadeIn: MusicTiming.crossfade, replacing: nil)
+        var actions: [Action] = []
+        if stopsPlayback { actions.append(.fadeOut(node: run.node, duration: 0)) }
+        guard let key = map.trackKey(for: area), map.tracks[key] != nil else { return actions }
+        return actions + startForeground(key: key, now: now, fadeIn: MusicTiming.crossfade, replacing: nil)
     }
 
     /// Fades everything out and remembers where the track was.
@@ -216,7 +242,7 @@ struct MusicScheduler {
         tails = tails.filter { naturalEnd(of: $0) > now }
 
         if let fanfareRun = fanfare, now >= fanfareRun.deadline {
-            return endFanfare(fanfareRun, now: now)
+            return endFanfare(fanfareRun, now: now, stopsPlayback: true)
         }
 
         if let pendingArea = pending, now - pendingArea.since >= MusicTiming.dwell {

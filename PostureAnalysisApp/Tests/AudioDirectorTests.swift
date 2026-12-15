@@ -343,6 +343,68 @@ final class AudioDirectorTests: XCTestCase {
         XCTAssertEqual(backend.played.count, 1)
     }
 
+    func testAnEffectThatRecoversTheEngineAlsoBringsMusicBackAndNavigationThenWorks() throws {
+        backend.failsToStart = true
+        let director = try makeDirector()
+        director.setArea(.home)
+        director.refreshExternalAudio()
+        XCTAssertEqual(director.snapshot.silenceReasons, ["engineFailure"])
+        XCTAssertTrue(backend.startedKeys.isEmpty)
+
+        // Startup succeeds again, and only an effect notices.
+        backend.failsToStart = false
+        director.play(.menuSelect)
+        XCTAssertEqual(backend.played.count, 1)
+        XCTAssertEqual(backend.startedKeys, ["sparkling-twilight"], "recovery resumes the selected music")
+        XCTAssertEqual(director.snapshot.silenceReasons, [])
+        XCTAssertEqual(director.snapshot.currentTrack, "sparkling-twilight")
+
+        // Navigation afterwards behaves normally.
+        director.setArea(.routines)
+        now = 2
+        director.tick()
+        XCTAssertEqual(backend.startedKeys, ["sparkling-twilight", "loading"])
+    }
+
+    // MARK: - Fanfare timing through the director
+
+    private func playFanfareWithDelayedDecode() throws -> AudioDirector {
+        let director = try makeDirector()
+        director.setArea(.home)
+        director.refreshExternalAudio()
+        director.playFanfare(.workoutResults)   // requested at time 0; the decode finishes at time 2
+        now = 2
+        backend.onFanfareStarted?()
+        return director
+    }
+
+    func testADelayedDecodeDoesNotLetTheTimeoutCutTheFanfareShortAndTheReportEndsIt() throws {
+        let director = try playFanfareWithDelayedDecode()
+        // Castle Grounds really ends at 2 + 14.775556 = 16.776; the request-time deadline was 15.776.
+        now = 15.9
+        director.tick()
+        XCTAssertEqual(backend.startedKeys, ["sparkling-twilight", "castle-grounds"])
+        XCTAssertFalse(backend.log.contains("fadeOut b 0.0"))
+
+        now = 16.78
+        backend.onFanfareFinished?()
+        XCTAssertEqual(backend.startedKeys, ["sparkling-twilight", "castle-grounds", "sparkling-twilight"])
+        XCTAssertFalse(backend.log.contains("fadeOut b 0.0"), "a reported finish needs no explicit stop")
+    }
+
+    func testALostFanfareReportEndsAfterTheExactEndPlusGraceAndStopsItsNodeFirst() throws {
+        let director = try playFanfareWithDelayedDecode()
+        now = 2 + 2.0 * 325_801 / 44_100 + MusicTiming.fanfareGrace - 0.01
+        director.tick()
+        XCTAssertEqual(backend.startedKeys, ["sparkling-twilight", "castle-grounds"])
+        now += 0.02
+        director.tick()
+        XCTAssertEqual(backend.startedKeys.last, "sparkling-twilight")
+        let stop = try XCTUnwrap(backend.log.firstIndex(of: "fadeOut b 0.0"))
+        let follow = try XCTUnwrap(backend.log.lastIndex { $0.hasPrefix("start sparkling-twilight") })
+        XCTAssertLessThan(stop, follow)
+    }
+
     func testAResetDuringAWorkoutRebuildsTheGraphBeforeTheNextAmbientStart() throws {
         let director = try makeDirector()
         director.setArea(.home)

@@ -136,12 +136,16 @@ final class AudioMusicSchedulerTests: XCTestCase {
             .fadeOut(node: .a, duration: 0.8),
             .start(key: "castle-grounds", node: .b, mode: .fanfare(plays: 2), offset: 0, fadeIn: 0.8, gainDb: -6.9)
         ])
+        // Until the engine confirms playback, only the start timeout is scheduled.
+        XCTAssertEqual(try XCTUnwrap(scheduler.nextWakeup(now: 50)), 50 + MusicTiming.fanfareStartTimeout)
+        scheduler.fanfareDidStart(now: 50)
         // Two plays of the exact decoded length (325,801 frames at 44.1 kHz), not the rounded 7 seconds.
         let ends = 50 + 2.0 * 325_801 / 44_100
         XCTAssertEqual(try XCTUnwrap(scheduler.nextWakeup(now: 50)), ends + MusicTiming.fanfareGrace, accuracy: 1e-9)
-        XCTAssertEqual(scheduler.tick(now: ends + 0.9), [])
+        XCTAssertEqual(scheduler.tick(now: ends + MusicTiming.fanfareGrace - 0.05), [])
         let after = scheduler.tick(now: ends + MusicTiming.fanfareGrace)
         XCTAssertEqual(after, [
+            .fadeOut(node: .b, duration: 0),
             .start(key: "sparkling-twilight", node: .a, mode: .stream, offset: 50, fadeIn: 0.8, gainDb: -5.6)
         ])
         XCTAssertNil(scheduler.fanfare)
@@ -151,6 +155,7 @@ final class AudioMusicSchedulerTests: XCTestCase {
         var scheduler = try makeScheduler()
         _ = scheduler.setArea(.progress, now: 0)
         _ = scheduler.playFanfare("gradeReveal", now: 5)
+        scheduler.fanfareDidStart(now: 5)
         // 333,865 frames at 44.1 kHz twice is 15.141 s, not the 16 s the rounded manifest implies.
         let ends = 5 + 2.0 * 333_865 / 44_100
         XCTAssertEqual(try XCTUnwrap(scheduler.nextWakeup(now: 5)), ends + MusicTiming.fanfareGrace, accuracy: 1e-9)
@@ -174,10 +179,55 @@ final class AudioMusicSchedulerTests: XCTestCase {
         var scheduler = try makeScheduler()
         _ = scheduler.setArea(.progress, now: 0)
         _ = scheduler.playFanfare("gradeReveal", now: 0)
-        let run = try XCTUnwrap(scheduler.fanfare)
-        XCTAssertEqual(run.endsAt, 2 * 333_865.0 / 44_100.0, accuracy: 1e-9)
+        XCTAssertNil(try XCTUnwrap(scheduler.fanfare).endsAt, "no end is known before playback is confirmed")
+        scheduler.fanfareDidStart(now: 2)   // the decode took two seconds
+        let ends = try XCTUnwrap(try XCTUnwrap(scheduler.fanfare).endsAt)
+        XCTAssertEqual(ends, 2 + 2 * 333_865.0 / 44_100.0, accuracy: 1e-9)
         // The engine's completion report moves on at once, well inside the 0.5 s allowed gap.
-        XCTAssertEqual(startKeys(scheduler.fanfareDidFinish(now: run.endsAt + 0.01)), ["loading-2"])
+        XCTAssertEqual(startKeys(scheduler.fanfareDidFinish(now: ends + 0.01)), ["loading-2"])
+    }
+
+    func testADelayedDecodeNeverLetsTheTimeoutCutTheFanfareShort() throws {
+        var scheduler = try makeScheduler()
+        _ = scheduler.setArea(.home, now: 0)
+        _ = scheduler.playFanfare("workoutResults", now: 0)   // castle-grounds on node B
+        // The old request-time deadline would have fired here: 2 * 7.387778 + grace, from request time.
+        XCTAssertEqual(scheduler.tick(now: 1.0), [])
+        scheduler.fanfareDidStart(now: 2)
+        let ends = 2 + 2.0 * 325_801 / 44_100
+        XCTAssertEqual(scheduler.tick(now: 15.9), [], "still playing at the old deadline")
+        XCTAssertNotNil(scheduler.fanfare)
+        XCTAssertEqual(try XCTUnwrap(scheduler.nextWakeup(now: 15.9)), ends + MusicTiming.fanfareGrace, accuracy: 1e-9)
+        // The completion report arrives first and ends the run with no explicit stop.
+        let finished = scheduler.fanfareDidFinish(now: ends)
+        XCTAssertEqual(startKeys(finished), ["sparkling-twilight"])
+        XCTAssertFalse(finished.contains(.fadeOut(node: .b, duration: 0)))
+        // A timeout after that finds nothing left to end.
+        XCTAssertEqual(scheduler.tick(now: ends + 1), [])
+    }
+
+    func testALostCompletionReportEndsWithinTheAllowedGapAndStopsTheFanfareNode() throws {
+        var scheduler = try makeScheduler()
+        _ = scheduler.setArea(.home, now: 0)
+        _ = scheduler.playFanfare("workoutResults", now: 0)
+        scheduler.fanfareDidStart(now: 0)
+        let ends = 2.0 * 325_801 / 44_100
+        XCTAssertLessThanOrEqual(MusicTiming.fanfareGrace, 0.5)
+        XCTAssertEqual(scheduler.tick(now: ends + MusicTiming.fanfareGrace - 0.01), [])
+        let actions = scheduler.tick(now: ends + MusicTiming.fanfareGrace)
+        // The fanfare's node is stopped explicitly before the follow-up starts.
+        XCTAssertEqual(actions.first, .fadeOut(node: .b, duration: 0))
+        XCTAssertEqual(startKeys(actions), ["sparkling-twilight"])
+    }
+
+    func testAFanfareThatNeverStartsIsAbandonedAfterTheStartTimeout() throws {
+        var scheduler = try makeScheduler()
+        _ = scheduler.setArea(.home, now: 0)
+        _ = scheduler.playFanfare("workoutResults", now: 0)
+        XCTAssertEqual(scheduler.tick(now: MusicTiming.fanfareStartTimeout - 0.1), [])
+        let actions = scheduler.tick(now: MusicTiming.fanfareStartTimeout)
+        XCTAssertEqual(actions.first, .fadeOut(node: .b, duration: 0))
+        XCTAssertEqual(startKeys(actions), ["sparkling-twilight"])
     }
 
     func testAnAreaChosenDuringAFanfareWinsWhenItEnds() throws {
@@ -185,7 +235,8 @@ final class AudioMusicSchedulerTests: XCTestCase {
         _ = scheduler.setArea(.home, now: 0)
         _ = scheduler.playFanfare("workoutResults", now: 10)
         XCTAssertEqual(scheduler.setArea(.routines, now: 12), [])
-        XCTAssertEqual(startKeys(scheduler.tick(now: 10 + 15.775556 + 0.01)), ["loading"])
+        scheduler.fanfareDidStart(now: 10)
+        XCTAssertEqual(startKeys(scheduler.tick(now: 10 + 14.775556 + MusicTiming.fanfareGrace + 0.01)), ["loading"])
     }
 
     func testAFanfareStartedFromAnotherAreaReturnsToItsOwnFollowUp() throws {
@@ -200,6 +251,7 @@ final class AudioMusicSchedulerTests: XCTestCase {
         var grade = try makeScheduler()
         _ = grade.setArea(.home, now: 0)
         _ = grade.playFanfare("gradeReveal", now: 10)
+        grade.fanfareDidStart(now: 10)
         XCTAssertEqual(startKeys(grade.tick(now: 10 + 15.141270 + MusicTiming.fanfareGrace + 0.01)), ["loading-2"])
         XCTAssertEqual(grade.committedArea, .progress)
     }
