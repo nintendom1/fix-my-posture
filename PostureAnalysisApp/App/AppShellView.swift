@@ -86,6 +86,7 @@ struct AppShellView: View {
         .environment(\.workoutReminderReconciliation, environment.workoutReminderCoordinator)
         .environment(\.appNow, environment.now)
         .environment(\.storyWorkoutSink, environment.storyKeeper)
+        .environment(\.playCue, PlayCueAction { [weak environment] in environment?.audioDirector.play($0) })
         .defaultAppStorage(environment.appStorageDefaults)
         .modelContainer(environment.modelContainer!)
         .task {
@@ -119,8 +120,8 @@ struct AppShellView: View {
     @ViewBuilder
     private func tabRoot(_ tab: AppTab) -> some View {
         ZStack {
-            // Home is the one reskinned root so far; the others keep the dark aura until packages 7-9.
-            if tab == .train {
+            // Home and Routines are reskinned; Progress and Posture keep the dark aura until their packages.
+            if tab == .train || tab == .routines {
                 HomeBackground()
             } else {
                 AuraBackground(tab: auraTab(for: tab))

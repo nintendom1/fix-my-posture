@@ -34,11 +34,17 @@ struct ExerciseTargetEditor: View {
                 } footer: {
                     Text("The set completes at the top of the range. Default: \(exercise.setsAndRepsLabel).")
                 }
+                .listRowBackground(Color.white.opacity(0.7))
                 Section {
                     Button("Reset to Default") { target = ExerciseTarget(exercise) }
                         .disabled(target == ExerciseTarget(exercise))
                 }
+                .listRowBackground(Color.white.opacity(0.7))
             }
+            .font(HomeStyle.body)
+            .foregroundStyle(RePhaseColors.ink)
+            .scrollContentBackground(.hidden)
+            .rePhaseMenuScreen()
             .navigationTitle(exercise.displayName)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -52,5 +58,8 @@ struct ExerciseTargetEditor: View {
                 }
             }
         }
+        .environment(\.colorScheme, .light)
+        .tint(RePhaseColors.navSelected)
+        .presentationBackground(RePhaseColors.porcelain)
     }
 }

@@ -7,6 +7,10 @@ struct ExerciseDetailScreen: View {
     @Environment(\.exerciseCatalog) private var exerciseCatalog
     @Environment(\.preferences) private var preferences
     @Environment(\.motionPolicy) private var motionPolicy
+    @Environment(\.playCue) private var playCue
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+
+    private var palette: ColorPalette { ColorTokens.palette(for: .light) }
 
     private var exercise: ExerciseDefinition? { exerciseCatalog.exercise(state.id) }
 
@@ -25,7 +29,7 @@ struct ExerciseDetailScreen: View {
             PrimaryButton(
                 title: "Start Exercise",
                 icon: "play.fill",
-                variant: .gradient,
+                variant: .rePhase,
                 size: .sticky
             ) {
                 send(.startExercise)
@@ -34,6 +38,7 @@ struct ExerciseDetailScreen: View {
             .opacity(state.isAvailable ? 1 : 0.55)
             .designAnchor("cta.sticky")
         }
+        .rePhaseMenuScreen()
         .sheet(isPresented: guideBinding) {
             if let exercise {
                 ExerciseGuideView(
@@ -83,15 +88,18 @@ struct ExerciseDetailScreen: View {
 
     private var navigationHeader: some View {
         HStack {
-            Button { send(.back) } label: {
+            Button {
+                playCue(.menuBack)
+                send(.back)
+            } label: {
                 HStack(spacing: 0) {
                     Image(material: "chevron_left")
                         .font(.system(size: 30, weight: .bold, design: .rounded))
                     Text("Exercises")
-                        .font(.system(size: 17, weight: .heavy, design: .rounded))
+                        .font(HomeStyle.button)
                 }
-                .foregroundStyle(ColorTokens.palette().tabActive)
-                .frame(height: 36)
+                .foregroundStyle(palette.tabActive)
+                .frame(minHeight: 36)
                 .contentShape(Rectangle())
                 .designAnchor("exercise.back")
             }
@@ -99,7 +107,7 @@ struct ExerciseDetailScreen: View {
             .padding(.leading, -6)
             Spacer(minLength: 0)
         }
-        .frame(height: 44)
+        .frame(minHeight: 44)
     }
 
     private func hero(_ exercise: ExerciseDefinition) -> some View {
@@ -117,28 +125,35 @@ struct ExerciseDetailScreen: View {
                 .font(.system(size: 10, weight: .medium, design: .monospaced))
                 .foregroundStyle(.white.opacity(0.85))
                 .padding(.leading, 14)
-                .padding(.bottom, 16)
+                .padding(.vertical, 16)
+                // Larger text widens "Watch guide", so the caption moves to the top out of its way.
+                .frame(maxHeight: .infinity, alignment: dynamicTypeSize > .large ? .top : .bottom)
 
-            Button { send(.watchGuide) } label: {
+            Button {
+                playCue(.menuSelect)
+                send(.watchGuide)
+            } label: {
                 HStack(spacing: 6) {
                     Image(material: "play_circle")
                         .font(.system(size: 20, weight: .bold, design: .rounded))
                     Text("Watch guide")
-                        .font(.system(size: 14, weight: .black, design: .rounded))
+                        .font(HomeStyle.sans(.subheadline, weight: .semibold))
                 }
-                .foregroundStyle(ColorTokens.palette().textPrimary)
-                .frame(width: 143, height: 40)
-                .background(Color(hex: 0x0E0B16, alpha: 0.62), in: Capsule())
-                .contentShape(Capsule())
+                .foregroundStyle(palette.textPrimary)
+                .padding(.horizontal, 10)
+                .frame(minWidth: 143, minHeight: 40)
+                .background(Color.white.opacity(0.88), in: RePhaseButtonShape())
+                .contentShape(RePhaseButtonShape())
                 .designAnchor("exercise.watchGuide")
             }
             .buttonStyle(.plain)
+            .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
             .padding(.trailing, 14)
             .padding(.bottom, 14)
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomTrailing)
         }
         .frame(height: 228)
-        .clipShape(RoundedRectangle(cornerRadius: Metrics.Radius.hero, style: .continuous))
+        .clipShape(RePhasePanelShape())
         .designAnchor("exercise.guide")
     }
 
@@ -177,19 +192,17 @@ struct ExerciseDetailScreen: View {
     private var titleBlock: some View {
         VStack(alignment: .leading, spacing: 2) {
             Text(detailTitle)
-                .font(.system(size: 26, weight: .black, design: .rounded))
-                .tracking(-0.5)
-                .foregroundStyle(ColorTokens.palette().textPrimary)
+                .font(HomeStyle.storyHeading)
+                .foregroundStyle(palette.textPrimary)
                 .fixedSize(horizontal: false, vertical: true)
-                .frame(width: 272, height: 67, alignment: .topLeading)
+                .frame(maxWidth: .infinity, minHeight: 67, alignment: .topLeading)
                 .designAnchor("exercise.title")
 
             Text(state.muscles)
-                .font(.system(size: 15, weight: .bold, design: .rounded))
-                .foregroundStyle(ColorTokens.palette().textSecondary)
-                .lineLimit(1)
-                .fixedSize(horizontal: true, vertical: false)
-                .frame(height: 18, alignment: .leading)
+                .font(HomeStyle.body)
+                .foregroundStyle(palette.textSecondary)
+                .fixedSize(horizontal: false, vertical: true)
+                .frame(minHeight: 18, alignment: .leading)
                 .designAnchor("exercise.subtitle")
         }
     }
@@ -199,7 +212,11 @@ struct ExerciseDetailScreen: View {
     }
 
     private var informationTiles: some View {
-        HStack(spacing: 10) {
+        // Side by side, and stacked at accessibility sizes so the words don't break.
+        let layout = dynamicTypeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(spacing: 10))
+            : AnyLayout(HStackLayout(spacing: 10))
+        return layout {
             informationTile(
                 title: "Equipment",
                 value: state.equipmentText,
@@ -208,6 +225,7 @@ struct ExerciseDetailScreen: View {
             )
             cameraSetupTile
         }
+        .fixedSize(horizontal: false, vertical: true)
     }
 
     @ViewBuilder
@@ -258,22 +276,21 @@ struct ExerciseDetailScreen: View {
         VStack(alignment: .leading, spacing: 2) {
             Image(material: icon)
                 .font(.system(size: 22, weight: .bold, design: .rounded))
-                .foregroundStyle(ColorTokens.palette().tabActive)
+                .foregroundStyle(palette.tabActive)
                 .frame(height: 26, alignment: .topLeading)
             Text(title)
-                .font(.system(size: 12, weight: .heavy, design: .rounded))
-                .foregroundStyle(ColorTokens.palette().textMuted)
-                .frame(height: 15, alignment: .leading)
+                .font(HomeStyle.caption)
+                .foregroundStyle(palette.textMuted)
+                .frame(minHeight: 15, alignment: .leading)
             Text(value)
-                .font(.system(size: 15, weight: .black, design: .rounded))
-                .foregroundStyle(ColorTokens.palette().textPrimary)
+                .font(HomeStyle.sans(.subheadline, weight: .medium))
+                .foregroundStyle(palette.textPrimary)
                 .fixedSize(horizontal: false, vertical: true)
                 .frame(maxWidth: .infinity, alignment: .leading)
         }
         .padding(12)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .frame(height: 105)
-        .background(Color.white.opacity(0.06), in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+        .frame(maxWidth: .infinity, minHeight: 105, maxHeight: .infinity, alignment: .topLeading)
+        .homeGlass(opacity: 0.6)
         .designAnchor(anchor)
     }
 
@@ -281,54 +298,57 @@ struct ExerciseDetailScreen: View {
         VStack(spacing: 0) {
             HStack(spacing: 14) {
                 Text("Sets")
-                    .font(.system(size: 16, weight: .heavy, design: .rounded))
-                    .foregroundStyle(ColorTokens.palette().textPrimary)
+                    .font(HomeStyle.sans(.callout, weight: .medium))
+                    .foregroundStyle(palette.textPrimary)
                 Spacer(minLength: 0)
                 targetStepperButton(title: "Decrease sets", icon: "remove", intent: .decrementSets)
                 Text("\(state.sets)")
-                    .font(.system(size: 18, weight: .black, design: .rounded).monospacedDigit())
-                    .foregroundStyle(ColorTokens.palette().textPrimary)
+                    .font(HomeStyle.sans(.body, weight: .medium).monospacedDigit())
+                    .foregroundStyle(palette.textPrimary)
                     .frame(minWidth: 16)
                     .contentTransition(.numericText())
                 targetStepperButton(title: "Increase sets", icon: "add", intent: .incrementSets)
             }
-            .frame(height: 53)
+            .frame(minHeight: 53)
             .overlay(alignment: .bottom) {
                 Rectangle()
-                    .fill(Color.white.opacity(0.07))
+                    .fill(palette.textMuted.opacity(0.18))
                     .frame(height: 1)
             }
             .designAnchor("exercise.sets")
 
-            Button { send(.editReps) } label: {
+            Button {
+                playCue(.menuSelect)
+                send(.editReps)
+            } label: {
                 HStack {
                     Text("Reps per set")
-                        .font(.system(size: 16, weight: .heavy, design: .rounded))
-                        .foregroundStyle(ColorTokens.palette().textPrimary)
+                        .font(HomeStyle.sans(.callout, weight: .medium))
+                        .foregroundStyle(palette.textPrimary)
                     Spacer()
                     Text(state.repsLabel)
-                        .font(.system(size: 17, weight: .black, design: .rounded))
-                        .foregroundStyle(ColorTokens.palette().tabActive)
+                        .font(HomeStyle.button)
+                        .foregroundStyle(palette.tabActive)
                 }
+                .frame(minHeight: 52)
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
-            .frame(height: 52)
             .accessibilityLabel("Reps per set, \(state.repsLabel). Tap to adjust target.")
             .designAnchor("exercise.reps")
         }
         .padding(.horizontal, 14)
         .padding(.vertical, 6)
-        .background(Color.white.opacity(0.06), in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+        .homeGlass(opacity: 0.6)
     }
 
     private func targetStepperButton(title: String, icon: String, intent: ExerciseDetailIntent) -> some View {
         Button { send(intent) } label: {
             Image(material: icon)
-                .font(.system(size: 18, weight: .black, design: .rounded))
-                .foregroundStyle(ColorTokens.palette().textPrimary)
+                .font(.system(size: 18, weight: .bold, design: .rounded))
+                .foregroundStyle(palette.textPrimary)
                 .frame(width: 34, height: 34)
-                .background(Color.white.opacity(0.1), in: Circle())
+                .background(RePhaseColors.memoryGlass, in: Circle())
                 .contentShape(Circle())
         }
         .buttonStyle(.plain)
@@ -338,21 +358,21 @@ struct ExerciseDetailScreen: View {
     private var watchesSection: some View {
         VStack(alignment: .leading, spacing: 10) {
             Text("The coach watches for")
-                .font(.system(size: 19, weight: .black, design: .rounded))
-                .foregroundStyle(ColorTokens.palette().textPrimary)
-                .frame(height: 22, alignment: .leading)
+                .font(HomeStyle.sectionHeading)
+                .foregroundStyle(palette.textPrimary)
+                .frame(minHeight: 22, alignment: .leading)
 
             VStack(alignment: .leading, spacing: 10) {
                 ForEach(Array(state.watchesFor.enumerated()), id: \.offset) { _, item in
                     HStack(spacing: 10) {
                         Image(material: "visibility")
                             .font(.system(size: 16, weight: .bold, design: .rounded))
-                            .foregroundStyle(ColorTokens.palette().success)
+                            .foregroundStyle(palette.success)
                             .frame(width: 26, height: 26)
-                            .background(ColorTokens.palette().success.opacity(0.16), in: Circle())
+                            .background(palette.success.opacity(0.14), in: Circle())
                         Text(item)
-                            .font(.system(size: 15, weight: .bold, design: .rounded))
-                            .foregroundStyle(Color(hex: 0xE4DDF0))
+                            .font(HomeStyle.body)
+                            .foregroundStyle(palette.textPrimary)
                             .fixedSize(horizontal: false, vertical: true)
                     }
                     .frame(minHeight: 26, alignment: .leading)
@@ -364,27 +384,26 @@ struct ExerciseDetailScreen: View {
     private var stepsSection: some View {
         VStack(alignment: .leading, spacing: 12) {
             Text("How to do it")
-                .font(.system(size: 19, weight: .black, design: .rounded))
-                .foregroundStyle(ColorTokens.palette().textPrimary)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .frame(height: 22, alignment: .leading)
+                .font(HomeStyle.sectionHeading)
+                .foregroundStyle(palette.textPrimary)
+                .frame(maxWidth: .infinity, minHeight: 22, alignment: .leading)
                 .designAnchor("exercise.coaching")
 
             VStack(alignment: .leading, spacing: 12) {
                 ForEach(Array(state.steps.enumerated()), id: \.offset) { index, step in
                     HStack(alignment: .top, spacing: 12) {
                         Text("\(index + 1)")
-                            .font(.system(size: 13, weight: .black, design: .rounded))
+                            .font(.system(size: 13, weight: .semibold))
                             .foregroundStyle(.white)
                             .frame(width: 28, height: 28)
-                            .background(GradientTokens.linearGradient(from: state.gradient), in: Circle())
+                            .background(RePhaseColors.buttonGradient, in: Circle())
                         VStack(alignment: .leading, spacing: 2) {
                             Text(step.title)
-                                .font(.system(size: 16, weight: .black, design: .rounded))
-                                .foregroundStyle(ColorTokens.palette().textPrimary)
+                                .font(HomeStyle.sans(.callout, weight: .medium))
+                                .foregroundStyle(palette.textPrimary)
                             Text(step.detail)
-                                .font(.system(size: 14, weight: .semibold, design: .rounded))
-                                .foregroundStyle(Color(hex: 0xC4BBD6))
+                                .font(HomeStyle.body)
+                                .foregroundStyle(palette.textSecondary)
                                 .fixedSize(horizontal: false, vertical: true)
                         }
                     }

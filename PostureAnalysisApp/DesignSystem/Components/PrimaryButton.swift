@@ -4,6 +4,8 @@ struct PrimaryButton: View {
     enum Variant {
         case gradient
         case white
+        /// Home's dark-slate button, for reskinned menus.
+        case rePhase
     }
 
     enum Size {
@@ -34,18 +36,24 @@ struct PrimaryButton: View {
                         .font(.system(size: iconFontSize, weight: .bold, design: .rounded))
                 }
                 Text(title)
-                    .font(.system(size: 18, weight: .black, design: .rounded))
+                    .font(variant == .rePhase ? HomeStyle.button : .system(size: 18, weight: .black, design: .rounded))
             }
             .frame(maxWidth: .infinity)
             .frame(height: size.height)
             .foregroundStyle(foregroundColor)
             .background(background)
-            .clipShape(Capsule())
+            .clipShape(shape)
             .shadow(color: shadowColor, radius: 14, x: 0, y: 7)
         }
         .buttonStyle(.plain)
-        .contentShape(Capsule())
+        // The button's height is fixed, so the scaling Re:Phase label stops at the first accessibility size.
+        .dynamicTypeSize(...(variant == .rePhase ? DynamicTypeSize.accessibility1 : .accessibility5))
+        .contentShape(shape)
         .accessibilityLabel(title)
+    }
+
+    private var shape: AnyShape {
+        variant == .rePhase ? AnyShape(RePhaseButtonShape()) : AnyShape(Capsule())
     }
 
     @ViewBuilder
@@ -55,12 +63,14 @@ struct PrimaryButton: View {
             GradientTokens.trainHero
         case .white:
             Color.white
+        case .rePhase:
+            RePhaseColors.buttonGradient
         }
     }
 
     private var foregroundColor: Color {
         switch variant {
-        case .gradient: return .white
+        case .gradient, .rePhase: return .white
         case .white: return Color(hex: 0x4A23C9)
         }
     }
@@ -68,7 +78,7 @@ struct PrimaryButton: View {
     private var shadowColor: Color {
         switch variant {
         case .gradient: return Color(hex: 0x7C4DFF, alpha: 0.3)
-        case .white: return .clear
+        case .white, .rePhase: return .clear
         }
     }
 }

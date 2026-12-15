@@ -6,39 +6,56 @@ struct EmptyStateTile: View {
     let icon: String
     var actionTitle: String? = nil
     var action: (() -> Void)? = nil
+    var appearance: ColorAppearance = .dark
+
+    private var palette: ColorPalette { ColorTokens.palette(for: appearance) }
+    private var isLight: Bool { appearance == .light }
 
     var body: some View {
         VStack(spacing: Metrics.Spacing.medium) {
             Image(systemName: icon)
                 .font(.system(size: 22, weight: .bold, design: .rounded))
-                .foregroundStyle(ColorTokens.palette().tabActive)
+                .foregroundStyle(palette.tabActive)
                 .frame(width: 48, height: 48)
-                .background(ColorTokens.palette().brand.opacity(0.16), in: RoundedRectangle(cornerRadius: Metrics.Radius.thumbnail))
+                .background(palette.brand.opacity(0.16), in: RoundedRectangle(cornerRadius: Metrics.Radius.thumbnail))
 
             VStack(spacing: Metrics.Spacing.xSmall) {
                 Text(title)
-                    .textStyle(.headline)
-                    .foregroundStyle(ColorTokens.palette().textPrimary)
+                    .font(isLight ? HomeStyle.sectionHeading : Typography.headline)
+                    .foregroundStyle(palette.textPrimary)
+                    .multilineTextAlignment(.center)
                 Text(message)
-                    .textStyle(.caption1)
-                    .foregroundStyle(ColorTokens.palette().textSecondary)
+                    .font(isLight ? HomeStyle.body : Typography.caption1)
+                    .foregroundStyle(palette.textSecondary)
                     .multilineTextAlignment(.center)
                     .fixedSize(horizontal: false, vertical: true)
             }
 
             if let actionTitle, let action {
-                CapsuleButton(title: actionTitle, action: action)
+                CapsuleButton(title: actionTitle, appearance: appearance, action: action)
             }
         }
         .frame(maxWidth: .infinity)
         .padding(Metrics.Spacing.large)
-        .background {
-            RoundedRectangle(cornerRadius: Metrics.Radius.card)
-                .fill(ColorTokens.palette().backgroundCard)
-                .overlay {
-                    RoundedRectangle(cornerRadius: Metrics.Radius.card)
-                        .strokeBorder(ColorTokens.palette().borderCard, lineWidth: 1)
-                }
+        .modifier(EmptyStateSurface(isLight: isLight))
+    }
+}
+
+private struct EmptyStateSurface: ViewModifier {
+    let isLight: Bool
+
+    func body(content: Content) -> some View {
+        if isLight {
+            content.homeGlass(opacity: 0.6)
+        } else {
+            content.background {
+                RoundedRectangle(cornerRadius: Metrics.Radius.card)
+                    .fill(ColorTokens.palette().backgroundCard)
+                    .overlay {
+                        RoundedRectangle(cornerRadius: Metrics.Radius.card)
+                            .strokeBorder(ColorTokens.palette().borderCard, lineWidth: 1)
+                    }
+            }
         }
     }
 }

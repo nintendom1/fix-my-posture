@@ -5,8 +5,11 @@ struct RoutinesScreen: View {
     let send: (RoutinesIntent) -> Void
 
     @Environment(\.motionPolicy) private var motionPolicy
+    @Environment(\.playCue) private var playCue
     @State private var tabRootScrollOffset: CGFloat = 0
     @State private var tabRootTitleFrame: CGRect = .zero
+
+    private var palette: ColorPalette { ColorTokens.palette(for: .light) }
 
     var body: some View {
         ZStack(alignment: .top) {
@@ -15,12 +18,10 @@ struct RoutinesScreen: View {
                     VStack(alignment: .leading, spacing: 8) {
                         tabRootHeader(compact: false)
                         Text("Exercises in order, with your own sets and reps.")
-                            .font(Typography.body)
-                            .foregroundStyle(ColorTokens.palette().textSecondary)
-                            .lineLimit(1)
-                            .minimumScaleFactor(0.85)
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                            .frame(height: 18, alignment: .leading)
+                            .font(HomeStyle.body)
+                            .foregroundStyle(palette.textSecondary)
+                            .fixedSize(horizontal: false, vertical: true)
+                            .frame(maxWidth: .infinity, minHeight: 18, alignment: .leading)
                             .designAnchor("routines.subtitle")
                     }
 
@@ -31,7 +32,7 @@ struct RoutinesScreen: View {
                     createRoutineTile
 
                     if !state.starterRoutines.isEmpty {
-                        SectionHeader(title: "Starter routines")
+                        SectionHeader(title: "Starter routines", appearance: .light)
                         ForEach(Array(state.starterRoutines.enumerated()), id: \.element.id) { index, routine in
                             routineCard(routine, index: index)
                         }
@@ -59,6 +60,7 @@ struct RoutinesScreen: View {
                     .zIndex(1)
             }
         }
+        .rePhaseMenuScreen()
         .toolbar(.hidden, for: .navigationBar)
         .onPreferenceChange(TabRootScrollOffsetPreferenceKey.self) { tabRootScrollOffset = $0 }
         .onPreferenceChange(TabRootTitleFramePreferenceKey.self) { tabRootTitleFrame = $0 }
@@ -83,17 +85,17 @@ struct RoutinesScreen: View {
     private func tabRootHeader(compact: Bool) -> some View {
         let header = TabRootHeader(
             title: "Routines",
-            height: 60,
+            height: nil,
             alignment: .bottom,
             compactBarAnchor: "routines.compactBar",
+            appearance: .light,
             leading: {
                 Text("Routines")
-                    .textStyle(.largeTitle)
-                    .foregroundStyle(ColorTokens.palette().textPrimary)
+                    .font(HomeStyle.homeTitle)
+                    .foregroundStyle(palette.textPrimary)
                     .lineLimit(1)
                     .fixedSize(horizontal: true, vertical: false)
-                    .scaleEffect(x: 0.88, y: 1, anchor: .leading)
-                    .frame(width: 144, height: 40, alignment: .leading)
+                    .frame(minHeight: 40, alignment: .leading)
                     .designAnchor("routines.title")
                     .tabRootTitleFrame(in: "routines.content")
                     .padding(.top, 20)
@@ -105,12 +107,15 @@ struct RoutinesScreen: View {
     }
 
     private func createRoutineButton(anchor: String) -> some View {
-        Button { send(.createRoutine) } label: {
+        Button {
+            playCue(.menuSelect)
+            send(.createRoutine)
+        } label: {
             Image(material: "add")
                 .font(.system(size: 24, weight: .bold, design: .rounded))
                 .foregroundStyle(.white)
                 .frame(width: 44, height: 44)
-                .background(GradientTokens.workoutActive, in: Circle())
+                .background(RePhaseColors.buttonGradient, in: Circle())
                 .contentShape(Circle())
                 .designAnchor(anchor)
         }
@@ -119,30 +124,30 @@ struct RoutinesScreen: View {
     }
 
     private var createRoutineTile: some View {
-        Button { send(.createRoutine) } label: {
+        Button {
+            playCue(.menuSelect)
+            send(.createRoutine)
+        } label: {
             VStack(spacing: 4) {
                 Image(material: "add_circle")
                     .font(.system(size: 28, weight: .regular, design: .rounded))
-                    .foregroundStyle(ColorTokens.palette().tabActive)
+                    .foregroundStyle(palette.tabActive)
                 Text("Create Routine")
-                    .font(.system(size: 16, weight: .black, design: .rounded))
-                    .foregroundStyle(ColorTokens.palette().textPrimary)
+                    .font(HomeStyle.button)
+                    .foregroundStyle(palette.textPrimary)
                 Text("Pick exercises, then drag to reorder.")
-                    .font(.system(size: 13, weight: .bold, design: .rounded))
-                    .foregroundStyle(ColorTokens.palette().textMuted)
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.8)
+                    .font(HomeStyle.metadata)
+                    .foregroundStyle(palette.textMuted)
+                    .multilineTextAlignment(.center)
             }
-            .frame(maxWidth: .infinity)
-            .frame(height: 120)
+            .padding(12)
+            .frame(maxWidth: .infinity, minHeight: 120)
+            .background(RePhasePanelShape().fill(Color.white.opacity(0.35)))
             .overlay {
-                RoundedRectangle(cornerRadius: 24, style: .continuous)
-                    .strokeBorder(
-                        ColorTokens.palette().tabActive.opacity(0.35),
-                        style: StrokeStyle(lineWidth: 2, dash: [7, 6])
-                    )
+                RePhasePanelShape()
+                    .stroke(palette.tabActive.opacity(0.5), style: StrokeStyle(lineWidth: 1.5, dash: [7, 6]))
             }
-            .contentShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
+            .contentShape(RePhasePanelShape())
             .designAnchor("routines.emptyState")
         }
         .buttonStyle(.plain)
@@ -177,8 +182,14 @@ struct RoutinesScreen: View {
         RoutineCardView(
             routine: routine,
             anchor: cardAnchor(for: routine, index: index),
-            open: { send(.open(routine.id)) },
-            start: { send(.start(routine.id)) },
+            open: {
+                playCue(.menuSelect)
+                send(.open(routine.id))
+            },
+            start: {
+                playCue(.menuSelect)
+                send(.start(routine.id))
+            },
             edit: { send(.edit(routine.id)) },
             duplicate: { send(.duplicate(routine.id)) },
             delete: { send(.requestDelete(routine.id)) }
@@ -195,13 +206,14 @@ private struct RoutineCardView: View {
     let duplicate: () -> Void
     let delete: () -> Void
 
-    private var gradient: LinearGradient {
-        switch routine.theme {
-        case .exercise(let gradient):
-            return GradientTokens.linearGradient(from: gradient)
-        case .brand:
-            return GradientTokens.workoutActive
-        }
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+
+    private var palette: ColorPalette { ColorTokens.palette(for: .light) }
+
+    private var footerLayout: AnyLayout {
+        dynamicTypeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8))
+            : AnyLayout(HStackLayout(alignment: .bottom, spacing: 8))
     }
 
     private var cardHeight: CGFloat {
@@ -214,61 +226,56 @@ private struct RoutineCardView: View {
             VStack(spacing: 10) {
                 HStack {
                     Text(routine.name)
-                        .font(.system(size: 24, weight: .black, design: .rounded))
-                        .foregroundStyle(ColorTokens.palette().textPrimary)
-                        .lineLimit(1)
-                        .minimumScaleFactor(0.75)
-                        .frame(height: 32, alignment: .leading)
+                        .font(HomeStyle.sectionHeading)
+                        .foregroundStyle(palette.textPrimary)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .frame(minHeight: 32, alignment: .leading)
                     Spacer(minLength: 36)
                 }
 
                 Text(routine.summary)
-                    .font(.system(size: 14, weight: .bold, design: .rounded))
-                    .foregroundStyle(ColorTokens.palette().textSecondary)
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.75)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .frame(height: 17, alignment: .leading)
+                    .font(HomeStyle.body)
+                    .foregroundStyle(palette.textSecondary)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .frame(maxWidth: .infinity, minHeight: 17, alignment: .leading)
 
                 RoutineTagFlowLayout(horizontalSpacing: 6, verticalSpacing: 6) {
                     ForEach(Array(routine.exerciseNames.enumerated()), id: \.offset) { _, name in
                         Text(name)
-                            .font(.system(size: 12, weight: .heavy, design: .rounded))
-                            .foregroundStyle(ColorTokens.palette().textPrimary)
+                            .font(HomeStyle.caption)
+                            .foregroundStyle(palette.textPrimary)
                             .padding(.horizontal, 10)
                             .padding(.vertical, 5)
-                            .background(Color.white.opacity(0.08), in: Capsule())
+                            .background(RePhaseColors.memoryGlass.opacity(0.7), in: Capsule())
                     }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
 
-                if let lastDoneLabel = routine.lastDoneLabel {
-                    Text(lastDoneLabel)
-                        .font(.system(size: 12, weight: .bold, design: .rounded))
-                        .foregroundStyle(ColorTokens.palette().textMuted)
-                        .lineLimit(1)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .frame(height: 16, alignment: .leading)
-                } else {
-                    Color.clear.frame(height: 16)
+                Spacer(minLength: 0)
+
+                // The hidden copy of the Start button keeps the label and the overlaid button apart at any text size.
+                // At accessibility sizes the label takes its own line above the button.
+                footerLayout {
+                    if let lastDoneLabel = routine.lastDoneLabel {
+                        Text(lastDoneLabel)
+                            .font(HomeStyle.caption)
+                            .foregroundStyle(palette.textMuted)
+                            .fixedSize(horizontal: false, vertical: true)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                    } else {
+                        Spacer(minLength: 0)
+                    }
+                    RoutineStartLabel()
+                        .frame(maxWidth: dynamicTypeSize.isAccessibilitySize ? .infinity : nil, alignment: .trailing)
+                        .hidden()
                 }
-                Color.clear.frame(height: 13)
             }
             .padding(.horizontal, 16)
             .padding(.top, 16)
             .padding(.bottom, 14)
-            .frame(maxWidth: .infinity, alignment: .topLeading)
-            .frame(height: cardHeight, alignment: .topLeading)
-            .background(Color.white.opacity(0.06))
-            .overlay(alignment: .top) {
-                gradient.frame(height: 8)
-            }
-            .overlay {
-                RoundedRectangle(cornerRadius: 24, style: .continuous)
-                    .strokeBorder(Color.white.opacity(0.07), lineWidth: 1)
-            }
-            .clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
-            .contentShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
+            .frame(maxWidth: .infinity, minHeight: cardHeight, alignment: .topLeading)
+            .rePhasePanel()
+            .contentShape(RePhasePanelShape())
             .designAnchor(anchor)
         }
         .buttonStyle(.plain)
@@ -289,7 +296,7 @@ private struct RoutineCardView: View {
             } label: {
                 Image(material: "more_horiz")
                     .font(.system(size: 20, weight: .bold, design: .rounded))
-                    .foregroundStyle(ColorTokens.palette().textMuted)
+                    .foregroundStyle(palette.textMuted)
                     .frame(width: 36, height: 32)
                     .contentShape(Rectangle())
             }
@@ -298,7 +305,7 @@ private struct RoutineCardView: View {
             .padding(.trailing, 10)
         }
         .overlay(alignment: .bottomTrailing) {
-            RoutineStartButton(gradient: gradient, action: start)
+            RoutineStartButton(action: start)
                 .disabled(!routine.canStart)
                 .opacity(routine.canStart ? 1 : 0.55)
                 .padding(.trailing, 12)
@@ -307,25 +314,28 @@ private struct RoutineCardView: View {
     }
 }
 
+private struct RoutineStartLabel: View {
+    var body: some View {
+        HStack(spacing: 5) {
+            Image(systemName: "play.fill")
+                .font(.system(size: 15, weight: .bold))
+            Text("Start")
+                .font(HomeStyle.button)
+        }
+        .foregroundStyle(RePhaseColors.ink)
+        .padding(.horizontal, 16)
+        .frame(minHeight: 40)
+        .background(RePhaseColors.startButtonGradient, in: RePhaseButtonShape())
+    }
+}
+
 private struct RoutineStartButton: View {
-    let gradient: LinearGradient
     let action: () -> Void
 
     var body: some View {
-        Button(action: action) {
-            HStack(spacing: 5) {
-                Image(systemName: "play.fill")
-                    .font(.system(size: 15, weight: .bold, design: .rounded))
-                Text("Start")
-                    .font(.system(size: 14, weight: .black, design: .rounded))
-            }
-            .foregroundStyle(.white)
-            .padding(.horizontal, 16)
-            .frame(height: 40)
-            .background(gradient, in: Capsule())
-        }
-        .buttonStyle(.plain)
-        .accessibilityLabel("Start routine")
+        Button(action: action) { RoutineStartLabel() }
+            .buttonStyle(.plain)
+            .accessibilityLabel("Start routine")
     }
 }
 

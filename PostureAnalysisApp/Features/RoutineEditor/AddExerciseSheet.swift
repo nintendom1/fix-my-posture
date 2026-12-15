@@ -4,10 +4,15 @@ struct AddExerciseSheet: View {
     let state: RoutineEditorState
     let send: (RoutineEditorIntent) -> Void
 
+    @Environment(\.playCue) private var playCue
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+
+    private var palette: ColorPalette { ColorTokens.palette(for: .light) }
+
     var body: some View {
         VStack(spacing: 0) {
             Capsule()
-                .fill(Color.white.opacity(0.25))
+                .fill(palette.textMuted.opacity(0.3))
                 .frame(width: 40, height: 5)
                 .padding(.top, 9)
 
@@ -26,7 +31,7 @@ struct AddExerciseSheet: View {
             .scrollIndicators(.hidden)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-        .background(Color(hex: 0x1A1526))
+        .rePhaseMenuScreen()
         .clipShape(UnevenRoundedRectangle(topLeadingRadius: 32, topTrailingRadius: 32, style: .continuous))
         .designAnchor("picker.sheet")
     }
@@ -34,22 +39,24 @@ struct AddExerciseSheet: View {
     private var titleBar: some View {
         ZStack {
             Text("Add Exercise")
-                .font(.system(size: 17, weight: .black, design: .rounded))
-                .tracking(-0.25)
-                .foregroundStyle(ColorTokens.palette().textPrimary)
-                .fixedSize()
+                .font(HomeStyle.serif(.headline, weight: .medium))
+                .foregroundStyle(palette.textPrimary)
+                .lineLimit(1)
+                .minimumScaleFactor(0.6)
                 .designAnchor("picker.title")
-                .frame(maxWidth: .infinity)
-                .frame(height: 52)
+                .padding(.horizontal, 90)
+                .frame(maxWidth: .infinity, minHeight: 52)
 
             HStack {
-                Color.clear.frame(width: 60, height: 20)
                 Spacer(minLength: 0)
-                Button { send(.dismissPicker) } label: {
+                Button {
+                    playCue(.menuBack)
+                    send(.dismissPicker)
+                } label: {
                     Text("Done")
-                        .font(.system(size: 17, weight: .black, design: .rounded))
-                        .foregroundStyle(ColorTokens.palette().tabActive)
-                        .frame(width: 60, height: 20, alignment: .trailing)
+                        .font(HomeStyle.button)
+                        .foregroundStyle(palette.tabActive)
+                        .frame(minWidth: 60, minHeight: 20, alignment: .trailing)
                         .contentShape(Rectangle())
                         .designAnchor("picker.done")
                 }
@@ -57,25 +64,26 @@ struct AddExerciseSheet: View {
             }
             .padding(.horizontal, Metrics.Spacing.screenMargin)
         }
-        .frame(height: 52)
+        .frame(minHeight: 52)
+        .dynamicTypeSize(...DynamicTypeSize.xxLarge)
     }
 
     private var searchField: some View {
         HStack(spacing: 8) {
             Image(material: "search")
-                .font(.system(size: 18, weight: .regular, design: .rounded))
-                .foregroundStyle(ColorTokens.palette().textSubtle)
+                .font(.system(size: 18))
+                .foregroundStyle(palette.textSubtle)
 
             TextField("Search exercises", text: searchBinding)
-                .font(.system(size: 16, weight: .bold, design: .rounded))
-                .foregroundStyle(ColorTokens.palette().textPrimary)
+                .font(HomeStyle.body)
+                .foregroundStyle(palette.textPrimary)
                 .textInputAutocapitalization(.never)
                 .autocorrectionDisabled()
-                .tint(ColorTokens.palette().tabActive)
 
             Menu {
                 ForEach(AddExerciseSortOption.allCases) { option in
                     Button {
+                        playCue(.menuSelect)
                         send(.sortPicker(option))
                     } label: {
                         if option == state.pickerSort {
@@ -87,65 +95,71 @@ struct AddExerciseSheet: View {
                 }
             } label: {
                 Image(material: "tune")
-                    .font(.system(size: 18, weight: .bold, design: .rounded))
-                    .foregroundStyle(ColorTokens.palette().tabActive)
+                    .font(.system(size: 18, weight: .bold))
+                    .foregroundStyle(palette.tabActive)
                     .frame(width: 34, height: 34)
                     .contentShape(Circle())
             }
             .accessibilityLabel("Sort exercises, currently \(state.pickerSort.title)")
         }
         .padding(.horizontal, 12)
-        .frame(height: 42)
-        .background(Color.white.opacity(0.08), in: RoundedRectangle(cornerRadius: 13, style: .continuous))
+        .frame(minHeight: 42)
+        .homeGlass(opacity: 0.7)
         .designAnchor("picker.search")
         .padding(.horizontal, Metrics.Spacing.screenMargin)
         .padding(.bottom, 12)
     }
 
     private func exerciseRow(_ exercise: AddExercisePresentation) -> some View {
-        Button { send(.addExercise(exercise.exerciseID)) } label: {
+        Button {
+            playCue(.menuSelect)
+            send(.addExercise(exercise.exerciseID))
+        } label: {
             HStack(spacing: 12) {
                 ExerciseThumbnailView(exerciseID: exercise.exerciseID, cornerRadius: 13)
                     .frame(width: 48, height: 48)
 
                 VStack(alignment: .leading, spacing: 3) {
                     Text(exercise.name)
-                        .font(.system(size: 16, weight: .black, design: .rounded))
-                        .foregroundStyle(ColorTokens.palette().textPrimary)
-                        .lineLimit(1)
+                        .font(HomeStyle.sans(.callout, weight: .medium))
+                        .foregroundStyle(palette.textPrimary)
                     Text("\(exercise.muscles) · \(exercise.target)")
-                        .font(.system(size: 13, weight: .bold, design: .rounded))
-                        .foregroundStyle(ColorTokens.palette().textSecondary)
-                        .lineLimit(1)
-                        .minimumScaleFactor(0.8)
+                        .font(HomeStyle.metadata)
+                        .foregroundStyle(palette.textSecondary)
+                    // At accessibility sizes the badge sits under the text, so neither breaks mid-word.
+                    if dynamicTypeSize.isAccessibilitySize { inRoutineBadge(exercise) }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
 
-                if exercise.inRoutineCount > 0 {
-                    Text(exercise.inRoutineCount > 1 ? "In routine ×\(exercise.inRoutineCount)" : "In routine")
-                        .font(.system(size: 12, weight: .black, design: .rounded))
-                        .foregroundStyle(ColorTokens.palette().success)
-                        .padding(.horizontal, 9)
-                        .padding(.vertical, 4)
-                        .background(ColorTokens.palette().success.opacity(0.16), in: Capsule())
-                }
+                if !dynamicTypeSize.isAccessibilitySize { inRoutineBadge(exercise) }
 
                 Image(material: "add")
-                    .font(.system(size: 22, weight: .bold, design: .rounded))
+                    .font(.system(size: 22, weight: .bold))
                     .foregroundStyle(.white)
                     .frame(width: 34, height: 34)
-                    .background(GradientTokens.workoutActive, in: Circle())
+                    .background(RePhaseColors.buttonGradient, in: Circle())
             }
             .padding(10)
-            .frame(maxWidth: .infinity)
-            .frame(height: rowHeight(for: exercise))
-            .background(Color.white.opacity(0.05), in: RoundedRectangle(cornerRadius: 18, style: .continuous))
-            .contentShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
+            .frame(maxWidth: .infinity, minHeight: rowHeight(for: exercise))
+            .homeGlass(opacity: 0.6)
+            .contentShape(RePhasePanelShape())
             .designAnchor(rowAnchor(for: exercise.exerciseID))
         }
         .buttonStyle(.plain)
         .accessibilityLabel("Add \(exercise.name), \(exercise.target)")
         .accessibilityHint(exercise.inRoutineCount > 0 ? "Already in this routine. Adds another occurrence." : "Adds this exercise to the routine.")
+    }
+
+    @ViewBuilder
+    private func inRoutineBadge(_ exercise: AddExercisePresentation) -> some View {
+        if exercise.inRoutineCount > 0 {
+            Text(exercise.inRoutineCount > 1 ? "In routine ×\(exercise.inRoutineCount)" : "In routine")
+                .font(HomeStyle.caption)
+                .foregroundStyle(palette.success)
+                .padding(.horizontal, 9)
+                .padding(.vertical, 4)
+                .background(palette.success.opacity(0.14), in: Capsule())
+        }
     }
 
     private var searchBinding: Binding<String> {
