@@ -5,11 +5,13 @@ Continue Story plays the scene `StoryProgress.plan` names, runs a workout inside
 ## Flow
 
 1. **Continue Story** opens the overlay. `StoryHost` ticks the state and takes the first item of the plan: a saved scene, a new scene or a weekly rating.
-2. The scene plays to its workout step, where the chooser offers **Today's Session** (when ready), **A routine**, **Quick Start**, **Use today's workout** (when a saved workout from today is unused) and **Not today**.
+2. The scene plays to its workout step, where the chooser offers **Today's Session** (when ready), **A routine**, **Quick Start**, **Use today's workout** (when a saved workout from today is unused), **Not today** and **Never mind**. The routine and Quick Start lists have a **Back** button pinned above them.
 3. A chosen workout opens full screen over the story. Closing its results returns to the scene's closing lines. Closing a workout that saved nothing returns to the chooser; a saved workout with no finished set plays the rough closing. Its results offer no View History, which would close the story.
 4. After the scene, the plan is asked again: `day-7` or a rating may follow.
 
-`Not today` plays the rough closing and gives no credit. A developer scene (`openScene`) and a replay change nothing.
+`Not today` plays the rough closing and gives no credit. `Never mind` leaves for Home with no penalty and no closing: the visit stays open, and Continue Story returns to the chooser. A developer scene (`openScene`) and a replay change nothing.
+
+The story's Close button always asks first and says what is kept (see `docs/story-player.md`).
 
 ## Saved state
 
@@ -26,7 +28,7 @@ The rating screen is `StoryRatingView`. Revealing the grade starts the Random Ho
 | Closed during | What Continue Story shows next |
 |---|---|
 | A line before the workout | The same line, staging, music and random picks |
-| The chooser | The chooser |
+| The chooser (Close or Never mind) | The chooser |
 | A workout, before it saved | The chooser; nothing was saved |
 | The results, after it saved | The closing lines with the saved result |
 | The closing | The same line |

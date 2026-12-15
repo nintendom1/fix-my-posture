@@ -19,17 +19,27 @@ enum SynthCue: String, CaseIterable {
     case workoutCompleted
 }
 
-/// Pure, deterministic renderer for `SynthCue`. Every cue is mono, peaks at `peakAmplitude` (about -13 dBFS),
-/// and fades in and out over 1 ms so it never clicks. Noise comes from a seeded LCG, never from `random()`.
+/// Pure, deterministic renderer for `SynthCue`. Every cue is mono, peaks at `peakAmplitude` (about -13 dBFS), or at
+/// `menuPeakAmplitude` (about -22 dBFS) for the menu cues that play on nearly every tap, and fades in and out over
+/// 1 ms so it never clicks. Noise comes from a seeded LCG, never from `random()`.
 enum SynthEffects {
     static let peakAmplitude: Float = 0.22
+    static let menuPeakAmplitude: Float = 0.08
     static let fadeSeconds = 0.001
+    /// The menu cues swell in over this long, so they have no click-like onset.
+    static let menuAttackSeconds = 0.015
+
+    static func peak(of cue: SynthCue) -> Float {
+        switch cue {
+        case .menuSelect, .menuBack, .tabSwitch: return menuPeakAmplitude
+        default: return peakAmplitude
+        }
+    }
 
     /// Length of each cue in seconds.
     static func duration(of cue: SynthCue) -> Double {
         switch cue {
-        case .menuSelect, .menuBack: return 0.070
-        case .tabSwitch: return 0.120
+        case .menuSelect, .menuBack, .tabSwitch: return 0.070
         case .storyContinue: return 1.2
         case .transitionSweep: return 0.9
         case .titleShimmer: return 2.0
@@ -52,13 +62,11 @@ enum SynthEffects {
 
         switch cue {
         case .menuSelect:
-            context.note(&buffer, frequency: 880, start: 0, length: 0.035, decayTau: 0.012)
-            context.note(&buffer, frequency: 1320, start: 0.035, length: 0.035, decayTau: 0.012)
+            context.soft(&buffer, from: 440, to: 554.37, length: 0.070, attack: menuAttackSeconds)
         case .menuBack:
-            context.note(&buffer, frequency: 1320, start: 0, length: 0.035, decayTau: 0.012)
-            context.note(&buffer, frequency: 880, start: 0.035, length: 0.035, decayTau: 0.012)
+            context.soft(&buffer, from: 554.37, to: 440, length: 0.070, attack: menuAttackSeconds)
         case .tabSwitch:
-            context.softNoise(&buffer, cutoff: 900, length: 0.120, tau: 0.035)
+            context.soft(&buffer, from: 392, to: 392, length: 0.070, attack: menuAttackSeconds)
         case .storyContinue:
             for frequency in [659.26, 987.77, 1318.51] {
                 context.note(&buffer, frequency: frequency, start: 0, length: 1.2, decayTau: 0.3, gain: 1)
@@ -98,11 +106,11 @@ enum SynthEffects {
             context.note(&buffer, frequency: 1318.51, start: 0.16, length: 0.64, decayTau: 0.2, gain: 0.5)
         }
 
-        return finish(buffer, sampleRate: sampleRate)
+        return finish(buffer, sampleRate: sampleRate, peakAmplitude: peak(of: cue))
     }
 
     /// Applies the 1 ms edge fades, then scales so the peak is exactly `peakAmplitude`.
-    private static func finish(_ samples: [Double], sampleRate: Double) -> [Float] {
+    private static func finish(_ samples: [Double], sampleRate: Double, peakAmplitude: Float) -> [Float] {
         var result = samples
         let fadeCount = max(2, Int((fadeSeconds * sampleRate).rounded()))
         for index in 0..<min(fadeCount, result.count) {
@@ -155,16 +163,17 @@ enum SynthEffects {
             }
         }
 
-        /// Noise through a one-pole low-pass with an exponential decay.
-        mutating func softNoise(_ buffer: inout [Double], cutoff: Double, length: Double, tau: Double) {
+        /// A rounded sine that swells in and out on raised cosines, gliding evenly from one pitch to the other.
+        mutating func soft(_ buffer: inout [Double], from: Double, to: Double, length: Double, attack: Double) {
             let last = min(count, Int(length * sampleRate))
-            let alpha = 1 - exp(-2 * .pi * cutoff / sampleRate)
-            var low = 0.0
+            var phase = 0.0
             for index in 0..<last {
-                low += alpha * (rng.nextSigned() - low)
                 let time = Double(index) / sampleRate
-                let attack = min(1, time / 0.008)
-                buffer[index] += low * attack * exp(-time / tau)
+                let envelope = time < attack
+                    ? 0.5 - 0.5 * cos(.pi * time / attack)
+                    : 0.5 + 0.5 * cos(.pi * (time - attack) / (length - attack))
+                buffer[index] += envelope * sin(phase)
+                phase += 2 * .pi * (from + (to - from) * time / length) / sampleRate
             }
         }
 

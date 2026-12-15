@@ -616,6 +616,10 @@
 		A10000012B00000000013032 /* CameraGlass.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000012B00000000013032 /* CameraGlass.swift */; };
 		A10000012B00000000013033 /* CameraGlassContrastTests.swift in TestSources */ = {isa = PBXBuildFile; fileRef = B10000012B00000000013033 /* CameraGlassContrastTests.swift */; };
 		A10000012B00000000013034 /* CameraGlassSnapshotTests.swift in TestSources */ = {isa = PBXBuildFile; fileRef = B10000012B00000000013034 /* CameraGlassSnapshotTests.swift */; };
+		A10000012B00000000013035 /* StoryCloseNotice.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000012B00000000013035 /* StoryCloseNotice.swift */; };
+		A10000012B00000000013036 /* StoryPlayFeedbackTests.swift in TestSources */ = {isa = PBXBuildFile; fileRef = B10000012B00000000013036 /* StoryPlayFeedbackTests.swift */; };
+		A10000012B00000000013037 /* WorkoutEndNotice.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000012B00000000013037 /* WorkoutEndNotice.swift */; };
+		A10000012B00000000013038 /* WorkoutEndNoticeTests.swift in TestSources */ = {isa = PBXBuildFile; fileRef = B10000012B00000000013038 /* WorkoutEndNoticeTests.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -1240,6 +1244,10 @@
 		B10000012B00000000013032 /* CameraGlass.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CameraGlass.swift; sourceTree = "<group>"; };
 		B10000012B00000000013033 /* CameraGlassContrastTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CameraGlassContrastTests.swift; sourceTree = "<group>"; };
 		B10000012B00000000013034 /* CameraGlassSnapshotTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CameraGlassSnapshotTests.swift; sourceTree = "<group>"; };
+		B10000012B00000000013035 /* StoryCloseNotice.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StoryCloseNotice.swift; sourceTree = "<group>"; };
+		B10000012B00000000013036 /* StoryPlayFeedbackTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StoryPlayFeedbackTests.swift; sourceTree = "<group>"; };
+		B10000012B00000000013037 /* WorkoutEndNotice.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WorkoutEndNotice.swift; sourceTree = "<group>"; };
+		B10000012B00000000013038 /* WorkoutEndNoticeTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WorkoutEndNoticeTests.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -1593,6 +1601,8 @@
 				B10000012B00000000013030 /* MenuReskinSnapshotTests.swift */,
 				B10000012B00000000013031 /* SettingsResultsSnapshotTests.swift */,
 				B10000012B00000000013034 /* CameraGlassSnapshotTests.swift */,
+				B10000012B00000000013036 /* StoryPlayFeedbackTests.swift */,
+				B10000012B00000000013038 /* WorkoutEndNoticeTests.swift */,
 			);
 			path = Tests;
 			sourceTree = "<group>";
@@ -1881,6 +1891,7 @@
 				B10000012B00000000000310 /* WorkoutReminderSettings.swift */,
 				B10000012B00000000000391 /* GhostCalibration.swift */,
 				B10000012B00000000000492 /* WorkoutPresentationEvent.swift */,
+				B10000012B00000000013037 /* WorkoutEndNotice.swift */,
 			);
 			path = Presentation;
 			sourceTree = "<group>";
@@ -2490,6 +2501,7 @@
 				B10000012B00000000013014 /* StoryProgressKeeper.swift */,
 				B10000012B00000000013015 /* StoryWorkoutLauncher.swift */,
 				B10000012B00000000013022 /* StoryRatingView.swift */,
+				B10000012B00000000013035 /* StoryCloseNotice.swift */,
 			);
 			path = Story;
 			sourceTree = "<group>";
@@ -2984,6 +2996,8 @@
 				A10000012B00000000013027 /* LightMenuScreen.swift in Sources */,
 				A10000012B00000000013029 /* RePhaseMenu.swift in Sources */,
 				A10000012B00000000013032 /* CameraGlass.swift in Sources */,
+				A10000012B00000000013035 /* StoryCloseNotice.swift in Sources */,
+				A10000012B00000000013037 /* WorkoutEndNotice.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -3212,6 +3226,8 @@
 				A10000012B00000000013031 /* SettingsResultsSnapshotTests.swift in TestSources */,
 				A10000012B00000000013033 /* CameraGlassContrastTests.swift in TestSources */,
 				A10000012B00000000013034 /* CameraGlassSnapshotTests.swift in TestSources */,
+				A10000012B00000000013036 /* StoryPlayFeedbackTests.swift in TestSources */,
+				A10000012B00000000013038 /* WorkoutEndNoticeTests.swift in TestSources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

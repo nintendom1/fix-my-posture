@@ -10,7 +10,17 @@ The story player shows a scene from `Packages/Narrative` inside Continue Story. 
 
 ### Controls
 
-Tap the panel to advance (a first tap finishes the typing). Auto toggles auto-advance, Speed cycles slow, normal, fast and instant, History lists the lines so far, Skip and Close sit above the panel. Auto and speed are remembered.
+Tap the text box or the floor under it to advance (a first tap finishes the typing). The controls sit in one row just above the text box, never over her face: Close, History, Auto (toggles auto-advance), Speed (cycles slow, normal, fast and instant) and Skip. At the workout step only Close and History remain. Auto and speed are remembered.
+
+Close always asks first. The alert says what is kept (`StoryCloseNotice`), with **Keep reading** as the cancel button, and auto-advance waits while it or History is up.
+
+### Layout
+
+- **Text box.** A fixed height (170 pt, scaled with Dynamic Type, at most 40% of the screen), so it does not jump between lines or while typing. A longer line scrolls.
+- **Typing.** The whole line is laid out at once and the part not yet typed is drawn clear (`StoryTypedText`), so no word moves to another line as it appears.
+- **Floor.** An opaque porcelain panel runs from the text box to the bottom edge. The art ends at the waist, and its cut edge always stays behind the floor.
+- **Sprite.** Her eyes sit halfway between the top safe area and the floor (`StoryStagingMath.spriteFrame`). On narrow screens the art may be wider than the screen.
+- **Appearing and leaving.** She fades with an 18 pt slide over 0.3 s (fade only with Reduce Motion): at scene start, on show and hide, when she slides out, when the story closes, and on Home. Expression changes do not fade.
 
 ### Lines
 
@@ -19,6 +29,10 @@ The companion has no name label and the panel has no empty gap. Other speakers s
 ### Stage
 
 Backdrop: visible, focus, blur and scale. Sprite: art (full or chibi), expression, x, y (lowering her out of view), scale and blur. Effects: `flare`, `dissolve`, `zoomToFace` (never zooms less than 1.6x) and `jolt`. Reduce Motion replaces every effect with a quick fade and `jolt` does nothing. Consecutive stage nodes are queued and play one after another, each for its authored duration; Skip and resume go straight to the final state. A visit that resumes with a stored workout result (its week ended) passes the workout step into the closing.
+
+### Faces
+
+Story scenes use only unsure or gentle faces (`normal`, `sad`, `shocked`, `sleepy`, `smile`, `smile2`). `smug`, `laugh`, `delighted`, `angry` and `annoyed` are not used; `StoryScenesTests` checks this.
 
 ### Workout step
 

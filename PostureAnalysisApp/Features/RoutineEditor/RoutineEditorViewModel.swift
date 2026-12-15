@@ -13,6 +13,8 @@ final class RoutineEditorViewModel: RoutineEditorViewModeling {
     private(set) var state: RoutineEditorState
 
     private let id: UUID
+    /// What the editor opened with, to tell whether Cancel would lose anything.
+    private var openedDraft: SavedExerciseSet?
     private let routines: (any RoutineRepository)?
     private let exerciseCatalog: any ExerciseCatalogProviding
     private let preferences: any AppPreferencesStoring
@@ -49,6 +51,7 @@ final class RoutineEditorViewModel: RoutineEditorViewModeling {
         )
         refreshPickerExercises()
         refreshTimeEstimate()
+        openedDraft = currentDraft()
     }
 
     func send(_ intent: RoutineEditorIntent) {
@@ -110,7 +113,16 @@ final class RoutineEditorViewModel: RoutineEditorViewModeling {
         case .cancel:
             state.isPickerPresented = false
             state.showsDeleteConfirmation = false
+            if currentDraft() == openedDraft {
+                popEditor()
+            } else {
+                state.showsDiscardConfirmation = true
+            }
+        case .confirmDiscard:
+            state.showsDiscardConfirmation = false
             popEditor()
+        case .cancelDiscard:
+            state.showsDiscardConfirmation = false
         case .requestDelete:
             guard !state.isNew, !BuiltInRoutines.contains(id: id) else { return }
             state.showsDeleteConfirmation = true

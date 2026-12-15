@@ -209,7 +209,32 @@ final class RoutineEditorViewModelTests: XCTestCase {
         viewModel.send(.addExercise(.airSquat))
         viewModel.send(.cancel)
 
+        XCTAssertTrue(viewModel.state.showsDiscardConfirmation, "unsaved changes are asked about")
+        XCTAssertEqual(router.path(for: .routines).count, 2, "still in the editor")
+        viewModel.send(.cancelDiscard)
+        XCTAssertFalse(viewModel.state.showsDiscardConfirmation)
+        XCTAssertEqual(viewModel.state.name, "Discard this", "keeping on editing keeps the changes")
+
+        viewModel.send(.cancel)
+        viewModel.send(.confirmDiscard)
+
         XCTAssertEqual(repository.records.first?.set, original)
+        XCTAssertEqual(router.path(for: .routines), [.routine(id: original.id)])
+    }
+
+    func testCancelWithNothingChangedLeavesWithoutAsking() throws {
+        let original = routine(name: "Upper Body", ids: [.shoulderPress])
+        let repository = RoutineEditorTestRepository(records: [
+            SavedExerciseSetRecord(set: original, createdAt: .distantPast, updatedAt: .distantPast)
+        ])
+        let router = AppRouter(selectedTab: .routines)
+        router.setPath([.routine(id: original.id), .routineEditor(id: original.id)], for: .routines)
+        let viewModel = makeViewModel(id: original.id, repository: repository, router: router)
+
+        viewModel.send(.toggleExpanded(try XCTUnwrap(viewModel.state.items.first).id))
+        viewModel.send(.cancel)
+
+        XCTAssertFalse(viewModel.state.showsDiscardConfirmation)
         XCTAssertEqual(router.path(for: .routines), [.routine(id: original.id)])
     }
 

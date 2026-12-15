@@ -4,6 +4,8 @@ import UIKit
 /// Light glass camera chrome. The preview and its workout overlays remain owned by WorkoutCoachView.
 struct WorkoutCameraScreen: View {
     let state: WorkoutHUDViewState
+    /// What ending now keeps and loses (`WorkoutEndNotice`).
+    let endNotice: String
     let onIntent: (WorkoutIntent) -> Void
 
     @Environment(\.effectiveReduceMotion) private var reduceMotion
@@ -14,8 +16,10 @@ struct WorkoutCameraScreen: View {
     init(state: WorkoutHUDViewState,
          scheduler: (any Scheduling)? = nil,
          isVoiceOverRunning: @escaping () -> Bool = { UIAccessibility.isVoiceOverRunning },
+         endNotice: String = "Your finished sets are saved to workout history.",
          onIntent: @escaping (WorkoutIntent) -> Void) {
         self.state = state
+        self.endNotice = endNotice
         self.onIntent = onIntent
         _toolbarVisibility = State(initialValue: EdgeToolbarVisibilityController(
             scheduler: scheduler,
@@ -108,13 +112,14 @@ struct WorkoutCameraScreen: View {
             .environment(\.colorScheme, .light)
             .sheet(isPresented: $confirmingEnd) {
                 EndWorkoutConfirmationSheet(
+                    message: endNotice,
                     onEndWorkout: {
                         confirmingEnd = false
                         sendControl(.endWorkout)
                     },
                     onKeepGoing: { confirmingEnd = false }
                 )
-                .presentationDetents([.height(310)])
+                .presentationDetents([.height(380), .large])
                 .presentationCornerRadius(32)
                 .presentationDragIndicator(.hidden)
                 .presentationBackground(RePhaseColors.porcelain)
@@ -535,13 +540,25 @@ struct WorkoutCameraScreen: View {
     }
 }
 
-private struct EndWorkoutConfirmationSheet: View {
+/// Cancel ("Keep Going") comes first; ending is the second choice.
+struct EndWorkoutConfirmationSheet: View {
+    let message: String
     let onEndWorkout: () -> Void
     let onKeepGoing: () -> Void
 
     private var palette: ColorPalette { ColorTokens.palette(for: .light) }
 
     var body: some View {
+        // Scrolls at the largest text sizes, so neither button is cut off.
+        ScrollView {
+            content
+        }
+        .scrollBounceBehavior(.basedOnSize)
+        .background(RePhaseColors.porcelain)
+        .environment(\.colorScheme, .light)
+    }
+
+    private var content: some View {
         VStack(alignment: .leading, spacing: 16) {
             Capsule()
                 .fill(CameraGlass.ink.opacity(0.22))
@@ -553,12 +570,27 @@ private struct EndWorkoutConfirmationSheet: View {
                 Text("End this workout?")
                     .font(Typography.title2)
                     .foregroundStyle(palette.textPrimary)
-                Text("Your finished sets are saved to workout history.")
+                Text(message)
                     .font(Typography.body)
                     .foregroundStyle(palette.textMuted)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .accessibilityIdentifier("endWorkoutMessage")
             }
 
             VStack(spacing: 8) {
+                Button(action: onKeepGoing) {
+                    Text("Keep Going")
+                        .font(.system(size: 16, weight: .black, design: .rounded))
+                        .foregroundStyle(palette.textPrimary)
+                        .frame(maxWidth: .infinity, minHeight: 52)
+                        .background(CameraGlass.rowFill, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+                        .overlay(RoundedRectangle(cornerRadius: 20, style: .continuous)
+                            .strokeBorder(palette.borderCard, lineWidth: 1))
+                }
+                .buttonStyle(.plain)
+                .accessibilityIdentifier("keepGoingButton")
+                .designAnchor("camera.end.keepGoing")
+
                 Button(action: onEndWorkout) {
                     Label("End Workout", systemImage: "flag.checkered")
                         .font(.system(size: 16, weight: .black, design: .rounded))
@@ -570,24 +602,12 @@ private struct EndWorkoutConfirmationSheet: View {
                 }
                 .buttonStyle(.plain)
                 .accessibilityIdentifier("confirmEndWorkoutButton")
-
-                Button(action: onKeepGoing) {
-                    Text("Keep Going")
-                        .font(.system(size: 16, weight: .black, design: .rounded))
-                        .foregroundStyle(palette.textPrimary)
-                        .frame(maxWidth: .infinity, minHeight: 52)
-                        .background(CameraGlass.rowFill, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
-                        .overlay(RoundedRectangle(cornerRadius: 20, style: .continuous)
-                            .strokeBorder(palette.borderCard, lineWidth: 1))
-                }
-                .buttonStyle(.plain)
+                .designAnchor("camera.end.confirm")
             }
-            Spacer(minLength: 0)
         }
         .padding(.horizontal, 20)
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-        .background(RePhaseColors.porcelain)
-        .environment(\.colorScheme, .light)
+        .padding(.bottom, 16)
+        .frame(maxWidth: .infinity, alignment: .topLeading)
     }
 }
 
