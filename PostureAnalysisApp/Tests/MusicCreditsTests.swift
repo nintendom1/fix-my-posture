@@ -27,4 +27,11 @@ final class MusicCreditsTests: XCTestCase {
         XCTAssertNotNil(MusicCredit.all.first { $0.artist == "Lite Saturation" }?.url)
         XCTAssertNil(MusicCredit.all.first { $0.artist == "juanjo_sound" }?.url)
     }
+
+    func testSparklingTwilightCreditStatesTheOwnerDecision() throws {
+        let note = try XCTUnwrap(MusicCredit.all.first { $0.artist == "Lite Saturation" }?.note)
+        XCTAssertTrue(note.contains("unmodified"))
+        XCTAssertTrue(note.contains("synchronized"))
+        XCTAssertTrue(note.contains("2026-12-14"))
+    }
 }

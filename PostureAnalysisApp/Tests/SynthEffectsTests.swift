@@ -77,4 +77,17 @@ final class SynthEffectsTests: XCTestCase {
         XCTAssertEqual(select.count, back.count)
         XCTAssertNotEqual(select, back)
     }
+
+    func testNoteBoundariesHaveNoClick() {
+        // The largest sample-to-sample step must stay small: a note cut at full level jumps ~0.01 or more.
+        let tonal: [SynthCue] = [.menuSelect, .menuBack, .error, .scorePoint, .toggle, .setCompleted, .restStarted]
+        for cue in tonal {
+            let samples = SynthEffects.render(cue: cue, sampleRate: 44_100)
+            var largest = 0.0
+            for index in 1..<samples.count {
+                largest = max(largest, abs(Double(samples[index]) - Double(samples[index - 1])))
+            }
+            XCTAssertLessThan(largest, 0.1, "\(cue) has a step of \(largest)")
+        }
+    }
 }

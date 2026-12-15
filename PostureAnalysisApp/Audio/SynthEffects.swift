@@ -145,9 +145,12 @@ enum SynthEffects {
             let last = min(count, first + Int(length * sampleRate))
             guard first < last else { return }
             let attack = max(1, Int(0.001 * sampleRate))
+            // A short release so a note that stops at the next note's start never clicks.
+            let release = max(1, min(last - first, Int(0.003 * sampleRate)))
             for index in first..<last {
                 let time = Double(index - first) / sampleRate
-                let envelope = exp(-time / decayTau) * min(1, Double(index - first) / Double(attack))
+                let tail = min(1, Double(last - index) / Double(release))
+                let envelope = exp(-time / decayTau) * min(1, Double(index - first) / Double(attack)) * tail
                 buffer[index] += gain * envelope * sin(2 * .pi * frequency * time + phase)
             }
         }
