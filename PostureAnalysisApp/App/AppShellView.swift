@@ -44,8 +44,13 @@ struct AppShellView: View {
         .environment(\.workoutReminderReconciliation, environment.workoutReminderCoordinator)
         .modelContainer(environment.modelContainer!)
         .task {
+            environment.audioDirector.setArea(router.currentMusicArea)
+            environment.audioDirector.start()
             environment.workoutReminderCoordinator.reconcile()
             environment.adaptiveInvitation.evaluate(now: Date())
+        }
+        .onChange(of: router.currentMusicArea) { _, area in
+            environment.audioDirector.setArea(area)
         }
         .onChange(of: scenePhase) { _, phase in
             guard phase == .active else { return }
@@ -179,6 +184,7 @@ struct AppShellView: View {
             personaDebug: environment.makePersonaDebugViewModel(),
             adaptiveDebug: environment.makeAdaptiveDebugViewModel(),
             workoutRecordings: environment.makeWorkoutRecordingsViewModel(),
+            soundDidChange: { [weak environment] in environment?.audioDirector.preferencesChanged() },
             makeCalibration: { [weak environment] kind, onFinish in
                 environment?.makeCalibrationViewModel(kind: kind, onFinish: onFinish)
             }

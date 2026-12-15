@@ -549,6 +549,17 @@
 		A10000012B00000000000557 /* SynthEffectsTests.swift in TestSources */ = {isa = PBXBuildFile; fileRef = B10000012B00000000000557 /* SynthEffectsTests.swift */; };
 		A10000012B00000000000558 /* MusicMapTests.swift in TestSources */ = {isa = PBXBuildFile; fileRef = B10000012B00000000000558 /* MusicMapTests.swift */; };
 		A10000012B00000000000559 /* MusicCreditsTests.swift in TestSources */ = {isa = PBXBuildFile; fileRef = B10000012B00000000000559 /* MusicCreditsTests.swift */; };
+		A10000012B00000000000560 /* MusicScheduler.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000012B00000000000560 /* MusicScheduler.swift */; };
+		A10000012B00000000000561 /* AudioGate.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000012B00000000000561 /* AudioGate.swift */; };
+		A10000012B00000000000562 /* AudioDirector.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000012B00000000000562 /* AudioDirector.swift */; };
+		A10000012B00000000000563 /* AudioEngineBackend.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000012B00000000000563 /* AudioEngineBackend.swift */; };
+		A10000012B00000000000564 /* DirectedWorkoutAudioSession.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000012B00000000000564 /* DirectedWorkoutAudioSession.swift */; };
+		A10000012B00000000000565 /* SettingsVolumeRow.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000012B00000000000565 /* SettingsVolumeRow.swift */; };
+		A10000012B00000000000566 /* AudioTestSupport.swift in TestSources */ = {isa = PBXBuildFile; fileRef = B10000012B00000000000566 /* AudioTestSupport.swift */; };
+		A10000012B00000000000567 /* AudioMusicSchedulerTests.swift in TestSources */ = {isa = PBXBuildFile; fileRef = B10000012B00000000000567 /* AudioMusicSchedulerTests.swift */; };
+		A10000012B00000000000568 /* AudioDirectorTests.swift in TestSources */ = {isa = PBXBuildFile; fileRef = B10000012B00000000000568 /* AudioDirectorTests.swift */; };
+		A10000012B00000000000569 /* AudioWorkoutHandoverTests.swift in TestSources */ = {isa = PBXBuildFile; fileRef = B10000012B00000000000569 /* AudioWorkoutHandoverTests.swift */; };
+		A10000012B00000000000570 /* AudioSoundPreferencesTests.swift in TestSources */ = {isa = PBXBuildFile; fileRef = B10000012B00000000000570 /* AudioSoundPreferencesTests.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -1106,6 +1117,17 @@
 		B10000012B00000000000557 /* SynthEffectsTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SynthEffectsTests.swift; sourceTree = "<group>"; };
 		B10000012B00000000000558 /* MusicMapTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MusicMapTests.swift; sourceTree = "<group>"; };
 		B10000012B00000000000559 /* MusicCreditsTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MusicCreditsTests.swift; sourceTree = "<group>"; };
+		B10000012B00000000000560 /* MusicScheduler.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MusicScheduler.swift; sourceTree = "<group>"; };
+		B10000012B00000000000561 /* AudioGate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AudioGate.swift; sourceTree = "<group>"; };
+		B10000012B00000000000562 /* AudioDirector.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AudioDirector.swift; sourceTree = "<group>"; };
+		B10000012B00000000000563 /* AudioEngineBackend.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AudioEngineBackend.swift; sourceTree = "<group>"; };
+		B10000012B00000000000564 /* DirectedWorkoutAudioSession.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DirectedWorkoutAudioSession.swift; sourceTree = "<group>"; };
+		B10000012B00000000000565 /* SettingsVolumeRow.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsVolumeRow.swift; sourceTree = "<group>"; };
+		B10000012B00000000000566 /* AudioTestSupport.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AudioTestSupport.swift; sourceTree = "<group>"; };
+		B10000012B00000000000567 /* AudioMusicSchedulerTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AudioMusicSchedulerTests.swift; sourceTree = "<group>"; };
+		B10000012B00000000000568 /* AudioDirectorTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AudioDirectorTests.swift; sourceTree = "<group>"; };
+		B10000012B00000000000569 /* AudioWorkoutHandoverTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AudioWorkoutHandoverTests.swift; sourceTree = "<group>"; };
+		B10000012B00000000000570 /* AudioSoundPreferencesTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AudioSoundPreferencesTests.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -1426,6 +1448,11 @@
 				B10000012B00000000000557 /* SynthEffectsTests.swift */,
 				B10000012B00000000000558 /* MusicMapTests.swift */,
 				B10000012B00000000000559 /* MusicCreditsTests.swift */,
+				B10000012B00000000000566 /* AudioTestSupport.swift */,
+				B10000012B00000000000567 /* AudioMusicSchedulerTests.swift */,
+				B10000012B00000000000568 /* AudioDirectorTests.swift */,
+				B10000012B00000000000569 /* AudioWorkoutHandoverTests.swift */,
+				B10000012B00000000000570 /* AudioSoundPreferencesTests.swift */,
 			);
 			path = Tests;
 			sourceTree = "<group>";
@@ -1992,6 +2019,7 @@
 				B10000012B00000000000480 /* AdaptiveTrainingSettingsPage.swift */,
 				B10000012B00000000000532 /* CharacterArtCredits.swift */,
 				B10000012B00000000000556 /* MusicCreditsView.swift */,
+				B10000012B00000000000565 /* SettingsVolumeRow.swift */,
 			);
 			path = Settings;
 			sourceTree = "<group>";
@@ -2273,6 +2301,11 @@
 				B10000012B00000000000553 /* SynthEffects.swift */,
 				B10000012B00000000000554 /* MusicMap.swift */,
 				B10000012B00000000000555 /* AppRouteMusic.swift */,
+				B10000012B00000000000560 /* MusicScheduler.swift */,
+				B10000012B00000000000561 /* AudioGate.swift */,
+				B10000012B00000000000562 /* AudioDirector.swift */,
+				B10000012B00000000000563 /* AudioEngineBackend.swift */,
+				B10000012B00000000000564 /* DirectedWorkoutAudioSession.swift */,
 			);
 			path = Audio;
 			sourceTree = "<group>";
@@ -2718,6 +2751,12 @@
 				A10000012B00000000000554 /* MusicMap.swift in Sources */,
 				A10000012B00000000000555 /* AppRouteMusic.swift in Sources */,
 				A10000012B00000000000556 /* MusicCreditsView.swift in Sources */,
+				A10000012B00000000000560 /* MusicScheduler.swift in Sources */,
+				A10000012B00000000000561 /* AudioGate.swift in Sources */,
+				A10000012B00000000000562 /* AudioDirector.swift in Sources */,
+				A10000012B00000000000563 /* AudioEngineBackend.swift in Sources */,
+				A10000012B00000000000564 /* DirectedWorkoutAudioSession.swift in Sources */,
+				A10000012B00000000000565 /* SettingsVolumeRow.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -2918,6 +2957,11 @@
 				A10000012B00000000000557 /* SynthEffectsTests.swift in TestSources */,
 				A10000012B00000000000558 /* MusicMapTests.swift in TestSources */,
 				A10000012B00000000000559 /* MusicCreditsTests.swift in TestSources */,
+				A10000012B00000000000566 /* AudioTestSupport.swift in TestSources */,
+				A10000012B00000000000567 /* AudioMusicSchedulerTests.swift in TestSources */,
+				A10000012B00000000000568 /* AudioDirectorTests.swift in TestSources */,
+				A10000012B00000000000569 /* AudioWorkoutHandoverTests.swift in TestSources */,
+				A10000012B00000000000570 /* AudioSoundPreferencesTests.swift in TestSources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

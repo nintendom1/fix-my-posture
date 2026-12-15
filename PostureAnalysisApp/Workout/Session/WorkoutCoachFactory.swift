@@ -9,17 +9,21 @@ final class WorkoutCoachFactory {
     private let recordings: (any WorkoutRecordingStoring)?
     /// Records effort evidence and knows the active rungs; nil when there is no adaptive engine.
     private let adaptive: (any AdaptiveEvidenceRecording)?
+    /// Hands the audio session from the app's music to the workout and back; nil leaves the session untouched.
+    private let audioHandover: (any WorkoutAudioHandover)?
 
     init(preferences: any AppPreferencesStoring,
          exerciseCatalog: any ExerciseCatalogProviding,
          routines: (any RoutineRepository)?,
          recordings: (any WorkoutRecordingStoring)? = nil,
-         adaptive: (any AdaptiveEvidenceRecording)? = nil) {
+         adaptive: (any AdaptiveEvidenceRecording)? = nil,
+         audioHandover: (any WorkoutAudioHandover)? = nil) {
         self.preferences = preferences
         self.exerciseCatalog = exerciseCatalog
         self.routines = routines
         self.recordings = recordings
         self.adaptive = adaptive
+        self.audioHandover = audioHandover
     }
 
     func makeWorkout(exerciseID: ExerciseID?, routineID: UUID?) -> WorkoutCoachModel {
@@ -44,7 +48,10 @@ final class WorkoutCoachFactory {
     private func makeModel(exerciseID: ExerciseID?, plan: WorkoutPlan?, launch: TodaySessionLaunch?,
                            adaptive: (any AdaptiveEvidenceRecording)? = nil) -> WorkoutCoachModel {
         let audioTiming = AudioWorkTiming()
-        let audio = WorkoutAudioSession(timing: audioTiming)
+        let workoutSession = WorkoutAudioSession(timing: audioTiming)
+        let audio: any AudioSessionControlling = audioHandover.map {
+            DirectedWorkoutAudioSession(owner: workoutSession, handover: $0)
+        } ?? workoutSession
         // Sets and reps the user adjusted on the list apply here; Saved Sets bring their own.
         let exercises = ExerciseTargetStore.applying(to: exerciseCatalog.all, preferences: preferences)
         var viewPreferences: [ExerciseID: ExerciseViewPreference] = [:]

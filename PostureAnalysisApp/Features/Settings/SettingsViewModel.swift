@@ -71,6 +71,26 @@ final class SettingsViewModel {
         didSet { preferences.tiltWarningsEnabled = tiltWarningsEnabled }
     }
 
+    var musicEnabled: Bool {
+        didSet { preferences.musicEnabled = musicEnabled; soundDidChange?() }
+    }
+
+    var effectsEnabled: Bool {
+        didSet { preferences.effectsEnabled = effectsEnabled; soundDidChange?() }
+    }
+
+    var musicDuringWorkouts: Bool {
+        didSet { preferences.musicDuringWorkouts = musicDuringWorkouts; soundDidChange?() }
+    }
+
+    var musicVolume: Double {
+        didSet { preferences.musicVolume = musicVolume; soundDidChange?() }
+    }
+
+    var effectsVolume: Double {
+        didSet { preferences.effectsVolume = effectsVolume; soundDidChange?() }
+    }
+
     var workoutReminderSettings: WorkoutReminderSettings {
         didSet {
             preferences.workoutReminderSettings = workoutReminderSettings.normalized()
@@ -115,6 +135,8 @@ final class SettingsViewModel {
     private let router: AppRouter
     private let reminderManager: (any WorkoutReminderManaging)?
     private let makeCalibration: ((CalibrationKind, @escaping @MainActor () -> Void) -> CalibrationViewModel?)?
+    /// Tells the audio director a sound setting changed, so it applies at once.
+    private let soundDidChange: (@MainActor () -> Void)?
 
     init(
         preferences: any AppPreferencesStoring,
@@ -126,6 +148,7 @@ final class SettingsViewModel {
         adaptiveDebug: AdaptiveDebugViewModel? = nil,
         workoutRecordings: WorkoutRecordingsViewModel? = nil,
         adaptiveTraining: AdaptiveTrainingSettingsViewModel? = nil,
+        soundDidChange: (@MainActor () -> Void)? = nil,
         makeCalibration: ((CalibrationKind, @escaping @MainActor () -> Void) -> CalibrationViewModel?)? = nil
     ) {
         self.preferences = preferences
@@ -138,6 +161,12 @@ final class SettingsViewModel {
         self.workoutRecordings = workoutRecordings
         self.adaptiveTraining = adaptiveTraining
         self.makeCalibration = makeCalibration
+        self.soundDidChange = soundDidChange
+        musicEnabled = preferences.musicEnabled
+        effectsEnabled = preferences.effectsEnabled
+        musicDuringWorkouts = preferences.musicDuringWorkouts
+        musicVolume = preferences.musicVolume
+        effectsVolume = preferences.effectsVolume
         spokenCoachingEnabled = !preferences.workoutCoachCoachMuted
         voiceCommandsEnabled = !preferences.workoutCoachMicMuted
         restPolicy = preferences.restPolicy

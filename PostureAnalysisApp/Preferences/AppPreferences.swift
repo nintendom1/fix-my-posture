@@ -54,6 +54,13 @@ enum PreferenceKey {
     static let adaptiveInvitationSnoozedUntil = "adaptive.invitation.snoozedUntil"
     static let adaptiveInvitationDismissCount = "adaptive.invitation.dismissCount"
 
+    /// Music and effects use the settings.sound. namespace.
+    static let soundMusicEnabled = "settings.sound.musicEnabled"
+    static let soundEffectsEnabled = "settings.sound.effectsEnabled"
+    static let soundMusicDuringWorkouts = "settings.sound.musicDuringWorkouts"
+    static let soundMusicVolume = "settings.sound.musicVolume"
+    static let soundEffectsVolume = "settings.sound.effectsVolume"
+
     /// Developer tools use the dev. namespace.
     static let notificationPreviewDelay = "dev.notificationPreviewDelay"
     static let workoutRecordingEnabled = "dev.workoutRecordingEnabled"
@@ -67,6 +74,19 @@ enum WorkoutRecordingDefault {
     #else
     static let isEnabled = false
     #endif
+}
+
+/// Defaults and limits for the sound settings (#204): music and effects on, music during workouts on, quiet volumes.
+enum SoundPreferenceDefaults {
+    static let musicEnabled = true
+    static let effectsEnabled = true
+    static let musicDuringWorkouts = true
+    static let volume = 0.6
+
+    static func clampedVolume(_ volume: Double) -> Double {
+        guard volume.isFinite else { return Self.volume }
+        return min(max(volume, 0), 1)
+    }
 }
 
 /// Limits for the developer notification preview's send delay. iOS needs at least one second.
@@ -104,6 +124,16 @@ protocol AppPreferencesStoring: AnyObject {
     var adaptiveInvitationSnoozedUntil: Date? { get set }
     var adaptiveInvitationDismissCount: Int { get set }
     var tiltWarningsEnabled: Bool { get set }
+    /// Menu and story music. On by default.
+    var musicEnabled: Bool { get set }
+    /// Interface sound effects. On by default.
+    var effectsEnabled: Bool { get set }
+    /// Whether music may play in workouts, once workout music ships. On by default.
+    var musicDuringWorkouts: Bool { get set }
+    /// 0...1, default 0.6.
+    var musicVolume: Double { get set }
+    /// 0...1, default 0.6.
+    var effectsVolume: Double { get set }
     var workoutReminderSettings: WorkoutReminderSettings { get set }
     var characterNotificationIntroDate: Date? { get set }
     var notificationPreviewDelaySeconds: Int { get set }
@@ -235,6 +265,40 @@ final class UserDefaultsPreferences: AppPreferencesStoring {
         set { defaults.set(newValue, forKey: PreferenceKey.tiltWarningsEnabled) }
     }
 
+    var musicEnabled: Bool {
+        get { defaults.object(forKey: PreferenceKey.soundMusicEnabled) as? Bool ?? SoundPreferenceDefaults.musicEnabled }
+        set { defaults.set(newValue, forKey: PreferenceKey.soundMusicEnabled) }
+    }
+
+    var effectsEnabled: Bool {
+        get { defaults.object(forKey: PreferenceKey.soundEffectsEnabled) as? Bool ?? SoundPreferenceDefaults.effectsEnabled }
+        set { defaults.set(newValue, forKey: PreferenceKey.soundEffectsEnabled) }
+    }
+
+    var musicDuringWorkouts: Bool {
+        get {
+            defaults.object(forKey: PreferenceKey.soundMusicDuringWorkouts) as? Bool
+                ?? SoundPreferenceDefaults.musicDuringWorkouts
+        }
+        set { defaults.set(newValue, forKey: PreferenceKey.soundMusicDuringWorkouts) }
+    }
+
+    var musicVolume: Double {
+        get {
+            SoundPreferenceDefaults.clampedVolume(
+                defaults.object(forKey: PreferenceKey.soundMusicVolume) as? Double ?? SoundPreferenceDefaults.volume)
+        }
+        set { defaults.set(SoundPreferenceDefaults.clampedVolume(newValue), forKey: PreferenceKey.soundMusicVolume) }
+    }
+
+    var effectsVolume: Double {
+        get {
+            SoundPreferenceDefaults.clampedVolume(
+                defaults.object(forKey: PreferenceKey.soundEffectsVolume) as? Double ?? SoundPreferenceDefaults.volume)
+        }
+        set { defaults.set(SoundPreferenceDefaults.clampedVolume(newValue), forKey: PreferenceKey.soundEffectsVolume) }
+    }
+
     var workoutReminderSettings: WorkoutReminderSettings {
         get {
             guard let data = defaults.data(forKey: PreferenceKey.workoutReminders),
@@ -363,6 +427,19 @@ final class InMemoryPreferences: AppPreferencesStoring {
     var adaptiveInvitationSnoozedUntil: Date?
     var adaptiveInvitationDismissCount = 0
     var tiltWarningsEnabled = true
+    var musicEnabled = SoundPreferenceDefaults.musicEnabled
+    var effectsEnabled = SoundPreferenceDefaults.effectsEnabled
+    var musicDuringWorkouts = SoundPreferenceDefaults.musicDuringWorkouts
+    private var storedMusicVolume = SoundPreferenceDefaults.volume
+    var musicVolume: Double {
+        get { storedMusicVolume }
+        set { storedMusicVolume = SoundPreferenceDefaults.clampedVolume(newValue) }
+    }
+    private var storedEffectsVolume = SoundPreferenceDefaults.volume
+    var effectsVolume: Double {
+        get { storedEffectsVolume }
+        set { storedEffectsVolume = SoundPreferenceDefaults.clampedVolume(newValue) }
+    }
     var workoutReminderSettings = WorkoutReminderSettings()
     var characterNotificationIntroDate: Date?
     var extraPersonableEnabled = true

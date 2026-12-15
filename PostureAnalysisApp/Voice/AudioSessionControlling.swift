@@ -31,9 +31,17 @@ protocol AudioSessionControlling: AnyObject {
     func endDucking()
     func endDucking(completion: @escaping @MainActor () -> Void)
     func deactivate()
+    /// Calls `completion` once the session has actually been released. Conformers that finish synchronously
+    /// can rely on the default.
+    func deactivate(completion: @escaping @MainActor () -> Void)
 }
 
 extension AudioSessionControlling {
+    func deactivate(completion: @escaping @MainActor () -> Void) {
+        deactivate()
+        completion()
+    }
+
     /// Synchronous test and adapter implementations can keep their existing behavior.
     func activateForListening(completion: @escaping @MainActor (Bool) -> Void) {
         completion(activateForListening())

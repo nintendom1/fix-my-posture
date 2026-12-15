@@ -24,7 +24,23 @@ Ducking requires activation: the worker deactivates an already-active listening 
 
 **Dormant and internal:** `SoundCueID`, `AudioPriority`, `BackgroundMusicPlaying`, and `SoundEffectPlaying` define vocabulary and contracts only. There are no players or production callers. The policy labels describe speech above effects above music, with recognition pausing effects and music and speech ducking lower-priority audio.
 
-Any future audio-coordinator wiring must stay behind a feature switch that is off by default and preserve current behavior.
+The workout session code is unchanged by the app's music (see below): music hands the audio session over before a workout and takes it back after, and the existing audio tests and golden traces pass as they were.
+
+## App music and effects (#204)
+
+`AudioDirector` (`PostureAnalysisApp/Audio/`, `@MainActor`) owns one `AVAudioEngine` outside workouts: two music nodes, six effect nodes and the main mixer. `AudioEngineBackend` is the real engine; `AudioBackend` lets tests drive the director with a fake. The engine is rebuilt on `AVAudioEngineConfigurationChange` and on a media-services reset, and the track comes back where it was.
+
+**On by default, and quiet.** Music and Effects are on, "Music during workouts" is on, and both volumes start at 60%. Settings has a Sound section with the three toggles and two sliders (`settings.sound.*` keys). Each track also has a fixed gain from `music-map.json` (menus target -23 LUFS).
+
+**Other apps win.** Outside workouts the session is `.ambient`, which mixes with other apps and follows the silent switch. If another app is playing audio, music stays silent and effects play at 35% of their volume. The director checks again when the app becomes active and on `silenceSecondaryAudioHintNotification`.
+
+**Silence is deliberate only when** music is off or at zero volume, another app is playing audio, the silent switch is on (menus only), a call or other interruption is active, the app is in the background, or during the handover into and out of a workout. `AudioDirector.snapshot` (`AudioDirectorSnapshot`) names the current track, area, level, session category, silence reasons and last error for the developer bridge. Any other silence is a bug.
+
+**Music follows the screen.** `AppRouter.currentMusicArea` picks the area (`AppRoute.musicArea` has no `default`); sheets keep the screen beneath them. `MusicScheduler` is pure and holds every timing rule: a new area takes over only after 1.5 s, the crossfade lasts 0.8 s, staying in one track never restarts it, and returning to a track resumes it. Sparkling Twilight is streamed unmodified with volume changes only; a second complete playback starts at 178.8 s on the other node while the first runs out. Starlight loops are decoded to buffers with the 31 ms encoder silence dropped, and loop without a gap. Fanfares (`playFanfare(.workoutResults)` plays Castle Grounds twice and then the Home track; `.gradeReveal` plays Random House Joint twice and then the Progress track) are available but not yet triggered by a screen.
+
+**Effects** are synthesized by `SynthEffects`, rendered off the main thread on first use and played on six voices (the oldest is dropped). Use `AudioDirector.play(_:)`. There are no per-rep sounds, because they would compete with speech recognition.
+
+**Workouts are silent unless package 10 ships.** When the first workout audio call arrives, `DirectedWorkoutAudioSession` asks the director to fade music out over 0.4 s, stop the engine and release the session, and only then forwards the call to `WorkoutAudioSession`. Calls made in between are replayed in order. After `WorkoutAudioSession.deactivate(completion:)` finishes, the director restarts the ambient session and music. `AudioGate.workoutMusicShips` stays `false` until workout music exists.
 
 ## Prerecorded speech
 
