@@ -43,7 +43,10 @@ public enum NarrativeFallback: Codable, Equatable, Sendable {
 
 public enum NarrativeStep: Codable, Equatable, Sendable {
     case line(presentation: CompanionPresentation, fallbacks: [NarrativeFallback])
-    case choice(prompt: String, visibleOptions: [NarrativeVisibleOption])
+    case stage(NarrativeStage)
+    case music(track: AudioRef?)
+    case sound(cue: CueID)
+    case wait(seconds: Double)
     case end
     case failed(NarrativeIssue)
 }
@@ -90,7 +93,7 @@ public struct NarrativeRuntime: Equatable, Sendable {
         guard let scene = validatedScript.script.scenes.first(where: { $0.id == sceneID }) else {
             return NarrativeRuntimeResult(step: .failed(NarrativeIssue(code: .missingScene, path: "scene", message: "Requested scene does not exist.")), state: nil)
         }
-        return resolve(from: NarrativeState(scene: scene.id, node: scene.entryNode, flags: [:]))
+        return resolve(from: NarrativeState(scene: scene.id, node: scene.entry, flags: [:]))
     }
 
     public func advance(from state: NarrativeState) -> NarrativeRuntimeResult {
@@ -100,37 +103,19 @@ public struct NarrativeRuntime: Equatable, Sendable {
             return failed(.invalidState, state: state, message: "State node does not exist.")
         }
         switch node {
-        case .line:
-            guard let next = successor(of: state) else {
+        case .line, .stage, .music, .sound, .wait:
+            guard let next = successor(of: node, state: state) else {
                 return NarrativeRuntimeResult(step: .end, state: ending(state))
             }
             return preservingFailure(
                 resolve(from: NarrativeState(scene: state.scene, node: next, flags: state.flags)),
                 original: state
             )
-        case .choice:
-            return presentChoice(node, state: state)
         case .end:
             return NarrativeRuntimeResult(step: .end, state: ending(state))
         default:
             return resolve(from: state)
         }
-    }
-
-    public func choose(_ choiceID: ChoiceID, from state: NarrativeState) -> NarrativeRuntimeResult {
-        guard !state.isEnded, isUsable(state), let node = node(scene: state.scene, id: state.node),
-              case let .choice(_, _, options) = node else {
-            return failed(.invalidChoice, state: state, message: "State is not waiting at a choice.")
-        }
-        guard let option = options.first(where: { $0.id == choiceID }),
-              option.condition.map({ evaluate($0, flags: state.flags) }) ?? true,
-              let target = option.target else {
-            return failed(.invalidChoice, state: state, message: "Choice option is unknown or hidden.")
-        }
-        return preservingFailure(
-            resolve(from: NarrativeState(scene: state.scene, node: target, flags: state.flags)),
-            original: state
-        )
     }
 
     /// Restores an in-memory checkpoint only if its scene, checkpoint node, id, and flags match this script.
@@ -193,9 +178,16 @@ public struct NarrativeRuntime: Equatable, Sendable {
                     dismissal: .tap
                 )
                 return NarrativeRuntimeResult(step: .line(presentation: presentation, fallbacks: fallbacks), state: state, checkpoint: crossedCheckpoint)
-            case .choice:
-                let result = presentChoice(node, state: state)
-                return NarrativeRuntimeResult(step: result.step, state: result.state, checkpoint: crossedCheckpoint)
+            case let .stage(_, stage, _):
+                return NarrativeRuntimeResult(step: .stage(stage), state: state, checkpoint: crossedCheckpoint)
+            case let .music(_, track, _):
+                return NarrativeRuntimeResult(step: .music(track: track), state: state, checkpoint: crossedCheckpoint)
+            case let .sound(_, cue, _):
+                return NarrativeRuntimeResult(step: .sound(cue: cue), state: state, checkpoint: crossedCheckpoint)
+            case let .wait(_, seconds, _):
+                return NarrativeRuntimeResult(step: .wait(seconds: seconds), state: state, checkpoint: crossedCheckpoint)
+            case .unsupported:
+                return failed(.unsupportedNode, state: original, message: "Execution reached a node kind that is not supported.")
             case .end:
                 return NarrativeRuntimeResult(step: .end, state: ending(state), checkpoint: crossedCheckpoint)
             case let .setFlag(_, flag, value):
@@ -203,7 +195,7 @@ public struct NarrativeRuntime: Equatable, Sendable {
                 guard steps <= stepLimit else { return stepLimitFailure(original) }
                 var flags = state.flags
                 flags[flag] = value
-                guard let next = successor(of: state) else {
+                guard let next = successor(of: node, state: state) else {
                     state = NarrativeState(scene: state.scene, node: state.node, flags: flags, isEnded: true)
                     return NarrativeRuntimeResult(step: .end, state: state, checkpoint: crossedCheckpoint)
                 }
@@ -212,7 +204,7 @@ public struct NarrativeRuntime: Equatable, Sendable {
                 steps += 1
                 guard steps <= stepLimit else { return stepLimitFailure(original) }
                 crossedCheckpoint = NarrativeCheckpoint(id: checkpointID, scene: state.scene, node: state.node, flags: state.flags)
-                guard let next = successor(of: state) else {
+                guard let next = successor(of: node, state: state) else {
                     state = ending(state)
                     return NarrativeRuntimeResult(step: .end, state: state, checkpoint: crossedCheckpoint)
                 }
@@ -231,17 +223,6 @@ public struct NarrativeRuntime: Equatable, Sendable {
                 state = NarrativeState(scene: target.scene, node: target.node, flags: state.flags)
             }
         }
-    }
-
-    private func presentChoice(_ node: NarrativeNode, state: NarrativeState) -> NarrativeRuntimeResult {
-        guard case let .choice(_, prompt, options) = node else {
-            return failed(.invalidState, state: state, message: "Expected a choice node.")
-        }
-        let visible = options.compactMap { option -> NarrativeVisibleOption? in
-            guard option.condition.map({ evaluate($0, flags: state.flags) }) ?? true else { return nil }
-            return NarrativeVisibleOption(id: option.id, text: option.text)
-        }
-        return NarrativeRuntimeResult(step: .choice(prompt: prompt, visibleOptions: visible), state: state)
     }
 
     private func evaluate(_ condition: NarrativeCondition, flags: [FlagID: Bool]) -> Bool {
@@ -263,7 +244,14 @@ public struct NarrativeRuntime: Equatable, Sendable {
         return assetManifest?.contains(asset) ?? true
     }
 
-    private func successor(of state: NarrativeState) -> NodeID? {
+    /// An explicit `next` wins; otherwise execution falls through to the following node in the scene's array.
+    private func successor(of node: NarrativeNode, state: NarrativeState) -> NodeID? {
+        switch node {
+        case let .stage(_, _, next), let .music(_, _, next), let .sound(_, _, next), let .wait(_, _, next):
+            if let next { return next }
+        default:
+            break
+        }
         guard let scene = validatedScript.script.scenes.first(where: { $0.id == state.scene }),
               let index = scene.nodes.firstIndex(where: { $0.id == state.node }) else { return nil }
         return scene.nodes.dropFirst(index + 1).first?.id

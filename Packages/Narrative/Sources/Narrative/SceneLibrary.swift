@@ -1,0 +1,158 @@
+import Foundation
+
+public struct NarrativeGrade: Codable, Equatable, Sendable {
+    public let letter: String
+    public let minimumScore: Double
+
+    public init(letter: String, minimumScore: Double) {
+        self.letter = letter
+        self.minimumScore = minimumScore
+    }
+}
+
+/// `story.json`: the scene order plus the scoring tables the host reads.
+public struct NarrativeStory: Codable, Equatable, Sendable {
+    /// Scene ids in story order.
+    public let order: [SceneID]
+    /// Strictly descending by `minimumScore` (best grade first); the last entry must have a minimum of 0.
+    public let grades: [NarrativeGrade]
+    public let familiarityWeights: [String: Double]
+    public let placeholder: Bool
+    /// Flags the scenes may set or read. Optional in JSON.
+    public let flags: [NarrativeFlag]
+
+    public init(order: [SceneID], grades: [NarrativeGrade], familiarityWeights: [String: Double] = [:], placeholder: Bool = false, flags: [NarrativeFlag] = []) {
+        self.order = order
+        self.grades = grades
+        self.familiarityWeights = familiarityWeights
+        self.placeholder = placeholder
+        self.flags = flags
+    }
+
+    private enum CodingKeys: String, CodingKey { case order, grades, familiarityWeights, placeholder, flags }
+
+    public init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        order = try container.decode([SceneID].self, forKey: .order)
+        grades = try container.decode([NarrativeGrade].self, forKey: .grades)
+        familiarityWeights = try container.decode([String: Double].self, forKey: .familiarityWeights)
+        placeholder = try container.decodeIfPresent(Bool.self, forKey: .placeholder) ?? false
+        flags = try container.decodeIfPresent([NarrativeFlag].self, forKey: .flags) ?? []
+    }
+}
+
+/// A scene still carrying placeholder content. Reported, never thrown.
+public struct NarrativePlaceholderScene: Equatable, Sendable {
+    public let scene: SceneID
+    public let title: String
+    public let note: String?
+}
+
+public struct SceneLibraryLoadResult: Equatable, Sendable {
+    public let library: SceneLibrary
+    /// Every problem found (errors and warnings). Scene issue paths index into `library.scenes`.
+    public let problems: [NarrativeIssue]
+
+    public var hasErrors: Bool { problems.contains { $0.severity == .error } }
+}
+
+public struct SceneLibrary: Equatable, Sendable {
+    public let story: NarrativeStory
+    /// Decoded scenes in story order; scenes missing from the order follow, sorted by id.
+    public let scenes: [NarrativeScene]
+
+    public func scene(_ id: SceneID) -> NarrativeScene? { scenes.first { $0.id == id } }
+
+    /// The scenes that still carry placeholder content. This only reports; it never throws.
+    public var releaseProblems: [NarrativePlaceholderScene] {
+        scenes.filter(\.placeholder).map { NarrativePlaceholderScene(scene: $0.id, title: $0.title, note: $0.placeholderNote) }
+    }
+
+    /// Bundles the library's scenes and flags with host-supplied characters into a script for validation.
+    public func script(id: ScriptID, characters: [NarrativeCharacter]) -> NarrativeScript {
+        NarrativeScript(id: id, characters: characters, flags: story.flags, scenes: scenes)
+    }
+
+    /// Decodes one JSON file per scene plus `story.json`, validating all of it and collecting every problem.
+    public static func load(
+        sceneDataByName: [String: Data],
+        storyData: Data,
+        knownFactIDs: Set<FactID> = NarrativeFacts.standardFactIDs
+    ) -> SceneLibraryLoadResult {
+        var problems: [NarrativeIssue] = []
+
+        var story: NarrativeStory?
+        do {
+            story = try JSONDecoder().decode(NarrativeStory.self, from: storyData)
+        } catch {
+            problems.append(NarrativeIssue(code: .decoding, path: "story", message: "story.json could not be decoded."))
+        }
+
+        var decoded: [NarrativeScene] = []
+        for name in sceneDataByName.keys.sorted() {
+            do {
+                decoded.append(try JSONDecoder().decode(NarrativeScene.self, from: sceneDataByName[name] ?? Data()))
+            } catch {
+                problems.append(NarrativeIssue(code: .decoding, path: "scenes.\(name)", message: "Scene file \"\(name)\" could not be decoded."))
+            }
+        }
+
+        let resolvedStory = story ?? NarrativeStory(order: [], grades: [])
+        let rank = Dictionary(resolvedStory.order.enumerated().map { ($1, $0) }, uniquingKeysWith: { first, _ in first })
+        let scenes = decoded.sorted { lhs, rhs in
+            switch (rank[lhs.id], rank[rhs.id]) {
+            case let (l?, r?): return l < r
+            case (.some, nil): return true
+            case (nil, .some): return false
+            case (nil, nil): return lhs.id.rawValue < rhs.id.rawValue
+            }
+        }
+
+        NarrativeScriptValidator.validateScenes(
+            scenes,
+            charactersByID: nil,
+            flagIDs: Set(resolvedStory.flags.map(\.id)),
+            knownFactIDs: knownFactIDs,
+            assetManifest: nil,
+            issues: &problems
+        )
+        if let story { validate(story, scenes: scenes, issues: &problems) }
+
+        return SceneLibraryLoadResult(library: SceneLibrary(story: resolvedStory, scenes: scenes), problems: problems)
+    }
+
+    private static func validate(_ story: NarrativeStory, scenes: [NarrativeScene], issues: inout [NarrativeIssue]) {
+        let known = Set(scenes.map(\.id))
+        var seen = Set<SceneID>()
+        for (index, id) in story.order.enumerated() {
+            let path = "story.order[\(index)]"
+            NarrativeScriptValidator.checkID(id, path: path, into: &issues)
+            if !seen.insert(id).inserted {
+                issues.append(NarrativeIssue(code: .duplicateID, path: path, message: "Scene id is listed twice in the story order."))
+            }
+            if !known.contains(id) {
+                issues.append(NarrativeIssue(code: .missingScene, path: path, message: "Story order lists a scene that was not loaded."))
+            }
+        }
+        for scene in scenes where !seen.contains(scene.id) {
+            issues.append(NarrativeIssue(code: .sceneNotInOrder, path: "story.order", message: "Scene \"\(scene.id.rawValue)\" is not listed in the story order.", severity: .warning))
+        }
+
+        for (index, grade) in story.grades.enumerated() {
+            NarrativeScriptValidator.checkRange(grade.minimumScore, 0...Double.greatestFiniteMagnitude, path: "story.grades[\(index)].minimumScore", into: &issues)
+            if index > 0, !(grade.minimumScore < story.grades[index - 1].minimumScore) {
+                issues.append(NarrativeIssue(code: .gradesNotSorted, path: "story.grades[\(index)].minimumScore", message: "Grades must be sorted strictly descending by minimum score."))
+            }
+        }
+        if !story.grades.contains(where: { $0.minimumScore == 0 }) {
+            issues.append(NarrativeIssue(code: .gradesMissingZero, path: "story.grades", message: "Grades must include one with a minimum score of 0."))
+        }
+
+        for key in story.familiarityWeights.keys.sorted() {
+            let weight = story.familiarityWeights[key] ?? 0
+            if !weight.isFinite || weight < 0 {
+                issues.append(NarrativeIssue(code: .invalidWeight, path: "story.familiarityWeights.\(key)", message: "Weight must be finite and not negative."))
+            }
+        }
+    }
+}

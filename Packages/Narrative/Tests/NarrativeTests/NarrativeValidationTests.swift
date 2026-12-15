@@ -3,15 +3,16 @@ import XCTest
 @testable import Narrative
 
 final class NarrativeValidationTests: XCTestCase {
-    func testValidTwoSceneFixtureHasChoiceBranchCheckpointAndEnd() throws {
+    func testValidTwoSceneFixtureHasBranchCheckpointJumpAndEnd() throws {
         let result = NarrativeFixtures.load(NarrativeFixtures.twoSceneScript)
         XCTAssertTrue(result.issues.isEmpty, "\(result.issues)")
         let validated = try XCTUnwrap(result.validatedScript)
         XCTAssertEqual(validated.script.scenes.count, 2)
-        XCTAssertTrue(validated.script.scenes.flatMap(\.nodes).contains { if case .choice = $0 { true } else { false } })
-        XCTAssertTrue(validated.script.scenes.flatMap(\.nodes).contains { if case .branch = $0 { true } else { false } })
-        XCTAssertTrue(validated.script.scenes.flatMap(\.nodes).contains { if case .checkpoint = $0 { true } else { false } })
-        XCTAssertTrue(validated.script.scenes.flatMap(\.nodes).contains { if case .end = $0 { true } else { false } })
+        let nodes = validated.script.scenes.flatMap(\.nodes)
+        XCTAssertTrue(nodes.contains { if case .branch = $0 { true } else { false } })
+        XCTAssertTrue(nodes.contains { if case .checkpoint = $0 { true } else { false } })
+        XCTAssertTrue(nodes.contains { if case .jump = $0 { true } else { false } })
+        XCTAssertTrue(nodes.contains { if case .end = $0 { true } else { false } })
     }
 
     func testEveryValidationIssueCodeAndPath() {
@@ -33,28 +34,16 @@ final class NarrativeValidationTests: XCTestCase {
         assertIssue(.disallowedExpression, "scenes[0].nodes[0].expression", json: disallowedExpression)
 
         let missingScene = replacingFirst("\"scene\": \"outro\"", with: "\"scene\": \"missing\"", in: NarrativeFixtures.twoSceneScript)
-        assertIssue(.missingScene, "scenes[0].nodes[6].target.scene", json: missingScene)
-
-        let missingNode = replacingFirst("\"target\": \"check\"", with: "\"target\": \"missing\"", in: NarrativeFixtures.twoSceneScript)
-        assertIssue(.missingNode, "scenes[0].nodes[2].options[0].target", json: missingNode)
+        assertIssue(.missingScene, "scenes[0].nodes[5].target.scene", json: missingScene)
 
         let missingBranch = replacingFirst("\"thenTarget\": \"finish\"", with: "\"thenTarget\": \"missing\"", in: NarrativeFixtures.twoSceneScript)
-        assertIssue(.missingBranchTarget, "scenes[0].nodes[3].thenTarget", json: missingBranch)
-
-        let noOptions = NarrativeFixtures.script(nodes: "[{\"type\":\"choice\",\"id\":\"entry\",\"prompt\":\"Pick\",\"options\":[]},{\"type\":\"end\",\"id\":\"done\"}]")
-        assertIssue(.choiceHasNoOptions, "scenes[0].nodes[0].options", json: noOptions)
-
-        let duplicateOptions = NarrativeFixtures.script(nodes: "[{\"type\":\"choice\",\"id\":\"entry\",\"prompt\":\"Pick\",\"options\":[{\"id\":\"yes\",\"text\":\"Yes\",\"target\":\"done\"},{\"id\":\"yes\",\"text\":\"No\",\"target\":\"done\"}]},{\"type\":\"end\",\"id\":\"done\"}]")
-        assertIssue(.duplicateOptionID, "scenes[0].nodes[0].options[1].id", json: duplicateOptions)
-
-        let noTarget = NarrativeFixtures.script(nodes: "[{\"type\":\"choice\",\"id\":\"entry\",\"prompt\":\"Pick\",\"options\":[{\"id\":\"yes\",\"text\":\"Yes\"}]},{\"type\":\"end\",\"id\":\"done\"}]")
-        assertIssue(.optionMissingTarget, "scenes[0].nodes[0].options[0].target", json: noTarget)
+        assertIssue(.missingBranchTarget, "scenes[0].nodes[2].thenTarget", json: missingBranch)
 
         let undeclaredFlag = NarrativeFixtures.script(nodes: "[{\"type\":\"setFlag\",\"id\":\"entry\",\"flag\":\"absent\",\"value\":true},{\"type\":\"end\",\"id\":\"done\"}]")
         assertIssue(.undeclaredFlag, "scenes[0].nodes[0].flag", json: undeclaredFlag)
 
         let unknownFact = replacingFirst("\"fact\": \"workouts_this_week\"", with: "\"fact\": \"unknown_fact\"", in: NarrativeFixtures.twoSceneScript)
-        assertIssue(.unknownFact, "scenes[0].nodes[2].options[0].condition.fact", json: unknownFact, severity: .warning)
+        assertIssue(.unknownFact, "scenes[0].nodes[2].condition.fact", json: unknownFact, severity: .warning)
 
         let unreachable = NarrativeFixtures.script(nodes: "[{\"type\":\"end\",\"id\":\"entry\"},{\"type\":\"end\",\"id\":\"orphan\"}]")
         assertIssue(.unreachableNode, "scenes[0].nodes[1]", json: unreachable, severity: .warning)
@@ -63,6 +52,115 @@ final class NarrativeValidationTests: XCTestCase {
         assertIssue(.missingPortraitAsset, "characters[0].portrait", json: NarrativeFixtures.twoSceneScript, manifest: emptyManifest, severity: .warning)
         assertIssue(.missingExpressionAsset, "characters[0].expressionAssets[0].asset", json: NarrativeFixtures.twoSceneScript, manifest: emptyManifest, severity: .warning)
         assertIssue(.missingAudioAsset, "scenes[0].nodes[0].audio", json: NarrativeFixtures.twoSceneScript, manifest: emptyManifest, severity: .warning)
+    }
+
+    // MARK: Choices removed
+
+    func testChoiceNodeFailsValidationWithClearErrorAndDoesNotCrash() throws {
+        let nodes = #"[{"type":"choice","id":"entry","prompt":"Pick","options":[{"id":"yes","text":"Yes","target":"done"}]},{"type":"end","id":"done"}]"#
+        let result = NarrativeFixtures.load(NarrativeFixtures.script(nodes: nodes))
+        XCTAssertNil(result.validatedScript)
+        let issue = try XCTUnwrap(result.issues.first { $0.code == .choicesNotSupported })
+        XCTAssertEqual(issue.path, "scenes[0].nodes[0].type")
+        XCTAssertEqual(issue.severity, .error)
+        XCTAssertFalse(result.issues.contains { $0.code == .decoding })
+    }
+
+    func testUnknownNodeKindIsReportedNotCrashed() {
+        let nodes = #"[{"type":"teleport","id":"entry"},{"type":"end","id":"done"}]"#
+        assertIssue(.unknownNodeKind, "scenes[0].nodes[0].type", json: NarrativeFixtures.script(nodes: nodes))
+    }
+
+    // MARK: Scene metadata
+
+    func testUnknownSceneKindIsAnError() {
+        let json = NarrativeFixtures.script(nodes: #"[{"type":"end","id":"entry"}]"#, sceneExtras: #""kind":"cutscene","order":0,"title":"T","#)
+        assertIssue(.unknownSceneKind, "scenes[0].kind", json: json)
+    }
+
+    func testEverySceneKindIsAccepted() {
+        for kind in ["intro", "progression", "amnesia", "repeatable", "postWorkout", "ending"] {
+            let json = NarrativeFixtures.script(nodes: #"[{"type":"end","id":"entry"}]"#, sceneExtras: "\"kind\":\"\(kind)\",\"order\":0,\"title\":\"T\",")
+            let result = NarrativeFixtures.load(json)
+            XCTAssertTrue(result.issues.isEmpty, "\(kind): \(result.issues)")
+        }
+    }
+
+    func testDuplicateOrderWithinKindIsAnErrorButDifferentKindsMayShareOrder() {
+        func twoScenes(secondKind: String) -> String {
+            #"{"version":1,"id":"s","characters":[],"flags":[],"scenes":[{"id":"one","kind":"progression","order":3,"title":"One","entry":"a","nodes":[{"type":"end","id":"a"}]},{"id":"two","kind":"\#(secondKind)","order":3,"title":"Two","entry":"b","nodes":[{"type":"end","id":"b"}]}]}"#
+        }
+        assertIssue(.duplicateSceneOrder, "scenes[1].order", json: twoScenes(secondKind: "progression"))
+        let different = NarrativeFixtures.load(twoScenes(secondKind: "ending"))
+        XCTAssertFalse(different.issues.contains { $0.code == .duplicateSceneOrder })
+    }
+
+    func testSceneConditionIsValidatedAndPlaceholderMetadataDecodes() throws {
+        let json = NarrativeFixtures.script(
+            nodes: #"[{"type":"end","id":"entry"}]"#,
+            sceneExtras: #""kind":"intro","order":0,"title":"T","placeholder":true,"placeholderNote":"draft","condition":{"type":"flagIsSet","flag":"missing"},"#
+        )
+        assertIssue(.undeclaredFlag, "scenes[0].condition.flag", json: json)
+        let scene = try JSONDecoder().decode(NarrativeScript.self, from: Data(json.utf8)).scenes[0]
+        XCTAssertTrue(scene.placeholder)
+        XCTAssertEqual(scene.placeholderNote, "draft")
+    }
+
+    func testMissingEntryIsReported() {
+        let json = NarrativeFixtures.script(nodes: #"[{"type":"end","id":"entry"}]"#)
+            .replacingOccurrences(of: "\"entry\":\"entry\"", with: "\"entry\":\"absent\"")
+        assertIssue(.missingNode, "scenes[0].entry", json: json)
+    }
+
+    // MARK: Stage, music, sound, wait
+
+    func testStageRangesAreCheckedAndUnknownExpressionsAreNot() {
+        func stage(backdrop: String = #"{"focus":0.5,"blur":2,"scale":1}"#, sprite: String = #"{"expression":"anything_the_app_owns","x":0,"scale":1,"blur":0}"#, duration: String = "1") -> String {
+            NarrativeFixtures.script(nodes: #"[{"type":"stage","id":"entry","backdrop":\#(backdrop),"sprite":\#(sprite),"effect":"flare","duration":\#(duration)},{"type":"end","id":"done"}]"#)
+        }
+        let valid = NarrativeFixtures.load(stage())
+        XCTAssertTrue(valid.issues.isEmpty, "\(valid.issues)")
+        XCTAssertNotNil(valid.validatedScript)
+
+        assertIssue(.valueOutOfRange, "scenes[0].nodes[0].backdrop.focus", json: stage(backdrop: #"{"focus":1.5,"blur":0,"scale":1}"#))
+        assertIssue(.valueOutOfRange, "scenes[0].nodes[0].backdrop.blur", json: stage(backdrop: #"{"focus":0,"blur":21,"scale":1}"#))
+        assertIssue(.valueOutOfRange, "scenes[0].nodes[0].backdrop.scale", json: stage(backdrop: #"{"focus":0,"blur":0,"scale":0}"#))
+        assertIssue(.valueOutOfRange, "scenes[0].nodes[0].sprite.x", json: stage(sprite: #"{"expression":"a","x":-1.1}"#))
+        assertIssue(.valueOutOfRange, "scenes[0].nodes[0].sprite.scale", json: stage(sprite: #"{"expression":"a","scale":3.5}"#))
+        assertIssue(.valueOutOfRange, "scenes[0].nodes[0].sprite.scale", json: stage(sprite: #"{"expression":"a","scale":0.4}"#))
+        assertIssue(.valueOutOfRange, "scenes[0].nodes[0].sprite.blur", json: stage(sprite: #"{"expression":"a","blur":-1}"#))
+        assertIssue(.valueOutOfRange, "scenes[0].nodes[0].duration", json: stage(duration: "5.5"))
+    }
+
+    func testRangeBoundariesAreInclusive() {
+        let json = NarrativeFixtures.script(nodes: #"[{"type":"stage","id":"entry","backdrop":{"focus":1,"blur":20,"scale":2},"sprite":{"expression":"a","x":1,"scale":3,"blur":20},"duration":5},{"type":"wait","id":"pause","seconds":5},{"type":"end","id":"done"}]"#)
+        let result = NarrativeFixtures.load(json)
+        XCTAssertTrue(result.issues.isEmpty, "\(result.issues)")
+    }
+
+    func testWaitRangeAndUnknownNextTargetsAreErrors() {
+        assertIssue(.valueOutOfRange, "scenes[0].nodes[0].seconds", json: NarrativeFixtures.script(nodes: #"[{"type":"wait","id":"entry","seconds":6},{"type":"end","id":"done"}]"#))
+        assertIssue(.valueOutOfRange, "scenes[0].nodes[0].seconds", json: NarrativeFixtures.script(nodes: #"[{"type":"wait","id":"entry","seconds":-0.5},{"type":"end","id":"done"}]"#))
+        for node in [
+            #"{"type":"wait","id":"entry","seconds":1,"next":"absent"}"#,
+            #"{"type":"music","id":"entry","track":"t","next":"absent"}"#,
+            #"{"type":"sound","id":"entry","cue":"c","next":"absent"}"#,
+            #"{"type":"stage","id":"entry","backdrop":{},"sprite":{"expression":"a"},"next":"absent"}"#
+        ] {
+            assertIssue(.missingNode, "scenes[0].nodes[0].next", json: NarrativeFixtures.script(nodes: "[\(node),{\"type\":\"end\",\"id\":\"done\"}]"))
+        }
+    }
+
+    func testJumpToUnknownNodeAndSceneAreErrors() {
+        assertIssue(.missingNode, "scenes[0].nodes[0].target.node", json: NarrativeFixtures.script(nodes: #"[{"type":"jump","id":"entry","target":{"scene":"scene","node":"absent"}},{"type":"end","id":"done"}]"#))
+        assertIssue(.missingScene, "scenes[0].nodes[0].target.scene", json: NarrativeFixtures.script(nodes: #"[{"type":"jump","id":"entry","target":{"scene":"nope","node":"done"}},{"type":"end","id":"done"}]"#))
+    }
+
+    func testDuplicateNodeIDsAndUnreachableNodesWithNextAreReported() {
+        assertIssue(.duplicateID, "scenes[0].nodes[1].id", json: NarrativeFixtures.script(nodes: #"[{"type":"wait","id":"entry","seconds":1},{"type":"end","id":"entry"}]"#))
+        // The explicit next skips "skipped", so it is unreachable.
+        let skipping = NarrativeFixtures.script(nodes: #"[{"type":"wait","id":"entry","seconds":1,"next":"done"},{"type":"wait","id":"skipped","seconds":1},{"type":"end","id":"done"}]"#)
+        assertIssue(.unreachableNode, "scenes[0].nodes[1]", json: skipping, severity: .warning)
     }
 
     func testUnknownFactIsAWarningAndDoesNotPreventValidatedRuntime() throws {

@@ -11,6 +11,6 @@ let package = Package(
     ],
     targets: [
         .target(name: "Narrative"),
-        .testTarget(name: "NarrativeTests", dependencies: ["Narrative"])
+        .testTarget(name: "NarrativeTests", dependencies: ["Narrative"], exclude: ["Fixtures"])
     ]
 )
