@@ -223,26 +223,31 @@ final class HomeLayoutTests: XCTestCase {
     }
 
     func testTheOpeningSlidesLayersInByIndexAndSettlesToTheRestingLayout() throws {
+        // Sideways positions come from the title's magenta marker in the picture: the anchor registry does not always
+        // report a position-only change, which is all a slide is.
+        func render(opening model: OpeningModel?, id: String) throws -> (marker: CGPoint, title: CGRect) {
+            let result = try SnapshotHost.render(
+                TrainHomeFixtures.tabView(TrainHomeFixtures.designWithToday, opening: model),
+                frameId: id, testCase: self, markerAnchor: "train.title", motionPolicy: .full
+            )
+            return (try XCTUnwrap(result.magentaMarkerFrame, id).origin,
+                    try XCTUnwrap(result.snapshotMeasuredAnchors["train.title"], id))
+        }
         let model = OpeningModel()
         model.hold(at: 3.5)
-        let sliding = try SnapshotHost.render(
-            TrainHomeFixtures.tabView(TrainHomeFixtures.designWithToday, opening: model),
-            frameId: "opening-layers-t3.5", testCase: self, motionPolicy: .full
-        )
-        let resting = try render(TrainHomeFixtures.designWithToday, id: "opening-layers-rest", motionPolicy: .full)
+        let sliding = try render(opening: model, id: "opening-layers-t3.5")
+        let resting = try render(opening: nil, id: "opening-layers-rest")
 
-        // The title (layer 0) is offset sideways mid-opening; its resting frame is the Home layout.
-        let slidingTitle = try XCTUnwrap(sliding.snapshotMeasuredAnchors["train.title"])
-        let restingTitle = try XCTUnwrap(resting.snapshotMeasuredAnchors["train.title"])
-        XCTAssertEqual(slidingTitle.minY, restingTitle.minY, accuracy: 0.5)
-        XCTAssertNotEqual(slidingTitle.minX, restingTitle.minX)
+        // The title (layer 0) is mid-slide from the left; its resting position is the Home layout. The slide's blur
+        // softens the marker's edge by about a point, so the sideways gap must be more than that.
+        XCTAssertEqual(sliding.title.minY, resting.title.minY, accuracy: 0.5)
+        XCTAssertLessThan(sliding.marker.x, resting.marker.x - 1.5)
 
         model.finish()
-        let settled = try SnapshotHost.render(
-            TrainHomeFixtures.tabView(TrainHomeFixtures.designWithToday, opening: model),
-            frameId: "opening-layers-settled", testCase: self, motionPolicy: .full
-        )
-        XCTAssertEqual(settled.snapshotMeasuredAnchors["train.title"], restingTitle)
+        let settled = try render(opening: model, id: "opening-layers-settled")
+        XCTAssertEqual(settled.marker.x, resting.marker.x, accuracy: 0.5)
+        XCTAssertEqual(settled.marker.y, resting.marker.y, accuracy: 0.5)
+        XCTAssertEqual(settled.title.size, resting.title.size)
     }
 
     // MARK: touches after the opening

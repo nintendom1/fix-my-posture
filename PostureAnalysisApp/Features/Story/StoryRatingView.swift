@@ -78,6 +78,7 @@ struct StoryRatingView: View {
     @Environment(\.effectiveReduceMotion) private var reduceMotion
     @ScaledMetric(relativeTo: .largeTitle) private var letterSize: CGFloat = 96
     @State private var reveal = StoryRatingReveal()
+    @State private var playedFanfare = false
 
     private var revealsInstantly: Bool { reduceMotion || UIAccessibility.isVoiceOverRunning }
 
@@ -108,6 +109,12 @@ struct StoryRatingView: View {
         .accessibilityAction { advance() }
         .accessibilityIdentifier("story.rating")
         .preferredColorScheme(.light)
+        // Every way the letter can appear (in turn, on a tap, or at once) starts the fanfare, once.
+        .onChange(of: shown.showsLetter, initial: true) { _, showsLetter in
+            guard showsLetter, rating.grade != nil, !playedFanfare else { return }
+            playedFanfare = true
+            audio?.playFanfare(.gradeReveal)
+        }
         .task { await play() }
     }
 

@@ -38,6 +38,12 @@ private final class SinkSpy: StoryWorkoutSink {
     func workoutSaved(_ facts: StoryWorkoutFacts) { saved.append(facts) }
 }
 
+private final class UnreadableStore: StoryStore, @unchecked Sendable {
+    private(set) var saves = 0
+    func load() throws -> StoryLoadResult { throw CocoaError(.fileReadUnknown) }
+    func save(_ state: StoryState) throws { saves += 1 }
+}
+
 /// The saved story, its events, Home's values and the host's flow, all against a moving test clock.
 @MainActor
 final class StoryModeTests: XCTestCase {
@@ -109,11 +115,41 @@ final class StoryModeTests: XCTestCase {
         try finishScene(host)
     }
 
-    private func record(startedAt: Date, sets: Int = 1) -> WorkoutRecord {
-        WorkoutRecord(startedAt: startedAt, endedAt: startedAt.addingTimeInterval(60), planName: nil, entries: [
+    /// Sets on the air squat's catalog target, or `reps` when given.
+    private func record(startedAt: Date, sets: Int = 1, reps: Int? = nil) -> WorkoutRecord {
+        let amount = reps ?? AirSquatExercise.definition().targetReps.lowerBound
+        return WorkoutRecord(startedAt: startedAt, endedAt: startedAt.addingTimeInterval(60), planName: nil, entries: [
             WorkoutRecordEntry(exerciseID: .airSquat, name: "Squat", outcome: .completed,
-                               sets: Array(repeating: RecordedSet(reps: 5), count: sets))
+                               sets: Array(repeating: RecordedSet(reps: amount), count: sets))
         ])
+    }
+
+    func testAReconciledSetUnderItsTargetEarnsNoDay() {
+        let keeper = makeKeeper()
+        keeper.apply(.visitStarted(sceneID: "first-run"))
+        keeper.apply(.visitWorkoutReached)
+        let short = record(startedAt: clock.date, reps: AirSquatExercise.definition().targetReps.lowerBound - 1)
+        history.records = [short]
+
+        keeper.launch()
+
+        XCTAssertEqual(keeper.state.currentCycle?.score, 0)
+        XCTAssertEqual(keeper.result(for: short), .rough)
+    }
+
+    func testAStoryThatCouldNotBeReadTakesNothingAndSaysSo() throws {
+        let store = UnreadableStore()
+        let keeper = makeKeeper(store: store)
+        let host = try makeHost(keeper)
+
+        host.beginVisit()
+        keeper.workoutSaved(StoryWorkoutFacts(record: record(startedAt: clock.date)))
+        keeper.launch()
+
+        XCTAssertNil(host.model)
+        XCTAssertEqual(host.problem, "The story could not be read.")
+        XCTAssertEqual(keeper.state, StoryState())
+        XCTAssertEqual(store.saves, 0)
     }
 
     // MARK: Store

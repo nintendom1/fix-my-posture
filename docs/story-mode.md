@@ -6,20 +6,20 @@ Continue Story plays the scene `StoryProgress.plan` names, runs a workout inside
 
 1. **Continue Story** opens the overlay. `StoryHost` ticks the state and takes the first item of the plan: a saved scene, a new scene or a weekly rating.
 2. The scene plays to its workout step, where the chooser offers **Today's Session** (when ready), **A routine**, **Quick Start**, **Use today's workout** (when a saved workout from today is unused) and **Not today**.
-3. A chosen workout opens full screen over the story. Closing its results returns to the scene's closing lines. Closing without a finished set returns to the chooser.
+3. A chosen workout opens full screen over the story. Closing its results returns to the scene's closing lines. Closing a workout that saved nothing returns to the chooser; a saved workout with no finished set plays the rough closing. Its results offer no View History, which would close the story.
 4. After the scene, the plan is asked again: `day-7` or a rating may follow.
 
 `Not today` plays the rough closing and gives no credit. A developer scene (`openScene`) and a replay change nothing.
 
 ## Saved state
 
-`StoryProgressKeeper` is the only owner of `StoryState`. It saves after every event to `Application Support/Story/story.json` (the previous copy is `story.json.previous`; an unreadable file is moved aside). The DEBUG sandbox uses `Story/story.json` inside its own store folder. Nothing is in SwiftData.
+`StoryProgressKeeper` is the only owner of `StoryState`. It saves after every event to `Application Support/Story/story.json` (the previous copy is `story.json.previous`; an unreadable file is moved aside). If loading fails outright, the story is unavailable for that run: Continue Story says it could not be read, and nothing is credited or saved. The DEBUG sandbox uses `Story/story.json` inside its own store folder. Nothing is in SwiftData.
 
 At launch it credits any saved workout the state does not know, then archives an expired week. It ticks again whenever the app becomes active. Every workout saved to history, story or direct, is judged and credited through `StoryWorkoutSink`. Calibration samples and workouts with no finished set give nothing.
 
-A live workout is judged by `StoryWorkoutAssessment` from the coach's items (targets, corrections, poor sets). A record the story only reads back from history (launch reconcile, a synthetic workout) has no targets or form: every saved set counts, none is poor, and it is rough when at least half of its entries were skipped.
+A live workout is judged by `StoryWorkoutAssessment` from the coach's items (targets, corrections, poor sets). A record the story only reads back from history (launch reconcile, a synthetic workout) has no plan targets or form: a set counts when it reached the exercise's catalog target, none is poor, and it is rough when no set counts or at least half of its entries were skipped.
 
-The rating screen is `StoryRatingView`; its highlights come from `WeeklyHighlights` over the week's history.
+The rating screen is `StoryRatingView`. Revealing the grade starts the Random House Joint fanfare, then the story's mood comes back. Its highlights come from `WeeklyHighlights` over the week's history.
 
 ## Resume points
 

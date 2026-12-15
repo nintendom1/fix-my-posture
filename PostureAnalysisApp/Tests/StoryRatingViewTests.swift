@@ -3,6 +3,20 @@ import SwiftUI
 import XCTest
 @testable import PostureAnalysisApp
 
+@MainActor
+private final class FanfareRecorder: AudioDirecting {
+    var fanfares: [MusicFanfare] = []
+    func setArea(_ area: MusicArea) {}
+    func setStoryMood(_ mood: String?) {}
+    func play(_ cue: SynthCue) {}
+    func playFanfare(_ fanfare: MusicFanfare) { fanfares.append(fanfare) }
+    func preferencesChanged() {}
+    var snapshot: AudioDirectorSnapshot {
+        AudioDirectorSnapshot(currentTrack: nil, area: nil, level: 0, sessionCategory: "", silenceReasons: [],
+                              isEngineRunning: false, isInWorkout: false, lastError: nil)
+    }
+}
+
 /// The rating screen's reveal, words and layout. PNGs go to `build/agents/p14a/snapshots`.
 @MainActor
 final class StoryRatingViewTests: XCTestCase {
@@ -100,6 +114,27 @@ final class StoryRatingViewTests: XCTestCase {
         XCTAssertFalse(tapped.tap(), "the first tap only finishes")
         XCTAssertTrue(tapped.isFinished)
         XCTAssertTrue(tapped.tap(), "the second continues")
+    }
+
+    func testTheGradeRevealStartsTheFanfareOnceInTurnAndAtOnce() throws {
+        for instant in [true, false] {
+            let audio = FanfareRecorder()
+            _ = try SnapshotHost.render(
+                StoryRatingView(rating: rating(score: 5, grade: "A"), highlights: three, audio: audio) {}
+                    .environment(\.reduceMotionRequest, instant),
+                frameId: "rating-fanfare-\(instant)", testCase: self,
+                motionPolicy: instant ? .reduced : .full, settleSeconds: 4)
+            XCTAssertEqual(audio.fanfares, [.gradeReveal], "instant: \(instant)")
+        }
+    }
+
+    func testAWeekWithNoGradeStartsNoFanfare() throws {
+        let audio = FanfareRecorder()
+        _ = try SnapshotHost.render(
+            StoryRatingView(rating: rating(score: 0, grade: nil), highlights: [], audio: audio) {}
+                .environment(\.reduceMotionRequest, true),
+            frameId: "rating-no-fanfare", testCase: self, motionPolicy: .reduced, settleSeconds: 1)
+        XCTAssertEqual(audio.fanfares, [])
     }
 
     func testVoiceOverReadsOneSummaryWithNoPraise() throws {

@@ -22,8 +22,9 @@ final class StoryProgressKeeper: StoryWorkoutSink {
     @ObservationIgnored var onChange: (() -> Void)?
     /// Called after a workout was credited, so an open story visit can take it.
     @ObservationIgnored var onWorkoutSaved: ((StoryWorkoutRecord, StoryWorkoutResult) -> Void)?
-    /// False after a load that failed outright, so a file that could not be read is never overwritten.
-    @ObservationIgnored private var canSave = true
+    /// False after a load that failed outright. The story then takes no events and saves nothing, so nothing is shown
+    /// as progress only to be lost, and the unread file is never overwritten.
+    @ObservationIgnored private(set) var isAvailable = true
 
     private static let log = Logger(subsystem: "PostureAnalysisApp", category: "Story")
 
@@ -42,7 +43,7 @@ final class StoryProgressKeeper: StoryWorkoutSink {
             do {
                 if let saved = try store.load().state { loaded = saved }
             } catch {
-                canSave = false
+                isAvailable = false
                 Self.log.error("Story state could not be loaded: \(error.localizedDescription, privacy: .public)")
             }
         }
@@ -133,10 +134,11 @@ final class StoryProgressKeeper: StoryWorkoutSink {
     // MARK: Private
 
     private func commit(_ next: StoryState) {
+        guard isAvailable else { return }
         let previous = state
         state = next
         saveHighlights(since: previous)
-        if canSave, let store {
+        if let store {
             do {
                 try store.save(state)
             } catch {

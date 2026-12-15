@@ -346,10 +346,12 @@ final class AppEnvironment {
             story.launcher = StoryWorkoutLauncher(router: router, todaySession: adaptiveCoordinator,
                                                   routines: repositories.routines,
                                                   exerciseCatalog: exerciseCatalog, now: now)
+            #if DEBUG
             let preferences = preferences
             story.saveSyntheticRecord = { record in
                 try? WorkoutHistorySaver.save(record, using: repositories.workoutHistory, preferences: preferences)
             }
+            #endif
             progressViewModel.storyArchive = StoryProgressArchive(keeper: storyKeeper, content: story.content)
             storyKeeper.launch()
         }

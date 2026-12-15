@@ -39,6 +39,17 @@ final class WorkoutCompleteViewModelTests: XCTestCase {
         XCTAssertNil(router.presentedFullScreenRoute)
     }
 
+    func testHistoryIsNotOfferedOverAnOpenStory() {
+        let router = AppRouter()
+        router.openStory()
+        router.presentOverStory(.workout(exerciseID: .shoulderPress, routineID: nil))
+        let viewModel = WorkoutCompleteViewModel(record: record(), router: router)
+
+        XCTAssertFalse(viewModel.offersHistory)
+        router.closeStory()
+        XCTAssertTrue(viewModel.offersHistory)
+    }
+
     private func record() -> WorkoutRecord {
         WorkoutRecord(
             startedAt: Date(timeIntervalSince1970: 100),
