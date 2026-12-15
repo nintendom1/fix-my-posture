@@ -105,6 +105,9 @@ public struct ReplayComparison: Sendable {
         if exported.harderSampleCooldownDays != candidate.harderSampleCooldownDays {
             result.append("harderSampleCooldownDays: \(exported.harderSampleCooldownDays) → \(candidate.harderSampleCooldownDays)")
         }
+        if exported.readsTrackingEvidence != candidate.readsTrackingEvidence {
+            result.append("usesTrackingEvidence: \(exported.readsTrackingEvidence) → \(candidate.readsTrackingEvidence)")
+        }
         return result
     }
 

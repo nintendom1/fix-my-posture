@@ -51,6 +51,10 @@ public enum ReasonCode: String, Codable, CaseIterable, Sendable {
     case familyRemoved
     case equipmentChanged
     case rungUnavailable
+    /// Reliable tracking agreed with an Okay or Easy rating. Only with `usesTrackingEvidence`.
+    case trackingCorroborated
+    /// Reliable tracking measured poor form: suggest re-checking it. Only with `usesTrackingEvidence`.
+    case formRecheckSuggested
 }
 
 public struct Rationale: Codable, Hashable, Sendable {

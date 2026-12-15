@@ -119,7 +119,7 @@ final class CalibrationProbeRecorder: AdaptiveEvidenceRecording {
             prescribed: evidence.prescribed, confirmed: evidence.confirmed, confirmation: evidence.confirmation,
             setAmounts: evidence.setAmounts, tracker: evidence.tracker, effort: evidence.effort,
             midSetTooHard: evidence.midSetTooHard, bonus: nil, completion: evidence.completion,
-            weightNote: evidence.weightNote)
+            weightNote: evidence.weightNote, trackingEvidence: evidence.trackingEvidence)
     }
 }
 
