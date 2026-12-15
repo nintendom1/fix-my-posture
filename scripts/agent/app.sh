@@ -12,7 +12,9 @@
 # See docs/agent-testing.md for the rules (low volume, sandbox, screenshots stay in the container).
 set -euo pipefail
 
-BUNDLE_ID="com.nm2w3jmg55.PostureAnalysisApp"
+# The simulator build keeps the project's bundle id; the phone build is re-signed with the owner's team id.
+SIM_BUNDLE_ID="com.postureanalysis.PostureAnalysisApp"
+PHONE_BUNDLE_ID="com.nm2w3jmg55.PostureAnalysisApp"
 PHONE_UDID="00008130-0011092C1481001C"
 AGENT_DIR="Library/Caches/agent"
 SHEET_ROUTES=(train routines progress posture library history postureHistory settings root)
@@ -24,9 +26,11 @@ shift 2
 if [[ "$target" == "device" ]]; then
     kind="device"
     udid="$PHONE_UDID"
+    BUNDLE_ID="$PHONE_BUNDLE_ID"
 elif [[ "$target" =~ ^[0-9A-Fa-f]{8}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{12}$ ]]; then
     kind="sim"
     udid="$target"
+    BUNDLE_ID="$SIM_BUNDLE_ID"
 else
     echo "Error: first argument must be 'device' or a simulator UUID." >&2
     exit 2
