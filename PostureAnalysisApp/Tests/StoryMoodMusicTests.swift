@@ -14,8 +14,8 @@ final class StoryMoodMusicTests: XCTestCase {
 
     func testTheMapDecodesStoryMoodsAndOlderMapsWithoutThemStillDecode() throws {
         XCTAssertEqual(map.storyMoods.count, 5)
-        XCTAssertEqual(map.storyMoods["arrival"]?.track, "t-arrive")
-        XCTAssertNil(map.storyMoods["hush"]?.track)
+        XCTAssertEqual(map.storyMoods["arrival"]?.file, "arrive.mp3")
+        XCTAssertNil(map.storyMoods["hush"]?.file)
         XCTAssertTrue(map.storyMoods.keys.contains("hush"), "null is an entry, not a missing one")
 
         let older = #"{"schemaVersion":1,"provisional":true,"menuTargetLufs":-23,"areas":{},"fanfares":{},"unusedSources":[],"tracks":{}}"#
@@ -41,9 +41,37 @@ final class StoryMoodMusicTests: XCTestCase {
                        "only `silence` needs no table entry")
     }
 
-    func testEveryTableEntryNamesAKnownTrackOrNull() {
+    func testEveryTableEntryNamesAKnownTrackFileOrNull() {
         for (mood, entry) in map.storyMoods where mood != "broken" {
-            if let track = entry.track { XCTAssertNotNil(map.tracks[track], "\(mood) names a missing track") }
+            if let file = entry.file {
+                XCTAssertTrue(map.tracks.values.contains { $0.file == file }, "\(mood) names a missing track")
+            }
+        }
+    }
+
+    /// The shipped table and the shipped scenes, not the fixtures.
+    func testEveryMoodABundledSceneUsesPlaysATrackOrIsDeliberatelySilent() throws {
+        let shipped = try MusicMap.load()
+        let moods = try XCTUnwrap(StoryContent.bundled()).moodsUsed
+        XCTAssertFalse(moods.isEmpty)
+
+        for mood in moods {
+            var scheduler = MusicScheduler(map: shipped)
+            _ = scheduler.setArea(.story, now: 0)
+            _ = scheduler.tick(now: 10)
+            _ = scheduler.setStoryMood(shipped.target(forMood: mood), now: 20)
+
+            if mood == StoryMoodName.silence {
+                XCTAssertEqual(shipped.target(forMood: mood), .silence)
+                XCTAssertNil(scheduler.currentTrackKey)
+            } else {
+                guard case .track(let key) = shipped.target(forMood: mood) else {
+                    XCTFail("\(mood) resolves to \(shipped.target(forMood: mood))")
+                    continue
+                }
+                XCTAssertEqual(scheduler.currentTrackKey, key, mood)
+                XCTAssertNotNil(shipped.tracks[key].flatMap { MusicLibrary.url(for: $0) }, "\(mood): file not in the bundle")
+            }
         }
     }
 

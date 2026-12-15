@@ -59,20 +59,20 @@ struct MusicMap: Codable, Equatable {
         let then: String
     }
 
-    /// The track a story mood plays: a key into `tracks`, or JSON `null` for no music.
+    /// What a story mood plays: the file name of one of the `tracks`, or JSON `null` for no music.
     struct StoryMood: Codable, Equatable {
-        let track: String?
+        let file: String?
 
-        init(track: String?) { self.track = track }
+        init(file: String?) { self.file = file }
 
         init(from decoder: Decoder) throws {
             let container = try decoder.singleValueContainer()
-            track = container.decodeNil() ? nil : try container.decode(String.self)
+            file = container.decodeNil() ? nil : try container.decode(String.self)
         }
 
         func encode(to encoder: Encoder) throws {
             var container = encoder.singleValueContainer()
-            if let track { try container.encode(track) } else { try container.encodeNil() }
+            if let file { try container.encode(file) } else { try container.encodeNil() }
         }
     }
 
@@ -111,13 +111,14 @@ struct MusicMap: Codable, Equatable {
         case track(String)
     }
 
-    /// The `silence` mood and a `null` entry both mean no music. An unknown mood, or one naming a missing track,
-    /// leaves the music alone.
+    /// The `silence` mood and a `null` entry both mean no music. An unknown mood, or one naming a file that no
+    /// track has, leaves the music alone.
     func target(forMood mood: String) -> MoodTarget {
         if mood == StoryMoodName.silence { return .silence }
         guard let entry = storyMoods[mood] else { return .unknown }
-        guard let track = entry.track else { return .silence }
-        return tracks[track] == nil ? .unknown : .track(track)
+        guard let file = entry.file else { return .silence }
+        guard let key = tracks.first(where: { $0.value.file == file })?.key else { return .unknown }
+        return .track(key)
     }
 
     /// The track key for an area, or nil if the map has no entry for it.
