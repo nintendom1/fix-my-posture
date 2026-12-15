@@ -47,24 +47,24 @@ struct AcknowledgementsView: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 16) {
                     Text("Tabler Icons")
-                        .font(.title3.weight(.semibold))
+                        .font(HomeStyle.serif(.title3, weight: .medium))
                     Text("The app icon is a modified version of the Tabler Icons \u{201C}body-scan\u{201D} glyph.")
                         .font(.body)
                     // Keep the existing icon notice as selectable text.
                     Text(Self.tablerURL)
                         .font(.footnote)
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(RePhaseColors.mutedInk)
                         .textSelection(.enabled)
                     Text(Self.tablerLicense)
                         .font(.footnote.monospaced())
                         .textSelection(.enabled)
                         .padding(12)
                         .frame(maxWidth: .infinity, alignment: .leading)
-                        .background(RoundedRectangle(cornerRadius: 12).fill(Color.secondary.opacity(0.12)))
+                        .homeGlass(opacity: 0.6)
 
                     Divider()
                     Text("Character Artwork")
-                        .font(.title3.weight(.semibold))
+                        .font(HomeStyle.serif(.title3, weight: .medium))
                     Text("The companion portraits are rendered from these sprite packs.")
                         .font(.body)
                     ForEach(CharacterArtCredits.all) { credit in
@@ -75,7 +75,7 @@ struct AcknowledgementsView: View {
                                 .font(.subheadline)
                             Text(credit.terms)
                                 .font(.footnote)
-                                .foregroundStyle(.secondary)
+                                .foregroundStyle(RePhaseColors.mutedInk)
                             Link("Original page — \(credit.title)", destination: credit.sourceURL)
                                 .font(.subheadline)
                         }
@@ -84,7 +84,7 @@ struct AcknowledgementsView: View {
 
                     Divider()
                     Text("Exercise Photography")
-                        .font(.title3.weight(.semibold))
+                        .font(HomeStyle.serif(.title3, weight: .medium))
                     Text("These photographs are cropped and resized for exercise thumbnails.")
                         .font(.body)
                     ForEach(ExercisePhotography.all) { photograph in
@@ -95,7 +95,7 @@ struct AcknowledgementsView: View {
                                 .font(.subheadline)
                             Text(photograph.license)
                                 .font(.footnote)
-                                .foregroundStyle(.secondary)
+                                .foregroundStyle(RePhaseColors.mutedInk)
                             // The system browser opens only after an explicit tap.
                             Link("Original photograph — \(photograph.exerciseName)", destination: photograph.sourceURL)
                                 .font(.subheadline)
@@ -103,8 +103,10 @@ struct AcknowledgementsView: View {
                         .frame(maxWidth: .infinity, alignment: .leading)
                     }
                     Divider()
+                    MusicCreditsView()
+                    Divider()
                     Text("Backdrop Photography")
-                        .font(.title3.weight(.semibold))
+                        .font(HomeStyle.serif(.title3, weight: .medium))
                     Text("The story scene backdrop is a cropped photograph.")
                         .font(.body)
                     ForEach(BackdropCredits.all) { credit in
@@ -115,7 +117,7 @@ struct AcknowledgementsView: View {
                                 .font(.subheadline)
                             Text(credit.license)
                                 .font(.footnote)
-                                .foregroundStyle(.secondary)
+                                .foregroundStyle(RePhaseColors.mutedInk)
                             Link("Original photograph — \(credit.title)", destination: credit.sourceURL)
                                 .font(.subheadline)
                         }
@@ -123,10 +125,12 @@ struct AcknowledgementsView: View {
                     }
                     Text("The appearance of U.S. Department of War (DoW) visual information does not imply or constitute DoW endorsement.")
                         .font(.footnote)
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(RePhaseColors.mutedInk)
                 }
                 .padding(20)
             }
+            .foregroundStyle(RePhaseColors.ink)
+            .lightMenuScreen()
             .navigationTitle("Acknowledgements")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {

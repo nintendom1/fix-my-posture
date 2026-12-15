@@ -4,12 +4,13 @@ struct WorkoutCompleteScreen: View {
     let viewModel: WorkoutCompleteViewModel
     let onDone: () -> Void
 
-    private let palette = ColorTokens.palette()
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    @Environment(\.playCue) private var playCue
+
+    private let palette = ColorTokens.palette(for: .light)
 
     var body: some View {
         ZStack {
-            AuraBackground(tab: .complete)
-
             ScrollView {
                 VStack(spacing: 18) {
                     header
@@ -24,19 +25,21 @@ struct WorkoutCompleteScreen: View {
             }
             .scrollIndicators(.hidden)
         }
-        .background(palette.backgroundPrimary)
-        .environment(\.colorScheme, .dark)
+        .lightMenuScreen()
     }
 
     private var header: some View {
         HStack {
             Spacer(minLength: 0)
-            Button(action: finish) {
+            Button {
+                playCue(.menuBack)
+                finish()
+            } label: {
                 Image(material: "close")
                     .font(.system(size: 22, weight: .bold, design: .rounded))
                     .foregroundStyle(palette.textPrimary)
                     .frame(width: 40, height: 40)
-                    .background(Color.white.opacity(0.1), in: Circle())
+                    .background(RePhaseColors.controlFill, in: Circle())
                     .contentShape(Circle())
             }
             .buttonStyle(.plain)
@@ -51,25 +54,24 @@ struct WorkoutCompleteScreen: View {
         VStack(spacing: 10) {
             Image(material: "check_circle")
                 .font(.system(size: 64, weight: .black, design: .rounded))
-                .foregroundStyle(Color(hex: 0x063A26))
+                .foregroundStyle(RePhaseColors.ink)
                 .frame(width: 120, height: 120)
-                .background(GradientTokens.success, in: Circle())
-                .shadow(color: palette.success.opacity(0.35), radius: 22)
-                .overlay(Circle().strokeBorder(Color.white.opacity(0.18), lineWidth: 1))
+                .background(RePhaseColors.startButtonGradient, in: Circle())
+                .shadow(color: palette.success.opacity(0.25), radius: 18)
+                .overlay(Circle().strokeBorder(Color.white, lineWidth: 1))
                 .designAnchor("complete.check")
                 .accessibilityHidden(true)
 
             Text(viewModel.state.title)
-                .font(.system(size: 31, weight: .black, design: .rounded))
-                .tracking(-0.5)
+                .font(HomeStyle.homeTitle)
                 .foregroundStyle(palette.textPrimary)
                 .multilineTextAlignment(.center)
                 .designAnchor("complete.title")
                 .padding(.top, 16)
 
             Text(viewModel.state.subtitle)
-                .font(.system(size: 16, weight: .bold, design: .rounded))
-                .foregroundStyle(Color(hex: 0xCFE9DD))
+                .font(HomeStyle.sans(.callout))
+                .foregroundStyle(palette.textSecondary)
                 .multilineTextAlignment(.center)
                 .designAnchor("complete.subtitle")
         }
@@ -82,23 +84,25 @@ struct WorkoutCompleteScreen: View {
             ForEach(viewModel.state.stats.metrics) { metric in
                 VStack(spacing: 2) {
                     Text(metric.value)
-                        .font(.system(size: 24, weight: .black, design: .rounded))
+                        .font(HomeStyle.serif(.title2, weight: .medium))
                         .monospacedDigit()
                         .foregroundStyle(palette.textPrimary)
                         .lineLimit(1)
-                        .minimumScaleFactor(0.75)
+                        .minimumScaleFactor(0.5)
                     Text(metric.title)
-                        .font(.system(size: 12, weight: .heavy, design: .rounded))
+                        .font(HomeStyle.caption)
                         .foregroundStyle(palette.textMuted)
                         .lineLimit(1)
-                        .minimumScaleFactor(0.8)
+                        .minimumScaleFactor(0.5)
                 }
                 .frame(maxWidth: .infinity)
             }
         }
+        // Four columns can't grow without limit.
+        .dynamicTypeSize(...DynamicTypeSize.accessibility1)
         .padding(.horizontal, 6)
         .padding(.vertical, 14)
-        .background(Color.white.opacity(0.07), in: RoundedRectangle(cornerRadius: 22, style: .continuous))
+        .homeGlass(opacity: 0.6)
         .padding(.top, -2)
         .designAnchor("complete.stats")
         .accessibilityElement(children: .combine)
@@ -109,7 +113,7 @@ struct WorkoutCompleteScreen: View {
             ForEach(Array(viewModel.state.stats.exerciseRows.enumerated()), id: \.element.id) { index, row in
                 if index > 0 {
                     Rectangle()
-                        .fill(Color.white.opacity(0.07))
+                        .fill(RePhaseColors.separator)
                         .frame(height: 1)
                         .padding(.leading, 32)
                 }
@@ -118,18 +122,7 @@ struct WorkoutCompleteScreen: View {
                         .font(.system(size: 22, weight: .bold, design: .rounded))
                         .foregroundStyle(palette.success)
                         .accessibilityHidden(true)
-                    Text(row.name)
-                        .font(.system(size: 15, weight: .heavy, design: .rounded))
-                        .foregroundStyle(palette.textPrimary)
-                        .lineLimit(1)
-                        .minimumScaleFactor(0.78)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                    Text(row.detail)
-                        .font(.system(size: 13, weight: .heavy, design: .rounded))
-                        .foregroundStyle(palette.textSecondary)
-                        .lineLimit(1)
-                        .minimumScaleFactor(0.65)
-                        .fixedSize(horizontal: true, vertical: false)
+                    exerciseText(row)
                 }
                 .frame(minHeight: 52)
                 .accessibilityElement(children: .combine)
@@ -138,18 +131,43 @@ struct WorkoutCompleteScreen: View {
         .padding(.horizontal, 14)
         .padding(.vertical, 4)
         .frame(maxWidth: .infinity)
-        .background(Color.white.opacity(0.06), in: RoundedRectangle(cornerRadius: 22, style: .continuous))
+        .homeGlass(opacity: 0.6)
         .designAnchor("complete.exercises")
     }
 
+    /// Name and detail side by side, stacked at accessibility sizes so neither runs off the screen.
+    @ViewBuilder
+    private func exerciseText(_ row: WorkoutCompletionStats.ExerciseRow) -> some View {
+        let stacked = dynamicTypeSize.isAccessibilitySize
+        let layout = stacked
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 2)) : AnyLayout(HStackLayout(spacing: 10))
+        layout {
+            Text(row.name)
+                .font(HomeStyle.sans(.subheadline, weight: .medium))
+                .foregroundStyle(palette.textPrimary)
+                .lineLimit(stacked ? nil : 1)
+                .minimumScaleFactor(0.78)
+                .frame(maxWidth: .infinity, alignment: .leading)
+            Text(row.detail)
+                .font(HomeStyle.metadata)
+                .foregroundStyle(palette.textSecondary)
+                .lineLimit(stacked ? nil : 1)
+                .minimumScaleFactor(0.65)
+                .fixedSize(horizontal: !stacked, vertical: stacked)
+        }
+    }
+
     private var doneButton: some View {
-        Button(action: finish) {
+        Button {
+            playCue(.menuSelect)
+            finish()
+        } label: {
             Text("Done")
-                .font(.system(size: 18, weight: .black, design: .rounded))
-                .foregroundStyle(Color(hex: 0x063A26))
+                .font(HomeStyle.button)
+                .foregroundStyle(Color.white)
                 .frame(maxWidth: .infinity)
                 .frame(height: Metrics.Size.primaryCTA)
-                .background(GradientTokens.success, in: Capsule())
+                .background(RePhaseColors.buttonGradient, in: RePhaseButtonShape())
         }
         .buttonStyle(.plain)
         .accessibilityIdentifier("workoutCompleteDoneButton")
@@ -158,11 +176,12 @@ struct WorkoutCompleteScreen: View {
 
     private var historyButton: some View {
         Button {
+            playCue(.menuSelect)
             onDone()
             viewModel.viewHistory()
         } label: {
             Text("View in history")
-                .font(.system(size: 15, weight: .heavy, design: .rounded))
+                .font(HomeStyle.button)
                 .foregroundStyle(palette.tabActive)
                 .frame(maxWidth: .infinity)
                 .frame(height: 18)

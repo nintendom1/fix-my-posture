@@ -22,7 +22,7 @@ struct VoiceCommandsHelpView: View {
 
     @ScaledMetric(relativeTo: .title2) private var chipMinWidth: CGFloat = 150
 
-    private var palette: ColorPalette { ColorTokens.palette() }
+    private var palette: ColorPalette { ColorTokens.palette(for: .light) }
 
     var body: some View {
         Group {
@@ -33,12 +33,11 @@ struct VoiceCommandsHelpView: View {
             }
         }
         .tint(palette.tabActive)
-        .environment(\.colorScheme, .dark)
+        .environment(\.colorScheme, .light)
     }
 
     private var page: some View {
             ZStack {
-                palette.backgroundPrimary.ignoresSafeArea()
                 ScrollView {
                     VStack(alignment: .leading, spacing: 20) {
                         if !isStandaloneHelp {
@@ -57,7 +56,7 @@ struct VoiceCommandsHelpView: View {
                         Text(isStandaloneHelp
                              ? "Voice commands are available during workouts when voice commands are turned on."
                              : "The coach doesn't listen while it's speaking. Say \u{201C}close\u{201D} to go back.")
-                            .textStyle(.body)
+                            .font(HomeStyle.body)
                             .foregroundStyle(palette.textMuted)
                     }
                     .padding(20)
@@ -66,12 +65,13 @@ struct VoiceCommandsHelpView: View {
             }
             .navigationTitle("Voice Commands")
             .navigationBarTitleDisplayMode(.inline)
-            .toolbarBackground(palette.backgroundPrimary, for: .navigationBar)
-            .toolbarColorScheme(.dark, for: .navigationBar)
+            // No forced color scheme on the presentation: the help sheet can open over the workout camera.
+            .rePhaseMenuScreen()
+            .toolbarColorScheme(.light, for: .navigationBar)
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Done", action: onDone)
-                        .font(.system(size: 16, weight: .black, design: .rounded))
+                        .font(HomeStyle.button)
                         .tint(palette.tabActive)
                         .accessibilityIdentifier("voiceCommandsDoneButton")
                 }
@@ -84,14 +84,14 @@ struct VoiceCommandsHelpView: View {
                 .font(.system(size: 20, weight: .bold, design: .rounded))
                 .foregroundStyle(headerColor)
                 .frame(width: 44, height: 44)
-                .background(Circle().fill(Color.white.opacity(0.08)))
+                .background(Circle().fill(RePhaseColors.controlFill))
             VStack(alignment: .leading, spacing: 2) {
                 Text(VoiceStatusPresentation.label(for: micStatus))
-                    .textStyle(.headline)
+                    .font(HomeStyle.serif(.headline, weight: .medium))
                     .foregroundStyle(palette.textPrimary)
                 if let progressLine {
                     Text(progressLine)
-                        .textStyle(.body)
+                        .font(HomeStyle.body)
                         .monospacedDigit()
                         .foregroundStyle(palette.textSecondary)
                 }
@@ -100,12 +100,13 @@ struct VoiceCommandsHelpView: View {
         .accessibilityElement(children: .combine)
     }
 
-    /// The HUD's light-on-dark colors adjusted for the sheet background.
+    /// The status colors on the light sheet (the HUD's are light-on-dark).
     private var headerColor: Color {
         switch micStatus {
+        case .listening: return palette.success
         case .muted: return palette.danger
-        case .coachSpeaking: return palette.textMuted
-        default: return VoiceStatusPresentation.color(for: micStatus)
+        case .needsPermission, .unavailable: return palette.warning
+        case .coachSpeaking, .paused, .off, .requestingPermission: return palette.textMuted
         }
     }
 
@@ -113,20 +114,18 @@ struct VoiceCommandsHelpView: View {
         VStack(spacing: 4) {
             Toggle(isOn: Binding(get: { !isMicMuted }, set: { onSetMicMuted(!$0) })) {
                 Label("Voice commands", systemImage: "mic")
-                    .textStyle(.body)
+                    .font(HomeStyle.body)
                     .foregroundStyle(palette.textPrimary)
             }
             Toggle(isOn: Binding(get: { !isCoachMuted }, set: { onSetCoachMuted(!$0) })) {
                 Label("Coach voice", systemImage: "speaker.wave.2")
-                    .textStyle(.body)
+                    .font(HomeStyle.body)
                     .foregroundStyle(palette.textPrimary)
             }
         }
         .padding(14)
         .tint(palette.tabActive)
-        .background(palette.backgroundCard, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
-        .overlay(RoundedRectangle(cornerRadius: 20, style: .continuous)
-            .strokeBorder(palette.borderCard, lineWidth: 1))
+        .homeGlass(opacity: 0.6)
     }
 
     /// Recovery for permission, failure, and pauses; nil while voice is working.
@@ -152,39 +151,39 @@ struct VoiceCommandsHelpView: View {
         return AnyView(
             VStack(alignment: .leading, spacing: 10) {
                 Text(message)
-                    .textStyle(.body)
+                    .font(HomeStyle.body)
                     .foregroundStyle(palette.textPrimary)
                 Button(button.title, action: button.action)
-                    .font(.system(size: 15, weight: .black, design: .rounded))
+                    .font(HomeStyle.button)
                     .foregroundStyle(palette.warning)
             }
             .padding(14)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(palette.warning.opacity(0.12), in: RoundedRectangle(cornerRadius: 20, style: .continuous))
-            .overlay(RoundedRectangle(cornerRadius: 20, style: .continuous)
-                .strokeBorder(palette.warning.opacity(0.2), lineWidth: 1))
+            .background(palette.warning.opacity(0.12), in: RePhasePanelShape())
+            .overlay(RePhasePanelShape().stroke(palette.warning.opacity(0.35), lineWidth: 1))
         )
     }
 
     private var rightNow: some View {
         VStack(alignment: .leading, spacing: 10) {
             Text("Right now")
-                .textStyle(.eyebrow)
+                .font(HomeStyle.metadata)
+                .tracking(1)
+                .textCase(.uppercase)
                 .foregroundStyle(palette.textMuted)
             LazyVGrid(columns: [GridItem(.adaptive(minimum: chipMinWidth), spacing: 10, alignment: .leading)],
                       alignment: .leading, spacing: 10) {
                 ForEach(suggestions) { entry in
                     Text("\u{201C}\(entry.title)\u{201D}")
-                        .textStyle(.title2)
+                        .font(HomeStyle.serif(.title3, weight: .medium))
                         .foregroundStyle(palette.textPrimary)
                         .lineLimit(2)
                         .minimumScaleFactor(0.8)
                         .padding(.horizontal, 14)
                         .padding(.vertical, 10)
                         .frame(maxWidth: .infinity, alignment: .leading)
-                        .background(palette.brand.opacity(0.14), in: RoundedRectangle(cornerRadius: 18, style: .continuous))
-                        .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous)
-                            .strokeBorder(palette.tabActive.opacity(0.2), lineWidth: 1))
+                        .background(palette.brand.opacity(0.1), in: RePhasePanelShape())
+                        .overlay(RePhasePanelShape().stroke(palette.tabActive.opacity(0.25), lineWidth: 1))
                 }
             }
         }
@@ -195,35 +194,35 @@ struct VoiceCommandsHelpView: View {
     private func sectionView(_ section: VoiceCommandHelp.Section) -> some View {
         VStack(alignment: .leading, spacing: 16) {
             Text(section.title)
-                .textStyle(.eyebrow)
+                .font(HomeStyle.metadata)
+                .tracking(1)
+                .textCase(.uppercase)
                 .foregroundStyle(palette.textMuted)
             VStack(spacing: 8) {
               ForEach(section.entries) { entry in
                 VStack(alignment: .leading, spacing: 4) {
                     Text("\u{201C}\(entry.title)\u{201D}")
-                        .textStyle(.title2)
+                        .font(HomeStyle.serif(.title3, weight: .medium))
                         .foregroundStyle(palette.textPrimary)
                     Text(entry.detail)
-                        .textStyle(.body)
+                        .font(HomeStyle.body)
                         .foregroundStyle(palette.textSecondary)
                         .fixedSize(horizontal: false, vertical: true)
                     if !entry.alternates.isEmpty {
                         Text("Also: " + entry.alternates.map { "\u{201C}\($0)\u{201D}" }.joined(separator: ", "))
-                            .textStyle(.caption1)
+                            .font(HomeStyle.sans(.footnote))
                             .foregroundStyle(palette.textMuted)
                             .fixedSize(horizontal: false, vertical: true)
                     }
                     if entry.isDestructive {
                         Label("Say it on its own", systemImage: "exclamationmark.bubble")
-                            .textStyle(.caption1)
+                            .font(HomeStyle.sans(.footnote))
                             .foregroundStyle(palette.warning)
                     }
                 }
                 .padding(14)
                 .frame(maxWidth: .infinity, alignment: .leading)
-                .background(palette.backgroundCard, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
-                .overlay(RoundedRectangle(cornerRadius: 20, style: .continuous)
-                    .strokeBorder(palette.borderCard, lineWidth: 1))
+                .homeGlass(opacity: 0.6)
                 .accessibilityElement(children: .combine)
               }
             }

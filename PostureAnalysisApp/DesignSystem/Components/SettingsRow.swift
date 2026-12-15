@@ -12,7 +12,10 @@ struct SettingsRow: View {
     var isDisabled = false
     var action: (() -> Void)? = nil
 
-    private var palette: ColorPalette { ColorTokens.palette() }
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    @Environment(\.playCue) private var playCue
+
+    private var palette: ColorPalette { ColorTokens.palette(for: .light) }
 
     var body: some View {
         Group {
@@ -23,7 +26,10 @@ struct SettingsRow: View {
                 .toggleStyle(.switch)
                 .tint(palette.brand)
             } else if let action, !isDisabled {
-                Button(action: action) {
+                Button {
+                    playCue(.menuSelect)
+                    action()
+                } label: {
                     rowContent
                 }
                 .buttonStyle(.plain)
@@ -37,7 +43,7 @@ struct SettingsRow: View {
         .overlay(alignment: .top) {
             if showsSeparator {
                 Rectangle()
-                    .fill(Color.white.opacity(0.07))
+                    .fill(RePhaseColors.separator)
                     .frame(height: 1)
             }
         }
@@ -47,10 +53,18 @@ struct SettingsRow: View {
 
     private var rowContent: some View {
         HStack(spacing: 12) {
-            leadingContent
-            Spacer(minLength: 8)
-            if let value {
-                valueLabel(value)
+            // At accessibility sizes the value goes under the title, so neither is squeezed.
+            if let value, dynamicTypeSize.isAccessibilitySize {
+                VStack(alignment: .leading, spacing: 2) {
+                    leadingContent
+                    valueLabel(value)
+                }
+            } else {
+                leadingContent
+                Spacer(minLength: 8)
+                if let value {
+                    valueLabel(value)
+                }
             }
             if showsChevron {
                 Image(material: "chevron_right")
@@ -70,7 +84,7 @@ struct SettingsRow: View {
                 .background(iconColor, in: RoundedRectangle(cornerRadius: 9, style: .continuous))
 
             Text(title)
-                .font(.system(size: 16, weight: .heavy, design: .rounded))
+                .font(HomeStyle.sans(.body, weight: .medium))
                 .foregroundStyle(palette.textPrimary)
                 .multilineTextAlignment(.leading)
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -81,7 +95,7 @@ struct SettingsRow: View {
     @ViewBuilder
     private func valueLabel(_ value: String) -> some View {
         let label = Text(value)
-            .font(.system(size: 15, weight: .bold, design: .rounded))
+            .font(HomeStyle.body)
             .foregroundStyle(palette.textMuted)
             .lineLimit(1)
         if let valueAnchor {

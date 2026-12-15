@@ -612,6 +612,7 @@
 		A10000012B00000000013028 /* LightMenuSnapshotTests.swift in TestSources */ = {isa = PBXBuildFile; fileRef = B10000012B00000000013028 /* LightMenuSnapshotTests.swift */; };
 		A10000012B00000000013029 /* RePhaseMenu.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000012B00000000013029 /* RePhaseMenu.swift */; };
 		A10000012B00000000013030 /* MenuReskinSnapshotTests.swift in TestSources */ = {isa = PBXBuildFile; fileRef = B10000012B00000000013030 /* MenuReskinSnapshotTests.swift */; };
+		A10000012B00000000013031 /* SettingsResultsSnapshotTests.swift in TestSources */ = {isa = PBXBuildFile; fileRef = B10000012B00000000013031 /* SettingsResultsSnapshotTests.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -1232,6 +1233,7 @@
 		B10000012B00000000013028 /* LightMenuSnapshotTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LightMenuSnapshotTests.swift; sourceTree = "<group>"; };
 		B10000012B00000000013029 /* RePhaseMenu.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RePhaseMenu.swift; sourceTree = "<group>"; };
 		B10000012B00000000013030 /* MenuReskinSnapshotTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MenuReskinSnapshotTests.swift; sourceTree = "<group>"; };
+		B10000012B00000000013031 /* SettingsResultsSnapshotTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsResultsSnapshotTests.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -1583,6 +1585,7 @@
 				B10000012B00000000013026 /* StoryRatingViewTests.swift */,
 				B10000012B00000000013028 /* LightMenuSnapshotTests.swift */,
 				B10000012B00000000013030 /* MenuReskinSnapshotTests.swift */,
+				B10000012B00000000013031 /* SettingsResultsSnapshotTests.swift */,
 			);
 			path = Tests;
 			sourceTree = "<group>";
@@ -3196,6 +3199,7 @@
 				A10000012B00000000013026 /* StoryRatingViewTests.swift in TestSources */,
 				A10000012B00000000013028 /* LightMenuSnapshotTests.swift in TestSources */,
 				A10000012B00000000013030 /* MenuReskinSnapshotTests.swift in TestSources */,
+				A10000012B00000000013031 /* SettingsResultsSnapshotTests.swift in TestSources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

@@ -13,6 +13,14 @@ final class MusicCreditsTests: XCTestCase {
         XCTAssertEqual(MusicCredit.all.map(\.artist), ["Lite Saturation", "juanjo_sound"])
     }
 
+    /// The CC BY-ND licence needs the credit on screen, not only in the notices.
+    func testAcknowledgementsShowsTheMusicCredits() throws {
+        let view = URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent().deletingLastPathComponent()
+            .appendingPathComponent("Features/Settings/AcknowledgementsView.swift")
+        XCTAssertTrue(try String(contentsOf: view, encoding: .utf8).contains("MusicCreditsView()"))
+    }
+
     func testNoticesNameEveryArtistAndURL() throws {
         let text = try notices()
         for credit in MusicCredit.all {
