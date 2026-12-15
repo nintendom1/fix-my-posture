@@ -58,6 +58,20 @@ The same notice is shown in the app under **Settings (gear) → Acknowledgements
 - **Source ID:** 7031705
 - **License/status:** Pexels License
 - **Processing:** crop, resize and Gaussian blur only; no generative alteration. See `Design/RePhase/SOURCES.md`.
+## Music: Lite Saturation, Sparkling Twilight
+
+- **Used in:** the opening, Home and Settings music (`PostureAnalysisApp/Resources/Music/`).
+- **Work:** [Sparkling Twilight (Background Piano Instrumental)](https://freemusicarchive.org/music/lite-saturation/shimmer-of-affection/sparkling-twilight-background-piano-instrumental/) by Lite Saturation, from the album *Shimmer of Affection*
+- **License:** Creative Commons Attribution-NoDerivatives 4.0 International (CC BY-ND 4.0)
+- **Edits:** none. The file is bundled unmodified and plays as background music. Because the repository is public and the license allows sharing only unmodified copies, no animation is synchronized to the music (owner decision, 2026-12-14).
+- **Credit:** Settings → Acknowledgements → Music.
+
+## Music: Starlight Platformer Music Pack
+
+- **Used in:** the menu, workout and story music (`PostureAnalysisApp/Resources/Music/`), eight of the pack's tracks, unmodified.
+- **Author:** juanjo_sound
+- **Terms:** the pack's read-me says "You have my permission to basically do anything with this music." No license file ships with it, and the download page address is to be confirmed by the owner (see `Design/Audio/SOURCES.md`).
+- **Credit:** Settings → Acknowledgements → Music.
 
 ## Exercise Photography
 
