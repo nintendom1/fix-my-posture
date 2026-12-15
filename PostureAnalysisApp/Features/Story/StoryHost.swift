@@ -3,8 +3,8 @@ import Narrative
 import Observation
 import StoryProgress
 
-/// What the stand-in workout step offers. Package 14 replaces it with the real chooser (Today's Session, a routine,
-/// Quick Start or "Not today").
+/// How a stand-in workout ends. The bridge's `storyWorkout` action and tests use it, so a run never needs the camera.
+/// The player only ever sees "Not today".
 enum StoryWorkoutChoice: String, CaseIterable {
     case complete
     case rough
@@ -18,146 +18,275 @@ enum StoryWorkoutChoice: String, CaseIterable {
         return [.notToday]
         #endif
     }
-
-    var title: String {
-        switch self {
-        case .complete: return "Complete"
-        case .rough: return "Rough"
-        case .notToday: return "Not today"
-        }
-    }
 }
 
-/// Runs a story visit: asks `StoryProgress` which scene plays, builds the player for it, saves its place, hands the
-/// workout step to a stand-in, and moves on to the next scene. The story state lives in memory only for now;
-/// persisting it is package 14.
+/// The weekly rating screen the visit is showing.
+struct StoryRatingRequest: Equatable {
+    var rating: StoryWeekRating
+    /// Opened again from Progress: it records nothing.
+    var isReplay = false
+}
+
+/// Runs a story visit: asks `StoryProgress` which scene or rating screen comes next, builds the player for it, saves
+/// its place, runs the workout step and moves on. The story state belongs to `StoryProgressKeeper`.
 @MainActor
 @Observable
 final class StoryHost {
     private(set) var model: StoryPlayerModel?
-    /// The story state, in memory only.
-    private(set) var state: StoryState
+    private(set) var rating: StoryRatingRequest?
     /// True once the last scene of the visit is over: the overlay closes.
     private(set) var isVisitOver = false
     /// Why nothing can play (no story files, or a scene missing), for the overlay to show.
     private(set) var problem: String?
+    /// Why the chosen workout could not start, for the chooser to show.
+    private(set) var launchProblem: String?
 
     let content: StoryContent?
-    let config: StoryConfig
+    let keeper: StoryProgressKeeper
+    /// Starts real workouts. Nil where there is no persistence (and in most tests).
+    @ObservationIgnored var launcher: (any StoryWorkoutLaunching)?
+    /// Saves a stand-in workout into history, so the bridge's runs look like real ones.
+    @ObservationIgnored var saveSyntheticRecord: ((WorkoutRecord) -> Void)?
 
     @ObservationIgnored private let audio: (any AudioDirecting)?
-    @ObservationIgnored private let now: () -> Date
-    @ObservationIgnored private let calendar: Calendar
     @ObservationIgnored private var playedThisVisit: [String] = []
-    /// A scene opened by name for a developer: it changes no story state.
-    @ObservationIgnored private var isDeveloperScene = false
+    /// A developer scene or a replay: it changes no story state.
+    @ObservationIgnored private var isReadOnly = false
+    /// True from the chooser starting a workout until its screen closes. Only that workout finishes the visit.
+    @ObservationIgnored private(set) var isRunningWorkout = false
 
-    init(content: StoryContent? = StoryContent.bundled(), state: StoryState = StoryState(),
-         config: StoryConfig = .placeholderDefault, audio: (any AudioDirecting)? = nil,
-         now: @escaping () -> Date = Date.init, calendar: Calendar = .current) {
+    init(content: StoryContent? = StoryContent.bundled(), keeper: StoryProgressKeeper,
+         audio: (any AudioDirecting)? = nil) {
         self.content = content
-        self.state = state
-        self.config = config
+        self.keeper = keeper
         self.audio = audio
-        self.now = now
-        self.calendar = calendar
+        keeper.onWorkoutSaved = { [weak self] record, result in self?.workoutWasSaved(record, result: result) }
     }
 
+    /// An unsaved story, for previews and tests.
+    convenience init(content: StoryContent? = StoryContent.bundled(), state: StoryState = StoryState(),
+                     config: StoryConfig = .placeholderDefault, audio: (any AudioDirecting)? = nil,
+                     now: @escaping () -> Date = Date.init, calendar: Calendar = .current) {
+        self.init(content: content,
+                  keeper: StoryProgressKeeper(state: state, config: config, now: now, calendar: calendar),
+                  audio: audio)
+    }
+
+    var state: StoryState { keeper.state }
     var currentSceneID: String? { model?.sceneID }
 
     // MARK: A visit
 
-    /// Starts a visit: the scene the plan names, or `scene` when a developer asked for one by name.
+    /// Starts a visit: what the plan names, or `scene` when a developer asked for one by name.
     func beginVisit(scene requested: String? = nil) {
-        isVisitOver = false
-        problem = nil
-        playedThisVisit = []
-        guard let content else {
-            problem = "The story files are not in this build."
-            model = nil
-            return
-        }
+        guard reset() else { return }
         if let requested {
-            isDeveloperScene = true
-            guard content.hasScene(requested) else {
-                problem = "There is no scene named \"\(requested)\"."
-                model = nil
-                return
-            }
+            isReadOnly = true
+            guard hasScene(requested) else { return }
             startModel(sceneID: requested, resuming: nil)
             return
         }
-        isDeveloperScene = false
-        apply(.tick)
-        let items = StoryProgress.plan(state: state, now: now(), calendar: calendar, config: config)
-        for item in items {
-            switch item {
-            case .resume(let visit):
-                startModel(sceneID: visit.sceneID, resuming: visit)
-                return
-            case .scene(let id):
-                apply(.visitStarted(sceneID: id))
-                startModel(sceneID: id, resuming: nil)
-                return
-            case .rating:
-                continue // The rating screen is package 14's.
-            }
-        }
-        isVisitOver = true
+        keeper.apply(.tick)
+        advance()
     }
 
-    /// The workout stand-in's answer. Complete and Rough save a workout (Rough with a poor set), "Not today" saves
-    /// none; either way the scene carries on with the matching reaction.
-    func chooseWorkout(_ choice: StoryWorkoutChoice) {
-        guard let model, model.phase == .awaitingWorkout else { return }
-        switch choice {
-        case .notToday:
-            if !isDeveloperScene { apply(.notToday) }
-            model.completeWorkout(.rough)
-        case .complete, .rough:
-            let rough = choice == .rough
-            let started = now()
-            let id = "stand-in-\(UUID().uuidString)"
-            if !isDeveloperScene {
-                apply(.workoutSaved(StoryWorkoutRecord(id: id, startedAt: started, finishedSets: 2, poorFinishedSets: rough ? 1 : 0)))
-                apply(.visitWorkoutFinished(workoutID: id, startedAt: started, result: rough ? .rough : .complete))
-            }
-            model.completeWorkout(rough ? .rough : .complete)
+    /// Plays a scene already seen again, with the saved result and lines. Changes nothing.
+    func beginReplay(scene id: String) {
+        guard reset() else { return }
+        isReadOnly = true
+        guard hasScene(id) else { return }
+        startModel(sceneID: id, resuming: nil, replayPicks: keeper.state.savedPicks[id] ?? [:])
+    }
+
+    /// Shows a past week's rating again. Changes nothing.
+    func beginRatingReplay(cycleNumber: Int) {
+        guard reset() else { return }
+        isReadOnly = true
+        guard let week = keeper.rating(cycleNumber: cycleNumber) else {
+            problem = "That week has no rating."
+            return
         }
+        rating = StoryRatingRequest(rating: week, isReplay: true)
     }
 
     /// Leaves the visit, as Close does. A scene left open keeps its place for next time.
     func endVisit() {
         model = nil
+        rating = nil
         isVisitOver = false
+        isRunningWorkout = false
         problem = nil
+        launchProblem = nil
         playedThisVisit = []
+    }
+
+    // MARK: Rating
+
+    /// The rating screen is up: the week counts as rated from this moment, whatever happens next.
+    func ratingAppeared() {
+        guard let rating, !rating.isReplay else { return }
+        keeper.apply(.ratingShown(cycleNumber: rating.rating.cycleNumber))
+    }
+
+    func continueAfterRating() {
+        guard let shown = rating else { return }
+        rating = nil
+        if shown.isReplay {
+            isVisitOver = true
+        } else {
+            advance()
+        }
+    }
+
+    // MARK: Workout step
+
+    private var isAtWorkout: Bool { model?.phase == .awaitingWorkout }
+
+    /// What the chooser offers as "Use today's workout": today's saved workouts no story visit has used.
+    var unusedWorkouts: [WorkoutRecord] { isReadOnly ? [] : keeper.unusedWorkoutsToday() }
+
+    /// Starts a real workout full screen. A developer scene or a replay just carries on.
+    func launch(_ option: StoryWorkoutOption) {
+        guard isAtWorkout else { return }
+        launchProblem = nil
+        guard !isReadOnly else {
+            model?.completeWorkout(.complete)
+            return
+        }
+        guard let launcher else { return }
+        isRunningWorkout = true
+        if let problem = launcher.launch(option) {
+            isRunningWorkout = false
+            launchProblem = problem
+        }
+    }
+
+    /// The workout screen closed. The scene carries on if the workout was saved (or its week ended meanwhile).
+    func workoutFlowDidClose() {
+        isRunningWorkout = false
+        refreshVisit()
+    }
+
+    /// The state moved on under the chooser: a week that ended gives the visit its rough result.
+    func refreshVisit() {
+        guard !isRunningWorkout, !isReadOnly, isAtWorkout, let result = keeper.state.activeVisit?.result else { return }
+        model?.completeWorkout(result)
+    }
+
+    func useTodaysWorkout(_ record: WorkoutRecord) {
+        guard isAtWorkout, !isReadOnly else { return }
+        let result = keeper.result(for: record)
+        keeper.apply(.visitWorkoutFinished(workoutID: record.id.uuidString, startedAt: record.startedAt, result: result))
+        model?.completeWorkout(result)
+    }
+
+    /// "Not today" plays the rough closing with no credit. Complete and Rough (developer only) save a synthetic
+    /// workout through the same path a real one takes.
+    func chooseWorkout(_ choice: StoryWorkoutChoice) {
+        guard let model, isAtWorkout else { return }
+        switch choice {
+        case .notToday:
+            if !isReadOnly { keeper.apply(.notToday) }
+            model.completeWorkout(.rough)
+        case .complete, .rough:
+            let rough = choice == .rough
+            guard !isReadOnly else {
+                model.completeWorkout(rough ? .rough : .complete)
+                return
+            }
+            isRunningWorkout = true
+            let record = Self.syntheticRecord(rough: rough, startedAt: keeper.now())
+            saveSyntheticRecord?(record)
+            keeper.workoutSaved(StoryWorkoutFacts(record: record))
+            workoutFlowDidClose()
+        }
+    }
+
+    /// Made-up sets only. A rough one finishes one item and skips the other.
+    static func syntheticRecord(rough: Bool, startedAt: Date) -> WorkoutRecord {
+        let done = WorkoutRecordEntry(exerciseID: .airSquat, name: "Synthetic squat", outcome: .completed,
+                                      sets: [RecordedSet(reps: 8)])
+        let other = WorkoutRecordEntry(exerciseID: .pushUp, name: "Synthetic push-up",
+                                       outcome: rough ? .skipped : .completed,
+                                       sets: rough ? [] : [RecordedSet(reps: 8)])
+        return WorkoutRecord(startedAt: startedAt, endedAt: startedAt.addingTimeInterval(600),
+                             planName: "Synthetic workout", entries: [done, other])
     }
 
     // MARK: Private
 
-    private func startModel(sceneID: String, resuming visit: StoryVisit?) {
+    private func reset() -> Bool {
+        endVisit()
+        isReadOnly = false
+        guard content != nil else {
+            problem = "The story files are not in this build."
+            return false
+        }
+        return true
+    }
+
+    private func hasScene(_ id: String) -> Bool {
+        guard content?.hasScene(id) == true else {
+            problem = "There is no scene named \"\(id)\"."
+            return false
+        }
+        return true
+    }
+
+    /// Takes the next item of the plan: a saved scene, a new scene or a rating screen.
+    private func advance() {
+        for item in keeper.plan(playedThisVisit: playedThisVisit) {
+            switch item {
+            case .resume(let visit):
+                startModel(sceneID: visit.sceneID, resuming: visit)
+                return
+            case .scene(let id):
+                keeper.apply(.visitStarted(sceneID: id))
+                startModel(sceneID: id, resuming: nil)
+                return
+            case .rating(let number):
+                guard let week = keeper.rating(cycleNumber: number) else { continue }
+                model = nil
+                rating = StoryRatingRequest(rating: week)
+                return
+            }
+        }
+        isVisitOver = true
+    }
+
+    private func workoutWasSaved(_ record: StoryWorkoutRecord, result: StoryWorkoutResult) {
+        guard isRunningWorkout, keeper.state.activeVisit != nil else { return }
+        keeper.apply(.visitWorkoutFinished(workoutID: record.id, startedAt: record.startedAt, result: result))
+    }
+
+    private func startModel(sceneID: String, resuming visit: StoryVisit?, replayPicks: [String: Int]? = nil) {
         guard let content else { return }
         let player = StoryPlayerModel(
             script: content.script,
             speakerNames: content.speakerNames,
-            storyWorkouts: max(1, state.storyWorkoutCount),
-            workoutsThisWeek: state.currentCycle?.score ?? 0
+            storyWorkouts: max(1, keeper.state.storyWorkoutCount),
+            workoutsThisWeek: keeper.state.currentCycle?.score ?? 0
         )
-        let developer = isDeveloperScene
+        let readOnly = isReadOnly
+        let savedResult = keeper.state.savedResults[sceneID]
         player.onProgress = { [weak self] node, picks in
-            guard !developer else { return }
-            self?.apply(.visitProgressed(node: node, randomPicks: picks))
+            guard !readOnly else { return }
+            self?.keeper.apply(.visitProgressed(node: node, randomPicks: picks))
         }
-        player.onWorkoutReached = { [weak self] in
-            guard !developer else { return }
-            self?.apply(.visitWorkoutReached)
+        player.onWorkoutReached = { [weak self, weak player] in
+            if replayPicks != nil {
+                player?.completeWorkout(savedResult ?? .rough)
+            } else if !readOnly {
+                self?.keeper.apply(.visitWorkoutReached)
+            }
         }
         player.onMoodChanged = { [weak self] mood in self?.audio?.setStoryMood(mood) }
         player.onFinished = { [weak self] skipped in self?.sceneFinished(sceneID, skipped: skipped) }
         model = player
         if let visit {
             player.resume(scene: sceneID, node: visit.node, picks: visit.randomPicks, result: visit.result)
+        } else if let replayPicks {
+            player.resume(scene: sceneID, node: nil, picks: replayPicks, result: nil)
         } else {
             player.start(scene: sceneID)
         }
@@ -165,24 +294,12 @@ final class StoryHost {
     }
 
     private func sceneFinished(_ id: String, skipped: Bool) {
-        guard !isDeveloperScene else {
+        guard !isReadOnly else {
             isVisitOver = true
             return
         }
-        apply(skipped ? .sceneSkipped(id: id) : .sceneCompleted(id: id))
+        keeper.apply(skipped ? .sceneSkipped(id: id) : .sceneCompleted(id: id))
         playedThisVisit.append(id)
-        let items = StoryProgress.plan(state: state, now: now(), calendar: calendar, config: config, playedThisVisit: playedThisVisit)
-        for item in items {
-            if case .scene(let next) = item {
-                apply(.visitStarted(sceneID: next))
-                startModel(sceneID: next, resuming: nil)
-                return
-            }
-        }
-        isVisitOver = true
-    }
-
-    private func apply(_ event: StoryEvent) {
-        state = StoryProgress.apply(event, to: state, now: now(), calendar: calendar, config: config)
+        advance()
     }
 }

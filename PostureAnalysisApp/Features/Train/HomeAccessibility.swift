@@ -14,12 +14,17 @@ enum HomeAccessibility {
     static let closeStory = "Close"
     static let skipOpening = "Opening animation"
 
+    static func continueStory(isTodayDone: Bool) -> String {
+        isTodayDone ? "\(continueStory), done for today" : continueStory
+    }
+
     static func startNamedRoutine(_ name: String) -> String { "Start \(name)" }
     static func orStartNamedRoutine(_ name: String) -> String { "Or start \(name)" }
     static func exerciseTile(name: String, target: String) -> String { "\(name), \(target)" }
 
     static func cycleRecord(_ story: StoryHomeState) -> String {
         "Cycle record. \(story.summary). \(story.filledDays) of \(StoryHomeState.dayCount) days complete."
+            + (story.isBetweenWeeks ? " \(StoryHomeState.betweenWeeksMessage)" : "")
     }
 
     /// The label of every control the Train screen had for a state, as it stood before the Home reskin. The parity test
@@ -50,7 +55,7 @@ enum HomeAccessibility {
     static func controlLabels(for state: TrainHomeState) -> [String] {
         var labels = [settings]
         if state.showsPersonaIntro { labels += [personaDismiss, personaSettings] }
-        labels.append(continueStory)
+        labels.append(continueStory(isTodayDone: state.story.isTodayDone))
         let routine = state.heroRoutine
         if let hero = state.todayHero {
             if let title = hero.actionTitle, hero.action != nil {

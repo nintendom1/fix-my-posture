@@ -1,5 +1,6 @@
 import AdaptiveTraining
 import Observation
+import StoryProgress
 import SwiftData
 import SwiftUI
 
@@ -72,9 +73,11 @@ final class AppEnvironment {
     let audioDirector: AudioDirector
     /// The Home opening: plays on a cold launch only, until it settles or is skipped.
     let opening: OpeningModel
-    /// The cycle and day Home shows. A stub until the story data is linked.
+    /// The cycle and day Home shows, read from the saved story.
     let storyHome: any StoryHomeStateProviding
-    /// Plays the Continue Story scenes. Its story state is in memory only until package 14 persists it.
+    /// Owns the saved story state.
+    let storyKeeper: StoryProgressKeeper
+    /// Plays the Continue Story scenes.
     let story: StoryHost
 
     /// The clock the app reads the current time from.
@@ -92,7 +95,13 @@ final class AppEnvironment {
         appStorageDefaults = configuration.preferencesSuiteName.flatMap { UserDefaults(suiteName: $0) } ?? .standard
         previewScheduler = configuration.previewScheduler ?? UserNotificationPreviewScheduler()
         opening = OpeningModel(playsOnLaunch: !configuration.skipOpening)
-        let storyHome = storyHome ?? StubStoryHomeStateProvider()
+        let storyStore: (any StoryStore)? = inMemory
+            ? nil
+            : FileStoryStore(url: StoryProgressKeeper.storeURL(in: configuration.storeDirectory),
+                             clock: { Date() })
+        let storyKeeper = StoryProgressKeeper(store: storyStore, now: configuration.clock)
+        self.storyKeeper = storyKeeper
+        let storyHome = storyHome ?? StoryProgressHomeStateProvider(keeper: storyKeeper)
         self.storyHome = storyHome
         preferences = inMemory
             ? InMemoryPreferences()
@@ -106,7 +115,7 @@ final class AppEnvironment {
             map: musicMap
         )
         audioDirector = director
-        story = StoryHost(audio: director, now: configuration.clock)
+        story = StoryHost(keeper: storyKeeper, audio: director)
         do {
             notificationScenarioCatalog = try NotificationScenarioCatalog.bundled()
             notificationScenarioError = nil
@@ -305,6 +314,8 @@ final class AppEnvironment {
             persistenceError = error.localizedDescription
         }
 
+        connectStory()
+
         // The invitation sheet waits for the opening to settle or be skipped.
         let opening = opening
         adaptiveInvitation.isOpeningActive = { [weak opening] in opening?.isActive ?? false }
@@ -325,6 +336,30 @@ final class AppEnvironment {
             opening?.skipForNotification()
             Self.openTodaySessionHero(coordinator: reminderCoordinator, trainHome: trainHome)
         }
+    }
+
+    /// Gives the story its history and workout launcher, credits anything saved since it last ran, and keeps Home
+    /// and Progress in step with it.
+    private func connectStory() {
+        if let repositories {
+            storyKeeper.history = { (try? repositories.workoutHistory.list()) ?? [] }
+            story.launcher = StoryWorkoutLauncher(router: router, todaySession: adaptiveCoordinator,
+                                                  routines: repositories.routines,
+                                                  exerciseCatalog: exerciseCatalog, now: now)
+            let preferences = preferences
+            story.saveSyntheticRecord = { record in
+                try? WorkoutHistorySaver.save(record, using: repositories.workoutHistory, preferences: preferences)
+            }
+            progressViewModel.storyArchive = StoryProgressArchive(keeper: storyKeeper, content: story.content)
+            storyKeeper.launch()
+        }
+        let trainHome = trainHomeViewModel
+        let progress = progressViewModel
+        storyKeeper.onChange = { [weak trainHome, weak progress] in
+            trainHome?.send(.storyChanged)
+            progress?.send(.storyChanged)
+        }
+        trainHome.send(.storyChanged)
     }
 
     /// Opens the Train root for an adaptive notification tap and re-reads the hero, which may have been drawn on an
@@ -507,6 +542,10 @@ private struct ExerciseCatalogEnvironmentKey: EnvironmentKey {
     static let defaultValue: any ExerciseCatalogProviding = LiveExerciseCatalog()
 }
 
+private struct StoryWorkoutSinkEnvironmentKey: EnvironmentKey {
+    static let defaultValue: (any StoryWorkoutSink)? = nil
+}
+
 private struct AppNowEnvironmentKey: EnvironmentKey {
     static let defaultValue: () -> Date = { Date() }
 }
@@ -528,6 +567,12 @@ extension EnvironmentValues {
     var exerciseCatalog: any ExerciseCatalogProviding {
         get { self[ExerciseCatalogEnvironmentKey.self] }
         set { self[ExerciseCatalogEnvironmentKey.self] = newValue }
+    }
+
+    /// Hears about every workout saved to history.
+    var storyWorkoutSink: (any StoryWorkoutSink)? {
+        get { self[StoryWorkoutSinkEnvironmentKey.self] }
+        set { self[StoryWorkoutSinkEnvironmentKey.self] = newValue }
     }
 
     /// The app's clock, which the bridge's sandbox can freeze. Business dates and saved timestamps read it.

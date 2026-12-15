@@ -425,7 +425,9 @@ final class AgentBridgeSandboxTests: XCTestCase {
         let handler = try handler(config: AgentLaunchConfig(sandbox: true), environment: environment, clock: clock,
                                   paths: AgentPaths(root: root))
         XCTAssertEqual(try run(handler, "{\"command\":\"animation\"}").supported, false)
-        XCTAssertEqual(try run(handler, "{\"command\":\"story\"}").supported, false)
+        XCTAssertTrue(try run(handler, "{\"command\":\"story\"}").ok, "story prints the saved state")
+        XCTAssertTrue(try run(handler, "{\"command\":\"action\",\"action\":\"seedWorkout\",\"argument\":\"complete\"}").ok)
+        XCTAssertEqual(try environment.repositories?.workoutHistory.list().count, 1, "a synthetic record, saved")
         XCTAssertNil(try run(handler, "{\"command\":\"audio\"}").supported, "audio is wired to the environment's director")
         let fixed = try XCTUnwrap(ISO8601DateFormatter().date(from: "2026-12-15T08:30:00Z"))
         XCTAssertTrue(try run(handler, "{\"command\":\"setNow\",\"date\":\"2026-12-15T08:30:00Z\"}").ok)

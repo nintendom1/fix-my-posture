@@ -77,8 +77,7 @@ final class AgentCommandHandler {
         case "layout": return layout(n: n)
         case "animation":
             return .unsupported(n: n, command: name, note: "Animation timelines are not wired yet.")
-        case "story":
-            return .unsupported(n: n, command: name, note: "Story mode is not wired yet.")
+        case "story": return .success(n: n, command: name, data: storyData())
         case "setNow": return setNow(command, n: n)
         case "audio": return audio(n: n)
         case "frames": return framesReply(command, n: n)
@@ -117,11 +116,48 @@ final class AgentCommandHandler {
             data["story"] = .object([
                 "scene": story.currentSceneID.map { .string($0) } ?? .null,
                 "node": story.model?.currentNode.map { .string($0) } ?? .null,
-                "phase": .string(story.model?.phaseName ?? "none"),
+                "phase": .string(story.rating != nil ? "rating" : story.model?.phaseName ?? "none"),
                 "problem": story.problem.map { .string($0) } ?? .null
             ])
         }
         return .success(n: n, command: "state", data: data)
+    }
+
+    /// The saved story, as dates, counts and ids of synthetic or story data; never workout contents.
+    private func storyData() -> [String: AgentJSON] {
+        let keeper = environment.storyKeeper
+        let state = keeper.state
+        let home = keeper.homeSnapshot(asOf: clock.now())
+        let visit: AgentJSON = state.activeVisit.map { visit in
+            .object([
+                "scene": .string(visit.sceneID),
+                "node": visit.node.map { .string($0) } ?? .null,
+                "result": visit.result.map { .string($0.rawValue) } ?? .null,
+                "hasWorkout": .bool(visit.workoutID != nil)
+            ])
+        } ?? .null
+        return [
+            "introDone": .bool(state.introDone),
+            "cycle": .int(home.cycleNumber),
+            "day": .int(home.dayNumber),
+            "dots": .array(home.creditedDays.map { .bool($0) }),
+            "score": state.currentCycle.map { .int($0.score) } ?? .null,
+            "betweenWeeks": .bool(home.isBetweenWeeks),
+            "companionPresent": .bool(home.isCompanionPresent),
+            "todayDone": .bool(home.isTodayDone),
+            "daySevenUnlocked": .bool(state.daySevenUnlocked),
+            "pendingWipe": .bool(state.pendingWipe),
+            "seenScenes": .array(state.seenSceneIDs.sorted().map { .string($0) }),
+            "ratedWeeks": .array(state.ratedCycleNumbers.sorted().map { .int($0) }),
+            "archivedWeeks": .array(state.archivedCycles.map { cycle in
+                .object([
+                    "number": .int(cycle.number), "score": .int(cycle.score),
+                    "grade": cycle.grade.map { .string($0) } ?? .null
+                ])
+            }),
+            "unusedToday": .int(keeper.unusedWorkoutsToday().count),
+            "visit": visit
+        ]
     }
 
     /// Counts only. A count that cannot be read is reported as null, never as an empty store.
@@ -239,15 +275,35 @@ final class AgentCommandHandler {
                 return .failure(n: n, command: "action", "storyWorkout needs complete, rough or notToday.")
             }
             environment.story.chooseWorkout(choice)
+        case "storyRatingContinue":
+            environment.story.continueAfterRating()
+        case "seedWorkout":
+            // A made-up direct-training workout, saved through history and the story like a real one.
+            guard let raw = command.argument, let choice = StoryWorkoutChoice(rawValue: raw), choice != .notToday else {
+                return .failure(n: n, command: "action", "seedWorkout needs complete or rough.")
+            }
+            guard let repositories = environment.repositories else {
+                return .failure(n: n, command: "action", "seedWorkout needs persistence.")
+            }
+            let record = StoryHost.syntheticRecord(rough: choice == .rough, startedAt: clock.now())
+            do {
+                try WorkoutHistorySaver.save(record, using: repositories.workoutHistory,
+                                             preferences: environment.preferences)
+            } catch {
+                return .failure(n: n, command: "action", "Could not save: \(error.localizedDescription)")
+            }
+            environment.storyKeeper.workoutSaved(StoryWorkoutFacts(record: record))
         default:
             return .failure(n: n, command: "action",
-                            "Unknown action. Use selectTab, popToRoot, dismissFullScreen, continueStory, closeStory, openScene, storyAdvance, storySkip, storyWorkout or skipOpening.")
+                            "Unknown action. Use selectTab, popToRoot, dismissFullScreen, continueStory, closeStory, openScene, storyAdvance, storySkip, storyWorkout, storyRatingContinue, seedWorkout or skipOpening.")
         }
         return state(n: n).with(command: "action")
     }
 
     private func setNow(_ command: AgentCommand, n: String) -> AgentResponse {
         clock.set(command.date)
+        environment.storyKeeper.tick()
+        environment.story.refreshVisit()
         return state(n: n).with(command: "setNow")
     }
 

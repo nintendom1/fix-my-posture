@@ -241,6 +241,8 @@ public struct StoryState: Codable, Equatable, Sendable {
     public var workoutDayKeys: [String: String]
     /// The random picks each scene last played with, kept with `savedResults` so replay shows the same lines.
     public var savedPicks: [String: [String: Int]]
+    /// How each saved workout went, by id.
+    public var workoutResults: [String: StoryWorkoutResult]
 
     public init(
         schemaVersion: Int = StoryState.currentSchemaVersion,
@@ -263,8 +265,10 @@ public struct StoryState: Codable, Equatable, Sendable {
         lastSeenDate: Date? = nil,
         preIntroWorkouts: [PreIntroWorkout] = [],
         workoutDayKeys: [String: String] = [:],
-        savedPicks: [String: [String: Int]] = [:]
+        savedPicks: [String: [String: Int]] = [:],
+        workoutResults: [String: StoryWorkoutResult] = [:]
     ) {
+        self.workoutResults = workoutResults
         self.schemaVersion = schemaVersion
         self.introDone = introDone
         self.currentCycle = currentCycle
@@ -292,7 +296,7 @@ public struct StoryState: Codable, Equatable, Sendable {
         case schemaVersion, introDone, currentCycle, archivedCycles, creditedWorkoutIDs, pendingWipe, seenSceneIDs
         case daySevenUnlocked, storyWorkoutCount, ratedCycleNumbers, activeVisit, storyDoneDayKeys, usedWorkoutIDs
         case savedResults, totalCreditedDays, lastScore, storyFamiliarity, lastSeenDate, preIntroWorkouts, workoutDayKeys
-        case savedPicks
+        case savedPicks, workoutResults
     }
 
     /// Every key is optional so a file missing any of them still loads.
@@ -319,5 +323,6 @@ public struct StoryState: Codable, Equatable, Sendable {
         preIntroWorkouts = try c.decodeIfPresent([PreIntroWorkout].self, forKey: .preIntroWorkouts) ?? []
         workoutDayKeys = try c.decodeIfPresent([String: String].self, forKey: .workoutDayKeys) ?? [:]
         savedPicks = try c.decodeIfPresent([String: [String: Int]].self, forKey: .savedPicks) ?? [:]
+        workoutResults = try c.decodeIfPresent([String: StoryWorkoutResult].self, forKey: .workoutResults) ?? [:]
     }
 }

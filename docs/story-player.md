@@ -6,7 +6,7 @@ The story player shows a scene from `Packages/Narrative` inside Continue Story. 
 
 - **Model** (`Features/Story/StoryPlayerModel.swift`): an `@Observable` wrapper around `NarrativeRuntime`. It owns the current line, the typewriter reveal, the stage (backdrop and sprite), the history, auto-advance, text speed and the skip rules. It reports progress, the music mood and the workout step through closures.
 - **View** (`StoryPlayerView.swift`): the backdrop, the sprite, the stage effects, the dialogue panel and the controls. It uses existing tokens (`RePhaseColors`, `rePhasePanel`, `GymBackdrop`, `CompanionSpriteView`).
-- **Host** (`StoryHost.swift`): keeps the `StoryState` (in memory for now), asks `StoryProgress.plan` what to play, saves progress and chains the next scene. `StoryContent.swift` loads and validates the scene files from the bundle (`Story/story.json`, `Story/scenes/*.json`).
+- **Host** (`StoryHost.swift`): asks `StoryProgress.plan` what to play, saves progress through `StoryProgressKeeper`, runs the workout step and chains the next scene (see `docs/story-mode.md`). `StoryContent.swift` loads and validates the scene files from the bundle (`Story/story.json`, `Story/scenes/*.json`).
 
 ### Controls
 
@@ -22,7 +22,7 @@ Backdrop: visible, focus, blur and scale. Sprite: art (full or chibi), expressio
 
 ### Workout step
 
-At a workout node the player stops and calls `onWorkoutReached`. The host shows `StoryWorkoutStandIn` (Complete, Rough, Not today; only Not today exists in Release) and resumes the player with the result. Complete or Rough set the `workout_rough` fact. Skip before the workout jumps to it; Skip after it ends the scene as skipped.
+At a workout node the player stops and calls `onWorkoutReached`. The host shows `StoryWorkoutChooser` and resumes the player with the result, which sets the `workout_rough` fact. Skip before the workout jumps to it; Skip after it ends the scene as skipped.
 
 ### Music
 
@@ -30,4 +30,4 @@ Scene moods go to `AudioDirector.setStoryMood`. `MusicMap.storyMoods` maps a moo
 
 ### Developer bridge (sandbox only)
 
-`action openScene <sceneId>`, `storyAdvance`, `storySkip`, `storyWorkout complete|rough|notToday`. `state` has a `story` object (scene, node, phase) while a scene is open. A named scene changes no saved story state.
+`action openScene <sceneId>`, `storyAdvance`, `storySkip`, `storyWorkout complete|rough|notToday` (more in `docs/story-mode.md`). `state` has a `story` object (scene, node, phase) while a scene is open. A named scene changes no saved story state.

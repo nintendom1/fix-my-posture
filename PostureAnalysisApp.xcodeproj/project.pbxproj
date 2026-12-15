@@ -595,6 +595,12 @@
 		A10000012B00000000013010 /* StoryMoodMusicTests.swift in TestSources */ = {isa = PBXBuildFile; fileRef = B10000012B00000000013010 /* StoryMoodMusicTests.swift */; };
 		A10000012B00000000013011 /* StoryPlayerViewTests.swift in TestSources */ = {isa = PBXBuildFile; fileRef = B10000012B00000000013011 /* StoryPlayerViewTests.swift */; };
 		A10000012B00000000013012 /* StoryHostTests.swift in TestSources */ = {isa = PBXBuildFile; fileRef = B10000012B00000000013012 /* StoryHostTests.swift */; };
+		A10000012B00000000013013 /* StoryWorkoutSeams.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000012B00000000013013 /* StoryWorkoutSeams.swift */; };
+		A10000012B00000000013014 /* StoryProgressKeeper.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000012B00000000013014 /* StoryProgressKeeper.swift */; };
+		A10000012B00000000013015 /* StoryWorkoutLauncher.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000012B00000000013015 /* StoryWorkoutLauncher.swift */; };
+		A10000012B00000000013016 /* StoryRatingPlaceholderView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000012B00000000013016 /* StoryRatingPlaceholderView.swift */; };
+		A10000012B00000000013017 /* StoryProgressArchive.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000012B00000000013017 /* StoryProgressArchive.swift */; };
+		A10000012B00000000013018 /* StoryModeTests.swift in TestSources */ = {isa = PBXBuildFile; fileRef = B10000012B00000000013018 /* StoryModeTests.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -1198,6 +1204,12 @@
 		B10000012B00000000013010 /* StoryMoodMusicTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StoryMoodMusicTests.swift; sourceTree = "<group>"; };
 		B10000012B00000000013011 /* StoryPlayerViewTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StoryPlayerViewTests.swift; sourceTree = "<group>"; };
 		B10000012B00000000013012 /* StoryHostTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StoryHostTests.swift; sourceTree = "<group>"; };
+		B10000012B00000000013013 /* StoryWorkoutSeams.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StoryWorkoutSeams.swift; sourceTree = "<group>"; };
+		B10000012B00000000013014 /* StoryProgressKeeper.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StoryProgressKeeper.swift; sourceTree = "<group>"; };
+		B10000012B00000000013015 /* StoryWorkoutLauncher.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StoryWorkoutLauncher.swift; sourceTree = "<group>"; };
+		B10000012B00000000013016 /* StoryRatingPlaceholderView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StoryRatingPlaceholderView.swift; sourceTree = "<group>"; };
+		B10000012B00000000013017 /* StoryProgressArchive.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StoryProgressArchive.swift; sourceTree = "<group>"; };
+		B10000012B00000000013018 /* StoryModeTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StoryModeTests.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -1542,6 +1554,7 @@
 				B10000012B00000000013010 /* StoryMoodMusicTests.swift */,
 				B10000012B00000000013011 /* StoryPlayerViewTests.swift */,
 				B10000012B00000000013012 /* StoryHostTests.swift */,
+				B10000012B00000000013018 /* StoryModeTests.swift */,
 			);
 			path = Tests;
 			sourceTree = "<group>";
@@ -2058,6 +2071,7 @@
 				B10000012B00000000000273 /* ProgressState.swift */,
 				B10000012B00000000000274 /* ProgressViewModel.swift */,
 				B10000012B00000000000277 /* ProgressScreen.swift */,
+				B10000012B00000000013017 /* StoryProgressArchive.swift */,
 			);
 			path = Progress;
 			sourceTree = "<group>";
@@ -2429,6 +2443,10 @@
 				B10000012B00000000013005 /* StoryHost.swift */,
 				B10000012B00000000013006 /* StoryPlayerView.swift */,
 				B10000012B00000000013007 /* StoryWorkoutStandIn.swift */,
+				B10000012B00000000013013 /* StoryWorkoutSeams.swift */,
+				B10000012B00000000013014 /* StoryProgressKeeper.swift */,
+				B10000012B00000000013015 /* StoryWorkoutLauncher.swift */,
+				B10000012B00000000013016 /* StoryRatingPlaceholderView.swift */,
 			);
 			path = Story;
 			sourceTree = "<group>";
@@ -2901,6 +2919,11 @@
 				A10000012B00000000013005 /* StoryHost.swift in Sources */,
 				A10000012B00000000013006 /* StoryPlayerView.swift in Sources */,
 				A10000012B00000000013007 /* StoryWorkoutStandIn.swift in Sources */,
+				A10000012B00000000013013 /* StoryWorkoutSeams.swift in Sources */,
+				A10000012B00000000013014 /* StoryProgressKeeper.swift in Sources */,
+				A10000012B00000000013015 /* StoryWorkoutLauncher.swift in Sources */,
+				A10000012B00000000013016 /* StoryRatingPlaceholderView.swift in Sources */,
+				A10000012B00000000013017 /* StoryProgressArchive.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -3120,6 +3143,7 @@
 				A10000012B00000000013010 /* StoryMoodMusicTests.swift in TestSources */,
 				A10000012B00000000013011 /* StoryPlayerViewTests.swift in TestSources */,
 				A10000012B00000000013012 /* StoryHostTests.swift in TestSources */,
+				A10000012B00000000013018 /* StoryModeTests.swift in TestSources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

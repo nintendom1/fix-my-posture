@@ -32,7 +32,11 @@ final class StoryPlayerViewTests: XCTestCase {
             ZStack {
                 RePhaseColors.porcelain.ignoresSafeArea()
                 StoryPlayerView(model: model, safeInsets: insets, onClose: {}) {
-                    StoryWorkoutStandIn(choices: StoryWorkoutChoice.allCases) { _ in }
+                    StoryWorkoutChooser(
+                        today: StoryWorkoutEntry(title: "Today's Session", option: .todaySession),
+                        routines: [StoryWorkoutEntry(title: "Upper Body", option: .routine(UUID()))],
+                        onLaunch: { _ in }, onNotToday: {}
+                    )
                 }
                 .ignoresSafeArea()
             }
@@ -109,8 +113,8 @@ final class StoryPlayerViewTests: XCTestCase {
         let workout = try XCTUnwrap(result.snapshotMeasuredAnchors["story.workout"])
         XCTAssertNil(result.snapshotMeasuredAnchors["story.dialogue"])
         XCTAssertLessThanOrEqual(workout.maxY, screen.height)
-        for choice in StoryWorkoutChoice.allCases {
-            let button = try XCTUnwrap(result.snapshotMeasuredAnchors["story.workout.\(choice.rawValue)"])
+        for choice in ["today", "routines", "quickStart", "notToday"] {
+            let button = try XCTUnwrap(result.snapshotMeasuredAnchors["story.workout.\(choice)"])
             XCTAssertGreaterThanOrEqual(button.height, 44)
         }
     }
