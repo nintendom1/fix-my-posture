@@ -17,7 +17,7 @@ struct WorkoutCompleteScreen: View {
                     metricGroup
                     exerciseRows
                     doneButton
-                    historyButton
+                    if viewModel.offersHistory { historyButton }
                 }
                 .padding(.horizontal, Metrics.Spacing.screenMargin)
                 .padding(.bottom, 28)

@@ -274,15 +274,6 @@ final class StoryHostTests: XCTestCase {
         XCTAssertEqual(host.state.activeVisit?.sceneID, "first-run", "a closed scene keeps its place for next time")
     }
 
-    func testOnlyNotTodayIsOfferedInRelease() {
-        XCTAssertTrue(StoryWorkoutChoice.available.contains(.notToday))
-        #if DEBUG
-        XCTAssertEqual(StoryWorkoutChoice.available, [.complete, .rough, .notToday])
-        #else
-        XCTAssertEqual(StoryWorkoutChoice.available, [.notToday])
-        #endif
-    }
-
     // MARK: Router
 
     func testTheRouterCarriesANamedSceneUntilTheStoryCloses() {

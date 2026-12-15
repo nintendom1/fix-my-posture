@@ -4,20 +4,11 @@ import Observation
 import StoryProgress
 
 /// How a stand-in workout ends. The bridge's `storyWorkout` action and tests use it, so a run never needs the camera.
-/// The player only ever sees "Not today".
-enum StoryWorkoutChoice: String, CaseIterable {
+/// The player only ever sees "Not today"; the other two do nothing in Release builds.
+enum StoryWorkoutChoice: String {
     case complete
     case rough
     case notToday
-
-    /// "Not today" is the only choice in Release builds.
-    static var available: [StoryWorkoutChoice] {
-        #if DEBUG
-        return allCases
-        #else
-        return [.notToday]
-        #endif
-    }
 }
 
 /// The weekly rating screen the visit is showing.
@@ -189,6 +180,7 @@ final class StoryHost {
             if !isReadOnly { keeper.apply(.notToday) }
             model.completeWorkout(.rough)
         case .complete, .rough:
+            #if DEBUG
             let rough = choice == .rough
             guard !isReadOnly else {
                 model.completeWorkout(rough ? .rough : .complete)
@@ -199,16 +191,22 @@ final class StoryHost {
             saveSyntheticRecord?(record)
             keeper.workoutSaved(StoryWorkoutFacts(record: record))
             workoutFlowDidClose()
+            #else
+            break
+            #endif
         }
     }
 
-    /// Made-up sets only. A rough one finishes one item and skips the other.
+    /// Made-up sets only, each on its exercise's target. A rough one finishes one item and skips the other.
     static func syntheticRecord(rough: Bool, startedAt: Date) -> WorkoutRecord {
+        func onTarget(_ id: ExerciseID) -> RecordedSet {
+            RecordedSet(reps: ExerciseCatalog.definition(for: id)?.targetReps.lowerBound ?? 1)
+        }
         let done = WorkoutRecordEntry(exerciseID: .airSquat, name: "Synthetic squat", outcome: .completed,
-                                      sets: [RecordedSet(reps: 8)])
+                                      sets: [onTarget(.airSquat)])
         let other = WorkoutRecordEntry(exerciseID: .pushUp, name: "Synthetic push-up",
                                        outcome: rough ? .skipped : .completed,
-                                       sets: rough ? [] : [RecordedSet(reps: 8)])
+                                       sets: rough ? [] : [onTarget(.pushUp)])
         return WorkoutRecord(startedAt: startedAt, endedAt: startedAt.addingTimeInterval(600),
                              planName: "Synthetic workout", entries: [done, other])
     }
@@ -218,6 +216,10 @@ final class StoryHost {
     private func reset() -> Bool {
         endVisit()
         isReadOnly = false
+        guard keeper.isAvailable else {
+            problem = "The story could not be read."
+            return false
+        }
         guard content != nil else {
             problem = "The story files are not in this build."
             return false

@@ -151,7 +151,7 @@ final class AudioMusicSchedulerTests: XCTestCase {
         XCTAssertNil(scheduler.fanfare)
     }
 
-    func testGradeRevealFanfarePlaysTwiceThenReturnsToProgress() throws {
+    func testGradeRevealFanfarePlaysTwiceThenReturnsToTheStory() throws {
         var scheduler = try makeScheduler()
         _ = scheduler.setArea(.progress, now: 0)
         _ = scheduler.playFanfare("gradeReveal", now: 5)
@@ -159,8 +159,17 @@ final class AudioMusicSchedulerTests: XCTestCase {
         // 333,865 frames at 44.1 kHz twice is 15.141 s, not the 16 s the rounded manifest implies.
         let ends = 5 + 2.0 * 333_865 / 44_100
         XCTAssertEqual(try XCTUnwrap(scheduler.nextWakeup(now: 5)), ends + MusicTiming.fanfareGrace, accuracy: 1e-9)
-        XCTAssertEqual(startKeys(scheduler.fanfareDidFinish(now: ends)), ["loading-2"])
+        XCTAssertEqual(startKeys(scheduler.fanfareDidFinish(now: ends)), ["hopeful-flute"])
         XCTAssertNil(scheduler.fanfare)
+    }
+
+    func testAMoodChosenDuringTheGradeFanfarePlaysWhenItEnds() throws {
+        var scheduler = try makeScheduler()
+        _ = scheduler.setArea(.story, now: 0)
+        _ = scheduler.playFanfare("gradeReveal", now: 5)
+        scheduler.fanfareDidStart(now: 5)
+        XCTAssertEqual(scheduler.setStoryMood(.track("low-fi"), now: 6), [])
+        XCTAssertEqual(startKeys(scheduler.fanfareDidFinish(now: 30)), ["low-fi"])
     }
 
     func testFanfareDurationsAreTheExactDecodedLengthsNotTheRoundedSeconds() throws {
@@ -184,7 +193,7 @@ final class AudioMusicSchedulerTests: XCTestCase {
         let ends = try XCTUnwrap(try XCTUnwrap(scheduler.fanfare).endsAt)
         XCTAssertEqual(ends, 2 + 2 * 333_865.0 / 44_100.0, accuracy: 1e-9)
         // The engine's completion report moves on at once, well inside the 0.5 s allowed gap.
-        XCTAssertEqual(startKeys(scheduler.fanfareDidFinish(now: ends + 0.01)), ["loading-2"])
+        XCTAssertEqual(startKeys(scheduler.fanfareDidFinish(now: ends + 0.01)), ["hopeful-flute"])
     }
 
     func testADelayedDecodeNeverLetsTheTimeoutCutTheFanfareShort() throws {
@@ -247,13 +256,13 @@ final class AudioMusicSchedulerTests: XCTestCase {
         XCTAssertEqual(startKeys(results.fanfareDidFinish(now: 25)), ["sparkling-twilight"])
         XCTAssertEqual(results.committedArea, .home)
 
-        // The grade fanfare belongs to Progress even when it starts on Home.
+        // The grade fanfare belongs to the story even when it starts on Home.
         var grade = try makeScheduler()
         _ = grade.setArea(.home, now: 0)
         _ = grade.playFanfare("gradeReveal", now: 10)
         grade.fanfareDidStart(now: 10)
-        XCTAssertEqual(startKeys(grade.tick(now: 10 + 15.141270 + MusicTiming.fanfareGrace + 0.01)), ["loading-2"])
-        XCTAssertEqual(grade.committedArea, .progress)
+        XCTAssertEqual(startKeys(grade.tick(now: 10 + 15.141270 + MusicTiming.fanfareGrace + 0.01)), ["hopeful-flute"])
+        XCTAssertEqual(grade.committedArea, .story)
     }
 
     func testNavigationAfterTheFanfareBeganStillOverridesItsFollowUp() throws {

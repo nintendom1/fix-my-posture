@@ -116,7 +116,6 @@ final class WorkoutCoachModel: WorkoutCoachViewModeling {
     @ObservationIgnored private let todayLaunch: TodaySessionLaunch?
     @ObservationIgnored private let evidenceDate: () -> Date
     @ObservationIgnored private let makeEvidenceID: () -> UUID
-    @ObservationIgnored private var finishedDuringWorkout: [FinishedWorkoutItem] = []
     /// The finished item behind the open effort card.
     @ObservationIgnored private var pendingEffort: PendingEffort?
     /// An item rated Easy whose evidence waits until its bonus is settled.
@@ -676,10 +675,7 @@ final class WorkoutCoachModel: WorkoutCoachViewModeling {
         recordState()
         // The offer is about the set under way, so it goes when the set does.
         if tooHardOffer != nil, !Self.isSetActive(session.phase) { closeTooHardOffer() }
-        if let before {
-            finishedDuringWorkout += FinishedItemDetector.finishedItems(before: before, after: session, at: now)
-            if adaptive != nil { observeEffort(since: before, at: now) }
-        }
+        if let before { observeEffort(since: before, at: now) }
         notifyObserver { $0.workoutDidHandle(event, effects: effects, at: now) }
     }
 

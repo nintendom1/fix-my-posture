@@ -19,17 +19,27 @@ protocol StoryHighlighting {
 }
 
 /// Judges a live workout from its items. A record read back from history (launch reconcile, a synthetic workout) has
-/// none, and keeps only finished sets with no targets or form: each set with an amount counts, none is poor, and the
-/// workout is rough when at least half of its entries were skipped.
+/// none, and knows no plan targets or form: a set counts when it reached its exercise's catalog target, none is poor,
+/// and the workout is rough when no set counts or at least half of its entries were skipped.
 struct CoachStoryAssessor: StoryWorkoutAssessing {
     func assess(_ facts: StoryWorkoutFacts) -> StoryWorkoutAssessment {
         guard facts.items.isEmpty else { return StoryWorkoutAssessment.assess(items: facts.items) }
         let entries = facts.record.entries
-        let sets = entries.flatMap(\.sets).filter { $0.reps > 0 || ($0.seconds ?? 0) > 0 }.count
+        let sets = entries.map(Self.finishedSets).reduce(0, +)
         let skipped = entries.filter { $0.outcome == .skipped }.count
-        let rough = entries.isEmpty || skipped * 2 >= entries.count
+        let rough = sets == 0 || skipped * 2 >= entries.count
         return StoryWorkoutAssessment(result: rough ? .rough : .complete, finishedSets: sets, poorFinishedSets: 0,
                                       plannedSets: sets)
+    }
+
+    private static func finishedSets(of entry: WorkoutRecordEntry) -> Int {
+        let exercise = ExerciseCatalog.definition(for: entry.exerciseID)
+        // An exercise no longer in the catalog has no target: any work counts.
+        let target = exercise?.targetReps.lowerBound ?? 1
+        return entry.sets.filter { set in
+            let amount = set.seconds ?? set.reps
+            return amount >= target
+        }.count
     }
 }
 
