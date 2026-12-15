@@ -13,16 +13,30 @@ struct PostureAnalysisApp: App {
 
     init() {
         TabBarAppearance.configure()
-        _appEnvironment = State(initialValue: AppEnvironment())
+        let environment: AppEnvironment
+        #if DEBUG
+        environment = AgentBridge.startIfRequested() ?? AppEnvironment()
+        #else
+        environment = AppEnvironment()
+        #endif
+        _appEnvironment = State(initialValue: environment)
     }
 
     var body: some Scene {
         WindowGroup {
-            if appEnvironment.modelContainer != nil {
-                AppShellView(environment: appEnvironment)
-            } else {
-                PersistenceUnavailableView(message: appEnvironment.persistenceError ?? "The local database is unavailable.")
-            }
+            rootContent
+            #if DEBUG
+                .modifier(AgentOverridesModifier())
+            #endif
+        }
+    }
+
+    @ViewBuilder
+    private var rootContent: some View {
+        if appEnvironment.modelContainer != nil {
+            AppShellView(environment: appEnvironment)
+        } else {
+            PersistenceUnavailableView(message: appEnvironment.persistenceError ?? "The local database is unavailable.")
         }
     }
 }

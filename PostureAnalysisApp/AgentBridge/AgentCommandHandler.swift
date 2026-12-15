@@ -1,0 +1,233 @@
+#if DEBUG
+import SwiftUI
+import UIKit
+
+/// Maps the bridge's route names to app routes. Names that could save data are sandbox-only.
+enum AgentRouteName {
+    enum Target: Equatable {
+        case tab(AppTab)
+        case route(AppRoute)
+        case root
+        case dismiss
+    }
+
+    static func parse(_ name: String) -> (target: Target, needsSandbox: Bool)? {
+        switch name {
+        case "root": return (.root, false)
+        case "dismiss": return (.dismiss, false)
+        case "train": return (.tab(.train), false)
+        case "routines": return (.tab(.routines), false)
+        case "progress": return (.tab(.progress), false)
+        case "posture": return (.tab(.posture), false)
+        case "library": return (.route(.library), false)
+        case "history": return (.route(.history), false)
+        case "postureHistory": return (.route(.postureHistory), false)
+        case "settings": return (.route(.settings), false)
+        // These can start a session, a calibration or the camera, so the real data stays out of reach.
+        case "calibration": return (.route(.calibration), true)
+        case "livePostureCheck": return (.route(.livePostureCheck), true)
+        default: return nil
+        }
+    }
+
+    static let names = ["root", "dismiss", "train", "routines", "progress", "posture", "library", "history",
+                        "postureHistory", "settings", "calibration", "livePostureCheck"]
+}
+
+/// Runs one command against the live app. Everything it reads is a count or a screen fact, never record contents.
+@MainActor
+final class AgentCommandHandler {
+    let config: AgentLaunchConfig
+    let environment: AppEnvironment
+    let clock: AgentClock
+    let paths: AgentPaths
+    let frames: AgentFrameMonitor
+    private let window: () -> UIWindow?
+
+    /// Package 5b sets this to report the audio director's snapshot (track, level, session, last error).
+    static var audioSnapshot: (@MainActor () -> [String: AgentJSON])?
+
+    private static let sandboxRequired = ["action", "animation", "story", "setNow"]
+
+    init(config: AgentLaunchConfig, environment: AppEnvironment, clock: AgentClock, paths: AgentPaths,
+         frames: AgentFrameMonitor? = nil, window: (() -> UIWindow?)? = nil) {
+        self.config = config
+        self.environment = environment
+        self.clock = clock
+        self.paths = paths
+        self.frames = frames ?? AgentFrameMonitor()
+        self.window = window ?? { AgentWindowCapture.keyWindow }
+    }
+
+    func handle(_ command: AgentCommand, n: String) -> AgentResponse {
+        let name = command.command
+        if Self.sandboxRequired.contains(name), !config.sandbox {
+            return .failure(n: n, command: name,
+                            "The \(name) command needs a sandbox. Relaunch with FMP_AGENT {\"sandbox\":true}.")
+        }
+        switch name {
+        case "state": return state(n: n)
+        case "screenshot": return screenshot(n: n)
+        case "route": return route(command, n: n)
+        case "action": return action(command, n: n)
+        case "layout": return layout(n: n)
+        case "animation":
+            return .unsupported(n: n, command: name, note: "Animation timelines are not wired yet.")
+        case "story":
+            return .unsupported(n: n, command: name, note: "Story mode is not wired yet.")
+        case "setNow": return setNow(command, n: n)
+        case "audio": return audio(n: n)
+        case "frames": return framesReply(command, n: n)
+        default: return .failure(n: n, command: name, "Unknown command \"\(name)\".")
+        }
+    }
+
+    // MARK: state
+
+    private func state(n: String) -> AgentResponse {
+        let router = environment.router
+        var paths: [String: AgentJSON] = [:]
+        for tab in AppTab.allCases {
+            paths[tab.rawValue] = .array(router.path(for: tab).map { .string(String(describing: $0)) })
+        }
+        var data: [String: AgentJSON] = [
+            "sandbox": .bool(config.sandbox),
+            "tab": .string(router.selectedTab.rawValue),
+            "paths": .object(paths),
+            "fullScreen": router.presentedFullScreenRoute.map { .string(String(describing: $0)) } ?? .null,
+            "now": .string(ISO8601DateFormatter().string(from: clock.now())),
+            "clockFrozen": .bool(clock.frozen != nil),
+            "reduceMotion": .bool(config.reduceMotion),
+            "skipOpening": .bool(config.skipOpening),
+            "textSize": config.textSize.map { .string($0) } ?? .null,
+            "audioGain": .double(config.audioGain),
+            "persistenceError": environment.persistenceError.map { .string($0) } ?? .null,
+            "counts": .object(recordCounts())
+        ]
+        if let seed = config.seed { data["seed"] = .int(seed) }
+        return .success(n: n, command: "state", data: data)
+    }
+
+    /// Counts only. A count that cannot be read is reported as null, never as an empty store.
+    func recordCounts() -> [String: AgentJSON] {
+        guard let repositories = environment.repositories else {
+            return ["workouts": .null, "routines": .null, "assessments": .null]
+        }
+        return [
+            "workouts": (try? repositories.workoutHistory.list().count).map { .int($0) } ?? .null,
+            "routines": (try? repositories.routines.list().count).map { .int($0) } ?? .null,
+            "assessments": (try? repositories.assessments.list().count).map { .int($0) } ?? .null
+        ]
+    }
+
+    // MARK: screen
+
+    private func screenshot(n: String) -> AgentResponse {
+        guard let window = window() else { return .failure(n: n, command: "screenshot", "No window is on screen.") }
+        guard let png = AgentWindowCapture.png(of: window) else {
+            return .failure(n: n, command: "screenshot", "The window could not be captured.")
+        }
+        let file = "\(n).png"
+        do {
+            try png.write(to: paths.outbox.appendingPathComponent(file), options: .atomic)
+        } catch {
+            return .failure(n: n, command: "screenshot", "Could not write the PNG: \(error.localizedDescription)")
+        }
+        let data: [String: AgentJSON] = [
+            "width": .double(Double(window.bounds.width)), "height": .double(Double(window.bounds.height)),
+            "scale": .double(Double(window.screen.scale)), "bytes": .int(png.count)
+        ]
+        return .success(n: n, command: "screenshot", data: data, files: [file])
+    }
+
+    private func layout(n: String) -> AgentResponse {
+        guard let window = window() else { return .failure(n: n, command: "layout", "No window is on screen.") }
+        let report = AgentLayoutReport.analyze(AgentLayoutCollector.collect(in: window))
+        return .success(n: n, command: "layout", data: report.json)
+    }
+
+    // MARK: navigation
+
+    private func route(_ command: AgentCommand, n: String) -> AgentResponse {
+        guard let name = command.route else {
+            return .failure(n: n, command: "route", "Pass \"route\": one of \(AgentRouteName.names.joined(separator: ", ")).")
+        }
+        guard let parsed = AgentRouteName.parse(name) else {
+            return .failure(n: n, command: "route",
+                            "Unknown route \"\(name)\". Use one of \(AgentRouteName.names.joined(separator: ", ")).")
+        }
+        if parsed.needsSandbox, !config.sandbox {
+            return .failure(n: n, command: "route", "The \(name) route needs a sandbox, because it can save data.")
+        }
+        apply(parsed.target)
+        return state(n: n).with(command: "route")
+    }
+
+    func apply(_ target: AgentRouteName.Target) {
+        let router = environment.router
+        switch target {
+        case .tab(let tab):
+            router.dismissFullScreen()
+            router.selectedTab = tab
+            router.setPath([], for: tab)
+        case .route(let route): router.open(route)
+        case .root: router.showTrainRoot()
+        case .dismiss: router.dismissFullScreen()
+        }
+    }
+
+    private func action(_ command: AgentCommand, n: String) -> AgentResponse {
+        let router = environment.router
+        switch command.action {
+        case "selectTab":
+            guard let raw = command.argument, let tab = AppTab(rawValue: raw) else {
+                return .failure(n: n, command: "action", "selectTab needs an argument: train, routines, progress or posture.")
+            }
+            router.select(tab)
+        case "popToRoot":
+            guard let raw = command.argument, let tab = AppTab(rawValue: raw) else {
+                return .failure(n: n, command: "action", "popToRoot needs a tab argument.")
+            }
+            router.setPath([], for: tab)
+        case "dismissFullScreen":
+            router.dismissFullScreen()
+        default:
+            return .failure(n: n, command: "action",
+                            "Unknown action. Use selectTab, popToRoot or dismissFullScreen.")
+        }
+        return state(n: n).with(command: "action")
+    }
+
+    private func setNow(_ command: AgentCommand, n: String) -> AgentResponse {
+        clock.set(command.date)
+        return state(n: n).with(command: "setNow")
+    }
+
+    // MARK: audio and frames
+
+    private func audio(n: String) -> AgentResponse {
+        guard let snapshot = Self.audioSnapshot else {
+            return .unsupported(n: n, command: "audio", note: "AudioDirector is not in this build yet.")
+        }
+        return .success(n: n, command: "audio", data: snapshot())
+    }
+
+    private func framesReply(_ command: AgentCommand, n: String) -> AgentResponse {
+        frames.start()
+        if command.argument == "reset" { frames.reset() }
+        let data: [String: AgentJSON] = [
+            "totalFrames": .int(frames.totalFrames), "droppedFrames": .int(frames.droppedFrames),
+            "seconds": .double(Date().timeIntervalSince(frames.startedAt))
+        ]
+        return .success(n: n, command: "frames", data: data)
+    }
+}
+
+private extension AgentResponse {
+    func with(command: String) -> AgentResponse {
+        var copy = self
+        copy.command = command
+        return copy
+    }
+}
+#endif

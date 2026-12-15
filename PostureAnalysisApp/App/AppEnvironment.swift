@@ -10,11 +10,15 @@ struct AppEnvironmentConfiguration {
     /// UserDefaults suite for preferences; nil uses `UserDefaults.standard`.
     var preferencesSuiteName: String?
     var clock: () -> Date
+    /// Replaces the UserNotifications scheduler; nil uses the real one. The DEBUG agent sandbox sets a silent one.
+    var reminderScheduler: (any WorkoutReminderScheduling)?
 
-    init(storeDirectory: URL? = nil, preferencesSuiteName: String? = nil, clock: @escaping () -> Date = Date.init) {
+    init(storeDirectory: URL? = nil, preferencesSuiteName: String? = nil, clock: @escaping () -> Date = Date.init,
+         reminderScheduler: (any WorkoutReminderScheduling)? = nil) {
         self.storeDirectory = storeDirectory
         self.preferencesSuiteName = preferencesSuiteName
         self.clock = clock
+        self.reminderScheduler = reminderScheduler
     }
 
     static var live: AppEnvironmentConfiguration { AppEnvironmentConfiguration() }
@@ -119,6 +123,7 @@ final class AppEnvironment {
                 workoutHistory: repositories.workoutHistory,
                 exerciseCatalog: exerciseCatalog,
                 router: router,
+                scheduler: configuration.reminderScheduler,
                 scenarioCatalog: notificationScenarioCatalog,
                 eventLog: notificationEventLog,
                 assessments: repositories.assessments,
@@ -204,6 +209,7 @@ final class AppEnvironment {
                 workoutHistory: nil,
                 exerciseCatalog: exerciseCatalog,
                 router: router,
+                scheduler: configuration.reminderScheduler,
                 scenarioCatalog: notificationScenarioCatalog,
                 eventLog: notificationEventLog,
                 personaCatalog: personaContentCatalog,
