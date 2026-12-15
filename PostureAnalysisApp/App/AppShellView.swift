@@ -120,12 +120,7 @@ struct AppShellView: View {
     @ViewBuilder
     private func tabRoot(_ tab: AppTab) -> some View {
         ZStack {
-            // Home and Routines are reskinned; Progress and Posture keep the dark aura until their packages.
-            if tab == .train || tab == .routines {
-                HomeBackground()
-            } else {
-                AuraBackground(tab: auraTab(for: tab))
-            }
+            HomeBackground()
             switch tab {
             case .train:
                 TrainHomeScreen(
@@ -289,15 +284,6 @@ struct AppShellView: View {
                 if !isPresented { environment.adaptiveInvitation.notNow() }
             }
         )
-    }
-
-    private func auraTab(for tab: AppTab) -> AuraBackground.Tab {
-        switch tab {
-        case .train: return .train
-        case .routines: return .routines
-        case .progress: return .progress
-        case .posture: return .posture
-        }
     }
 }
 
