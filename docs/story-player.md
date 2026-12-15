@@ -28,6 +28,27 @@ At a workout node the player stops and calls `onWorkoutReached`. The host shows 
 
 Scene moods go to `AudioDirector.setStoryMood`. `MusicMap.storyMoods` maps a mood to a track key. `silence` or a null entry fades out over 0.8 s, no mood keeps the track, and a changed mood crossfades over 0.8 s with no dwell. Resuming a scene restores the mood.
 
+## Rating and workout result
+
+### Workout result
+
+`Story/StoryWorkoutAssessment.swift` is a pure function: **rough** when at least half of the planned sets were poor or incomplete, else **complete**.
+
+- **Incomplete:** skipped, never reached, or under target after the player's correction on the effort card.
+- **Poor:** at least half of the set's judged reps raised a form cue. Holds, self-reported sets and sets whose tracking was lost are never poor. A form the analyzer reports only after its set has ended isn't counted.
+- **Never against the player:** bonus sets, extra rounds, an optional offer left undone, and easier versions. A finished easier version also stands in for what it replaced.
+- A workout with nothing done is rough.
+
+`Story/StorySetTally.swift` watches `WorkoutCoachModel` for the poor sets and corrections the session doesn't keep. `WorkoutCoachModel.storyWorkoutItems()` returns every occurrence for `assess`; read it after `finalizeEvidenceBeforeSave`. The result goes only to the story file, never to workout history, adaptive training or golden traces.
+
+### Weekly highlights
+
+`Story/WeeklyHighlights.swift` picks up to three from workout history, one per exercise, from workouts that started in `weekStart ..< weekEnd` (whole days). A **record** beats every set from before the week: heavier, more reps at a weight used before, or a longer hold. Records come first, ranked by percentage gained, then **best sets** ranked by closeness to the all-time best. A first-ever exercise is a best set. `PersonalRecordRules` holds the comparisons shared with the achievement notifications.
+
+### Rating screen
+
+`Features/Story/StoryRatingView.swift`, over the blurred gym without the companion: seven dots fill in turn (`score.point` for each trained day), "5 of 7 days", the letter (`grade.reveal`), then the highlights, if any. A tap finishes the animation and a second calls `onContinue`. With Reduce Motion or VoiceOver everything is there at once, and VoiceOver reads one summary. Pass `audio:` for the cues.
+
 ### Developer bridge (sandbox only)
 
 `action openScene <sceneId>`, `storyAdvance`, `storySkip`, `storyWorkout complete|rough|notToday` (more in `docs/story-mode.md`). `state` has a `story` object (scene, node, phase) while a scene is open. A named scene changes no saved story state.

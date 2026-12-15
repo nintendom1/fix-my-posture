@@ -42,6 +42,12 @@ struct FinishedWorkoutItem: Equatable {
     var isBonus = false
     /// The easier version taken when an item was too hard, run in its place.
     var isEasierSwap = false
+    /// The set entries the occurrence asked for, for the story's assessment; nil means the ones it recorded.
+    var plannedSets: Int? = nil
+    /// One flag per recorded set: at least half of its judged reps raised a form cue. Story assessment only.
+    var poorSets: [Bool] = []
+    /// The amount the player corrected the item to, which then counts for every set. Story assessment only.
+    var adjustedAmount: Int? = nil
 
     /// Names one occurrence, so the workout reports it once however many times it notices it.
     enum Key: Hashable {

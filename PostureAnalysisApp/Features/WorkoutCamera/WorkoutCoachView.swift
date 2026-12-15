@@ -38,7 +38,7 @@ enum WorkoutCoachHistory {
                      notifying model: any WorkoutCoachViewModeling) -> WorkoutRecord? {
         save(session: session, startedAt: startedAt, endedAt: endedAt, workoutID: workoutID,
              savesHistory: savesHistory, history: history, preferences: preferences, reminders: reminders,
-             story: story, items: (model as? WorkoutCoachModel)?.storyItems ?? [],
+             story: story, items: (model as? WorkoutCoachModel)?.storyWorkoutItems() ?? [],
              onCommitted: { record in (model as? WorkoutCoachModel)?.historyDidCommit(record) })
     }
 

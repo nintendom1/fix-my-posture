@@ -601,6 +601,14 @@
 		A10000012B00000000013016 /* StoryRatingPlaceholderView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000012B00000000013016 /* StoryRatingPlaceholderView.swift */; };
 		A10000012B00000000013017 /* StoryProgressArchive.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000012B00000000013017 /* StoryProgressArchive.swift */; };
 		A10000012B00000000013018 /* StoryModeTests.swift in TestSources */ = {isa = PBXBuildFile; fileRef = B10000012B00000000013018 /* StoryModeTests.swift */; };
+		A10000012B00000000013019 /* StoryWorkoutAssessment.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000012B00000000013019 /* StoryWorkoutAssessment.swift */; };
+		A10000012B00000000013020 /* StorySetTally.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000012B00000000013020 /* StorySetTally.swift */; };
+		A10000012B00000000013021 /* WeeklyHighlights.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000012B00000000013021 /* WeeklyHighlights.swift */; };
+		A10000012B00000000013022 /* StoryRatingView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000012B00000000013022 /* StoryRatingView.swift */; };
+		A10000012B00000000013023 /* PersonalRecordRules.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000012B00000000013023 /* PersonalRecordRules.swift */; };
+		A10000012B00000000013024 /* StoryWorkoutAssessmentTests.swift in TestSources */ = {isa = PBXBuildFile; fileRef = B10000012B00000000013024 /* StoryWorkoutAssessmentTests.swift */; };
+		A10000012B00000000013025 /* WeeklyHighlightsTests.swift in TestSources */ = {isa = PBXBuildFile; fileRef = B10000012B00000000013025 /* WeeklyHighlightsTests.swift */; };
+		A10000012B00000000013026 /* StoryRatingViewTests.swift in TestSources */ = {isa = PBXBuildFile; fileRef = B10000012B00000000013026 /* StoryRatingViewTests.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -1210,6 +1218,14 @@
 		B10000012B00000000013016 /* StoryRatingPlaceholderView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StoryRatingPlaceholderView.swift; sourceTree = "<group>"; };
 		B10000012B00000000013017 /* StoryProgressArchive.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StoryProgressArchive.swift; sourceTree = "<group>"; };
 		B10000012B00000000013018 /* StoryModeTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StoryModeTests.swift; sourceTree = "<group>"; };
+		B10000012B00000000013019 /* StoryWorkoutAssessment.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StoryWorkoutAssessment.swift; sourceTree = "<group>"; };
+		B10000012B00000000013020 /* StorySetTally.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StorySetTally.swift; sourceTree = "<group>"; };
+		B10000012B00000000013021 /* WeeklyHighlights.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WeeklyHighlights.swift; sourceTree = "<group>"; };
+		B10000012B00000000013022 /* StoryRatingView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StoryRatingView.swift; sourceTree = "<group>"; };
+		B10000012B00000000013023 /* PersonalRecordRules.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PersonalRecordRules.swift; sourceTree = "<group>"; };
+		B10000012B00000000013024 /* StoryWorkoutAssessmentTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StoryWorkoutAssessmentTests.swift; sourceTree = "<group>"; };
+		B10000012B00000000013025 /* WeeklyHighlightsTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WeeklyHighlightsTests.swift; sourceTree = "<group>"; };
+		B10000012B00000000013026 /* StoryRatingViewTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StoryRatingViewTests.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -1271,6 +1287,7 @@
 				H10000012B00000000000068 /* AdaptiveTraining */,
 				H10000012B00000000000076 /* Audio */,
 				H10000012B00000000000077 /* AgentBridge */,
+				H10000012B00000000000079 /* Story */,
 			);
 			path = PostureAnalysisApp;
 			sourceTree = "<group>";
@@ -1555,6 +1572,9 @@
 				B10000012B00000000013011 /* StoryPlayerViewTests.swift */,
 				B10000012B00000000013012 /* StoryHostTests.swift */,
 				B10000012B00000000013018 /* StoryModeTests.swift */,
+				B10000012B00000000013024 /* StoryWorkoutAssessmentTests.swift */,
+				B10000012B00000000013025 /* WeeklyHighlightsTests.swift */,
+				B10000012B00000000013026 /* StoryRatingViewTests.swift */,
 			);
 			path = Tests;
 			sourceTree = "<group>";
@@ -2252,6 +2272,7 @@
 				B10000012B00000000000368 /* PersonaTypes.swift */,
 				B10000012B00000000000369 /* PostureDetector.swift */,
 				B10000012B00000000000507 /* AdaptiveEventDetector.swift */,
+				B10000012B00000000013023 /* PersonalRecordRules.swift */,
 			);
 			path = Persona;
 			sourceTree = "<group>";
@@ -2447,6 +2468,17 @@
 				B10000012B00000000013014 /* StoryProgressKeeper.swift */,
 				B10000012B00000000013015 /* StoryWorkoutLauncher.swift */,
 				B10000012B00000000013016 /* StoryRatingPlaceholderView.swift */,
+				B10000012B00000000013022 /* StoryRatingView.swift */,
+			);
+			path = Story;
+			sourceTree = "<group>";
+		};
+		H10000012B00000000000079 /* Story */ = {
+			isa = PBXGroup;
+			children = (
+				B10000012B00000000013019 /* StoryWorkoutAssessment.swift */,
+				B10000012B00000000013020 /* StorySetTally.swift */,
+				B10000012B00000000013021 /* WeeklyHighlights.swift */,
 			);
 			path = Story;
 			sourceTree = "<group>";
@@ -2924,6 +2956,11 @@
 				A10000012B00000000013015 /* StoryWorkoutLauncher.swift in Sources */,
 				A10000012B00000000013016 /* StoryRatingPlaceholderView.swift in Sources */,
 				A10000012B00000000013017 /* StoryProgressArchive.swift in Sources */,
+				A10000012B00000000013019 /* StoryWorkoutAssessment.swift in Sources */,
+				A10000012B00000000013020 /* StorySetTally.swift in Sources */,
+				A10000012B00000000013021 /* WeeklyHighlights.swift in Sources */,
+				A10000012B00000000013022 /* StoryRatingView.swift in Sources */,
+				A10000012B00000000013023 /* PersonalRecordRules.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -3144,6 +3181,9 @@
 				A10000012B00000000013011 /* StoryPlayerViewTests.swift in TestSources */,
 				A10000012B00000000013012 /* StoryHostTests.swift in TestSources */,
 				A10000012B00000000013018 /* StoryModeTests.swift in TestSources */,
+				A10000012B00000000013024 /* StoryWorkoutAssessmentTests.swift in TestSources */,
+				A10000012B00000000013025 /* WeeklyHighlightsTests.swift in TestSources */,
+				A10000012B00000000013026 /* StoryRatingViewTests.swift in TestSources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

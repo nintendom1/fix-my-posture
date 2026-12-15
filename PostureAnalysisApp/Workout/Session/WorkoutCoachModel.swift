@@ -131,6 +131,8 @@ final class WorkoutCoachModel: WorkoutCoachViewModeling {
     @ObservationIgnored private var pendingSwap: PendingSwap?
     /// Easier versions taken in this workout, by plan item id, so each one's evidence points at its own prescription.
     @ObservationIgnored private var easierSwaps: [UUID: IssuedEasierSwap] = [:]
+    /// Poor sets and corrected amounts, for the story's assessment only.
+    @ObservationIgnored private var storyTally = StorySetTally()
 
     @ObservationIgnored private var framePipeline = WorkoutFramePipeline()
     @ObservationIgnored private var generation = UUID()
@@ -260,13 +262,6 @@ final class WorkoutCoachModel: WorkoutCoachViewModeling {
         endRecording(.closed)
     }
 
-    /// Every item the workout finished, plus work it ended on, for the story's judgement of the workout.
-    var storyItems: [FinishedWorkoutItem] {
-        let keys = Set(finishedDuringWorkout.map(\.key))
-        return finishedDuringWorkout
-            + FinishedItemDetector.unfinishedItems(in: session).filter { !keys.contains($0.key) }
-    }
-
     /// Settles close-time questions and partial work before a view saves the history record.
     func finalizeEvidenceBeforeSave() {
         guard !didFinalizeEvidenceBeforeSave else { return }
@@ -277,6 +272,12 @@ final class WorkoutCoachModel: WorkoutCoachViewModeling {
         closeEffortCardByDefault()
         flushBonus()
         if adaptive != nil { recordUnfinishedItems() }
+    }
+
+    /// Every occurrence of this workout for `StoryWorkoutAssessment.assess`. Read it once the workout is over, after
+    /// `finalizeEvidenceBeforeSave`, so an open effort card's correction is included.
+    func storyWorkoutItems() -> [FinishedWorkoutItem] {
+        StoryWorkoutItems.items(in: session, tally: storyTally)
     }
 
     func setApplicationActive(_ active: Bool) {
@@ -597,6 +598,7 @@ final class WorkoutCoachModel: WorkoutCoachViewModeling {
         formReadings = output.formReadings
 
         dispatch(.poseObserved)
+        storyTally.observe(output.events, in: session)
         var checkedStartHold = false
         for event in output.events {
             dispatch(event)
@@ -666,8 +668,10 @@ final class WorkoutCoachModel: WorkoutCoachViewModeling {
         let outer = dispatchTime
         dispatchTime = now
         defer { dispatchTime = outer }
-        let before = mayChangeFinishedItems(event) ? session : nil
+        let watched = mayChangeFinishedItems(event) ? session : nil
+        let before = adaptive != nil ? watched : nil
         let effects = session.handle(event, at: now)
+        if let watched { storyTally.sessionDidHandle(event, before: watched, after: session) }
         apply(effects)
         recordState()
         // The offer is about the set under way, so it goes when the set does.
@@ -887,6 +891,9 @@ final class WorkoutCoachModel: WorkoutCoachViewModeling {
             return
         }
         guard let pending = pendingEffort else { return }
+        if card.isAdjusted {
+            storyTally.correct(pending.item.key, to: card.amount, setCount: pending.item.setAmounts.count)
+        }
         effortCard = nil
         pendingEffort = nil
         voice?.acceptsEffortFeedback = false
