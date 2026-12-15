@@ -608,6 +608,8 @@
 		A10000012B00000000013024 /* StoryWorkoutAssessmentTests.swift in TestSources */ = {isa = PBXBuildFile; fileRef = B10000012B00000000013024 /* StoryWorkoutAssessmentTests.swift */; };
 		A10000012B00000000013025 /* WeeklyHighlightsTests.swift in TestSources */ = {isa = PBXBuildFile; fileRef = B10000012B00000000013025 /* WeeklyHighlightsTests.swift */; };
 		A10000012B00000000013026 /* StoryRatingViewTests.swift in TestSources */ = {isa = PBXBuildFile; fileRef = B10000012B00000000013026 /* StoryRatingViewTests.swift */; };
+		A10000012B00000000013027 /* LightMenuScreen.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000012B00000000013027 /* LightMenuScreen.swift */; };
+		A10000012B00000000013028 /* LightMenuSnapshotTests.swift in TestSources */ = {isa = PBXBuildFile; fileRef = B10000012B00000000013028 /* LightMenuSnapshotTests.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -1224,6 +1226,8 @@
 		B10000012B00000000013024 /* StoryWorkoutAssessmentTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StoryWorkoutAssessmentTests.swift; sourceTree = "<group>"; };
 		B10000012B00000000013025 /* WeeklyHighlightsTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WeeklyHighlightsTests.swift; sourceTree = "<group>"; };
 		B10000012B00000000013026 /* StoryRatingViewTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StoryRatingViewTests.swift; sourceTree = "<group>"; };
+		B10000012B00000000013027 /* LightMenuScreen.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LightMenuScreen.swift; sourceTree = "<group>"; };
+		B10000012B00000000013028 /* LightMenuSnapshotTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LightMenuSnapshotTests.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -1573,6 +1577,7 @@
 				B10000012B00000000013024 /* StoryWorkoutAssessmentTests.swift */,
 				B10000012B00000000013025 /* WeeklyHighlightsTests.swift */,
 				B10000012B00000000013026 /* StoryRatingViewTests.swift */,
+				B10000012B00000000013028 /* LightMenuSnapshotTests.swift */,
 			);
 			path = Tests;
 			sourceTree = "<group>";
@@ -1807,6 +1812,7 @@
 				B10000012B00000000000545 /* RePhaseArt.swift */,
 				B10000012B00000000000548 /* BackdropCredit.swift */,
 				B10000012B00000000000549 /* RePhaseGallerySection.swift */,
+				B10000012B00000000013027 /* LightMenuScreen.swift */,
 			);
 			path = DesignSystem;
 			sourceTree = "<group>";
@@ -2957,6 +2963,7 @@
 				A10000012B00000000013021 /* WeeklyHighlights.swift in Sources */,
 				A10000012B00000000013022 /* StoryRatingView.swift in Sources */,
 				A10000012B00000000013023 /* PersonalRecordRules.swift in Sources */,
+				A10000012B00000000013027 /* LightMenuScreen.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -3180,6 +3187,7 @@
 				A10000012B00000000013024 /* StoryWorkoutAssessmentTests.swift in TestSources */,
 				A10000012B00000000013025 /* WeeklyHighlightsTests.swift in TestSources */,
 				A10000012B00000000013026 /* StoryRatingViewTests.swift in TestSources */,
+				A10000012B00000000013028 /* LightMenuSnapshotTests.swift in TestSources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

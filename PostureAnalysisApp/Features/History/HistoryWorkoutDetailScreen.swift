@@ -6,7 +6,7 @@ struct HistoryWorkoutDetailScreen: View {
 
     let viewModel: HistoryViewModel
 
-    private let palette = ColorTokens.palette()
+    private let palette = ColorTokens.palette(for: .light)
 
     init(record: WorkoutRecord, viewModel: HistoryViewModel) {
         _record = State(initialValue: record)
@@ -23,45 +23,46 @@ struct HistoryWorkoutDetailScreen: View {
                     LabeledContent("Saved Set", value: planName)
                 }
             }
+            .font(HomeStyle.body)
+            .listRowBackground(Color.white.opacity(0.7))
             ForEach(record.entries) { entry in
                 let equipment = viewModel.exerciseCatalog.exercise(entry.exerciseID)?.equipment ?? .dumbbells
                 Section {
                     ForEach(Array(entry.sets.enumerated()), id: \.offset) { index, set in
                         HStack(spacing: 10) {
                             Text("Set \(setNumber(index, in: entry))\(set.side.map { " \($0)" } ?? "")")
-                                .font(.system(size: 15, weight: .heavy, design: .rounded))
+                                .font(HomeStyle.sans(.subheadline, weight: .medium))
                                 .foregroundStyle(palette.textPrimary)
                             Spacer(minLength: 8)
                             Text(set.amountLabel)
-                                .font(.system(size: 13, weight: .bold, design: .rounded))
+                                .font(HomeStyle.metadata)
                                 .monospacedDigit()
                                 .foregroundStyle(palette.textMuted)
                             if equipment != .bodyweight {
                                 Button(set.weight?.label ?? "Add weight") {
                                     editing = WeightEditTarget(entryID: entry.id, setIndex: index, equipment: equipment)
                                 }
-                                .font(.system(size: 14, weight: .heavy, design: .rounded))
+                                .font(HomeStyle.sans(.subheadline, weight: .semibold))
                                 .foregroundStyle(palette.tabActive)
                                 .buttonStyle(.borderless)
                                 .frame(minWidth: 96, alignment: .trailing)
                             }
                         }
-                        .listRowBackground(Color.white.opacity(0.035))
+                        .listRowBackground(Color.white.opacity(0.7))
                     }
                 } header: {
                     Text(entry.name + outcomeLabel(entry.outcome))
-                        .font(.system(size: 14, weight: .black, design: .rounded))
+                        .font(HomeStyle.serif(.subheadline, weight: .medium))
                         .foregroundStyle(palette.textSecondary)
                 }
             }
         }
         .listStyle(.insetGrouped)
         .scrollContentBackground(.hidden)
-        .background(palette.backgroundPrimary)
         .navigationTitle("Workout")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar(.visible, for: .navigationBar)
-        .toolbarBackground(Color(hex: 0x0E0B16, alpha: 0.9), for: .navigationBar)
+        .toolbarBackground(RePhaseColors.porcelain.opacity(0.9), for: .navigationBar)
         .sheet(item: $editing) { target in
             WeightEditorView(weight: weight(at: target),
                              preferredWeightUnit: viewModel.preferredWeightUnit,
@@ -78,7 +79,7 @@ struct HistoryWorkoutDetailScreen: View {
             }
             .presentationDetents([.medium])
         }
-        .environment(\.colorScheme, .dark)
+        .lightMenuScreen()
     }
 
     private func setNumber(_ index: Int, in entry: WorkoutRecordEntry) -> Int {
@@ -169,6 +170,7 @@ private struct WeightEditorView: View {
                     }
                 }
             }
+            .scrollContentBackground(.hidden)
             .navigationTitle("Weight")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -183,7 +185,8 @@ private struct WeightEditorView: View {
                     .disabled(newWeight == nil)
                 }
             }
-            .environment(\.colorScheme, .dark)
+            .lightMenuScreen()
         }
+        .tint(RePhaseColors.buttonStart)
     }
 }

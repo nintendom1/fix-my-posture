@@ -41,6 +41,8 @@ struct PhotoAssessmentFlowScreen: View {
         _selectedView = State(initialValue: initialView)
     }
 
+    private let palette = ColorTokens.palette(for: .light)
+
     var body: some View {
         Group {
             if isProcessing {
@@ -48,8 +50,8 @@ struct PhotoAssessmentFlowScreen: View {
                     ProgressView("Analyzing Posture...")
                         .scaleEffect(1.2)
                     Text("Detecting body landmarks on device...")
-                        .font(.caption)
-                        .foregroundStyle(ColorTokens.palette().textSecondary)
+                        .font(HomeStyle.caption)
+                        .foregroundStyle(palette.textSecondary)
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
             } else if let assessment = currentAssessment, let image = inputImage {
@@ -58,7 +60,7 @@ struct PhotoAssessmentFlowScreen: View {
                 sourcePicker
             }
         }
-        .background(ColorTokens.palette().backgroundPrimary.ignoresSafeArea())
+        .lightMenuScreen()
         .photosPicker(isPresented: $showLibraryPicker, selection: $selectedPhotoItem, matching: .images)
         .onChange(of: selectedPhotoItem) { _, item in
             Task { await loadPhoto(item) }
@@ -114,44 +116,41 @@ struct PhotoAssessmentFlowScreen: View {
         VStack(spacing: 20) {
             Spacer()
             Image(systemName: "figure.stand")
-                .font(.system(size: 54, weight: .medium, design: .rounded))
-                .foregroundStyle(ColorTokens.palette().tabPostureActive)
+                .font(.system(size: 54, weight: .medium))
+                .foregroundStyle(palette.tabPostureActive)
             Text("Choose a standing photo")
-                .font(.system(size: 24, weight: .black, design: .rounded))
-                .foregroundStyle(ColorTokens.palette().textPrimary)
+                .font(HomeStyle.storyHeading)
+                .foregroundStyle(palette.textPrimary)
+                .multilineTextAlignment(.center)
             Text("Use a full-body front or side view. Photos are analyzed on this iPhone.")
-                .font(.system(size: 15, weight: .bold, design: .rounded))
-                .foregroundStyle(ColorTokens.palette().textSecondary)
+                .font(HomeStyle.body)
+                .foregroundStyle(palette.textSecondary)
                 .multilineTextAlignment(.center)
                 .padding(.horizontal, 28)
             if let errorMessage {
                 Text(errorMessage)
-                    .font(.footnote)
-                    .foregroundStyle(ColorTokens.palette().danger)
+                    .font(HomeStyle.metadata)
+                    .foregroundStyle(palette.danger)
                     .padding()
-                    .background(ColorTokens.palette().danger.opacity(0.12), in: RoundedRectangle(cornerRadius: 12))
+                    .background(palette.danger.opacity(0.12), in: RePhasePanelShape())
                     .padding(.horizontal)
             }
             Spacer()
             VStack(spacing: 12) {
                 Button { showCamera = true } label: {
                     Label("Take Standing Photo", systemImage: "camera")
-                        .font(.system(size: 17, weight: .black, design: .rounded))
-                        .frame(maxWidth: .infinity)
-                        .frame(height: 56)
-                        .foregroundStyle(.white)
-                        .background(GradientTokens.posture, in: Capsule())
+                        .frame(minHeight: 56)
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(.rePhasePrimary)
                 .accessibilityIdentifier("takePhotoButton")
 
                 Button { showLibraryPicker = true } label: {
                     Label("Choose from Library", systemImage: "photo.on.rectangle")
-                        .font(.system(size: 17, weight: .black, design: .rounded))
-                        .frame(maxWidth: .infinity)
-                        .frame(height: 56)
-                        .foregroundStyle(ColorTokens.palette().textPrimary)
-                        .background(ColorTokens.palette().backgroundCard, in: Capsule())
+                        .font(HomeStyle.button)
+                        .frame(maxWidth: .infinity, minHeight: 56)
+                        .foregroundStyle(palette.textPrimary)
+                        .homeGlass(opacity: 0.6)
+                        .contentShape(RePhasePanelShape())
                 }
                 .buttonStyle(.plain)
                 .accessibilityIdentifier("choosePhotoButton")
@@ -186,20 +185,20 @@ struct PhotoAssessmentFlowScreen: View {
                     .accessibilityIdentifier("compensateCameraTiltToggle")
                 } else if currentInputSource == .camera {
                     Text("Camera horizon was unavailable. Measurements use the image axes without tilt compensation.")
-                        .font(.footnote)
-                        .foregroundStyle(ColorTokens.palette().warning)
+                        .font(HomeStyle.metadata)
+                        .foregroundStyle(palette.warning)
                         .padding(.horizontal)
                 } else {
                     Text("Camera tilt was not evaluated for library photos.")
-                        .font(.footnote)
-                        .foregroundStyle(ColorTokens.palette().textSecondary)
+                        .font(HomeStyle.metadata)
+                        .foregroundStyle(palette.textSecondary)
                         .padding(.horizontal)
                 }
 
                 HStack {
                     Text("View:")
-                        .font(.system(size: 15, weight: .black, design: .rounded))
-                        .foregroundStyle(ColorTokens.palette().textPrimary)
+                        .font(HomeStyle.sans(.subheadline, weight: .medium))
+                        .foregroundStyle(palette.textPrimary)
                     Picker("View", selection: Binding(
                         get: { assessment.view },
                         set: { reanalyze(with: $0) }
@@ -224,28 +223,28 @@ struct PhotoAssessmentFlowScreen: View {
                 if !assessment.warnings.isEmpty {
                     VStack(alignment: .leading, spacing: 6) {
                         Label("Image Quality Warnings", systemImage: "exclamationmark.triangle.fill")
-                            .font(.headline)
-                            .foregroundStyle(ColorTokens.palette().warning)
+                            .font(HomeStyle.serif(.headline, weight: .medium))
+                            .foregroundStyle(palette.warning)
                         ForEach(assessment.warnings, id: \.self) { warning in
                             Text("• " + warning)
-                                .font(.footnote)
-                                .foregroundStyle(ColorTokens.palette().textSecondary)
+                                .font(HomeStyle.metadata)
+                                .foregroundStyle(palette.textSecondary)
                         }
                     }
                     .padding()
-                    .background(ColorTokens.palette().warning.opacity(0.1), in: RoundedRectangle(cornerRadius: 12))
+                    .background(palette.warning.opacity(0.1), in: RePhasePanelShape())
                     .padding(.horizontal)
                 }
 
                 Text("Measurements are geometric observations from this photo.")
-                    .font(.caption)
-                    .foregroundStyle(ColorTokens.palette().textSubtle)
+                    .font(HomeStyle.caption)
+                    .foregroundStyle(palette.textSubtle)
                     .padding(.horizontal)
 
                 VStack(alignment: .leading, spacing: 12) {
                     Text("Objective Measurements")
-                        .font(.system(size: 20, weight: .black, design: .rounded))
-                        .foregroundStyle(ColorTokens.palette().textPrimary)
+                        .font(HomeStyle.sectionHeading)
+                        .foregroundStyle(palette.textPrimary)
 
                     ForEach(assessment.measurements) { measurement in
                         let feedback = MeasurementFeedbackEvaluator().feedback(
@@ -262,7 +261,8 @@ struct PhotoAssessmentFlowScreen: View {
                                 pose: assessment.pose,
                                 view: assessment.view,
                                 horizonContext: assessment.horizonContext
-                            )
+                            ),
+                            glass: true
                         )
                     }
                 }
@@ -271,13 +271,9 @@ struct PhotoAssessmentFlowScreen: View {
                 HStack(spacing: 12) {
                     Button(action: saveCurrentAssessment) {
                         Label("Save Assessment", systemImage: "square.and.arrow.down")
-                            .font(.system(size: 16, weight: .black, design: .rounded))
-                            .frame(maxWidth: .infinity)
-                            .frame(height: 54)
-                            .foregroundStyle(.white)
-                            .background(GradientTokens.posture, in: Capsule())
+                            .frame(minHeight: HomeStyle.continueButtonHeight)
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(.rePhasePrimary)
                     .accessibilityIdentifier("saveAssessmentButton")
 
                     Button { showDebugView = true } label: {

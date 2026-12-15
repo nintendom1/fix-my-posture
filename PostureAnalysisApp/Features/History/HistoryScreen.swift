@@ -7,41 +7,39 @@ struct HistoryScreen: View {
     @State private var selectedRecordID: UUID?
     @State private var isDetailPresented = false
 
-    private let palette = ColorTokens.palette()
+    private let palette = ColorTokens.palette(for: .light)
 
     var body: some View {
         List {
             Button { dismiss() } label: {
                 HStack(spacing: 4) {
                     Image(material: "chevron_left")
-                        .font(.system(size: 22, weight: .bold, design: .rounded))
+                        .font(.system(size: 22, weight: .bold))
                         .frame(width: 22)
                     Text("Progress")
-                        .font(.system(size: 16, weight: .heavy, design: .rounded))
+                        .font(HomeStyle.button)
                         .lineLimit(1)
                         .minimumScaleFactor(0.75)
                         .allowsTightening(true)
                 }
                 .foregroundStyle(palette.tabActive)
-                .frame(width: 101.5, height: 36, alignment: .leading)
+                .frame(minHeight: 36, alignment: .leading)
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
             .designAnchor("history.back")
-            .frame(height: 44, alignment: .topLeading)
+            .frame(minHeight: 44, alignment: .topLeading)
             .listRowInsets(EdgeInsets(top: 4, leading: 14, bottom: 0, trailing: 20))
             .listRowBackground(Color.clear)
             .listRowSeparator(.hidden)
 
             Text("Workout History")
-                .font(.system(size: 32, weight: .black, design: .rounded))
-                .tracking(-0.5)
+                .font(HomeStyle.homeTitle)
                 .foregroundStyle(palette.textPrimary)
                 .frame(maxWidth: .infinity, alignment: .leading)
-                .frame(height: 38, alignment: .leading)
                 .designAnchor("history.title")
                 .padding(.top, 10)
-                .frame(height: 48, alignment: .topLeading)
+                .frame(minHeight: 48, alignment: .topLeading)
                 .listRowInsets(EdgeInsets(top: 0, leading: 20, bottom: 0, trailing: 20))
                 .listRowBackground(Color.clear)
                 .listRowSeparator(.hidden)
@@ -56,7 +54,7 @@ struct HistoryScreen: View {
                     groupHeading(group)
                         .padding(.top, 6)
                         .padding(.bottom, 8)
-                        .frame(height: 30, alignment: .bottom)
+                        .frame(minHeight: 30, alignment: .bottom)
                         .listRowInsets(EdgeInsets(top: groupIndex == 0 ? 14 : 6, leading: 20, bottom: 0, trailing: 20))
                         .listRowBackground(Color.clear)
                         .listRowSeparator(.hidden)
@@ -69,7 +67,7 @@ struct HistoryScreen: View {
                         } label: {
                             HistoryWorkoutCard(
                                 record: record,
-                                gradient: badgeGradient(for: record, index: recordIndex),
+                                badgeColor: badgeColor(for: record, index: recordIndex),
                                 anchor: designAnchor(for: record)
                             )
                         }
@@ -80,6 +78,7 @@ struct HistoryScreen: View {
                             } label: {
                                 Label("Delete", systemImage: "trash")
                             }
+                            .tint(palette.danger)
                         }
                         .listRowInsets(EdgeInsets(top: 0, leading: 20, bottom: 8, trailing: 20))
                         .listRowBackground(Color.clear)
@@ -93,7 +92,6 @@ struct HistoryScreen: View {
         .scrollIndicators(.hidden)
         .contentMargins(.top, 0, for: .scrollContent)
         .environment(\.defaultMinListRowHeight, 0)
-        .background(Color.clear)
         .toolbar(.hidden, for: .navigationBar)
         .navigationDestination(isPresented: $isDetailPresented) {
             if let selectedRecordID, let record = viewModel.openRecord(id: selectedRecordID) {
@@ -101,47 +99,40 @@ struct HistoryScreen: View {
             } else {
                 Text("This workout is no longer available.")
                     .foregroundStyle(palette.textSecondary)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .lightMenuScreen()
             }
         }
         .onAppear { viewModel.refresh() }
-        .environment(\.colorScheme, .dark)
+        .lightMenuScreen()
     }
 
     private var emptyState: some View {
         VStack(alignment: .leading, spacing: 8) {
             Text("No workouts yet")
-                .font(.system(size: 17, weight: .black, design: .rounded))
+                .font(HomeStyle.serif(.headline, weight: .medium))
                 .foregroundStyle(palette.textPrimary)
             Text("Workouts you finish are saved here with their sets, reps, and weights.")
-                .font(.system(size: 14, weight: .bold, design: .rounded))
+                .font(HomeStyle.body)
                 .foregroundStyle(palette.textSecondary)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(16)
-        .background {
-            RoundedRectangle(cornerRadius: 20, style: .continuous)
-                .fill(palette.backgroundCard)
-                .overlay {
-                    RoundedRectangle(cornerRadius: 20, style: .continuous)
-                        .strokeBorder(palette.borderCard, lineWidth: 1)
-                }
-        }
+        .homeGlass(opacity: 0.6)
     }
 
     private func groupHeading(_ group: HistoryWeekGrouping.Week) -> some View {
         HStack(alignment: .firstTextBaseline) {
             Text(group.title)
-                .font(.system(size: 13, weight: .black, design: .rounded))
+                .font(HomeStyle.metadata)
                 .tracking(1)
                 .textCase(.uppercase)
                 .foregroundStyle(palette.textMuted)
-                .lineLimit(1)
                 .modifier(OptionalHistoryAnchor(name: group.title == "Last week" ? "history.date.lastWeek" : nil))
             Spacer(minLength: 8)
             Text(group.summary)
-                .font(.system(size: 13, weight: .bold, design: .rounded))
+                .font(HomeStyle.metadata)
                 .foregroundStyle(palette.textSubtle)
-                .lineLimit(1)
                 .modifier(OptionalHistoryAnchor(name: groupIndexAnchor(group)))
         }
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -158,25 +149,21 @@ struct HistoryScreen: View {
         return nil
     }
 
-    private func badgeGradient(for record: WorkoutRecord, index: Int) -> LinearGradient {
-        if record.planName == "Upper Body" { return GradientTokens.trainHero }
-        if record.planName == "Quick Strength" {
-            return GradientTokens.linearGradient(from: AirSquatExercise.definition().presentation.gradient)
-        }
-        if record.planName == "Lower Body" || record.planName == "Legs & Push" { return GradientTokens.success }
-        if record.planName == nil,
-           let entry = record.entries.first,
-           let exercise = viewModel.exerciseCatalog.exercise(entry.exerciseID) {
-            return GradientTokens.linearGradient(from: exercise.presentation.gradient)
-        }
-        return index.isMultiple(of: 2) ? GradientTokens.progress : GradientTokens.posture
+    /// Fill behind the white date; every color here is dark enough for it.
+    private func badgeColor(for record: WorkoutRecord, index: Int) -> Color {
+        if record.planName == "Upper Body" { return RePhaseColors.buttonStart }
+        if record.planName == "Quick Strength" { return RePhaseColors.navSelected }
+        if record.planName == "Lower Body" || record.planName == "Legs & Push" { return palette.success }
+        return index.isMultiple(of: 2) ? RePhaseColors.deepSlate : RePhaseColors.buttonEnd
     }
 }
 
 private struct HistoryWorkoutCard: View {
     let record: WorkoutRecord
-    let gradient: LinearGradient
+    let badgeColor: Color
     let anchor: String?
+
+    private let palette = ColorTokens.palette(for: .light)
 
     private var stats: WorkoutCompletionStats { WorkoutCompletionStats(record: record) }
     private var title: String { record.planName ?? record.entries.first?.name ?? "Workout" }
@@ -193,60 +180,49 @@ private struct HistoryWorkoutCard: View {
             HStack(spacing: 12) {
                 VStack(spacing: 2) {
                     Text(Self.month(record.startedAt))
-                        .font(.system(size: 10, weight: .black, design: .rounded))
-                        .foregroundStyle(.white.opacity(0.9))
+                        .font(.system(size: 10, weight: .medium))
+                        .foregroundStyle(.white)
                     Text(Self.day(record.startedAt))
-                        .font(.system(size: 17, weight: .black, design: .rounded))
+                        .font(.system(size: 17, weight: .medium, design: .serif))
                         .foregroundStyle(.white)
                 }
                 .frame(width: 44, height: 44)
-                .background(gradient, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                .background(badgeColor, in: RePhaseButtonShape())
                 .modifier(OptionalHistoryAnchor(name: Self.day(record.startedAt) == "14" ? "history.date.thisWeek" : nil))
                 .accessibilityElement(children: .combine)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(title)
-                        .font(.system(size: 16, weight: .black, design: .rounded))
-                        .foregroundStyle(ColorTokens.palette().textPrimary)
-                        .lineLimit(1)
+                        .font(HomeStyle.sans(.body, weight: .medium))
+                        .foregroundStyle(palette.textPrimary)
                     Text(meta)
-                        .font(.system(size: 13, weight: .bold, design: .rounded))
-                        .foregroundStyle(ColorTokens.palette().textSecondary)
-                        .lineLimit(1)
-                        .minimumScaleFactor(0.8)
+                        .font(HomeStyle.metadata)
+                        .foregroundStyle(palette.textSecondary)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 Image(material: "chevron_right")
-                    .font(.system(size: 16, weight: .bold, design: .rounded))
-                    .foregroundStyle(Color(hex: 0x6C6578))
+                    .font(.system(size: 16, weight: .bold))
+                    .foregroundStyle(palette.textSubtle)
             }
-            .frame(height: 44)
+            .frame(minHeight: 44)
             .padding(.leading, 1)
 
             HistoryChipFlowLayout(horizontalSpacing: 6, verticalSpacing: 6) {
                 ForEach(Array(chips.enumerated()), id: \.offset) { _, chip in
                     Text(chip)
-                        .font(.system(size: 12, weight: .heavy, design: .rounded))
-                        .foregroundStyle(Color(hex: 0xD8D0E8))
+                        .font(HomeStyle.caption)
+                        .foregroundStyle(palette.textPrimary)
                         .padding(.horizontal, 9)
                         .padding(.vertical, 4)
-                        .background(Color.white.opacity(0.07), in: Capsule())
+                        .background(RePhaseColors.memoryGlass.opacity(0.7), in: Capsule())
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
-            .frame(maxHeight: .infinity, alignment: .topLeading)
         }
         .padding(14)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .frame(height: cardHeight, alignment: .topLeading)
-        .background {
-            RoundedRectangle(cornerRadius: 20, style: .continuous)
-                .fill(Color.white.opacity(0.06))
-                .overlay {
-                    RoundedRectangle(cornerRadius: 20, style: .continuous)
-                        .strokeBorder(Color.white.opacity(0.07), lineWidth: 1)
-                }
-        }
-        .contentShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
+        .frame(minHeight: cardHeight, alignment: .topLeading)
+        .homeGlass(opacity: 0.6)
+        .contentShape(RePhasePanelShape())
         .modifier(OptionalHistoryAnchor(name: anchor))
     }
 
@@ -286,13 +262,20 @@ private struct HistoryChipFlowLayout: Layout {
     let horizontalSpacing: CGFloat
     let verticalSpacing: CGFloat
 
+    /// A chip's natural size, or its wrapped size when it is wider than the card (large text sizes).
+    private func chipSize(_ subview: LayoutSubview, maxWidth: CGFloat) -> CGSize {
+        let size = subview.sizeThatFits(.unspecified)
+        guard size.width > maxWidth else { return size }
+        return subview.sizeThatFits(ProposedViewSize(width: maxWidth, height: nil))
+    }
+
     func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
         let width = proposal.width ?? .infinity
         var x: CGFloat = 0
         var y: CGFloat = 0
         var rowHeight: CGFloat = 0
         for subview in subviews {
-            let size = subview.sizeThatFits(.unspecified)
+            let size = chipSize(subview, maxWidth: width)
             if x > 0, x + size.width > width {
                 x = 0
                 y += rowHeight + verticalSpacing
@@ -309,7 +292,7 @@ private struct HistoryChipFlowLayout: Layout {
         var y = bounds.minY
         var rowHeight: CGFloat = 0
         for subview in subviews {
-            let size = subview.sizeThatFits(.unspecified)
+            let size = chipSize(subview, maxWidth: bounds.width)
             if x > bounds.minX, x + size.width > bounds.maxX {
                 x = bounds.minX
                 y += rowHeight + verticalSpacing

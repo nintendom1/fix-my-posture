@@ -168,13 +168,14 @@ public struct PostureReportView: View {
                     if reduceMotion {
                         Text("Motion reduced: Static alignment reference displayed.")
                             .font(.caption)
-                            .foregroundColor(.secondary)
+                            .foregroundStyle(RePhaseColors.mutedInk)
                             .padding(.horizontal)
                     }
                 }
                 }
 
                 Text(MeasurementPresentation.convention).font(.caption).padding(.horizontal)
+                    .foregroundStyle(RePhaseColors.mutedInk)
 
             // Legend
                 HStack(spacing: 20) {
@@ -197,8 +198,8 @@ public struct PostureReportView: View {
                 }
                 }
                 .padding(8)
-                .background(Color(uiColor: .tertiarySystemBackground))
-                .cornerRadius(8)
+                .background(Color.white.opacity(0.7))
+                .clipShape(RePhaseButtonShape())
 
             // Reference Info & Explanations
                 if showReference || showTargets {
@@ -209,13 +210,13 @@ public struct PostureReportView: View {
 
                     Text("A geometric illustration depicting potential alignment. Replay shows structural differences, not an exercise or prescribed movement sequence.")
                         .font(.caption)
-                        .foregroundColor(.secondary)
+                        .foregroundStyle(RePhaseColors.mutedInk)
 
                     if let result = referenceResult {
                         if let unavail = result.unavailabilityReason {
                             Text("Notice: \(unavail)")
                                 .font(.footnote)
-                                .foregroundColor(.orange)
+                                .foregroundStyle(ColorTokens.palette(for: .light).warning)
                         }
 
                         if !result.staticReference.achievedChanges.isEmpty {
@@ -226,7 +227,7 @@ public struct PostureReportView: View {
                                 ForEach(result.staticReference.achievedChanges, id: \.self) { caption in
                                     Text("• " + caption)
                                         .font(.footnote)
-                                        .foregroundColor(.secondary)
+                                        .foregroundStyle(RePhaseColors.mutedInk)
                                 }
                             }
                             .padding(.top, 4)
@@ -234,8 +235,8 @@ public struct PostureReportView: View {
                     }
                 }
                 .padding()
-                .background(Color.purple.opacity(0.1))
-                .cornerRadius(10)
+                .background(RePhaseColors.memoryGlass.opacity(0.6))
+                .clipShape(RePhasePanelShape())
                 .padding(.horizontal)
                 }
             }

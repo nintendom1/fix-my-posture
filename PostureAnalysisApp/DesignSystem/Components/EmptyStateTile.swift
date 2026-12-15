@@ -6,22 +6,25 @@ struct EmptyStateTile: View {
     let icon: String
     var actionTitle: String? = nil
     var action: (() -> Void)? = nil
+    /// Reskinned screens pass `.light`.
+    var appearance: ColorAppearance = .dark
 
     var body: some View {
-        VStack(spacing: Metrics.Spacing.medium) {
+        let palette = ColorTokens.palette(for: appearance)
+        return VStack(spacing: Metrics.Spacing.medium) {
             Image(systemName: icon)
                 .font(.system(size: 22, weight: .bold, design: .rounded))
-                .foregroundStyle(ColorTokens.palette().tabActive)
+                .foregroundStyle(palette.tabActive)
                 .frame(width: 48, height: 48)
-                .background(ColorTokens.palette().brand.opacity(0.16), in: RoundedRectangle(cornerRadius: Metrics.Radius.thumbnail))
+                .background(palette.brand.opacity(0.16), in: RoundedRectangle(cornerRadius: Metrics.Radius.thumbnail))
 
             VStack(spacing: Metrics.Spacing.xSmall) {
                 Text(title)
                     .textStyle(.headline)
-                    .foregroundStyle(ColorTokens.palette().textPrimary)
+                    .foregroundStyle(palette.textPrimary)
                 Text(message)
                     .textStyle(.caption1)
-                    .foregroundStyle(ColorTokens.palette().textSecondary)
+                    .foregroundStyle(palette.textSecondary)
                     .multilineTextAlignment(.center)
                     .fixedSize(horizontal: false, vertical: true)
             }
@@ -34,10 +37,10 @@ struct EmptyStateTile: View {
         .padding(Metrics.Spacing.large)
         .background {
             RoundedRectangle(cornerRadius: Metrics.Radius.card)
-                .fill(ColorTokens.palette().backgroundCard)
+                .fill(palette.backgroundCard)
                 .overlay {
                     RoundedRectangle(cornerRadius: Metrics.Radius.card)
-                        .strokeBorder(ColorTokens.palette().borderCard, lineWidth: 1)
+                        .strokeBorder(palette.borderCard, lineWidth: 1)
                 }
         }
     }

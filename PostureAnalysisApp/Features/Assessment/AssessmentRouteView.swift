@@ -31,6 +31,7 @@ struct AssessmentRouteView: View {
             .id(revision)
         } else {
             ContentUnavailableView("Assessment Unavailable", systemImage: "figure.stand")
+                .lightMenuScreen()
         }
     }
 }

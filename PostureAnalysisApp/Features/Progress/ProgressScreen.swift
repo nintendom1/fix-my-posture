@@ -7,7 +7,7 @@ struct ProgressScreen: View {
     @State private var scrollOffset: CGFloat = 0
     @State private var titleFrame: CGRect = .zero
 
-    private let palette = ColorTokens.palette()
+    private let palette = ColorTokens.palette(for: .light)
 
     var body: some View {
         ZStack(alignment: .top) {
@@ -55,7 +55,7 @@ struct ProgressScreen: View {
         .animation(motionPolicy == .reduced ? nil : .easeInOut(duration: 0.18), value: isHeaderCollapsed)
         .toolbar(.hidden, for: .navigationBar)
         .onAppear { viewModel.send(.appeared) }
-        .environment(\.colorScheme, .dark)
+        .lightMenuScreen()
     }
 
     private var isHeaderCollapsed: Bool {
@@ -66,17 +66,19 @@ struct ProgressScreen: View {
     private func tabRootHeader(compact: Bool) -> some View {
         let header = TabRootHeader(
             title: "Progress",
-            height: 64,
+            height: nil,
             alignment: .top,
             compactBarAnchor: "progress.compactBar",
+            appearance: .light,
             leading: {
                 Text("Progress")
-                    .textStyle(.largeTitle)
+                    .font(HomeStyle.homeTitle)
                     .foregroundStyle(palette.textPrimary)
                     .frame(maxWidth: .infinity, alignment: .leading)
-                    .frame(height: 40, alignment: .center)
+                    .frame(minHeight: 40, alignment: .center)
                     .designAnchor("progress.title")
                     .padding(.top, 20)
+                    .padding(.bottom, 4)
                     .tabRootTitleFrame(in: "progress.content")
             },
             largeTrailing: { EmptyView() },
@@ -89,21 +91,21 @@ struct ProgressScreen: View {
         VStack(spacing: 12) {
             HStack(alignment: .firstTextBaseline) {
                 Text("This week")
-                    .font(.system(size: 13, weight: .black, design: .rounded))
+                    .font(HomeStyle.metadata)
                     .tracking(1)
                     .textCase(.uppercase)
-                    .foregroundStyle(palette.textPrimary.opacity(0.92))
+                    .foregroundStyle(palette.textPrimary)
                 Spacer()
                 Text(viewModel.state.weeklyStats.weekRangeLabel)
-                    .font(.system(size: 13, weight: .heavy, design: .rounded))
-                    .foregroundStyle(palette.textPrimary.opacity(0.85))
+                    .font(HomeStyle.metadata)
+                    .foregroundStyle(palette.textSecondary)
             }
 
             HStack(spacing: 6) {
-                metric(value: String(viewModel.state.weeklyStats.workoutCount), title: "Workouts", anchor: "progress.stats.workouts", anchorWidth: 16.5)
-                metric(value: String(viewModel.state.weeklyStats.setCount), title: "Sets", anchor: "progress.stats.sets", anchorWidth: 31.5)
-                metric(value: String(viewModel.state.weeklyStats.repCount), title: "Reps", anchor: "progress.stats.reps", anchorWidth: 47.5)
-                metric(value: viewModel.state.weeklyStats.durationLabel, title: "Time", anchor: nil, anchorWidth: nil)
+                metric(value: String(viewModel.state.weeklyStats.workoutCount), title: "Workouts", anchor: "progress.stats.workouts")
+                metric(value: String(viewModel.state.weeklyStats.setCount), title: "Sets", anchor: "progress.stats.sets")
+                metric(value: String(viewModel.state.weeklyStats.repCount), title: "Reps", anchor: "progress.stats.reps")
+                metric(value: viewModel.state.weeklyStats.durationLabel, title: "Time", anchor: nil)
             }
 
             HStack(spacing: 6) {
@@ -114,17 +116,22 @@ struct ProgressScreen: View {
                             let isActive = viewModel.state.weeklyStats.activeDays[index]
                             let isToday = index == viewModel.state.weeklyStats.todayIndex
                             Circle()
-                                .fill(isActive ? .white : Color.white.opacity(isToday ? 0.35 : 0.14))
+                                .fill(isActive ? RePhaseColors.buttonStart : Color.white.opacity(isToday ? 0.9 : 0.55))
+                            if isToday && !isActive {
+                                Circle().strokeBorder(RePhaseColors.buttonStart, lineWidth: 2)
+                            }
                             if isActive {
                                 Image(material: "check")
-                                    .font(.system(size: 17, weight: .black, design: .rounded))
-                                    .foregroundStyle(Color(hex: 0x3A1FA0))
+                                    .font(.system(size: 17, weight: .bold))
+                                    .foregroundStyle(.white)
                             }
                         }
                         .frame(width: 32, height: 32)
                         Text(labels[index])
-                            .font(.system(size: 11, weight: .heavy, design: .rounded))
+                            .font(HomeStyle.caption)
                             .foregroundStyle(palette.textPrimary)
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.5)
                     }
                     .frame(maxWidth: .infinity)
                 }
@@ -134,46 +141,30 @@ struct ProgressScreen: View {
         .padding(.top, 14)
         .padding(.bottom, 12)
         .frame(maxWidth: .infinity)
-        .frame(height: 174)
+        .frame(minHeight: 174)
         .background {
-            RoundedRectangle(cornerRadius: 28, style: .continuous)
-                .fill(GradientTokens.progress)
-                .overlay {
-                    RoundedRectangle(cornerRadius: 28, style: .continuous)
-                        .strokeBorder(Color.white.opacity(0.08), lineWidth: 1)
-                }
+            RePhasePanelShape()
+                .fill(RePhaseColors.heroGradient)
+                .overlay(RePhasePanelShape().stroke(Color.white, lineWidth: 1))
         }
-        .shadow(color: Color(hex: 0x503CDC, alpha: 0.3), radius: 20, x: 0, y: 10)
         .designAnchor("progress.week")
     }
 
-    private func metric(value: String, title: String, anchor: String?, anchorWidth: CGFloat?) -> some View {
+    private func metric(value: String, title: String, anchor: String?) -> some View {
         VStack(alignment: .leading, spacing: 2) {
-            if let anchorWidth {
-                Text(value)
-                    .font(.system(size: 26, weight: .black, design: .rounded))
-                    .monospacedDigit()
-                    .foregroundStyle(palette.textPrimary)
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.72)
-                    .frame(width: anchorWidth, height: 31, alignment: .leading)
-                    .modifier(OptionalDesignAnchor(name: anchor))
-                    .frame(maxWidth: .infinity, alignment: .leading)
-            } else {
-                Text(value)
-                    .font(.system(size: 26, weight: .black, design: .rounded))
-                    .monospacedDigit()
-                    .foregroundStyle(palette.textPrimary)
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.72)
-                    .frame(height: 31, alignment: .leading)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-            }
-            Text(title)
-                .font(.system(size: 12, weight: .heavy, design: .rounded))
-                .foregroundStyle(palette.textPrimary.opacity(0.85))
+            Text(value)
+                .font(HomeStyle.serif(.title))
+                .monospacedDigit()
+                .foregroundStyle(palette.textPrimary)
                 .lineLimit(1)
-                .minimumScaleFactor(0.75)
+                .minimumScaleFactor(0.4)
+                .modifier(OptionalDesignAnchor(name: anchor))
+                .frame(maxWidth: .infinity, alignment: .leading)
+            Text(title)
+                .font(HomeStyle.caption)
+                .foregroundStyle(palette.textSecondary)
+                .lineLimit(1)
+                .minimumScaleFactor(0.5)
                 .frame(maxWidth: .infinity, alignment: .leading)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -183,11 +174,11 @@ struct ProgressScreen: View {
         VStack(spacing: 12) {
             HStack(alignment: .firstTextBaseline) {
                 Text("Workouts per week")
-                    .font(.system(size: 17, weight: .black, design: .rounded))
+                    .font(HomeStyle.serif(.headline, weight: .medium))
                     .foregroundStyle(palette.textPrimary)
                 Spacer()
                 Text("last 6 weeks")
-                    .font(.system(size: 13, weight: .bold, design: .rounded))
+                    .font(HomeStyle.metadata)
                     .foregroundStyle(palette.textMuted)
             }
             Color.clear
@@ -196,83 +187,93 @@ struct ProgressScreen: View {
         }
         .padding(16)
         .frame(maxWidth: .infinity)
-        .frame(height: 176)
-        .background(cardBackground(cornerRadius: 24))
+        .frame(minHeight: 176)
+        .homeGlass(opacity: 0.6)
         .designAnchor("progress.activity")
     }
 
     private var weightChartCard: some View {
         VStack(spacing: 12) {
-            HStack(alignment: .firstTextBaseline) {
-                Text("Shoulder Press weight")
-                    .font(.system(size: 17, weight: .black, design: .rounded))
-                    .foregroundStyle(palette.textPrimary)
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.85)
-                Spacer(minLength: 8)
-                Text("15 → 20 lb")
-                    .font(.system(size: 13, weight: .heavy, design: .rounded))
-                    .foregroundStyle(palette.success)
-                    .lineLimit(1)
+            // Stacked when the two don't fit side by side (large text sizes).
+            ViewThatFits(in: .horizontal) {
+                HStack(alignment: .firstTextBaseline) {
+                    weightTitle.lineLimit(1)
+                    Spacer(minLength: 8)
+                    weightChange
+                }
+                VStack(alignment: .leading, spacing: 4) {
+                    weightTitle
+                    weightChange
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
             }
             Color.clear
                 .frame(height: 70)
                 .accessibilityHidden(true)
             Text("Heaviest weight per session · last 6 sessions")
-                .font(.system(size: 13, weight: .bold, design: .rounded))
+                .font(HomeStyle.metadata)
                 .foregroundStyle(palette.textMuted)
                 .frame(maxWidth: .infinity, alignment: .leading)
         }
         .padding(16)
         .frame(maxWidth: .infinity)
-        .frame(height: 164)
-        .background(cardBackground(cornerRadius: 24))
+        .frame(minHeight: 164)
+        .homeGlass(opacity: 0.6)
         .designAnchor("progress.weight")
+    }
+
+    private var weightTitle: some View {
+        Text("Shoulder Press weight")
+            .font(HomeStyle.serif(.headline, weight: .medium))
+            .foregroundStyle(palette.textPrimary)
+    }
+
+    private var weightChange: some View {
+        Text("15 → 20 lb")
+            .font(HomeStyle.metadata)
+            .foregroundStyle(palette.success)
+            .lineLimit(1)
     }
 
     private var recentSection: some View {
         VStack(spacing: 8) {
             HStack(alignment: .center) {
                 Text("Recent workouts")
-                    .font(.system(size: 21, weight: .black, design: .rounded))
+                    .font(HomeStyle.sectionHeading)
                     .foregroundStyle(palette.textPrimary)
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.8)
-                    .frame(width: 175.5, height: 24, alignment: .leading)
                     .designAnchor("progress.recent")
                 Spacer()
                 Button("See all") { viewModel.send(.openHistory) }
-                    .font(.system(size: 15, weight: .heavy, design: .rounded))
+                    .font(HomeStyle.button)
                     .foregroundStyle(palette.tabActive)
                     .buttonStyle(.plain)
             }
             ForEach(Array(viewModel.state.recentWorkouts.enumerated()), id: \.element.id) { index, workout in
                 Button { viewModel.send(.openHistory) } label: {
                     HStack(spacing: 12) {
-                        RoundedRectangle(cornerRadius: 3, style: .continuous)
-                            .fill(recentGradient(for: workout, index: index))
-                            .frame(width: 6)
                         VStack(alignment: .leading, spacing: 2) {
                             Text(workout.name)
-                                .font(.system(size: 16, weight: .black, design: .rounded))
+                                .font(HomeStyle.sans(.body, weight: .medium))
                                 .foregroundStyle(palette.textPrimary)
-                                .lineLimit(1)
                             Text(workout.meta)
-                                .font(.system(size: 13, weight: .bold, design: .rounded))
+                                .font(HomeStyle.metadata)
                                 .foregroundStyle(palette.textSecondary)
-                                .lineLimit(1)
-                                .minimumScaleFactor(0.82)
                         }
                         .frame(maxWidth: .infinity, alignment: .leading)
                         Text(workout.day)
-                            .font(.system(size: 13, weight: .heavy, design: .rounded))
+                            .font(HomeStyle.metadata)
                             .foregroundStyle(palette.textMuted)
                     }
+                    .padding(.leading, 18)
+                    .overlay(alignment: .leading) {
+                        RoundedRectangle(cornerRadius: 3, style: .continuous)
+                            .fill(recentColor(for: workout, index: index))
+                            .frame(width: 6)
+                    }
                     .padding(14)
-                    .frame(maxWidth: .infinity)
-                    .frame(height: 62)
-                    .background(Color.white.opacity(0.06), in: RoundedRectangle(cornerRadius: 20, style: .continuous))
-                    .contentShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
+                    .frame(maxWidth: .infinity, minHeight: 62)
+                    .homeGlass(opacity: 0.6)
+                    .contentShape(RePhasePanelShape())
                 }
                 .buttonStyle(.plain)
                 .designAnchor(index == 0 ? "progress.workout.upperBody" : index == 1 ? "progress.workout.quickStrength" : "progress.workout.recent\(index)")
@@ -280,14 +281,14 @@ struct ProgressScreen: View {
         }
     }
 
-    private func recentGradient(for workout: WeeklyStats.RecentWorkout, index: Int) -> LinearGradient {
+    private func recentColor(for workout: WeeklyStats.RecentWorkout, index: Int) -> Color {
         switch workout.name {
         case "Upper Body":
-            return GradientTokens.trainHero
+            return RePhaseColors.buttonStart
         case "Quick Strength":
-            return GradientTokens.linearGradient(from: AirSquatExercise.definition().presentation.gradient)
+            return RePhaseColors.panelAccent
         default:
-            return index.isMultiple(of: 2) ? GradientTokens.progress : GradientTokens.posture
+            return index.isMultiple(of: 2) ? RePhaseColors.sentimentalBlue : RePhaseColors.navSelected
         }
     }
 
@@ -295,37 +296,27 @@ struct ProgressScreen: View {
         Button { viewModel.send(.openPosture) } label: {
             HStack(spacing: 12) {
                 Image(material: "accessibility_new")
-                    .font(.system(size: 22, weight: .bold, design: .rounded))
+                    .font(.system(size: 22, weight: .bold))
                     .foregroundStyle(.white)
                     .frame(width: 40, height: 40)
-                    .background(LinearGradient(
-                        colors: [Color(hex: 0x4B6CF7), Color(hex: 0x8A7DFF)],
-                        startPoint: .topLeading,
-                        endPoint: .bottomTrailing
-                    ), in: RoundedRectangle(cornerRadius: 13, style: .continuous))
+                    .background(RePhaseColors.buttonGradient, in: RePhaseButtonShape())
                 VStack(alignment: .leading, spacing: 2) {
                     Text("Posture")
-                        .font(.system(size: 15, weight: .black, design: .rounded))
+                        .font(HomeStyle.sans(.body, weight: .medium))
                         .foregroundStyle(palette.textPrimary)
                     Text(viewModel.state.postureSummary)
-                        .font(.system(size: 13, weight: .bold, design: .rounded))
+                        .font(HomeStyle.metadata)
                         .foregroundStyle(palette.textSecondary)
-                        .lineLimit(1)
-                        .minimumScaleFactor(0.8)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 Image(material: "chevron_right")
-                    .font(.system(size: 17, weight: .bold, design: .rounded))
+                    .font(.system(size: 17, weight: .bold))
                     .foregroundStyle(palette.textSubtle)
             }
             .padding(14)
             .frame(maxWidth: .infinity)
-            .background(Color(hex: 0x5078FF, alpha: 0.10), in: RoundedRectangle(cornerRadius: 20, style: .continuous))
-            .overlay {
-                RoundedRectangle(cornerRadius: 20, style: .continuous)
-                    .strokeBorder(Color(hex: 0x7896FF, alpha: 0.20), lineWidth: 1)
-            }
-            .contentShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
+            .homeGlass(opacity: 0.6)
+            .contentShape(RePhasePanelShape())
         }
         .buttonStyle(.plain)
     }
@@ -334,7 +325,7 @@ struct ProgressScreen: View {
     private var storySection: some View {
         VStack(alignment: .leading, spacing: 8) {
             Text("Story")
-                .font(.system(size: 21, weight: .black, design: .rounded))
+                .font(HomeStyle.sectionHeading)
                 .foregroundStyle(palette.textPrimary)
                 .accessibilityAddTraits(.isHeader)
             ForEach(viewModel.state.story.weeks) { week in
@@ -356,29 +347,20 @@ struct ProgressScreen: View {
         Button(action: action) {
             HStack(spacing: 12) {
                 Text(title)
-                    .font(.system(size: 16, weight: .black, design: .rounded))
+                    .font(HomeStyle.sans(.body, weight: .medium))
                     .foregroundStyle(palette.textPrimary)
                     .frame(maxWidth: .infinity, alignment: .leading)
                 Text(detail)
-                    .font(.system(size: 13, weight: .heavy, design: .rounded))
+                    .font(HomeStyle.metadata)
                     .foregroundStyle(palette.textSecondary)
             }
             .padding(14)
             .frame(minHeight: 44)
-            .background(Color.white.opacity(0.06), in: RoundedRectangle(cornerRadius: 20, style: .continuous))
-            .contentShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
+            .homeGlass(opacity: 0.6)
+            .contentShape(RePhasePanelShape())
         }
         .buttonStyle(.plain)
         .accessibilityIdentifier(id)
-    }
-
-    private func cardBackground(cornerRadius: CGFloat) -> some View {
-        RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
-            .fill(palette.backgroundCard)
-            .overlay {
-                RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
-                    .strokeBorder(palette.borderCard, lineWidth: 1)
-            }
     }
 }
 

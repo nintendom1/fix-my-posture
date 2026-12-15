@@ -70,7 +70,8 @@ enum SnapshotHost {
         size: CGSize = DesignWindow.fixedSize,
         dynamicTypeSize: DynamicTypeSize = .large,
         motionPolicy: MotionPolicy = .reduced,
-        settleSeconds: TimeInterval = 0
+        settleSeconds: TimeInterval = 0,
+        colorScheme: ColorScheme = .dark
     ) throws -> SnapshotResult {
         UIView.setAnimationsEnabled(false)
         CATransaction.setDisableActions(true)
@@ -81,9 +82,10 @@ enum SnapshotHost {
             .environment(\.dynamicTypeSize, dynamicTypeSize)
             .environment(\.motionPolicy, motionPolicy)
             .environment(\.designAnchorMarkerName, markerAnchor)
-            .preferredColorScheme(.dark)
+            .preferredColorScheme(colorScheme)
         let controller = UIHostingController(rootView: hostedContent)
         let window = DesignWindow(size: size)
+        window.overrideUserInterfaceStyle = colorScheme == .dark ? .dark : .light
         let previousKeyWindow = UIApplication.shared.windows.first(where: \.isKeyWindow)
         window.rootViewController = controller
         controller.view.backgroundColor = .clear

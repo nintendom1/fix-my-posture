@@ -21,8 +21,8 @@ public struct LandmarkEditingView: View {
         NavigationStack {
             VStack {
                 Text("Tap landmark to select, drag to reposition")
-                    .font(.subheadline)
-                    .foregroundColor(.secondary)
+                    .font(HomeStyle.body)
+                    .foregroundStyle(RePhaseColors.mutedInk)
                     .padding(.top, 8)
 
                 GeometryReader { geo in
@@ -91,6 +91,7 @@ public struct LandmarkEditingView: View {
                 }
                 .padding(.bottom, 12)
             }
+            .lightMenuScreen()
             .navigationTitle("Edit Landmarks")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -109,5 +110,6 @@ public struct LandmarkEditingView: View {
                 }
             }
         }
+        .tint(RePhaseColors.buttonStart)
     }
 }
