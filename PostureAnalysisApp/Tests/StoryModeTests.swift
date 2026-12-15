@@ -181,6 +181,38 @@ final class StoryModeTests: XCTestCase {
         XCTAssertEqual(StoryProgressKeeper.storeURL(in: sandbox).path, "/tmp-sandbox/Story/story.json")
     }
 
+    // MARK: Reset week
+
+    func testResetWeekFromSettingsAsksFirstThenEndsTheWeekForHomeAtOnce() {
+        let keeper = makeKeeper()
+        keeper.apply(.visitStarted(sceneID: "first-run"))
+        keeper.apply(.visitWorkoutReached)
+        history.records = [record(startedAt: clock.date)]
+        keeper.launch()
+        var changes = 0
+        keeper.onChange = { changes += 1 }
+        let settings = SettingsViewModel(preferences: InMemoryPreferences(), router: AppRouter(),
+                                         endStoryWeek: { keeper.resetWeek() })
+
+        settings.requestWeekReset()
+        XCTAssertTrue(settings.isWeekResetConfirmationPresented)
+        settings.cancelWeekReset()
+        XCTAssertNotNil(keeper.state.currentCycle)
+
+        settings.requestWeekReset()
+        settings.confirmWeekReset()
+
+        XCTAssertFalse(settings.isWeekResetConfirmationPresented)
+        XCTAssertNil(keeper.state.currentCycle)
+        XCTAssertEqual(keeper.ratedWeeks.map(\.score), [1])
+        XCTAssertTrue(StoryProgressHomeStateProvider(keeper: keeper).homeState(asOf: clock.date).isBetweenWeeks)
+        XCTAssertGreaterThan(changes, 0)
+
+        // A relaunch with the same history must not score the old week's workout again.
+        keeper.launch()
+        XCTAssertNil(keeper.state.currentCycle)
+    }
+
     // MARK: Events
 
     func testADirectWorkoutSavedByTheCoachReachesTheStoryWithItsItems() throws {
