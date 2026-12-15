@@ -60,6 +60,34 @@ enum StoryStagingMath {
         )
     }
 
+    /// The shortest a queued stage stays: long enough to be drawn before the next one starts from it.
+    static let minimumStageSeconds = 0.05
+
+    /// How long a stage takes before the next queued one may start: as long as its animation.
+    static func playSeconds(for staging: StoryStaging, reduceMotion: Bool) -> Double {
+        let seconds: Double
+        if reduceMotion {
+            seconds = TimelineMath.reducedFadeDuration
+        } else {
+            switch staging.effect {
+            case .dissolve: seconds = max(staging.duration, 0.6)
+            case .zoomToFace: seconds = max(staging.duration, 0.8)
+            case .none, .flare, .jolt: seconds = staging.duration
+            }
+        }
+        return max(seconds, minimumStageSeconds)
+    }
+
+    /// Takes the model's queued stages in order, applying each and waiting it out.
+    @MainActor
+    static func playStages(of model: StoryPlayerModel, reduceMotion: Bool,
+                           sleep: (Double) async throws -> Void, apply: (StoryStaging) -> Void) async {
+        while !Task.isCancelled, let step = model.takeNextStage() {
+            apply(step)
+            do { try await sleep(playSeconds(for: step, reduceMotion: reduceMotion)) } catch { return }
+        }
+    }
+
     /// The animation a stage plays: its own duration, longer for a dissolve or a zoom, a quick fade with Reduce Motion.
     static func animation(for staging: StoryStaging, reduceMotion: Bool, isReady: Bool) -> Animation? {
         guard isReady else { return nil }
@@ -89,6 +117,12 @@ enum StoryAccessibility {
     static func speed(_ speed: StoryTextSpeed) -> String { "Text speed: \(speed.title)" }
 }
 
+/// How lines reach VoiceOver. Tests replace it to record what is said.
+struct StoryVoiceOver {
+    var isRunning: () -> Bool = { UIAccessibility.isVoiceOverRunning }
+    var announce: (String) -> Void = { AccessibilityNotification.Announcement($0).post() }
+}
+
 /// Plays a scene: the gym and the companion staged from the scene's stage nodes, a dialogue panel, and the controls.
 /// All the story logic lives in `StoryPlayerModel`; this view draws it and feeds it time.
 struct StoryPlayerView<WorkoutStep: View>: View {
@@ -97,6 +131,7 @@ struct StoryPlayerView<WorkoutStep: View>: View {
     let safeInsets: EdgeInsets
     let onClose: () -> Void
     let workoutStep: () -> WorkoutStep
+    var voiceOver = StoryVoiceOver()
 
     init(model: StoryPlayerModel, entrance: StoryEntrance = .settled, safeInsets: EdgeInsets = EdgeInsets(),
          onClose: @escaping () -> Void, @ViewBuilder workoutStep: @escaping () -> WorkoutStep) {
@@ -115,6 +150,7 @@ struct StoryPlayerView<WorkoutStep: View>: View {
     @State private var joltTrigger = 0
     @State private var showsHistory = false
     @State private var textHeight: CGFloat = 0
+    @State private var announced: LineKey?
 
     var body: some View {
         GeometryReader { proxy in
@@ -128,13 +164,19 @@ struct StoryPlayerView<WorkoutStep: View>: View {
             .frame(width: proxy.size.width, height: proxy.size.height)
         }
         .onAppear {
-            shown = model.staging
+            // The opening stage shows at once; any queued after it play once the entrance is ready.
+            shown = model.takeNextStage() ?? model.staging
             model.textSpeed = StoryTextSpeed(rawValue: storedSpeed) ?? .normal
             model.isAutoOn = storedAuto
             model.revealsInstantly = revealsInstantly
         }
-        .onChange(of: model.staging) { _, staging in applyStaging(staging) }
-        .onChange(of: model.line?.id) { _, _ in announceLine() }
+        // A Skip, or a new scene resumed in place: nothing is queued, so go straight to where the model is.
+        .onChange(of: JumpKey(model: ObjectIdentifier(model), jumps: model.stageJumps)) { _, _ in
+            if model.queuedStages.isEmpty { shown = model.staging }
+        }
+        .task(id: StageKey(model: ObjectIdentifier(model), hasQueued: !model.queuedStages.isEmpty,
+                           isReady: entrance.isReady)) { await playStages() }
+        .task(id: AnnounceKey(line: lineKey, isReady: entrance.isReady)) { announceLine() }
         .onChange(of: model.textSpeed) { _, speed in storedSpeed = speed.rawValue }
         .onChange(of: model.isAutoOn) { _, isOn in storedAuto = isOn }
         .onChange(of: reduceMotion) { _, _ in model.revealsInstantly = revealsInstantly }
@@ -322,6 +364,11 @@ struct StoryPlayerView<WorkoutStep: View>: View {
     // MARK: Time
 
     private struct RevealKey: Hashable { var line: Int?; var isReady: Bool }
+    private struct JumpKey: Hashable { var model: ObjectIdentifier; var jumps: Int }
+    private struct StageKey: Hashable { var model: ObjectIdentifier; var hasQueued: Bool; var isReady: Bool }
+    /// Line ids restart with each scene's model, so a line is only itself together with its model.
+    private struct LineKey: Hashable { var model: ObjectIdentifier; var line: Int }
+    private struct AnnounceKey: Hashable { var line: LineKey?; var isReady: Bool }
     private struct AutoKey: Hashable {
         var line: Int?; var isFullyRevealed: Bool; var isAuto: Bool; var isReady: Bool; var isPaused: Bool
     }
@@ -353,9 +400,23 @@ struct StoryPlayerView<WorkoutStep: View>: View {
         model.waitFinished()
     }
 
+    private var lineKey: LineKey? {
+        model.line.map { LineKey(model: ObjectIdentifier(model), line: $0.id) }
+    }
+
+    /// Says each line once, as soon as the entrance is ready, including the one already there when the view appears.
     private func announceLine() {
-        guard UIAccessibility.isVoiceOverRunning, let line = model.line else { return }
-        AccessibilityNotification.Announcement(line.spokenText).post()
+        guard entrance.isReady, voiceOver.isRunning(), let line = model.line, let key = lineKey, key != announced
+        else { return }
+        announced = key
+        voiceOver.announce(line.spokenText)
+    }
+
+    private func playStages() async {
+        guard entrance.isReady else { return }
+        await StoryStagingMath.playStages(of: model, reduceMotion: reduceMotion, sleep: {
+            try await Task.sleep(nanoseconds: UInt64($0 * 1_000_000_000))
+        }, apply: applyStaging)
     }
 
     /// Moves the drawn staging to the stage node's, over its duration, and plays its effect.

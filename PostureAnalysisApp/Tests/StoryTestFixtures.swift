@@ -78,7 +78,7 @@ enum StoryTestFixtures {
       "schemaVersion": 1, "provisional": true, "menuTargetLufs": -23,
       "areas": {"home": "t-home", "story": "t-area"},
       "fanfares": {}, "unusedSources": [],
-      "storyMoods": {"arrival": "t-arrive", "meeting": "t-meet", "warmth": "t-warm", "hush": null, "broken": "t-gone"},
+      "storyMoods": {"arrival": "arrive.mp3", "meeting": "meet.mp3", "warmth": "warm.mp3", "hush": null, "broken": "gone.mp3"},
       "tracks": {
         "t-home": {"file": "home.mp3", "gainDb": -5, "loops": true, "seconds": 20, "sha256": "00"},
         "t-area": {"file": "area.mp3", "gainDb": -5, "loops": true, "seconds": 20, "sha256": "00"},

@@ -275,6 +275,88 @@ final class StoryPlayerModelTests: XCTestCase {
         XCTAssertEqual(model.phase, .awaitingWorkout)
     }
 
+    // MARK: Consecutive stages (the shipped first-run scene)
+
+    private func firstRun(resumedAt node: String) throws -> StoryPlayerModel {
+        let content = try XCTUnwrap(StoryContent.bundled())
+        let model = StoryPlayerModel(script: content.script, seed: 1)
+        model.revealsInstantly = true
+        model.resume(scene: "first-run", node: node, picks: [:], result: nil)
+        XCTAssertEqual(model.line?.node, node)
+        XCTAssertTrue(model.queuedStages.isEmpty, "a resume lands on the final staging")
+        return model
+    }
+
+    /// Plays the queue as the view does, returning each stage with how long it was held.
+    private func played(_ model: StoryPlayerModel, reduceMotion: Bool = false) async -> [(StoryStaging, Double)] {
+        var stages: [StoryStaging] = []
+        var holds: [Double] = []
+        await StoryStagingMath.playStages(of: model, reduceMotion: reduceMotion,
+                                          sleep: { holds.append($0) }, apply: { stages.append($0) })
+        return Array(zip(stages, holds))
+    }
+
+    func testConsecutiveStagesPlayInOrderWithTheirAuthoredTiming() async throws {
+        let sideToSide = try firstRun(resumedAt: "fr-032")
+        sideToSide.advance()
+        XCTAssertEqual(sideToSide.line?.node, "fr-036")
+        let moves = await played(sideToSide)
+        XCTAssertEqual(moves.map(\.0.sprite.x), [0.08, -0.08, 0])
+        XCTAssertEqual(moves.map(\.1), [0.25, 0.35, 0.25])
+
+        let pushUp = try firstRun(resumedAt: "fr-043")
+        pushUp.advance()
+        let dips = await played(pushUp)
+        XCTAssertEqual(dips.map(\.0.sprite.y), [1, 0])
+        XCTAssertEqual(dips.map(\.1), [0.5, 0.5])
+
+        let gym = try firstRun(resumedAt: "fr-010")
+        gym.advance()
+        let reveal = await played(gym)
+        XCTAssertEqual(reveal.map(\.0.backdrop.blur), [14, 0, 0])
+        XCTAssertEqual(reveal.map(\.0.backdrop.scale), [1, 1, 1.12])
+        XCTAssertEqual(reveal.map(\.1), [StoryStagingMath.minimumStageSeconds, 2, 5])
+        XCTAssertTrue(gym.queuedStages.isEmpty)
+    }
+
+    func testSkipDropsQueuedStagesAndShowsTheFinalStaging() throws {
+        let model = try firstRun(resumedAt: "fr-032")
+        model.advance()
+        XCTAssertEqual(model.queuedStages.count, 3)
+        let jumps = model.stageJumps
+
+        model.skip()
+
+        XCTAssertEqual(model.phase, .awaitingWorkout)
+        XCTAssertTrue(model.queuedStages.isEmpty)
+        XCTAssertEqual(model.stageJumps, jumps + 1)
+        XCTAssertEqual(model.staging.duration, 0)
+    }
+
+    // MARK: A result saved before the workout
+
+    func testAResultSavedBeforeTheWorkoutPassesItIntoTheClosing() throws {
+        let advanced = try make()
+        advanced.resume(scene: "fixture", node: "n06", picks: ["n07": 0], result: .rough)
+        XCTAssertFalse(advanced.hasPassedWorkout)
+        advance(advanced) { $0.line?.text == "“Rough one.”" }
+        XCTAssertEqual(advanced.line?.text, "“Rough one.”")
+        XCTAssertTrue(advanced.hasPassedWorkout)
+        XCTAssertEqual(events.workoutReached, 0)
+
+        let skipped = try make()
+        skipped.resume(scene: "fixture", node: "n06", picks: ["n07": 0], result: .rough)
+        skipped.skip()
+        XCTAssertEqual(skipped.line?.text, "“Rough one.”")
+        XCTAssertEqual(events.workoutReached, 0)
+
+        let unsaved = try make()
+        unsaved.resume(scene: "fixture", node: nil, picks: ["n07": 0], result: .rough)
+        advance(unsaved) { $0.line?.text == "“Rough one.”" }
+        XCTAssertEqual(unsaved.line?.text, "“Rough one.”")
+        XCTAssertEqual(events.workoutReached, 0)
+    }
+
     // MARK: History
 
     func testHistoryListsEveryLineShownInOrderWithItsStyle() throws {
