@@ -161,7 +161,7 @@ final class NarrativeRuntimeTests: XCTestCase {
         XCTAssertEqual(stage.duration, 1.5)
 
         let music = runtime.advance(from: try XCTUnwrap(first.state))
-        XCTAssertEqual(music.step, .music(track: AudioRef(rawValue: "theme_calm")))
+        XCTAssertEqual(music.step, .music(mood: MoodID(rawValue: "warmth")))
         let sound = runtime.advance(from: try XCTUnwrap(music.state))
         XCTAssertEqual(sound.step, .sound(cue: CueID(rawValue: "chime")))
         let wait = runtime.advance(from: try XCTUnwrap(sound.state))
@@ -172,11 +172,11 @@ final class NarrativeRuntimeTests: XCTestCase {
     }
 
     func testExplicitNextOverridesArrayOrderAndNilMusicKeepsTrack() throws {
-        let nodes = #"[{"type":"music","id":"entry","track":null,"next":"target"},{"type":"wait","id":"skipped","seconds":1},{"type":"sound","id":"target","cue":"ping"},{"type":"end","id":"done"}]"#
+        let nodes = #"[{"type":"music","id":"entry","mood":null,"next":"target"},{"type":"wait","id":"skipped","seconds":1},{"type":"sound","id":"target","cue":"ping"},{"type":"end","id":"done"}]"#
         let validated = try validated(nodes: nodes)
         let runtime = NarrativeRuntime(script: validated)
         let first = runtime.start(scene: SceneID(rawValue: "scene"))
-        XCTAssertEqual(first.step, .music(track: nil))
+        XCTAssertEqual(first.step, .music(mood: nil))
         let second = runtime.advance(from: try XCTUnwrap(first.state))
         XCTAssertEqual(second.step, .sound(cue: CueID(rawValue: "ping")))
         XCTAssertEqual(second.state?.node, NodeID(rawValue: "target"))

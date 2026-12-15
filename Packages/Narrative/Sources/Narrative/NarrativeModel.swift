@@ -60,24 +60,29 @@ public struct NarrativeTarget: Codable, Equatable, Sendable {
 
 public enum NarrativeSpriteArt: String, Codable, Equatable, Sendable { case full, chibi }
 
-public enum NarrativeStageEffect: String, Codable, Equatable, Sendable { case none, flare, dissolve, zoomToFace }
+/// `jolt` is a quick small shake ("Eek!"). The host shows nothing for it with Reduce Motion.
+public enum NarrativeStageEffect: String, Codable, Equatable, Sendable { case none, flare, dissolve, zoomToFace, jolt }
 
 /// Backdrop framing. `focus` is 0...1, `blur` is 0...20, and `scale` is a positive zoom factor.
+/// `visible` false shows a plain veil instead of the gym (for lines before the backdrop appears).
 public struct NarrativeBackdrop: Codable, Equatable, Sendable {
+    public let visible: Bool
     public let focus: Double
     public let blur: Double
     public let scale: Double
 
-    public init(focus: Double = 0, blur: Double = 0, scale: Double = 1) {
+    public init(visible: Bool = true, focus: Double = 0, blur: Double = 0, scale: Double = 1) {
+        self.visible = visible
         self.focus = focus
         self.blur = blur
         self.scale = scale
     }
 
-    private enum CodingKeys: String, CodingKey { case focus, blur, scale }
+    private enum CodingKeys: String, CodingKey { case visible, focus, blur, scale }
 
     public init(from decoder: Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
+        visible = try container.decodeIfPresent(Bool.self, forKey: .visible) ?? true
         focus = try container.decodeIfPresent(Double.self, forKey: .focus) ?? 0
         blur = try container.decodeIfPresent(Double.self, forKey: .blur) ?? 0
         scale = try container.decodeIfPresent(Double.self, forKey: .scale) ?? 1
@@ -85,13 +90,15 @@ public struct NarrativeBackdrop: Codable, Equatable, Sendable {
 }
 
 /// Sprite state. `expression` and `outfit` are opaque strings: the app owns the art and its names.
-/// `x` is -1...1 across the stage, `scale` is 0.5...3, and `blur` is 0...20.
+/// `x` is -1...1 across the stage, `y` is 0...1 and only lowers her (0 = in place, 1 = out of view; the art ends
+/// at the waist, so she is never raised), `scale` is 0.5...3, and `blur` is 0...20.
 public struct NarrativeSprite: Codable, Equatable, Sendable {
     public let art: NarrativeSpriteArt
     public let visible: Bool
     public let expression: String
     public let outfit: String?
     public let x: Double
+    public let y: Double
     public let scale: Double
     public let blur: Double
 
@@ -101,6 +108,7 @@ public struct NarrativeSprite: Codable, Equatable, Sendable {
         expression: String,
         outfit: String? = nil,
         x: Double = 0,
+        y: Double = 0,
         scale: Double = 1,
         blur: Double = 0
     ) {
@@ -109,11 +117,12 @@ public struct NarrativeSprite: Codable, Equatable, Sendable {
         self.expression = expression
         self.outfit = outfit
         self.x = x
+        self.y = y
         self.scale = scale
         self.blur = blur
     }
 
-    private enum CodingKeys: String, CodingKey { case art, visible, expression, outfit, x, scale, blur }
+    private enum CodingKeys: String, CodingKey { case art, visible, expression, outfit, x, y, scale, blur }
 
     public init(from decoder: Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
@@ -122,6 +131,7 @@ public struct NarrativeSprite: Codable, Equatable, Sendable {
         expression = try container.decode(String.self, forKey: .expression)
         outfit = try container.decodeIfPresent(String.self, forKey: .outfit)
         x = try container.decodeIfPresent(Double.self, forKey: .x) ?? 0
+        y = try container.decodeIfPresent(Double.self, forKey: .y) ?? 0
         scale = try container.decodeIfPresent(Double.self, forKey: .scale) ?? 1
         blur = try container.decodeIfPresent(Double.self, forKey: .blur) ?? 0
     }
@@ -147,15 +157,23 @@ public struct NarrativeStage: Codable, Equatable, Sendable {
 
 /// Nodes without an explicit `next` continue to the following node in the scene's array.
 public indirect enum NarrativeNode: Equatable, Sendable {
-    case line(id: NodeID, speaker: CharacterID, expression: ExpressionID, text: String, audio: AudioRef?)
+    /// No `speaker` is narration. No `expression` leaves her face as it was. `text` may hold `{fact}` placeholders.
+    case line(id: NodeID, speaker: CharacterID?, expression: ExpressionID?, text: String, audio: AudioRef?)
+    /// One of `texts`, picked once per visit (the pick lives in `NarrativeState.picks`, so resume and replay
+    /// show the same line).
+    case random(id: NodeID, speaker: CharacterID?, expression: ExpressionID?, texts: [String])
+    /// Pauses the scene while the player works out. The host runs the workout, supplies the result facts
+    /// (`workout_rough`), and calls `advance(from:)`. At most one per scene, never inside a branch.
+    case workout(id: NodeID, next: NodeID?)
     case branch(id: NodeID, condition: NarrativeCondition, thenTarget: NodeID?, elseTarget: NodeID?)
     case setFlag(id: NodeID, flag: FlagID, value: Bool)
     case checkpoint(id: NodeID, checkpointID: CheckpointID)
     case jump(id: NodeID, target: NarrativeTarget?)
     case end(id: NodeID)
     case stage(id: NodeID, stage: NarrativeStage, next: NodeID?)
-    /// A nil track keeps whatever is playing.
-    case music(id: NodeID, track: AudioRef?, next: NodeID?)
+    /// A nil mood keeps whatever is playing. The mood `silence` fades the music out. Scenes name moods; the host
+    /// maps a mood to a track.
+    case music(id: NodeID, mood: MoodID?, next: NodeID?)
     case sound(id: NodeID, cue: CueID, next: NodeID?)
     case wait(id: NodeID, seconds: Double, next: NodeID?)
     /// A node whose `type` this package does not support (including the removed `choice`). It decodes so the
@@ -164,7 +182,8 @@ public indirect enum NarrativeNode: Equatable, Sendable {
 
     public var id: NodeID {
         switch self {
-        case let .line(id, _, _, _, _), let .branch(id, _, _, _), let .setFlag(id, _, _),
+        case let .line(id, _, _, _, _), let .random(id, _, _, _), let .workout(id, _),
+             let .branch(id, _, _, _), let .setFlag(id, _, _),
              let .checkpoint(id, _), let .jump(id, _), let .end(id), let .stage(id, _, _),
              let .music(id, _, _), let .sound(id, _, _), let .wait(id, _, _), let .unsupported(id, _): id
         }
@@ -174,10 +193,10 @@ public indirect enum NarrativeNode: Equatable, Sendable {
 extension NarrativeNode: Codable {
     private enum CodingKeys: String, CodingKey {
         case type, id, speaker, expression, text, audio, condition, thenTarget, elseTarget, flag, value,
-             checkpointID, target, backdrop, sprite, effect, duration, next, track, cue, seconds
+             checkpointID, target, backdrop, sprite, effect, duration, next, mood, cue, seconds, texts
     }
 
-    private enum Kind: String { case line, branch, setFlag, checkpoint, jump, end, stage, music, sound, wait }
+    private enum Kind: String { case line, random, workout, branch, setFlag, checkpoint, jump, end, stage, music, sound, wait }
 
     public init(from decoder: Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
@@ -191,11 +210,20 @@ extension NarrativeNode: Codable {
         case .line:
             self = .line(
                 id: id,
-                speaker: try container.decode(CharacterID.self, forKey: .speaker),
-                expression: try container.decode(ExpressionID.self, forKey: .expression),
+                speaker: try container.decodeIfPresent(CharacterID.self, forKey: .speaker),
+                expression: try container.decodeIfPresent(ExpressionID.self, forKey: .expression),
                 text: try container.decode(String.self, forKey: .text),
                 audio: try container.decodeIfPresent(AudioRef.self, forKey: .audio)
             )
+        case .random:
+            self = .random(
+                id: id,
+                speaker: try container.decodeIfPresent(CharacterID.self, forKey: .speaker),
+                expression: try container.decodeIfPresent(ExpressionID.self, forKey: .expression),
+                texts: try container.decodeIfPresent([String].self, forKey: .texts) ?? []
+            )
+        case .workout:
+            self = .workout(id: id, next: try container.decodeIfPresent(NodeID.self, forKey: .next))
         case .branch:
             self = .branch(
                 id: id,
@@ -220,7 +248,7 @@ extension NarrativeNode: Codable {
             )
             self = .stage(id: id, stage: stage, next: try container.decodeIfPresent(NodeID.self, forKey: .next))
         case .music:
-            self = .music(id: id, track: try container.decodeIfPresent(AudioRef.self, forKey: .track), next: try container.decodeIfPresent(NodeID.self, forKey: .next))
+            self = .music(id: id, mood: try container.decodeIfPresent(MoodID.self, forKey: .mood), next: try container.decodeIfPresent(NodeID.self, forKey: .next))
         case .sound:
             self = .sound(id: id, cue: try container.decode(CueID.self, forKey: .cue), next: try container.decodeIfPresent(NodeID.self, forKey: .next))
         case .wait:
@@ -234,10 +262,18 @@ extension NarrativeNode: Codable {
         switch self {
         case let .line(_, speaker, expression, text, audio):
             try container.encode(Kind.line.rawValue, forKey: .type)
-            try container.encode(speaker, forKey: .speaker)
-            try container.encode(expression, forKey: .expression)
+            try container.encodeIfPresent(speaker, forKey: .speaker)
+            try container.encodeIfPresent(expression, forKey: .expression)
             try container.encode(text, forKey: .text)
             try container.encodeIfPresent(audio, forKey: .audio)
+        case let .random(_, speaker, expression, texts):
+            try container.encode(Kind.random.rawValue, forKey: .type)
+            try container.encodeIfPresent(speaker, forKey: .speaker)
+            try container.encodeIfPresent(expression, forKey: .expression)
+            try container.encode(texts, forKey: .texts)
+        case let .workout(_, next):
+            try container.encode(Kind.workout.rawValue, forKey: .type)
+            try container.encodeIfPresent(next, forKey: .next)
         case let .branch(_, condition, thenTarget, elseTarget):
             try container.encode(Kind.branch.rawValue, forKey: .type)
             try container.encode(condition, forKey: .condition)
@@ -262,9 +298,9 @@ extension NarrativeNode: Codable {
             try container.encode(stage.effect, forKey: .effect)
             try container.encode(stage.duration, forKey: .duration)
             try container.encodeIfPresent(next, forKey: .next)
-        case let .music(_, track, next):
+        case let .music(_, mood, next):
             try container.encode(Kind.music.rawValue, forKey: .type)
-            try container.encodeIfPresent(track, forKey: .track)
+            try container.encodeIfPresent(mood, forKey: .mood)
             try container.encodeIfPresent(next, forKey: .next)
         case let .sound(_, cue, next):
             try container.encode(Kind.sound.rawValue, forKey: .type)
@@ -431,8 +467,10 @@ extension NarrativeDismissal: Codable {
 }
 
 public struct CompanionPresentation: Codable, Equatable, Sendable {
-    public let character: CharacterID
-    public let expression: ExpressionID
+    /// Nil for narration.
+    public let character: CharacterID?
+    /// Nil leaves the face as it was.
+    public let expression: ExpressionID?
     public let expressionAsset: AssetRef?
     public let text: String?
     public let audio: AudioRef?
@@ -441,7 +479,7 @@ public struct CompanionPresentation: Codable, Equatable, Sendable {
     public let dismissal: NarrativeDismissal
     public let cueID: CueID?
 
-    public init(character: CharacterID, expression: ExpressionID, expressionAsset: AssetRef? = nil, text: String?, audio: AudioRef? = nil, kind: CompanionPresentationKind, blocking: Bool, dismissal: NarrativeDismissal, cueID: CueID? = nil) {
+    public init(character: CharacterID?, expression: ExpressionID?, expressionAsset: AssetRef? = nil, text: String?, audio: AudioRef? = nil, kind: CompanionPresentationKind, blocking: Bool, dismissal: NarrativeDismissal, cueID: CueID? = nil) {
         self.character = character
         self.expression = expression
         self.expressionAsset = expressionAsset

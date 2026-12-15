@@ -8,7 +8,7 @@
   "entry": "stage_open",
   "nodes": [
     {"type": "stage", "id": "stage_open", "backdrop": {"focus": 0.4, "blur": 6, "scale": 1.1}, "sprite": {"art": "full", "visible": true, "expression": "calm", "x": 0.25, "scale": 1.2, "blur": 0}, "effect": "dissolve", "duration": 1.5},
-    {"type": "music", "id": "music_start", "track": "theme_calm"},
+    {"type": "music", "id": "music_start", "mood": "warmth"},
     {"type": "sound", "id": "sound_chime", "cue": "chime"},
     {"type": "wait", "id": "pause", "seconds": 0.5},
     {"type": "line", "id": "hello", "speaker": "mika", "expression": "calm", "text": "Hello."},

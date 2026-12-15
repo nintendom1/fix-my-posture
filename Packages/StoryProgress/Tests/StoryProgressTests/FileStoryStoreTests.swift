@@ -5,7 +5,7 @@ final class FileStoryStoreTests: XCTestCase {
     private func sampleState(_ extraDays: Int = 1) -> StoryState {
         var s = Fx.started(2027, 1, 10)
         for day in 10..<(10 + extraDays) {
-            s = Fx.save("w\(day)", endedAt: Fx.date(2027, 1, day, 18), s)
+            s = Fx.save("w\(day)", startedAt: Fx.date(2027, 1, day, 18), s)
         }
         return s
     }

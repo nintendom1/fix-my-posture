@@ -143,7 +143,7 @@ final class NarrativeValidationTests: XCTestCase {
         assertIssue(.valueOutOfRange, "scenes[0].nodes[0].seconds", json: NarrativeFixtures.script(nodes: #"[{"type":"wait","id":"entry","seconds":-0.5},{"type":"end","id":"done"}]"#))
         for node in [
             #"{"type":"wait","id":"entry","seconds":1,"next":"absent"}"#,
-            #"{"type":"music","id":"entry","track":"t","next":"absent"}"#,
+            #"{"type":"music","id":"entry","mood":"warmth","next":"absent"}"#,
             #"{"type":"sound","id":"entry","cue":"c","next":"absent"}"#,
             #"{"type":"stage","id":"entry","backdrop":{},"sprite":{"expression":"a"},"next":"absent"}"#
         ] {
