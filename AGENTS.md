@@ -19,7 +19,8 @@ PostureAnalysisApp/
                                 Workout Coach domain and camera infrastructure
   Voice/ LandmarkEditing/ Utilities/ Views/ Tests/{Support,Fakes,Design}/
 Packages/AdaptiveTraining/      Foundation-only progression engine (`swift test`)
-Packages/Narrative/             Dormant Foundation-only script runtime (`swift test`)
+Packages/Narrative/             Foundation-only story script runtime (`swift test`)
+Packages/StoryProgress/         Foundation-only story scene selection and weekly grading (`swift test`)
 scripts/design/                 Design reference extraction and pixel diff
 scripts/diagnostics/            Local workout recording pull tools
 tools/session-replay/           Replay viewer, Movement Lab (`make lab`), `fmp-replay` MCP
