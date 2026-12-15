@@ -1,0 +1,202 @@
+import StoryProgress
+import SwiftUI
+import UIKit
+
+/// What the rating screen has revealed so far: seven dots one by one, then the letter, then the highlights.
+struct StoryRatingReveal: Equatable {
+    static let dotCount = 7
+
+    private(set) var dots = 0
+    private(set) var showsLetter = false
+    private(set) var showsHighlights = false
+
+    var isFinished: Bool { dots == Self.dotCount && showsLetter && showsHighlights }
+
+    mutating func step() {
+        if dots < Self.dotCount {
+            dots += 1
+        } else if !showsLetter {
+            showsLetter = true
+        } else {
+            showsHighlights = true
+        }
+    }
+
+    /// A tap finishes the animation; once it is finished, a tap means continue.
+    mutating func tap() -> Bool {
+        guard !isFinished else { return true }
+        dots = Self.dotCount
+        showsLetter = true
+        showsHighlights = true
+        return false
+    }
+}
+
+/// The words of the rating screen. Facts only: no praise, no scolding, no hint of what a score unlocks.
+enum StoryRatingText {
+    static func days(_ score: Int) -> String { "\(score) of \(StoryRatingReveal.dotCount) days" }
+
+    static func kind(_ kind: StoryHighlight.Kind) -> String {
+        switch kind {
+        case .record: return "New record"
+        case .bestSet: return "Best set"
+        }
+    }
+
+    /// Which of the seven dots are filled: by day when the week's days are known, else the first `score`.
+    static func filledDots(_ rating: StoryWeekRating) -> [Bool] {
+        (0..<StoryRatingReveal.dotCount).map { index in
+            guard rating.dayKeys.indices.contains(index) else { return index < rating.score }
+            return rating.creditedDayKeys.contains(rating.dayKeys[index])
+        }
+    }
+
+    /// What VoiceOver reads for the whole screen.
+    static func summary(_ rating: StoryWeekRating, highlights: [StoryHighlight]) -> String {
+        var parts = [days(rating.score)]
+        if let grade = rating.grade { parts.append("Grade \(grade)") }
+        parts += highlights.prefix(3).map { "\($0.exerciseName), \($0.setSummary), \(kind($0.kind))" }
+        return parts.joined(separator: ". ")
+    }
+}
+
+/// The weekly rating, over the blurred gym without the companion.
+struct StoryRatingView: View {
+    let rating: StoryWeekRating
+    let highlights: [StoryHighlight]
+    private let audio: (any AudioDirecting)?
+    let onContinue: () -> Void
+
+    init(rating: StoryWeekRating, highlights: [StoryHighlight], audio: (any AudioDirecting)? = nil,
+         onContinue: @escaping () -> Void) {
+        self.rating = rating
+        self.highlights = highlights
+        self.audio = audio
+        self.onContinue = onContinue
+    }
+
+    @Environment(\.effectiveReduceMotion) private var reduceMotion
+    @ScaledMetric(relativeTo: .largeTitle) private var letterSize: CGFloat = 96
+    @State private var reveal = StoryRatingReveal()
+
+    private var revealsInstantly: Bool { reduceMotion || UIAccessibility.isVoiceOverRunning }
+
+    private var shown: StoryRatingReveal {
+        guard revealsInstantly else { return reveal }
+        var all = reveal
+        _ = all.tap()
+        return all
+    }
+
+    var body: some View {
+        GeometryReader { proxy in
+            ScrollView {
+                content
+                    .padding(.horizontal, HomeStyle.margin)
+                    .padding(.vertical, HomeStyle.sectionSpacing)
+                    .frame(maxWidth: .infinity, minHeight: proxy.size.height)
+                    .contentShape(Rectangle())
+                    .onTapGesture { advance() }
+            }
+            .scrollBounceBehavior(.basedOnSize)
+        }
+        .background { GymBackdrop(focus: 0).ignoresSafeArea() }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(StoryRatingText.summary(rating, highlights: highlights))
+        .accessibilityHint(StoryAccessibility.continueHint)
+        .accessibilityAddTraits(.isButton)
+        .accessibilityAction { advance() }
+        .accessibilityIdentifier("story.rating")
+        .preferredColorScheme(.light)
+        .task { await play() }
+    }
+
+    private var content: some View {
+        VStack(spacing: HomeStyle.sectionSpacing) {
+            VStack(spacing: HomeStyle.tightSpacing) {
+                dots
+                Text(StoryRatingText.days(rating.score))
+                    .font(HomeStyle.sectionHeading)
+                    .foregroundStyle(HomeStyle.ink)
+                    .multilineTextAlignment(.center)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .designAnchor("rating.days")
+                if let grade = rating.grade {
+                    Text(grade)
+                        .font(.system(size: letterSize, design: .serif))
+                        .foregroundStyle(HomeStyle.ink)
+                        .designAnchor("rating.letter")
+                        .opacity(shown.showsLetter ? 1 : 0)
+                        .scaleEffect(shown.showsLetter ? 1 : 1.25)
+                }
+            }
+            .padding(16)
+            .frame(maxWidth: .infinity)
+            .rePhasePanel()
+
+            if !highlights.isEmpty {
+                VStack(spacing: HomeStyle.tightSpacing) {
+                    ForEach(Array(highlights.prefix(3).enumerated()), id: \.offset) { index, highlight in
+                        row(highlight).designAnchor("rating.row.\(index)")
+                    }
+                }
+                .opacity(shown.showsHighlights ? 1 : 0)
+            }
+        }
+    }
+
+    private var dots: some View {
+        let filled = StoryRatingText.filledDots(rating)
+        return HStack(spacing: 10) {
+            ForEach(filled.indices, id: \.self) { index in
+                Circle()
+                    .fill(filled[index] && index < shown.dots ? HomeStyle.ink : Color.white.opacity(0.7))
+                    .overlay(Circle().stroke(HomeStyle.muted, lineWidth: 1.5))
+                    .frame(width: 26, height: 26)
+            }
+        }
+        .designAnchor("rating.dots")
+    }
+
+    private func row(_ highlight: StoryHighlight) -> some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text(StoryRatingText.kind(highlight.kind))
+                .font(HomeStyle.caption)
+                .foregroundStyle(HomeStyle.muted)
+            Text(highlight.exerciseName)
+                .font(HomeStyle.serif(.title3))
+                .foregroundStyle(HomeStyle.ink)
+            Text(highlight.setSummary)
+                .font(HomeStyle.body)
+                .foregroundStyle(HomeStyle.ink)
+        }
+        .fixedSize(horizontal: false, vertical: true)
+        .padding(14)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .homeGlass(blurred: true, opacity: 0.6)
+    }
+
+    private func advance() {
+        guard !revealsInstantly else { return onContinue() }
+        if reveal.tap() { onContinue() }
+    }
+
+    private func play() async {
+        guard !revealsInstantly else {
+            if rating.grade != nil { audio?.play(.gradeReveal) }
+            return
+        }
+        let filled = StoryRatingText.filledDots(rating)
+        while !reveal.isFinished {
+            let pause = reveal.dots < StoryRatingReveal.dotCount ? 0.22 : 0.45
+            try? await Task.sleep(nanoseconds: UInt64(pause * 1_000_000_000))
+            // A tap may have finished the screen while this slept.
+            if Task.isCancelled || reveal.isFinished { return }
+            let dotsBefore = reveal.dots
+            let letterBefore = reveal.showsLetter
+            withAnimation(.easeOut(duration: 0.25)) { reveal.step() }
+            if reveal.dots > dotsBefore, filled[dotsBefore] { audio?.play(.scorePoint) }
+            if reveal.showsLetter, !letterBefore, rating.grade != nil { audio?.play(.gradeReveal) }
+        }
+    }
+}
