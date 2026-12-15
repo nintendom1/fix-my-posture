@@ -17,6 +17,10 @@ Continue Story plays the scene `StoryProgress.plan` names, runs a workout inside
 
 At launch it credits any saved workout the state does not know, then archives an expired week. It ticks again whenever the app becomes active. Every workout saved to history, story or direct, is judged and credited through `StoryWorkoutSink`. Calibration samples and workouts with no finished set give nothing.
 
+A live workout is judged by `StoryWorkoutAssessment` from the coach's items (targets, corrections, poor sets). A record the story only reads back from history (launch reconcile, a synthetic workout) has no targets or form: every saved set counts, none is poor, and it is rough when at least half of its entries were skipped.
+
+The rating screen is `StoryRatingView`; its highlights come from `WeeklyHighlights` over the week's history.
+
 ## Resume points
 
 | Closed during | What Continue Story shows next |

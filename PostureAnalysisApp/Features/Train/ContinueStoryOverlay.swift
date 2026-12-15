@@ -108,15 +108,16 @@ private struct StoryOverlayScene: View {
 
     var body: some View {
         if let host, let request = host.rating {
-            VStack(spacing: 0) {
-                Spacer(minLength: 0)
-                StoryRatingPlaceholderView(rating: request.rating, onContinue: host.continueAfterRating)
-                    .padding(.horizontal, HomeStyle.margin)
-                    .padding(.bottom, max(safeInsets.bottom, 12) + 16)
+            // Not built until the story is coming into view, so its reveal and sounds don't play unseen.
+            if entrance.dialogueOpacity > 0 {
+                StoryRatingView(rating: request.rating, highlights: request.rating.highlights, audio: host.audio,
+                                onContinue: host.continueAfterRating)
+                    .safeAreaPadding(.top, safeInsets.top)
+                    .safeAreaPadding(.bottom, safeInsets.bottom)
                     .opacity(entrance.dialogueOpacity)
+                    .onAppear { host.ratingAppeared() }
+                    .id(request.rating.cycleNumber)
             }
-            .onAppear { host.ratingAppeared() }
-            .id(request.rating.cycleNumber)
         } else if let host, let model = host.model {
             StoryPlayerView(model: model, entrance: entrance, safeInsets: safeInsets, onClose: onClose) {
                 StoryWorkoutChooser(

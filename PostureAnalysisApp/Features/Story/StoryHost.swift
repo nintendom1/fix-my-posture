@@ -48,7 +48,7 @@ final class StoryHost {
     /// Saves a stand-in workout into history, so the bridge's runs look like real ones.
     @ObservationIgnored var saveSyntheticRecord: ((WorkoutRecord) -> Void)?
 
-    @ObservationIgnored private let audio: (any AudioDirecting)?
+    @ObservationIgnored let audio: (any AudioDirecting)?
     @ObservationIgnored private var playedThisVisit: [String] = []
     /// A developer scene or a replay: it changes no story state.
     @ObservationIgnored private var isReadOnly = false

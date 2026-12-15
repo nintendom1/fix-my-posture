@@ -4,47 +4,38 @@ import StoryProgress
 /// Everything the app knows about one saved workout, for judging it.
 struct StoryWorkoutFacts {
     let record: WorkoutRecord
-    /// The items the coach saw finish, including work the workout ended on. Empty when only history is available.
+    /// Every occurrence the coach's workout ran (`WorkoutCoachModel.storyWorkoutItems()`). Empty when only the history
+    /// record is available.
     var items: [FinishedWorkoutItem] = []
-    /// The plan that ran, so items never reached can be counted. Nil for a Quick Start exercise or for history.
-    var plan: WorkoutPlan?
 }
 
-/// How a workout went, as the story keeps it (spec 3.3).
-struct StoryAssessment: Equatable {
-    var result: StoryWorkoutResult
-    var finishedSets: Int
-    var poorFinishedSets: Int
-    var plannedSets: Int
-}
-
-/// Judges a saved workout. Phase 2 adapts `StoryWorkoutAssessment` (package 14a) to this.
 protocol StoryWorkoutAssessing {
-    func assess(_ facts: StoryWorkoutFacts) -> StoryAssessment
+    func assess(_ facts: StoryWorkoutFacts) -> StoryWorkoutAssessment
 }
 
-/// Picks a week's highlights. Phase 2 adapts `WeeklyHighlights` (package 14a) to this.
-/// `weekStart` is the first day's midnight and `weekEnd` the midnight after the last day.
+/// Picks a week's highlights. `weekStart` is the first day's midnight and `weekEnd` the midnight after the last day.
 protocol StoryHighlighting {
     func highlights(history: [WorkoutRecord], weekStart: Date, weekEnd: Date, calendar: Calendar) -> [StoryHighlight]
 }
 
-/// Stands in until package 14a: every saved set with an amount is finished (history keeps only finished sets), no set
-/// is judged poor, and a workout is rough when at least half of its entries were skipped.
-struct HistoryStoryAssessor: StoryWorkoutAssessing {
-    func assess(_ facts: StoryWorkoutFacts) -> StoryAssessment {
-        let sets = facts.record.entries.flatMap(\.sets).filter { $0.reps > 0 || ($0.seconds ?? 0) > 0 }.count
-        let skipped = facts.record.entries.filter { $0.outcome == .skipped }.count
-        let rough = !facts.record.entries.isEmpty && skipped * 2 >= facts.record.entries.count
-        return StoryAssessment(result: rough ? .rough : .complete, finishedSets: sets, poorFinishedSets: 0,
-                               plannedSets: max(sets, facts.plan?.items.reduce(0) { $0 + $1.sets } ?? sets))
+/// Judges a live workout from its items. A record read back from history (launch reconcile, a synthetic workout) has
+/// none, and keeps only finished sets with no targets or form: each set with an amount counts, none is poor, and the
+/// workout is rough when at least half of its entries were skipped.
+struct CoachStoryAssessor: StoryWorkoutAssessing {
+    func assess(_ facts: StoryWorkoutFacts) -> StoryWorkoutAssessment {
+        guard facts.items.isEmpty else { return StoryWorkoutAssessment.assess(items: facts.items) }
+        let entries = facts.record.entries
+        let sets = entries.flatMap(\.sets).filter { $0.reps > 0 || ($0.seconds ?? 0) > 0 }.count
+        let skipped = entries.filter { $0.outcome == .skipped }.count
+        let rough = entries.isEmpty || skipped * 2 >= entries.count
+        return StoryWorkoutAssessment(result: rough ? .rough : .complete, finishedSets: sets, poorFinishedSets: 0,
+                                      plannedSets: sets)
     }
 }
 
-/// Stands in until package 14a: no highlights, so the rating hides that section.
-struct NoStoryHighlighting: StoryHighlighting {
+struct WeeklyStoryHighlighting: StoryHighlighting {
     func highlights(history: [WorkoutRecord], weekStart: Date, weekEnd: Date, calendar: Calendar) -> [StoryHighlight] {
-        []
+        WeeklyHighlights.compute(history: history, weekStart: weekStart, weekEnd: weekEnd, calendar: calendar)
     }
 }
 

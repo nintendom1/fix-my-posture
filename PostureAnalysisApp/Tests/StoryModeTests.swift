@@ -206,6 +206,38 @@ final class StoryModeTests: XCTestCase {
         XCTAssertEqual(keeper.state.currentCycle?.score, 1)
     }
 
+    func testALiveWorkoutIsJudgedFromItsItemsAndHistoryFromItsRecord() {
+        let keeper = makeKeeper()
+        keeper.apply(.visitStarted(sceneID: "first-run"))
+        keeper.apply(.visitWorkoutReached)
+        // Two planned sets, neither reached: rough, and nothing finished, whatever the history record says.
+        var item = FinishedWorkoutItem(planItemID: nil, exerciseID: .airSquat, reducedRange: false, unit: .reps,
+                                       tracking: .camera, setAmounts: [3], target: 8, result: .endedWorkout,
+                                       trackingLost: false)
+        item.plannedSets = 2
+        let live = record(startedAt: clock.date)
+
+        keeper.workoutSaved(StoryWorkoutFacts(record: live, items: [item]))
+
+        XCTAssertEqual(keeper.state.workoutResults[live.id.uuidString], .rough)
+        XCTAssertEqual(keeper.state.currentCycle?.finishedSets, 0)
+        XCTAssertEqual(keeper.result(for: record(startedAt: clock.date)), .complete)
+    }
+
+    func testARatedWeekKeepsAHighlightFromItsLastDay() throws {
+        let keeper = makeKeeper()
+        keeper.apply(.visitStarted(sceneID: "first-run"))
+        keeper.apply(.visitWorkoutReached)
+        clock.advance(days: 6)
+        let last = record(startedAt: clock.date)
+        history.records = [last]
+        keeper.workoutSaved(StoryWorkoutFacts(record: last))
+        clock.advance(days: 2)
+        keeper.tick()
+
+        XCTAssertEqual(keeper.state.archivedCycles.first?.highlights.map(\.exerciseID), [ExerciseID.airSquat.rawValue])
+    }
+
     // MARK: Home
 
     func testHomeValuesFollowTheStory() throws {
@@ -270,10 +302,20 @@ final class StoryModeTests: XCTestCase {
         host.beginVisit()
         let request = try XCTUnwrap(host.rating)
         let rating = try SnapshotHost.render(
-            StoryRatingPlaceholderView(rating: request.rating, onContinue: {}), frameId: "story-rating",
-            testCase: self)
-        XCTAssertNotNil(rating.snapshotMeasuredAnchors["story.rating"])
+            StoryRatingView(rating: request.rating, highlights: request.rating.highlights, onContinue: {}),
+            frameId: "story-rating", testCase: self, motionPolicy: .reduced)
+        XCTAssertNotNil(rating.snapshotMeasuredAnchors["rating.days"])
+        XCTAssertNotNil(rating.snapshotMeasuredAnchors["rating.row.0"], "the week's highlight")
         try writeSnapshot(rating.image, name: "story-rating")
+
+        // As the app does it: the overlay opens on an idle host and starts the visit itself.
+        host.endVisit()
+        let overlay = try SnapshotHost.render(
+            ContinueStoryOverlay(openedAt: .distantPast, host: host, onClose: {}), frameId: "story-rating-overlay",
+            testCase: self, motionPolicy: .reduced, settleSeconds: 3)
+        XCTAssertEqual(host.rating?.rating.cycleNumber, 1, "the rating is what the visit opened on")
+        XCTAssertEqual(keeper.state.ratedCycleNumbers, [1], "and it counted as shown once on screen")
+        try writeSnapshot(overlay.image, name: "story-rating-overlay")
     }
 
     private func writeSnapshot(_ image: UIImage, name: String) throws {

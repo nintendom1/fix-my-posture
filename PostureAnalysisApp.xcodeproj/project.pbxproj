@@ -598,7 +598,6 @@
 		A10000012B00000000013013 /* StoryWorkoutSeams.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000012B00000000013013 /* StoryWorkoutSeams.swift */; };
 		A10000012B00000000013014 /* StoryProgressKeeper.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000012B00000000013014 /* StoryProgressKeeper.swift */; };
 		A10000012B00000000013015 /* StoryWorkoutLauncher.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000012B00000000013015 /* StoryWorkoutLauncher.swift */; };
-		A10000012B00000000013016 /* StoryRatingPlaceholderView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000012B00000000013016 /* StoryRatingPlaceholderView.swift */; };
 		A10000012B00000000013017 /* StoryProgressArchive.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000012B00000000013017 /* StoryProgressArchive.swift */; };
 		A10000012B00000000013018 /* StoryModeTests.swift in TestSources */ = {isa = PBXBuildFile; fileRef = B10000012B00000000013018 /* StoryModeTests.swift */; };
 		A10000012B00000000013019 /* StoryWorkoutAssessment.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000012B00000000013019 /* StoryWorkoutAssessment.swift */; };
@@ -1215,7 +1214,6 @@
 		B10000012B00000000013013 /* StoryWorkoutSeams.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StoryWorkoutSeams.swift; sourceTree = "<group>"; };
 		B10000012B00000000013014 /* StoryProgressKeeper.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StoryProgressKeeper.swift; sourceTree = "<group>"; };
 		B10000012B00000000013015 /* StoryWorkoutLauncher.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StoryWorkoutLauncher.swift; sourceTree = "<group>"; };
-		B10000012B00000000013016 /* StoryRatingPlaceholderView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StoryRatingPlaceholderView.swift; sourceTree = "<group>"; };
 		B10000012B00000000013017 /* StoryProgressArchive.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StoryProgressArchive.swift; sourceTree = "<group>"; };
 		B10000012B00000000013018 /* StoryModeTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StoryModeTests.swift; sourceTree = "<group>"; };
 		B10000012B00000000013019 /* StoryWorkoutAssessment.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StoryWorkoutAssessment.swift; sourceTree = "<group>"; };
@@ -2467,7 +2465,6 @@
 				B10000012B00000000013013 /* StoryWorkoutSeams.swift */,
 				B10000012B00000000013014 /* StoryProgressKeeper.swift */,
 				B10000012B00000000013015 /* StoryWorkoutLauncher.swift */,
-				B10000012B00000000013016 /* StoryRatingPlaceholderView.swift */,
 				B10000012B00000000013022 /* StoryRatingView.swift */,
 			);
 			path = Story;
@@ -2954,7 +2951,6 @@
 				A10000012B00000000013013 /* StoryWorkoutSeams.swift in Sources */,
 				A10000012B00000000013014 /* StoryProgressKeeper.swift in Sources */,
 				A10000012B00000000013015 /* StoryWorkoutLauncher.swift in Sources */,
-				A10000012B00000000013016 /* StoryRatingPlaceholderView.swift in Sources */,
 				A10000012B00000000013017 /* StoryProgressArchive.swift in Sources */,
 				A10000012B00000000013019 /* StoryWorkoutAssessment.swift in Sources */,
 				A10000012B00000000013020 /* StorySetTally.swift in Sources */,

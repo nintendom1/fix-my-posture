@@ -22,7 +22,7 @@ enum WorkoutCoachHistory {
         do {
             try WorkoutHistorySaver.save(record, using: history, preferences: preferences)
             reminders?.workoutSaved(record)
-            story?.workoutSaved(StoryWorkoutFacts(record: record, items: items, plan: session.plan))
+            story?.workoutSaved(StoryWorkoutFacts(record: record, items: items))
             onCommitted?(record)
         } catch {
             // A failed history save is retried only through the existing workout flow.

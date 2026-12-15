@@ -28,8 +28,8 @@ final class StoryProgressKeeper: StoryWorkoutSink {
     private static let log = Logger(subsystem: "PostureAnalysisApp", category: "Story")
 
     init(store: (any StoryStore)? = nil, state: StoryState = StoryState(), config: StoryConfig = .placeholderDefault,
-         assessor: any StoryWorkoutAssessing = HistoryStoryAssessor(),
-         highlighter: any StoryHighlighting = NoStoryHighlighting(),
+         assessor: any StoryWorkoutAssessing = CoachStoryAssessor(),
+         highlighter: any StoryHighlighting = WeeklyStoryHighlighting(),
          now: @escaping () -> Date = Date.init, calendar: Calendar = .current) {
         self.store = store
         self.config = config
