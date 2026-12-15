@@ -127,7 +127,7 @@ final class AdaptiveInvitationPolicyTests: XCTestCase {
         XCTAssertTrue(routeObserver.contains("fullScreenRouteDidChange(to: route)"))
         XCTAssertFalse(routeObserver.contains("adaptiveInvitation.evaluate"))
         XCTAssertEqual(
-            shellSource.components(separatedBy: "environment.adaptiveInvitation.evaluate(now: Date())").count - 1,
+            shellSource.components(separatedBy: "environment.adaptiveInvitation.evaluate(now: environment.now())").count - 1,
             2
         )
     }
