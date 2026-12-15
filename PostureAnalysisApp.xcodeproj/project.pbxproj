@@ -7,6 +7,7 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		A10000012B0000000000R001 /* Resources in Resources */ = {isa = PBXBuildFile; fileRef = B10000012B0000000000R001 /* Resources */; };
 		A10000012B00000000000001 /* PostureAnalysisApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000012B00000000000001 /* PostureAnalysisApp.swift */; };
 		A10000012B00000000000002 /* LandmarkType.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000012B00000000000002 /* LandmarkType.swift */; };
 		A10000012B00000000000003 /* Landmark.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000012B00000000000003 /* Landmark.swift */; };
@@ -520,6 +521,11 @@
 		A10000012B00000000000531 /* SitToStandSideAnalyzerTests.swift in TestSources */ = {isa = PBXBuildFile; fileRef = B10000012B00000000000531 /* SitToStandSideAnalyzerTests.swift */; };
 		A10000012B00000000000532 /* CharacterArtCredits.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000012B00000000000532 /* CharacterArtCredits.swift */; };
 		A10000012B00000000000533 /* CharacterArtCreditsTests.swift in TestSources */ = {isa = PBXBuildFile; fileRef = B10000012B00000000000533 /* CharacterArtCreditsTests.swift */; };
+		A10000012B00000000000534 /* TrainHomeHeader.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000012B00000000000534 /* TrainHomeHeader.swift */; };
+		A10000012B00000000000535 /* TrainHomeHero.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000012B00000000000535 /* TrainHomeHero.swift */; };
+		A10000012B00000000000536 /* TrainHomeQuickStart.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000012B00000000000536 /* TrainHomeQuickStart.swift */; };
+		A10000012B00000000000537 /* TrainHomeLastWorkout.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000012B00000000000537 /* TrainHomeLastWorkout.swift */; };
+		A10000012B00000000000538 /* AppEnvironmentConfigurationTests.swift in TestSources */ = {isa = PBXBuildFile; fileRef = B10000012B00000000000538 /* AppEnvironmentConfigurationTests.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -533,6 +539,7 @@
 /* End PBXContainerItemProxy section */
 
 /* Begin PBXFileReference section */
+		B10000012B0000000000R001 /* Resources */ = {isa = PBXFileReference; lastKnownFileType = folder; path = Resources; sourceTree = "<group>"; };
 		F10000012B00000000000001 /* PostureAnalysisApp.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = PostureAnalysisApp.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		F10000012B00000000000002 /* PostureAnalysisAppTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = PostureAnalysisAppTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		B10000012B00000000000001 /* PostureAnalysisApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PostureAnalysisApp.swift; sourceTree = "<group>"; };
@@ -1048,6 +1055,11 @@
 		B10000012B00000000000531 /* SitToStandSideAnalyzerTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SitToStandSideAnalyzerTests.swift; sourceTree = "<group>"; };
 		B10000012B00000000000532 /* CharacterArtCredits.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CharacterArtCredits.swift; sourceTree = "<group>"; };
 		B10000012B00000000000533 /* CharacterArtCreditsTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CharacterArtCreditsTests.swift; sourceTree = "<group>"; };
+		B10000012B00000000000534 /* TrainHomeHeader.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TrainHomeHeader.swift; sourceTree = "<group>"; };
+		B10000012B00000000000535 /* TrainHomeHero.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TrainHomeHero.swift; sourceTree = "<group>"; };
+		B10000012B00000000000536 /* TrainHomeQuickStart.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TrainHomeQuickStart.swift; sourceTree = "<group>"; };
+		B10000012B00000000000537 /* TrainHomeLastWorkout.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TrainHomeLastWorkout.swift; sourceTree = "<group>"; };
+		B10000012B00000000000538 /* AppEnvironmentConfigurationTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppEnvironmentConfigurationTests.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -1094,6 +1106,7 @@
 				H10000012B00000000000013 /* Workout */,
 				H10000012B00000000000019 /* Voice */,
 				B10000012B00000000000136 /* Assets.xcassets */,
+				B10000012B0000000000R001 /* Resources */,
 				H10000012B00000000000028 /* DesignSystem */,
 				H10000012B00000000000032 /* Preferences */,
 				H10000012B00000000000037 /* App */,
@@ -1360,6 +1373,7 @@
 				B10000012B00000000000529 /* NearLegSelectorTests.swift */,
 				B10000012B00000000000531 /* SitToStandSideAnalyzerTests.swift */,
 				B10000012B00000000000533 /* CharacterArtCreditsTests.swift */,
+				B10000012B00000000000538 /* AppEnvironmentConfigurationTests.swift */,
 			);
 			path = Tests;
 			sourceTree = "<group>";
@@ -1763,6 +1777,10 @@
 				B10000012B00000000000218 /* TrainHomeViewModel.swift */,
 				B10000012B00000000000219 /* TrainHomeScreen.swift */,
 				B10000012B00000000000510 /* AdaptiveInvitationSheet.swift */,
+				B10000012B00000000000534 /* TrainHomeHeader.swift */,
+				B10000012B00000000000535 /* TrainHomeHero.swift */,
+				B10000012B00000000000536 /* TrainHomeQuickStart.swift */,
+				B10000012B00000000000537 /* TrainHomeLastWorkout.swift */,
 			);
 			path = Train;
 			sourceTree = "<group>";
@@ -2258,6 +2276,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				A10000012B00000000000136 /* Assets.xcassets in Resources */,
+				A10000012B0000000000R001 /* Resources in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -2593,6 +2612,10 @@
 				A10000012B00000000000527 /* AirSquatSideAnalyzer.swift in Sources */,
 				A10000012B00000000000530 /* SitToStandSideAnalyzer.swift in Sources */,
 				A10000012B00000000000532 /* CharacterArtCredits.swift in Sources */,
+				A10000012B00000000000534 /* TrainHomeHeader.swift in Sources */,
+				A10000012B00000000000535 /* TrainHomeHero.swift in Sources */,
+				A10000012B00000000000536 /* TrainHomeQuickStart.swift in Sources */,
+				A10000012B00000000000537 /* TrainHomeLastWorkout.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -2786,6 +2809,7 @@
 				A10000012B00000000000529 /* NearLegSelectorTests.swift in TestSources */,
 				A10000012B00000000000531 /* SitToStandSideAnalyzerTests.swift in TestSources */,
 				A10000012B00000000000533 /* CharacterArtCreditsTests.swift in TestSources */,
+				A10000012B00000000000538 /* AppEnvironmentConfigurationTests.swift in TestSources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

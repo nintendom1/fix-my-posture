@@ -7,15 +7,15 @@ final class DesignHarnessTests: XCTestCase {
     @MainActor
     func testDesignWindowInsetsAreFixed() {
         let window = DesignWindow()
-        XCTAssertEqual(window.safeAreaInsets.top, 54)
+        XCTAssertEqual(window.safeAreaInsets.top, 59)
         XCTAssertEqual(window.safeAreaInsets.bottom, 34)
     }
 
     @MainActor
-    func testRenderedImageIs1170x2532() throws {
+    func testRenderedImageIs1179x2556() throws {
         let result = try SnapshotHost.render(Color.black, frameId: "probe", testCase: self)
-        XCTAssertEqual(result.image.size.width * result.image.scale, 1170)
-        XCTAssertEqual(result.image.size.height * result.image.scale, 2532)
+        XCTAssertEqual(result.image.size.width * result.image.scale, 1179)
+        XCTAssertEqual(result.image.size.height * result.image.scale, 2556)
     }
 
     @MainActor
@@ -38,15 +38,7 @@ final class DesignHarnessTests: XCTestCase {
         let metrics = try DesignMetrics.load()
         XCTAssertEqual(metrics.version, 1)
         XCTAssertEqual(metrics.frames.count, 21)
-        XCTAssertEqual(metrics.viewport.width, 390)
-        XCTAssertEqual(metrics.viewport.height, 844)
     }
-
-    func testToleranceRules() {
-        XCTAssertEqual(DesignMetrics.tolerance(for: .box), 1)
-        XCTAssertEqual(DesignMetrics.tolerance(for: .text), 2)
-    }
-
 }
 
 private struct GeometryProbe: View {

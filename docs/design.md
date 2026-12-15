@@ -2,11 +2,9 @@
 
 The local, read-only design bundle records the current app screens. `make design-reference` extracts its 21 `#t2` frames, renders them in Playwright WebKit, and writes updated `Design/Metrics/design-metrics.json`. Reference PNGs and the Google Fonts cache go under ignored `build/design/`. The bundle must be present at `fix-my-posture-mobile-app-design/project/Fix My Posture Redesign.dc.html`; these commands do not modify it. #132 leaves the current visual references and screens unchanged; game-style screen work belongs to a later feature phase.
 
-`scripts/design/anchors.mjs` maps each stable frame ID to text or structural locators. Anchor names use `<screen>.<element>` (for example, `train.hero.cta` and `camera.repCount`). `box` anchors tolerate 1 pt and `text` anchors tolerate 2 pt. Every design frame currently has a fixture; `PendingFrames.ids` is empty.
+`scripts/design/anchors.mjs` maps each stable frame ID to text or structural locators. Anchor names use `<screen>.<element>` (for example, `train.hero.cta` and `camera.repCount`). Every design frame currently has a fixture; `PendingFrames.ids` is empty.
 
-`make design-snapshots` runs the snapshot harness with a fixed 390×844 window and writes images to `build/design/actual/`. `make design-diff` writes heatmaps, side-by-side images, and a mismatch summary to `build/design/diff/`; it masks the status bar, rounded corners, native tab-bar strip, camera preview, and progress charts. Pixel diffs are a local review aid. The XCTest anchor checks are the layout gate. Use `swift scripts/design/diff.swift --tolerance 2` to allow two levels of per-channel pixel variation.
-
-Run `make design-reference` to regenerate the committed metrics and local references. Run `make design-check` to regenerate references, run the fixed-window XCTest snapshots and anchor checks, and produce available pixel diffs. The design bundle and a bootable iOS simulator are required for the complete check.
+Position tests were retired by issue 204: tests and the `design-diff`/`design-check` make targets no longer compare element positions with `Design/Metrics/design-metrics.json` or the reference images. `make design-snapshots` remains and runs the snapshot harness with a fixed 393×852 window (iPhone 15 Pro points; safe-area insets top 59, bottom 34), writing images to `build/design/actual/`. Run `make design-reference` to regenerate the committed metrics and local references.
 
 ## Screen, frame, and feature map
 

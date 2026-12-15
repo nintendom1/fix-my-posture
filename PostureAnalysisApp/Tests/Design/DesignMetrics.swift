@@ -74,11 +74,4 @@ enum DesignMetrics {
         }
         throw CocoaError(.fileNoSuchFile, userInfo: [NSFilePathErrorKey: "Design/Metrics/design-metrics.json"])
     }
-
-    static func tolerance(for kind: DesignAnchorKind) -> CGFloat {
-        switch kind {
-        case .box: return 1
-        case .text: return 2
-        }
-    }
 }

@@ -1709,6 +1709,8 @@ def _start(args: argparse.Namespace, ctx: Context) -> None:
                 "--add-dir", str(notes_dir),
                 "--allowedTools", tool_list
             ]
+            if args.effort:
+                herdr_args += ["--effort", args.effort]
         _herdr_json(*herdr_args)
         _wait_for_agent_registration(ctx, name, pane_id)
     except Exception as exc:
