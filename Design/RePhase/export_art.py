@@ -24,7 +24,7 @@ ART = REPO / "PostureAnalysisApp/Resources/Art"
 CHIBI_PSD = REPO / "Design/NotificationCharacter/Source/chibis_600x400.psd"
 CHIBI_SHA = "d0a47af46065ba5bbfe34b987f31a80f44742458f291c832ae4e9d6f139d34cd"
 FULL_SHA = "2bd8236648b0e1ba711e9f6ba41a83cc2fc0e3d1638fe9c266eb213ccb33cb4d"
-GYM_SHA = "24bd8598"  # prefix of the Pexels 7031705 download; full digest is recorded in the manifest
+GYM_SHA = "24bd85984760d7eacb1a64857126185dc2049a4c25db6f50a3f6b977f3cf7dcf"  # Pexels 7031705, original download
 GYM_CROP = (1328, 0, 1919, 1281)
 GYM_SIZE = (1182, 2562)
 GYM_BLUR_RADIUS = 18
@@ -104,6 +104,8 @@ def generate(args):
         raise SystemExit("Set GYM_PHOTO (or --gym-photo) to pexels-artbovich-7031705.jpg")
     if sha256_file(sutemo) != FULL_SHA:
         raise SystemExit("Sutemo PSD checksum differs from the recorded source")
+    if sha256_file(photo) != GYM_SHA:
+        raise SystemExit("gym photo checksum differs from the recorded Pexels 7031705 download")
     if sha256_file(CHIBI_PSD) != CHIBI_SHA:
         raise SystemExit("chibi PSD checksum differs from the recorded source")
     full = PSDImage.open(sutemo)

@@ -15,13 +15,30 @@ def png_header(path):
     return width, height, depth, color
 
 
+def jpeg_size(data):
+    index = 2
+    while index < len(data):
+        assert data[index] == 0xFF, "bad marker"
+        marker = data[index + 1]
+        length = struct.unpack(">H", data[index + 2:index + 4])[0]
+        if marker in (0xC0, 0xC1, 0xC2):
+            height, width = struct.unpack(">HH", data[index + 5:index + 9])
+            return width, height
+        index += 2 + length
+    raise AssertionError("no SOF marker")
+
+
+EXPORTER_GYM_SHA = [line for line in (Path(__file__).resolve().parents[2] / "Design/RePhase/export_art.py").read_text().splitlines()
+                    if line.startswith("GYM_SHA = ")][0].split('"')[1]
+
+
 class RePhaseArtTests(unittest.TestCase):
     def test_every_file_matches_the_manifest(self):
         for relative, digest in MANIFEST["files"].items():
             self.assertEqual(hashlib.sha256((ART / relative).read_bytes()).hexdigest(), digest, relative)
 
     def test_no_untracked_art_files(self):
-        on_disk = {p.relative_to(ART).as_posix() for p in ART.rglob("*") if p.is_file() and p.name != "manifest.json"}
+        on_disk = {p.relative_to(ART).as_posix() for p in ART.rglob("*") if p.is_file() and p.name not in ("manifest.json", "README.md")}
         self.assertEqual(on_disk, set(MANIFEST["files"]))
 
     def test_sprites_are_aligned_rgba_layers_with_the_same_expression_ids(self):
@@ -42,6 +59,8 @@ class RePhaseArtTests(unittest.TestCase):
         for name in ("gym.jpg", "gym-blur.jpg"):
             data = (ART / "Backdrops" / name).read_bytes()
             self.assertEqual(data[:2], b"\xff\xd8")
+            self.assertEqual(jpeg_size(data), tuple(MANIFEST["gymSize"]), name)
+        self.assertEqual(MANIFEST["sources"]["gymPhotoSha256"], EXPORTER_GYM_SHA)
         self.assertEqual(MANIFEST["gymCrop"], [1328, 0, 1919, 1281])
         self.assertEqual(MANIFEST["gymSize"], [1182, 2562])
 
