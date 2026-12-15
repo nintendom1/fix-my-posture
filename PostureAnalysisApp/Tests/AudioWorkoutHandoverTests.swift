@@ -57,6 +57,37 @@ final class AudioWorkoutHandoverTests: XCTestCase {
         XCTAssertEqual(handover.log, ["prepare", "end", "prepared"])
     }
 
+    func testTheReturnHandoverSurvivesReleasingTheWrapperBeforeDeactivationFinishes() {
+        let owner = FakeAudioSession()
+        owner.defersDeactivation = true
+        let handover = FakeWorkoutHandover()
+        handover.completesImmediately = true
+        var session: DirectedWorkoutAudioSession? = DirectedWorkoutAudioSession(owner: owner, handover: handover)
+        weak var released = session
+
+        session?.configureBaseCategory()
+        session?.deactivate()
+        session = nil
+        XCTAssertNil(released, "the wrapper itself must not be kept alive by the pending deactivation")
+        XCTAssertFalse(handover.log.contains("end"))
+
+        owner.completePendingDeactivation()
+        owner.completePendingDeactivation()
+        XCTAssertEqual(handover.log.filter { $0 == "end" }.count, 1)
+    }
+
+    func testTheReturnHandoverSurvivesReleasingTheWrapperDuringTheHandover() {
+        let owner = FakeAudioSession()
+        let handover = FakeWorkoutHandover()
+        var session: DirectedWorkoutAudioSession? = DirectedWorkoutAudioSession(owner: owner, handover: handover)
+
+        session?.configureBaseCategory()
+        session?.deactivate()
+        session = nil
+        handover.finishPrepare()
+        XCTAssertEqual(handover.log.filter { $0 == "end" }.count, 1)
+    }
+
     func testDeactivatingASessionThatNeverStartedNeedsNoHandover() {
         let owner = FakeAudioSession()
         let handover = FakeWorkoutHandover()

@@ -37,8 +37,12 @@ final class FakeAudioBackend: AudioBackend {
         log.append("stop")
     }
 
+    private(set) var effectsGain: Float?
+    private(set) var startVolumes: [Float] = []
+
     func startMusic(_ action: MusicScheduler.Action, userVolume: Float) {
         started.append(action)
+        startVolumes.append(userVolume)
         if case let .start(key, node, _, offset, fadeIn, _) = action {
             log.append("start \(key) \(node) offset=\(offset) fadeIn=\(fadeIn)")
         }
@@ -49,7 +53,7 @@ final class FakeAudioBackend: AudioBackend {
     }
 
     func setMusicVolume(_ volume: Float) { musicVolume = volume }
-    func setEffectsGain(_ gain: Float) {}
+    func setEffectsGain(_ gain: Float) { effectsGain = gain }
 
     func play(_ cue: SynthCue, gain: Float) {
         played.append((cue, gain))

@@ -247,12 +247,18 @@ final class HomeLayoutTests: XCTestCase {
 
     // MARK: touches after the opening
 
-    /// Settings, Continue Story and Start must answer a touch the moment the opening has settled, with no scrolling.
-    /// The cause of the dead Settings button was the opening's per-layer wrappers (a `TimelineView` with offset, blur
+    /// Proves the controls are back at their resting frames and that a hit-test at each one lands inside the window,
+    /// after a skip and after natural completion. It does NOT prove a touch fires the control: a unit-test host cannot
+    /// dispatch a real touch to SwiftUI buttons, and this fixture uses inert send closures without the production
+    /// `TabChangeModifier`. Whether Settings, Continue Story and Start answer a tap is checked on the phone (see
+    /// "Device check" in docs/presentation.md).
+    ///
+    /// Background: the dead Settings button was caused by
+    /// the opening's per-layer wrappers (a `TimelineView` with offset, blur
     /// and opacity) staying around the live controls after the opening had finished, so their touch areas stayed where
     /// the slide had left them until a scroll re-laid them out. The same hosting controller is kept across the change,
     /// as on the phone: a fresh host would rebuild everything and hide the problem.
-    func testControlsStayWhereTheyAreAndTakeTouchesOnceTheOpeningSettlesByTapOrByFinishing() throws {
+    func testControlsReturnToTheirRestingFramesAndHaveHitTargetsOnceTheOpeningSettles() throws {
         // Positions are read from a magenta marker the anchor draws at its top leading corner and found in the
         // picture: the anchor registry only hears about size changes reliably, and a settle is a position change.
         for name in ["train.settings", "train.hero.continue", "train.hero.primary"] {
@@ -290,7 +296,7 @@ final class HomeLayoutTests: XCTestCase {
                 XCTAssertEqual(settled.y, restingOrigin.y, accuracy: 1, "\(how): \(name) did not return to its place")
                 let inside = CGPoint(x: settled.x + 10, y: settled.y + 10)
                 XCTAssertTrue(window.bounds.contains(inside), "\(how): \(name) is on screen")
-                XCTAssertNotNil(window.hitTest(inside, with: nil), "\(how): a touch at \(name) reaches the screen")
+                XCTAssertNotNil(window.hitTest(inside, with: nil), "\(how): a hit-test at \(name) finds a view (not proof the control fires)")
                 if name == "train.hero.continue" {
                     let image = UIGraphicsImageRenderer(size: standard).image { _ in
                         window.drawHierarchy(in: window.bounds, afterScreenUpdates: true)

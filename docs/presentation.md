@@ -65,4 +65,8 @@ Sound: Home uses the home music area; Continue Story uses the story area. `Synth
 
 `HomeLayoutTests`, `OpeningModelTests` and `ContinueStoryOverlayTests` write PNGs to `build/agents/<name>/snapshots`: Home at standard and largest text and with Reduce Motion, the opening at t = 1, 3.5 and 4.2, and Continue Story at t = 1.0, 1.5 and ready. Layout tests assert frames at 393×852 (a 270-300 pt hero, Continue Story 52-56 pt, training on the first screen, Quick Start free to fall below the fold) and no overlap at the largest text size or on iPhone SE (375×667). Positions after a settle are read from the anchor's magenta marker in the picture, because the anchor registry reports size changes reliably but not always position-only ones.
 
+## Device check
+
+The unit tests cannot dispatch a real touch to SwiftUI buttons. `HomeLayoutTests` proves the controls return to their resting frames after the opening (skip and natural completion) and that a hit-test there finds a view; it does not prove Settings, Continue Story or Start fire. Its fixture also leaves out the production `TabChangeModifier`. On the phone, after skipping the opening, after it finishes on its own, and after a tab change and back, tap Settings, Continue Story and Start and confirm each responds without scrolling first.
+
 Bridge (DEBUG only): routes `continueStory`, `closeStory`, `home`; actions `continueStory`, `closeStory`, `skipOpening`; `state` reports `storyOpen`, `opening`, `openingActive`.

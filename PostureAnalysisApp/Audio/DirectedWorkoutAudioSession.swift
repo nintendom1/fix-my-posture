@@ -1,5 +1,17 @@
 import Foundation
 
+/// Hands the workout's end to the director exactly once, however many times or from wherever it is fired.
+@MainActor
+private final class HandoverEnd {
+    private var action: (() -> Void)?
+    init(_ action: @escaping () -> Void) { self.action = action }
+    func fireOnce() {
+        let run = action
+        action = nil
+        run?()
+    }
+}
+
 /// Wraps the workout audio session so the director gives up the audio session first and takes it back last.
 ///
 /// The first call of a workout is `configureBaseCategory()`. It waits until music has faded out (0.4 s) and the
@@ -74,12 +86,13 @@ final class DirectedWorkoutAudioSession: AudioSessionControlling {
             owner.deactivate(completion: completion)
             return
         }
+        // The return handover must not depend on this wrapper staying alive: the completion owns the director.
+        let handover = self.handover
+        let ends = HandoverEnd { handover?.workoutDidEnd() }
         run { [weak self] owner in
             owner.deactivate(completion: {
-                if let self, self.hasHandedOver {
-                    self.hasHandedOver = false
-                    self.handover?.workoutDidEnd()
-                }
+                if let self, self.hasHandedOver { self.hasHandedOver = false }
+                ends.fireOnce()
                 completion()
             })
         }
@@ -97,8 +110,9 @@ final class DirectedWorkoutAudioSession: AudioSessionControlling {
         }
         isHandingOver = true
         held.append { [owner] in call(owner) }
-        handover.prepareForWorkout { [weak self] in
-            guard let self else { return }
+        // Strong on purpose: the held calls, including a deactivate that owes the return handover, must still run
+        // if the wrapper is released while the director is leaving. The director's completion is short-lived.
+        handover.prepareForWorkout {
             self.hasHandedOver = true
             self.isHandingOver = false
             let queued = self.held

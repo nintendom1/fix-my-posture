@@ -223,6 +223,18 @@ final class FakeAudioSession: AudioSessionControlling {
         calls.append(.deactivate)
         trace?.record("audio deactivate")
     }
+    /// When true, `deactivate(completion:)` keeps its completion until `completePendingDeactivation()`.
+    var defersDeactivation = false
+    private var pendingDeactivationCompletion: (@MainActor () -> Void)?
+    func deactivate(completion: @escaping @MainActor () -> Void) {
+        deactivate()
+        if defersDeactivation { pendingDeactivationCompletion = completion } else { completion() }
+    }
+    func completePendingDeactivation() {
+        let completion = pendingDeactivationCompletion
+        pendingDeactivationCompletion = nil
+        completion?()
+    }
 
     func emit(_ event: AudioSessionEvent) {
         onEvent?(event)

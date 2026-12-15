@@ -51,9 +51,6 @@ final class AgentCommandHandler {
     let frames: AgentFrameMonitor
     private let window: () -> UIWindow?
 
-    /// Package 5b sets this to report the audio director's snapshot (track, level, session, last error).
-    static var audioSnapshot: (@MainActor () -> [String: AgentJSON])?
-
     private static let sandboxRequired = ["action", "animation", "story", "setNow"]
 
     init(config: AgentLaunchConfig, environment: AppEnvironment, clock: AgentClock, paths: AgentPaths,
@@ -228,10 +225,22 @@ final class AgentCommandHandler {
     // MARK: audio and frames
 
     private func audio(n: String) -> AgentResponse {
-        guard let snapshot = Self.audioSnapshot else {
-            return .unsupported(n: n, command: "audio", note: "AudioDirector is not in this build yet.")
-        }
-        return .success(n: n, command: "audio", data: snapshot())
+        return .success(n: n, command: "audio", data: Self.audioData(environment.audioDirector.snapshot, gain: config.audioGain))
+    }
+
+    /// The director's snapshot as bridge JSON: track, level, session, silence reasons and the last error.
+    static func audioData(_ snapshot: AudioDirectorSnapshot, gain: Double) -> [String: AgentJSON] {
+        [
+            "track": snapshot.currentTrack.map(AgentJSON.string) ?? .null,
+            "area": snapshot.area.map(AgentJSON.string) ?? .null,
+            "level": .double(Double(snapshot.level)),
+            "sessionCategory": .string(snapshot.sessionCategory),
+            "silenceReasons": .array(snapshot.silenceReasons.map(AgentJSON.string)),
+            "engineRunning": .bool(snapshot.isEngineRunning),
+            "inWorkout": .bool(snapshot.isInWorkout),
+            "lastError": snapshot.lastError.map(AgentJSON.string) ?? .null,
+            "launchGain": .double(gain)
+        ]
     }
 
     private func framesReply(_ command: AgentCommand, n: String) -> AgentResponse {
