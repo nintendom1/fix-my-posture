@@ -99,11 +99,9 @@ The 60 Material Symbols mappings used by `Image(material:)` live in [`IconMap.sw
 
 `Components/` contains previewed, value-driven building blocks: `PrimaryButton` (gradient or white, 56/58 pt, 18 pt Black label and 24 pt icon), `CapsuleButton`, `FilterChip`, `StatusChip`, `SectionHeader`, `ProgressBar`, `EmptyStateTile`, `SettingsRow`, and `TabRootHeader`. Workout camera components are `HUDPill`, `HUDIconButton`, `EdgeToolbar`, `RepCounter`, and `EdgeGlow`. Interactive chips keep a 44 pt hit target. The filter pill is 36 pt high, uses 14 pt Heavy text and the HTML's selected/unselected colors; the status chip is 24 pt high with a 12 pt Heavy label and green/red text tint. The HUD toggle button is 44 pt. The progress bar is 10 pt high with a 5 pt rounded end, 16% white track, and a gradient fill. The gallery preview shows the tokens, type ramp, icon map, and base components.
 
-## Anchors and exemptions
+## Anchors
 
-SwiftUI fixtures attach `.designAnchor("screen.element")` to the element measured against its metric in `Design/Metrics/design-metrics.json`. The design test requires every non-exempt anchor to exist and compares its position and size using the tolerance for its kind: 1 pt for `box`, 2 pt for `text`. Keep anchor names stable when moving a view between files.
-
-`DesignMetricsTests.exemptions` records the anchors the screen cannot own or whose content varies by saved preferences. The status bar is supplied by the snapshot window. The native tab bar is owned by `TabView` or covered by an editor sheet. The current deferred or intentionally absent anchors are routine action anchors (`routine.actions.remind`, `routine.actions.duplicate`, `routine.actions.delete`), the exercise favourite (`exercise.favorite`), assessment sharing (`assessment.share`), and the settings reminder summary (`settings.reminders.value`), which changes with its saved recurrence and notification permission. Camera frames exempt only the host-owned status bar. Each exemption has its reason beside the key in the test.
+SwiftUI fixtures may still attach `.designAnchor("screen.element")` so the snapshot harness and scripts can find an element. Position and size comparisons against `Design/Metrics/design-metrics.json` were retired by issue 204, so no test fails when an anchor moves. Keep anchor names stable when moving a view between files, because the icon map and frame coverage tests still read them.
 
 ## Adding a screen
 
@@ -112,7 +110,7 @@ Use the feature-folder pattern:
 1. Add `Features/<Screen>/` with a view-model protocol, an `@MainActor @Observable` implementation, an Equatable screen state, and an intent enum. The screen renders state and sends intents; service work goes through injectable protocols.
 2. Add deterministic fixtures under `Tests/Support/` and a fixed-window design test for each supplied frame.
 3. Add stable frame IDs to `ImplementedDesignFixtures`, and add stable `<screen>.<element>` locators to `scripts/design/anchors.mjs`. Attach matching `.designAnchor` modifiers in the screen.
-4. Add the frame ID to `PendingFrames.ids` while its fixture and design test are not ready. Once the fixture and required anchors are covered, remove the ID. A frame with a fixture still has to pass its anchor assertions. `PendingFrames` is empty today.
+4. Add the frame ID to `PendingFrames.ids` while its fixture and design test are not ready. Once the fixture is covered by a snapshot test, remove the ID. `PendingFrames` is empty today.
 
 ## Deferred features
 

@@ -146,7 +146,8 @@ final class AppEnvironment {
                 preferences: preferences,
                 router: router,
                 todaySession: coordinator,
-                reminderReconciliation: reminderCoordinator
+                reminderReconciliation: reminderCoordinator,
+                now: configuration.clock
             )
             routinesViewModel = RoutinesViewModel(
                 routines: repositories.routines,
@@ -154,7 +155,8 @@ final class AppEnvironment {
                 exerciseCatalog: exerciseCatalog,
                 preferences: preferences,
                 router: router,
-                reminderReconciliation: reminderCoordinator
+                reminderReconciliation: reminderCoordinator,
+                now: configuration.clock
             )
             libraryViewModel = LibraryViewModel(
                 workoutHistory: repositories.workoutHistory,
@@ -165,7 +167,8 @@ final class AppEnvironment {
             progressViewModel = ProgressViewModel(
                 workoutHistory: repositories.workoutHistory,
                 assessments: repositories.assessments,
-                router: router
+                router: router,
+                now: configuration.clock
             )
             postureHomeViewModel = PostureHomeViewModel(
                 assessments: repositories.assessments,
@@ -209,7 +212,8 @@ final class AppEnvironment {
                 exerciseCatalog: exerciseCatalog,
                 preferences: preferences,
                 router: router,
-                reminderReconciliation: reminderCoordinator
+                reminderReconciliation: reminderCoordinator,
+                now: configuration.clock
             )
             routinesViewModel = RoutinesViewModel(
                 routines: nil,
@@ -217,7 +221,8 @@ final class AppEnvironment {
                 exerciseCatalog: exerciseCatalog,
                 preferences: preferences,
                 router: router,
-                reminderReconciliation: reminderCoordinator
+                reminderReconciliation: reminderCoordinator,
+                now: configuration.clock
             )
             libraryViewModel = LibraryViewModel(
                 workoutHistory: nil,
@@ -228,7 +233,8 @@ final class AppEnvironment {
             progressViewModel = ProgressViewModel(
                 workoutHistory: nil,
                 assessments: nil,
-                router: router
+                router: router,
+                now: configuration.clock
             )
             postureHomeViewModel = PostureHomeViewModel(
                 assessments: nil,

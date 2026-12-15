@@ -1,4 +1,4 @@
-.PHONY: ios ios-devices diagnostics viewer replay-sessions lab design-reference design-snapshotsnotification-character notification-character-check adaptive-replay
+.PHONY: ios ios-devices diagnostics viewer replay-sessions lab design-reference design-snapshots notification-character notification-character-check adaptive-replay
 
 DESIGN_BUNDLE := fix-my-posture-mobile-app-design/project/Fix My Posture Redesign.dc.html
 DESIGN_DESTINATION ?= platform=iOS Simulator,name=iPhone 15 Pro

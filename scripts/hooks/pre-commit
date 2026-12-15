@@ -2,6 +2,6 @@
 # Re:Phase run guard: gitleaks gate (fails closed) and no new .psd files.
 command -v gitleaks >/dev/null 2>&1 || { echo "pre-commit: gitleaks missing, refusing" >&2; exit 1; }
 gitleaks git . --pre-commit --staged --redact --exit-code=1 || exit 1
-if git diff --cached --name-only --diff-filter=A | grep -qi '\.psd$'; then
+if git diff --cached --name-only -z --diff-filter=ACR | tr '\0' '\n' | grep -qi '\.psd$'; then
   echo "pre-commit: adding .psd files is not allowed" >&2; exit 1
 fi
