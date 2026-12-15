@@ -10,7 +10,7 @@ Position tests were retired by issue 204: tests and the `design-diff`/`design-ch
 
 | Screen | Design frame IDs | Feature folder |
 |---|---|---|
-| Train home | `train` (Today hero has no design frame) | `Features/Train/` |
+| Home (internal tab `train`) | `train` (Today hero has no design frame; the Re:Phase Home is specified in [presentation.md](presentation.md)) | `Features/Train/` |
 | Routines list and detail | `routines`, `routine` | `Features/Routines/` |
 | Routine editor | `editor`, `editor-picker`, `editor-new` | `Features/RoutineEditor/` |
 | Exercise library | `library` | `Features/Library/` |
@@ -26,6 +26,18 @@ Position tests were retired by issue 204: tests and the `design-diff`/`design-ch
 Train can show Today's Session in the existing hero slot when adaptive training has an offer. It keeps the routine hero's
 height, gradient, and radius, with only the `train.hero` container anchor. The design fixture has no adaptive coordinator,
 so it has no Today hero design frame; the routine hero and its anchors remain the design reference.
+
+Home matrix (393×852; light Re:Phase tokens; `AppTab.train` keeps its internal name, the visible title is "Home"):
+
+| State | Contents, top to bottom | Layout test |
+|---|---|---|
+| Today's Session offered | heading with `Cycle N · Day M`, companion hero with Continue Story, Today's Session card with the alternative routine, cycle record (7 dots), Quick Start, All Exercises, last workout | `HomeLayoutTests` |
+| Routine hero | same, with the routine card (Start Routine, Pick another) in place of Today's Session | `HomeLayoutTests` |
+| Needs calibration, completed, empty, persona intro | the existing cards, restyled with light tokens | `HomeLayoutTests` |
+| Largest accessibility text | hero and cards stack; nothing overlaps | `HomeLayoutTests` |
+| iPhone SE (375×667) | nothing overlaps | `HomeLayoutTests` |
+
+Everything through the first Quick Start row fits above the tab bar at 393×852 without scrolling. Camera screens call `.palette(for: .dark)` explicitly; every other screen keeps the default palette until its own package.
 
 These fixtures cover all 21 frames. Realtime posture, photo import, and voice-command help are additional routes without a frame in the current bundle.
 

@@ -66,7 +66,10 @@ enum SnapshotHost {
         _ content: Content,
         frameId: String,
         testCase: XCTestCase? = nil,
-        markerAnchor: String? = nil
+        markerAnchor: String? = nil,
+        size: CGSize = DesignWindow.fixedSize,
+        dynamicTypeSize: DynamicTypeSize = .large,
+        motionPolicy: MotionPolicy = .reduced
     ) throws -> SnapshotResult {
         UIView.setAnimationsEnabled(false)
         CATransaction.setDisableActions(true)
@@ -74,12 +77,12 @@ enum SnapshotHost {
 
         let hostedContent = content
             .transaction { $0.disablesAnimations = true }
-            .environment(\.dynamicTypeSize, .large)
-            .environment(\.motionPolicy, .reduced)
+            .environment(\.dynamicTypeSize, dynamicTypeSize)
+            .environment(\.motionPolicy, motionPolicy)
             .environment(\.designAnchorMarkerName, markerAnchor)
             .preferredColorScheme(.dark)
         let controller = UIHostingController(rootView: hostedContent)
-        let window = DesignWindow()
+        let window = DesignWindow(size: size)
         let previousKeyWindow = UIApplication.shared.windows.first(where: \.isKeyWindow)
         window.rootViewController = controller
         controller.view.backgroundColor = .clear
@@ -100,7 +103,7 @@ enum SnapshotHost {
         let format = UIGraphicsImageRendererFormat()
         format.scale = 3
         format.opaque = true
-        let renderer = UIGraphicsImageRenderer(size: DesignWindow.fixedSize, format: format)
+        let renderer = UIGraphicsImageRenderer(size: size, format: format)
         let image = renderer.image { _ in
             window.drawHierarchy(in: window.bounds, afterScreenUpdates: true)
         }

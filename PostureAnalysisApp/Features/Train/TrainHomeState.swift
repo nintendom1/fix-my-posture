@@ -65,6 +65,8 @@ struct TrainHomeState: Equatable {
     let lastWorkout: TrainLastWorkoutPresentation?
     var showsPersonaIntro = false
     var todayHero: TrainTodayHeroPresentation? = nil
+    /// Cycle, day and the seven dots. Stubbed until the story data is linked.
+    var story: StoryHomeState = .placeholder
 
     var showsCreateRoutineEmptyState: Bool { !routineChoices.contains { $0.canStart } }
 }
@@ -84,6 +86,8 @@ enum TrainHomeIntent: Equatable {
     case openHistory
     case startTodaySession
     case findStartingPoint
+    /// Opens the Continue Story overlay. Training itself never needs it.
+    case continueStory
 }
 
 enum TrainHomeDateFormatter {

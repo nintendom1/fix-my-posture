@@ -2,18 +2,22 @@ import SwiftUI
 
 struct TabRootHeader<Leading: View, LargeTrailing: View, CompactTrailing: View>: View {
     let title: String
-    let height: CGFloat
+    /// nil lets the header grow with its content (Home at accessibility text sizes).
+    let height: CGFloat?
     let alignment: VerticalAlignment
     let compactBarAnchor: String
+    /// `.dark` keeps the screens that have not been reskinned as they were; Home passes `.light`.
+    let appearance: ColorAppearance
     let leading: Leading
     let largeTrailing: LargeTrailing
     let compactTrailing: CompactTrailing
 
     init(
         title: String,
-        height: CGFloat,
+        height: CGFloat?,
         alignment: VerticalAlignment,
         compactBarAnchor: String,
+        appearance: ColorAppearance = .dark,
         @ViewBuilder leading: () -> Leading,
         @ViewBuilder largeTrailing: () -> LargeTrailing,
         @ViewBuilder compactTrailing: () -> CompactTrailing
@@ -22,6 +26,7 @@ struct TabRootHeader<Leading: View, LargeTrailing: View, CompactTrailing: View>:
         self.height = height
         self.alignment = alignment
         self.compactBarAnchor = compactBarAnchor
+        self.appearance = appearance
         self.leading = leading()
         self.largeTrailing = largeTrailing()
         self.compactTrailing = compactTrailing()
@@ -39,8 +44,10 @@ struct TabRootHeader<Leading: View, LargeTrailing: View, CompactTrailing: View>:
     var compactBar: some View {
         HStack(spacing: 12) {
             Text(title)
-                .font(.system(size: 17, weight: .heavy, design: .rounded))
-                .foregroundStyle(ColorTokens.palette().textPrimary)
+                .font(appearance == .light
+                    ? .system(.headline, design: .serif).weight(.semibold)
+                    : .system(size: 17, weight: .heavy, design: .rounded))
+                .foregroundStyle(ColorTokens.palette(for: appearance).textPrimary)
                 .lineLimit(1)
                 .minimumScaleFactor(0.8)
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -51,12 +58,14 @@ struct TabRootHeader<Leading: View, LargeTrailing: View, CompactTrailing: View>:
         .frame(height: 52)
         .background {
             Rectangle()
-                .fill(Color(hex: 0x0E0B16, alpha: 0.72))
+                .fill(appearance == .light
+                    ? RePhaseColors.porcelain.opacity(0.86)
+                    : Color(hex: 0x0E0B16, alpha: 0.72))
                 .background(.ultraThinMaterial)
         }
         .overlay(alignment: .bottom) {
             Rectangle()
-                .fill(Color.white.opacity(0.08))
+                .fill(appearance == .light ? RePhaseColors.mutedInk.opacity(0.18) : Color.white.opacity(0.08))
                 .frame(height: 1 / UIScreen.main.scale)
         }
         .accessibilityElement(children: .contain)

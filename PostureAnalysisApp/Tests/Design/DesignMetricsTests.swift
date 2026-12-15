@@ -134,12 +134,12 @@ final class DesignMetricsTests: XCTestCase {
     }
 
     @MainActor
-    func testTrainQuickStartThumbHeightMatchesHTML() throws {
+    func testTrainQuickStartThumbHeight() throws {
         let result = try SnapshotHost.render(TrainHomeFixtures.designTabView, frameId: "train-thumb-height")
         for index in 0..<4 {
             let frame = try XCTUnwrap(result.snapshotMeasuredAnchors["train.quickStart.tile\(index).thumb"])
-            // HTML sets a 72 pt content height plus 8 pt top and bottom padding.
-            XCTAssertEqual(frame.height, 88, accuracy: 0.5, "Quick Start thumbnail \(index)")
+            // Home (package 6) shortened the thumbnail from 88 pt to 64 pt so the first row fits above the tab bar.
+            XCTAssertEqual(frame.height, 64, accuracy: 0.5, "Quick Start thumbnail \(index)")
         }
     }
 

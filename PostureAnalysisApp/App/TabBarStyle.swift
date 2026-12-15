@@ -30,7 +30,10 @@ struct TabBarTitleFont: Equatable {
 
 /// UIKit-independent tab bar values so the visual contract can be tested directly.
 struct TabBarStyle: Equatable {
-    enum Blur: Equatable { case darkMaterial }
+    enum Blur: Equatable {
+        case darkMaterial
+        case lightMaterial
+    }
 
     let background: TabBarColor
     let backgroundBlur: Blur
@@ -38,15 +41,23 @@ struct TabBarStyle: Equatable {
     let inactiveColor: TabBarColor
     let titleFont: TabBarTitleFont
 
+    /// The shell's light Re:Phase tab bar: porcelain glass, muted ink for the inactive items.
     static let design = TabBarStyle(
-        background: TabBarColor(hex: 0x120E1C, alpha: 0.84),
-        backgroundBlur: .darkMaterial,
-        hairlineColor: TabBarColor(hex: 0xFFFFFF, alpha: 0.06),
-        inactiveColor: TabBarColor(hex: 0x7D758C),
+        background: TabBarColor(hex: RePhaseColors.Hex.porcelain, alpha: 0.88),
+        backgroundBlur: .lightMaterial,
+        hairlineColor: TabBarColor(hex: RePhaseColors.Hex.mutedInk, alpha: 0.18),
+        inactiveColor: TabBarColor(hex: RePhaseColors.Hex.mutedInk),
         titleFont: TabBarTitleFont(pointSize: 11, weight: .heavy, rounded: true)
     )
 
+    /// The selected item's tint. Posture keeps its own blue; every other tab uses the navigation teal.
     func tintHex(for tab: AppTab) -> UInt32 {
-        tab == .posture ? 0x9FB0FF : 0xC9B3FF
+        tab == .posture ? RePhaseColors.Hex.buttonStart : RePhaseColors.Hex.navSelected
     }
+}
+
+/// Animation the shell uses when the selected tab changes. A tab change takes 0.2 s or less and is interruptible:
+/// a new selection replaces the running animation instead of waiting behind it.
+enum ShellMotion {
+    static let tabChangeDuration = 0.2
 }

@@ -20,6 +20,7 @@ final class TrainHomeViewModel: TrainHomeViewModeling {
     private let router: AppRouter
     private let todaySession: (any TodaySessionHeroProviding)?
     private let reminderReconciliation: (any WorkoutReminderReconciliation)?
+    private let storyHome: any StoryHomeStateProviding
     private let now: () -> Date
     private let calendar: Calendar
 
@@ -35,9 +36,11 @@ final class TrainHomeViewModel: TrainHomeViewModeling {
         router: AppRouter,
         todaySession: (any TodaySessionHeroProviding)? = nil,
         reminderReconciliation: (any WorkoutReminderReconciliation)? = nil,
+        storyHome: (any StoryHomeStateProviding)? = nil,
         now: @escaping () -> Date = Date.init,
         calendar: Calendar = .current
     ) {
+        self.storyHome = storyHome ?? StubStoryHomeStateProvider()
         self.routines = routines
         self.workoutHistory = workoutHistory
         self.exerciseCatalog = exerciseCatalog
@@ -102,6 +105,9 @@ final class TrainHomeViewModel: TrainHomeViewModeling {
             router.open(.library)
         case .openHistory:
             router.open(.history)
+        case .continueStory:
+            // The transition runs on the real clock, whatever date the app believes it is.
+            router.openStory()
         }
     }
 
@@ -132,7 +138,8 @@ final class TrainHomeViewModel: TrainHomeViewModeling {
             exercises: makeExerciseTiles(),
             lastWorkout: history.first.map(makeLastWorkout),
             showsPersonaIntro: shouldShowPersonaIntro,
-            todayHero: todaySession.flatMap { makeTodayHero(from: $0.status(asOf: currentDate)) }
+            todayHero: todaySession.flatMap { makeTodayHero(from: $0.status(asOf: currentDate)) },
+            story: storyHome.homeState(asOf: currentDate)
         )
     }
 

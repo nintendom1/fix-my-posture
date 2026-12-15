@@ -217,7 +217,7 @@ struct WorkoutCoachView: View {
                 WorkoutTipOverlayView(tip: model.activeTip,
                                       protectedRects: tipProtectedRects(in: geo.size),
                                       hudRects: hudRects,
-                                      borderTint: model.hud.visual.primary == .tip ? ColorTokens.palette().warning : nil)
+                                      borderTint: model.hud.visual.primary == .tip ? ColorTokens.palette(for: .dark).warning : nil)
                     .frame(width: geo.size.width, height: geo.size.height)
 
                 WorkoutCameraScreen(state: model.hud, onIntent: sendHUDIntent)

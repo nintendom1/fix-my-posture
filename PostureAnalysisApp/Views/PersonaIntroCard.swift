@@ -4,9 +4,11 @@ import SwiftUI
 struct PersonaIntroCard: View {
     let onDismiss: () -> Void
     let onOpenSettings: () -> Void
+    /// Posture keeps `.dark`; Home passes `.light`.
+    var appearance: ColorAppearance = .dark
 
     var body: some View {
-        let palette = ColorTokens.palette()
+        let palette = ColorTokens.palette(for: appearance)
 
         VStack(alignment: .leading, spacing: 14) {
             HStack(alignment: .top, spacing: 12) {

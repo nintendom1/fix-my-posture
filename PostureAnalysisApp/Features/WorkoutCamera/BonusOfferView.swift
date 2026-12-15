@@ -22,7 +22,7 @@ struct BonusOfferView: View {
     let onAccept: () -> Void
     let onDecline: () -> Void
 
-    private let palette = ColorTokens.palette()
+    private let palette = ColorTokens.palette(for: .dark)
 
     var body: some View {
         VStack(spacing: 0) {

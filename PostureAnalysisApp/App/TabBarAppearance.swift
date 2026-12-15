@@ -7,7 +7,10 @@ enum TabBarAppearance {
         let style = TabBarStyle.design
         let appearance = UITabBarAppearance()
         appearance.configureWithDefaultBackground()
-        appearance.backgroundEffect = UIBlurEffect(style: .systemMaterialDark)
+        switch style.backgroundBlur {
+        case .darkMaterial: appearance.backgroundEffect = UIBlurEffect(style: .systemMaterialDark)
+        case .lightMaterial: appearance.backgroundEffect = UIBlurEffect(style: .systemMaterialLight)
+        }
         appearance.backgroundColor = UIColor(
             red: style.background.red,
             green: style.background.green,

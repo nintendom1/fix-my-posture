@@ -16,16 +16,19 @@ struct AppEnvironmentConfiguration {
     var imagesDirectory: URL?
     /// Replaces the developer notification-preview sender; nil uses the real one. The DEBUG agent sandbox sets a silent one.
     var previewScheduler: (any NotificationPreviewScheduling)?
+    /// True starts Home already settled, with no opening. The DEBUG bridge's `skipOpening` launch option sets it.
+    var skipOpening: Bool
 
     init(storeDirectory: URL? = nil, preferencesSuiteName: String? = nil, clock: @escaping () -> Date = Date.init,
          reminderScheduler: (any WorkoutReminderScheduling)? = nil, imagesDirectory: URL? = nil,
-         previewScheduler: (any NotificationPreviewScheduling)? = nil) {
+         previewScheduler: (any NotificationPreviewScheduling)? = nil, skipOpening: Bool = false) {
         self.storeDirectory = storeDirectory
         self.preferencesSuiteName = preferencesSuiteName
         self.clock = clock
         self.reminderScheduler = reminderScheduler
         self.imagesDirectory = imagesDirectory
         self.previewScheduler = previewScheduler
+        self.skipOpening = skipOpening
     }
 
     static var live: AppEnvironmentConfiguration { AppEnvironmentConfiguration() }
@@ -67,6 +70,10 @@ final class AppEnvironment {
     let workoutRecordings: (any WorkoutRecordingStoring)?
     /// Music and interface sounds for the whole app. It stays silent until the shell starts it.
     let audioDirector: AudioDirector
+    /// The Home opening: plays on a cold launch only, until it settles or is skipped.
+    let opening: OpeningModel
+    /// The cycle and day Home shows. A stub until the story data is linked.
+    let storyHome: any StoryHomeStateProviding
 
     /// The clock the app reads the current time from.
     let now: () -> Date
@@ -76,11 +83,15 @@ final class AppEnvironment {
     /// they follow the preferences suite instead of `UserDefaults.standard`.
     let appStorageDefaults: UserDefaults
 
-    init(inMemory: Bool = false, configuration: AppEnvironmentConfiguration = .live) {
+    init(inMemory: Bool = false, configuration: AppEnvironmentConfiguration = .live,
+         storyHome: (any StoryHomeStateProviding)? = nil) {
         router = AppRouter()
         now = configuration.clock
         appStorageDefaults = configuration.preferencesSuiteName.flatMap { UserDefaults(suiteName: $0) } ?? .standard
         previewScheduler = configuration.previewScheduler ?? UserNotificationPreviewScheduler()
+        opening = OpeningModel(playsOnLaunch: !configuration.skipOpening)
+        let storyHome = storyHome ?? StubStoryHomeStateProvider()
+        self.storyHome = storyHome
         preferences = inMemory
             ? InMemoryPreferences()
             : UserDefaultsPreferences(suiteName: configuration.preferencesSuiteName)
@@ -186,6 +197,7 @@ final class AppEnvironment {
                 router: router,
                 todaySession: coordinator,
                 reminderReconciliation: reminderCoordinator,
+                storyHome: storyHome,
                 now: configuration.clock
             )
             routinesViewModel = RoutinesViewModel(
@@ -257,6 +269,7 @@ final class AppEnvironment {
                 preferences: preferences,
                 router: router,
                 reminderReconciliation: reminderCoordinator,
+                storyHome: storyHome,
                 now: configuration.clock
             )
             routinesViewModel = RoutinesViewModel(
@@ -289,16 +302,24 @@ final class AppEnvironment {
             persistenceError = error.localizedDescription
         }
 
+        // The invitation sheet waits for the opening to settle or be skipped.
+        let opening = opening
+        adaptiveInvitation.isOpeningActive = { [weak opening] in opening?.isActive ?? false }
+        opening.onSettled = { [weak adaptiveInvitation] in adaptiveInvitation?.openingDidSettle() }
+
         let reminderCoordinator = workoutReminderCoordinator
-        WorkoutReminderNotificationBridge.shared.install { [weak reminderCoordinator] target in
+        // A launch from a notification skips the opening: the user came for something.
+        WorkoutReminderNotificationBridge.shared.install { [weak reminderCoordinator, weak opening] target in
+            opening?.skipForNotification()
             reminderCoordinator?.handleTap(target)
         }
         WorkoutReminderNotificationBridge.shared.installEngagement { [weak reminderCoordinator] event in
             reminderCoordinator?.recordPersonaEngagement(event)
         }
         let trainHome = trainHomeViewModel
-        WorkoutReminderNotificationBridge.shared.installTodaySession { [weak reminderCoordinator, weak trainHome] in
+        WorkoutReminderNotificationBridge.shared.installTodaySession { [weak reminderCoordinator, weak trainHome, weak opening] in
             guard let reminderCoordinator, let trainHome else { return }
+            opening?.skipForNotification()
             Self.openTodaySessionHero(coordinator: reminderCoordinator, trainHome: trainHome)
         }
     }
@@ -404,6 +425,9 @@ final class AdaptiveInvitationModel {
     private let router: AppRouter
     private let now: () -> Date
     private var opensCalibrationAfterDismissal = false
+    /// True while the Home opening is playing. The sheet stays down until it settles, then the held evaluation runs.
+    var isOpeningActive: () -> Bool = { false }
+    private var evaluationHeldForOpening = false
 
     init(preferences: any AppPreferencesStoring, provider: (any TodaySessionHeroProviding)?, router: AppRouter,
          now: @escaping () -> Date = Date.init) {
@@ -414,6 +438,12 @@ final class AdaptiveInvitationModel {
     }
 
     func evaluate(now date: Date) {
+        if isOpeningActive() {
+            evaluationHeldForOpening = true
+            isPresented = false
+            return
+        }
+        evaluationHeldForOpening = false
         let status = provider?.status(asOf: date) ?? .nothingOffered
         isPresented = AdaptiveInvitationPolicy.shouldShow(
             status: status,
@@ -423,6 +453,12 @@ final class AdaptiveInvitationModel {
             now: date
         )
         if !isPresented { opensCalibrationAfterDismissal = false }
+    }
+
+    /// The opening settled or was skipped: run the evaluation that was held back.
+    func openingDidSettle() {
+        guard evaluationHeldForOpening else { return }
+        evaluate(now: now())
     }
 
     /// Hides an open invitation when a full-screen flow starts without scheduling another evaluation when it closes.

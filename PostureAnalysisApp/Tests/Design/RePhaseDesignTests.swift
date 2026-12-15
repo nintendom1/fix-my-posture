@@ -10,7 +10,7 @@ final class RePhaseDesignTests: XCTestCase {
     }
 
     func testBrandingStrings() {
-        XCTAssertEqual(Branding.appTitle, "Re:Phase")
+        XCTAssertEqual(Branding.appTitle, "Re:Mamoritai")
         XCTAssertEqual(Branding.installedName, "Fix My Posture")
         XCTAssertFalse(Branding.companionHeading.isEmpty)
     }

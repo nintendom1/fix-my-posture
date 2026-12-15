@@ -73,14 +73,17 @@ enum AgentSandbox {
     static func configuration(for config: AgentLaunchConfig, paths: AgentPaths, clock: AgentClock,
                               suiteName: String = AgentPaths.sandboxSuiteName) throws -> AppEnvironmentConfiguration {
         let clockSource: () -> Date = { clock.now() }
-        guard config.sandbox else { return AppEnvironmentConfiguration(clock: clockSource) }
+        guard config.sandbox else {
+            return AppEnvironmentConfiguration(clock: clockSource, skipOpening: config.skipOpening)
+        }
         if config.seed != nil { try resetSandbox(paths: paths, suiteName: suiteName) }
         try FileManager.default.createDirectory(at: paths.sandboxStore, withIntermediateDirectories: true)
         try FileManager.default.createDirectory(at: paths.sandboxImages, withIntermediateDirectories: true)
         return AppEnvironmentConfiguration(storeDirectory: paths.sandboxStore, preferencesSuiteName: suiteName,
                                            clock: clockSource, reminderScheduler: AgentSilentReminderScheduler(),
                                            imagesDirectory: paths.sandboxImages,
-                                           previewScheduler: AgentSilentPreviewScheduler())
+                                           previewScheduler: AgentSilentPreviewScheduler(),
+                                           skipOpening: config.skipOpening)
     }
 
     /// Empties only the sandbox folder and suite; it never touches the real store.

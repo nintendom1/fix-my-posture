@@ -13,6 +13,11 @@ final class AppRouter {
     }
     /// True while Settings owns a pushed calibration, so reminder taps leave that flow in place.
     var isCalibratingInSettings = false
+    /// True while the Continue Story overlay is up. It sits above the tab view, not in a stack or a cover, so Home
+    /// can dissolve underneath it.
+    private(set) var isStoryOpen = false
+    /// When the overlay opened. `StoryTransitionTimeline` is a pure function of the time since then.
+    private(set) var storyOpenedAt: Date?
 
     init(selectedTab: AppTab = .train) {
         self.selectedTab = selectedTab
@@ -38,6 +43,7 @@ final class AppRouter {
 
     /// Pushes into the route's owning stack, or presents settings and the workout camera full screen.
     func open(_ route: AppRoute) {
+        closeStory()
         selectedTab = route.owningTab
         if route.isPresentedFullScreen {
             presentedFullScreenRoute = route
@@ -49,11 +55,27 @@ final class AppRouter {
     /// Presents a full-screen route (settings or the workout camera) over the current tab without switching tabs.
     func present(_ route: AppRoute) {
         guard route.isPresentedFullScreen else { return open(route) }
+        closeStory()
         presentedFullScreenRoute = route
+    }
+
+    /// Opens the Continue Story overlay from Home. Direct Training never goes through it, and a full-screen route
+    /// (a workout, Settings) keeps the screen, so the overlay does not open over one.
+    func openStory(at date: Date = Date()) {
+        guard presentedFullScreenRoute == nil, !isStoryOpen else { return }
+        isStoryOpen = true
+        storyOpenedAt = date
+    }
+
+    func closeStory() {
+        guard isStoryOpen else { return }
+        isStoryOpen = false
+        storyOpenedAt = nil
     }
 
     /// Returns to the Train tab's root: closes any full-screen route and clears the Train stack. Other tabs keep theirs.
     func showTrainRoot() {
+        closeStory()
         presentedFullScreenRoute = nil
         paths[.train] = []
         selectedTab = .train

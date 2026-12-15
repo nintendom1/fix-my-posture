@@ -24,7 +24,7 @@ struct TooHardOfferView: View {
     let onEasierVersion: () -> Void
     let onDismiss: () -> Void
 
-    private let palette = ColorTokens.palette()
+    private let palette = ColorTokens.palette(for: .dark)
 
     var body: some View {
         VStack(spacing: 0) {
