@@ -4,7 +4,7 @@ struct ProgressBar: View {
     let progress: Double
     var gradient: LinearGradient = GradientTokens.workoutActive
     var tint: Color? = nil
-    var track: Color = Color.white.opacity(0.16)
+    var track: Color = CameraGlass.ink.opacity(0.12)
 
     private var clampedProgress: CGFloat {
         CGFloat(min(max(progress, 0), 1))

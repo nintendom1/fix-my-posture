@@ -3,7 +3,7 @@ import SwiftUI
 struct StatusChip: View {
     let title: String
     let icon: String
-    var tint: Color = ColorTokens.palette().success
+    var tint: Color = CameraGlass.success
 
     var body: some View {
         HStack(spacing: Metrics.Spacing.xSmall) {
@@ -17,7 +17,7 @@ struct StatusChip: View {
         .padding(.horizontal, Metrics.Spacing.small + 2)
         .padding(.vertical, 4)
         .frame(minHeight: Metrics.Size.statusChip)
-        .background(ColorTokens.palette().backgroundPrimary.opacity(0.6), in: Capsule())
+        .cameraGlass(in: Capsule())
         .accessibilityElement(children: .combine)
     }
 }

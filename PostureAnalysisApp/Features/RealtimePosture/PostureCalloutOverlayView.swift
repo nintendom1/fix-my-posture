@@ -97,7 +97,8 @@ private struct PostureFloatingCallout: View {
     @ScaledMetric(relativeTo: .headline) private var labelSize: CGFloat = 16
 
     var body: some View {
-        let color = PostureFeedbackPalette.color(for: item.feedback)
+        // The card's border carries the feedback color, in its darker variant; the text stays ink so it reads.
+        let color = PostureFeedbackPalette.color(for: item.feedback, darkAppearance: false)
         VStack(alignment: .leading, spacing: 3) {
             Text(PostureCalloutLayout.shortName(for: item.measurement.measurementID))
                 .font(.system(size: labelSize, weight: .semibold, design: .rounded))
@@ -110,11 +111,11 @@ private struct PostureFloatingCallout: View {
                     .fixedSize(horizontal: false, vertical: true)
             }
         }
-        .foregroundStyle(color)
+        .foregroundStyle(CameraGlass.ink)
         .padding(5)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
-        .background(.black.opacity(0.82))
-        .overlay(RoundedRectangle(cornerRadius: 12).stroke(color.opacity(0.9), lineWidth: 1.5))
+        .background(CameraGlass.fill)
+        .overlay(RoundedRectangle(cornerRadius: 12).stroke(color, lineWidth: 3))
         .clipShape(RoundedRectangle(cornerRadius: 12))
         .accessibilityElement(children: .combine)
         .accessibilityLabel("\(item.measurement.name), \(reading) \(item.measurement.unit), \(item.feedback.label)")

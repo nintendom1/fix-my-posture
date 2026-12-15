@@ -24,7 +24,7 @@ struct TooHardOfferView: View {
     let onEasierVersion: () -> Void
     let onDismiss: () -> Void
 
-    private let palette = ColorTokens.palette(for: .dark)
+    private let palette = ColorTokens.palette(for: .light)
 
     var body: some View {
         VStack(spacing: 0) {
@@ -77,10 +77,9 @@ struct TooHardOfferView: View {
         .padding(.bottom, 14)
         .padding(.top, 6)
         .frame(maxWidth: 360)
-        .background(Color(hex: 0x1A1526), in: RoundedRectangle(cornerRadius: 24, style: .continuous))
-        .overlay(RoundedRectangle(cornerRadius: 24, style: .continuous).strokeBorder(palette.borderCard, lineWidth: 1))
+        .cameraCard(in: RoundedRectangle(cornerRadius: 24, style: .continuous))
         .padding(.horizontal, 24)
-        .environment(\.colorScheme, .dark)
+        .environment(\.colorScheme, .light)
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("tooHardOfferCard")
         .background(GeometryReader { proxy in
@@ -108,7 +107,7 @@ struct TooHardOfferView: View {
             }
             .frame(maxWidth: .infinity, minHeight: 64)
             .padding(.horizontal, 6)
-            .background(tint.opacity(0.22), in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+            .background(tint.opacity(CameraGlass.choiceFillOpacity), in: RoundedRectangle(cornerRadius: 18, style: .continuous))
             .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous).strokeBorder(tint, lineWidth: 2))
             .contentShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
         }

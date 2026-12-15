@@ -27,9 +27,7 @@ struct CalibrationScreen: View {
         .lightMenuScreen()
         .task { viewModel.begin() }
         .fullScreenCover(item: sampleBinding) { launch in
-            // The sample is the workout camera, which stays dark.
             sampleCover(launch)
-                .environment(\.colorScheme, .dark)
         }
         .confirmationDialog(CalibrationCopy.leaveTitle, isPresented: confirmingBinding, titleVisibility: .visible) {
             Button(CalibrationCopy.leave, role: .destructive) { viewModel.confirmLeave() }
@@ -238,13 +236,12 @@ struct CalibrationScreen: View {
         if let coachFactory {
             Self.sampleCoach(model: coachFactory.makeCalibrationProbe(launch))
         } else {
-            ZStack {
-                Color.black.ignoresSafeArea()
-                secondaryButton(CalibrationCopy.close, identifier: "calibrationSampleCloseButton") {
-                    viewModel.sampleClosed()
-                }
-                .padding(20)
+            secondaryButton(CalibrationCopy.close, identifier: "calibrationSampleCloseButton") {
+                viewModel.sampleClosed()
             }
+            .padding(20)
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .lightMenuScreen()
         }
     }
 

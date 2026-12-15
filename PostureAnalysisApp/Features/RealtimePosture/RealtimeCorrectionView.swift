@@ -142,8 +142,8 @@ public struct RealtimeCorrectionView: View {
                         }) {
                             Image(systemName: "xmark.circle.fill")
                                 .font(.title)
-                                .foregroundColor(.white)
-                                .shadow(radius: 3)
+                                .foregroundColor(CameraGlass.ink)
+                                .background(Circle().fill(CameraGlass.fill).padding(-6))
                         }
                         .accessibilityIdentifier("closeRealtimeButton")
                         .accessibilityLabel("Close realtime correction")
@@ -152,10 +152,10 @@ public struct RealtimeCorrectionView: View {
 
                         Text("Realtime Posture Selfie")
                             .font(.headline)
-                            .foregroundColor(.white)
+                            .foregroundColor(CameraGlass.ink)
                             .padding(.horizontal, 14)
                             .padding(.vertical, 8)
-                            .background(Color.black.opacity(0.6))
+                            .background(CameraGlass.fill)
                             .cornerRadius(20)
 
                         Spacer()
@@ -173,8 +173,8 @@ public struct RealtimeCorrectionView: View {
                             } label: {
                                 Image(systemName: "gearshape.fill")
                                     .font(.title2)
-                                    .foregroundColor(.white)
-                                    .shadow(radius: 3)
+                                    .foregroundColor(CameraGlass.ink)
+                                    .background(Circle().fill(CameraGlass.fill).padding(-6))
                             }
                             .accessibilityLabel("Feedback settings")
                             .accessibilityIdentifier("realtimeFeedbackSettingsMenu")
@@ -182,8 +182,8 @@ public struct RealtimeCorrectionView: View {
                             Button(action: { cameraModel.switchCamera() }) {
                                 Image(systemName: "camera.rotate.fill")
                                     .font(.title)
-                                    .foregroundColor(.white)
-                                    .shadow(radius: 3)
+                                    .foregroundColor(CameraGlass.ink)
+                                    .background(Capsule().fill(CameraGlass.fill).padding(-6))
                             }
                             .accessibilityIdentifier("switchCameraButton")
                             .accessibilityLabel("Switch camera")
@@ -201,14 +201,14 @@ public struct RealtimeCorrectionView: View {
                         if cameraTiltCompensationEnabled, cameraModel.isHorizonUnavailable {
                             Text("Horizon unavailable—hold the phone upright and closer to portrait.")
                                 .font(.caption)
-                                .foregroundColor(.orange)
+                                .foregroundColor(CameraGlass.warning)
                                 .multilineTextAlignment(.center)
                         }
 
                         HStack {
                             Label(realtimeStatusLabel, systemImage: realtimeStatusSymbol)
                                 .font(.subheadline.bold())
-                                .foregroundStyle(.white)
+                                .foregroundStyle(CameraGlass.ink)
                                 .lineLimit(1)
 
                             Spacer()
@@ -221,7 +221,7 @@ public struct RealtimeCorrectionView: View {
                                     showDetails = true
                                 }
                                 .buttonStyle(.bordered)
-                                .tint(.white)
+                                .tint(CameraGlass.ink)
                                 .accessibilityIdentifier("realtimeDetailsButton")
                             }
                         }
@@ -229,12 +229,12 @@ public struct RealtimeCorrectionView: View {
                         HStack(spacing: 10) {
                             Toggle("Skeleton", isOn: $showOverlay)
                                 .toggleStyle(SwitchToggleStyle(tint: .blue))
-                                .foregroundColor(.white)
+                                .foregroundColor(CameraGlass.ink)
                                 .accessibilityIdentifier("realtimeOverlayToggle")
 
                             Toggle("Callouts", isOn: $showCallouts)
                                 .toggleStyle(SwitchToggleStyle(tint: .green))
-                                .foregroundColor(.white)
+                                .foregroundColor(CameraGlass.ink)
                                 .accessibilityIdentifier("realtimeCalloutToggle")
 
                             Picker("View", selection: $selectedView) {
@@ -243,13 +243,14 @@ public struct RealtimeCorrectionView: View {
                                 }
                             }
                             .pickerStyle(.menu)
-                            .tint(.white)
+                            .tint(CameraGlass.ink)
                             .accessibilityIdentifier("realtimeViewPicker")
                         }
                     }
                     .padding(8)
-                    .background(.black.opacity(0.72))
+                    .background(CameraGlass.fill)
                     .clipShape(RoundedRectangle(cornerRadius: 12))
+                    .environment(\.colorScheme, .light)
                     .padding(.horizontal, 8)
                     .padding(.bottom, 8)
                     .background(GeometryReader { proxy in
@@ -312,6 +313,7 @@ public struct RealtimeCorrectionView: View {
                 }
                 .padding()
             }
+            .lightMenuScreen()
             .navigationTitle("Measurements")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -328,15 +330,15 @@ public struct RealtimeCorrectionView: View {
         VStack(spacing: 16) {
             Image(systemName: "camera.fill.badge.ellipsis")
                 .font(.system(size: 60))
-                .foregroundColor(.gray)
+                .foregroundColor(CameraGlass.muted)
             Text("Camera Access Required")
                 .font(.title2)
                 .bold()
-                .foregroundColor(.white)
+                .foregroundColor(CameraGlass.ink)
             Text("Please enable camera access in Settings to view realtime posture alignment.")
                 .multilineTextAlignment(.center)
                 .font(.subheadline)
-                .foregroundColor(.gray)
+                .foregroundColor(CameraGlass.muted)
                 .padding(.horizontal)
 
             HStack(spacing: 16) {
@@ -351,23 +353,25 @@ public struct RealtimeCorrectionView: View {
                     dismiss()
                 }
                 .buttonStyle(.bordered)
-                .foregroundColor(.white)
+                .foregroundColor(CameraGlass.ink)
             }
         }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .lightMenuScreen()
     }
 
     private func failureView(message: String) -> some View {
         VStack(spacing: 16) {
             Image(systemName: "exclamationmark.triangle.fill")
                 .font(.system(size: 60))
-                .foregroundColor(.orange)
+                .foregroundColor(CameraGlass.warning)
             Text("Camera Error")
                 .font(.title2)
                 .bold()
-                .foregroundColor(.white)
+                .foregroundColor(CameraGlass.ink)
             Text(message)
                 .font(.subheadline)
-                .foregroundColor(.gray)
+                .foregroundColor(CameraGlass.muted)
                 .multilineTextAlignment(.center)
                 .padding(.horizontal)
 
@@ -376,6 +380,8 @@ public struct RealtimeCorrectionView: View {
             }
             .buttonStyle(.borderedProminent)
         }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .lightMenuScreen()
     }
 }
 

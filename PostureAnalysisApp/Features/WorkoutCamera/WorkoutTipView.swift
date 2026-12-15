@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// One coaching line, large enough to read from where the user stands. Corrective tips carry the
+/// One coaching line, large enough to read from where the user stands. Corrective tips carry a border in the
 /// amber used for their joints; reminders stay neutral. The compact style wraps into the narrow space
 /// beside the body when the user stands close.
 struct WorkoutTipBubble: View {
@@ -12,17 +12,17 @@ struct WorkoutTipBubble: View {
         HStack(alignment: .firstTextBaseline, spacing: 8) {
             if !compact {
                 Image(systemName: cue.kind == .corrective ? "figure.strengthtraining.traditional" : "lightbulb.fill")
-                    .foregroundStyle(accent)
+                    .foregroundStyle(cue.kind == .corrective ? CameraGlass.warning : CameraGlass.muted)
             }
             Text(cue.text)
-                .foregroundStyle(.white)
+                .foregroundStyle(CameraGlass.ink)
                 .fixedSize(horizontal: false, vertical: true)
         }
         .font(compact ? .headline : .title3.weight(.semibold))
         .multilineTextAlignment(.leading)
         .padding(.horizontal, compact ? 10 : 14)
         .padding(.vertical, compact ? 8 : 10)
-        .background(.black.opacity(0.72))
+        .background(CameraGlass.fill)
         .clipShape(RoundedRectangle(cornerRadius: 14))
         .overlay(RoundedRectangle(cornerRadius: 14).strokeBorder(accent.opacity(0.9), lineWidth: 2))
         .dynamicTypeSize(...DynamicTypeSize.accessibility2)
@@ -30,7 +30,7 @@ struct WorkoutTipBubble: View {
 
     private var accent: Color {
         if let borderTint { return borderTint }
-        return cue.kind == .corrective ? WorkoutJointOverlayView.cueColor : .white.opacity(0.7)
+        return cue.kind == .corrective ? WorkoutJointOverlayView.cueColor : CameraGlass.muted
     }
 }
 

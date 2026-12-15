@@ -29,14 +29,14 @@ struct EdgeToolbar: View {
                 Button(action: onReveal) {
                     Image(systemName: "chevron.left")
                         .font(.system(size: 14, weight: .bold, design: .rounded))
-                        .foregroundStyle(ColorTokens.palette().textPrimary)
+                        .foregroundStyle(CameraGlass.ink)
                         .frame(width: 28, height: 56)
-                        .background(Color.black.opacity(0.65), in: UnevenRoundedRectangle(
+                        .background(CameraGlass.fill, in: UnevenRoundedRectangle(
                             topLeadingRadius: 14, bottomLeadingRadius: 14,
                             bottomTrailingRadius: 0, topTrailingRadius: 0
                         ))
                         .overlay(alignment: .leading) {
-                            Rectangle().fill(Color.white.opacity(0.12)).frame(width: 1)
+                            Rectangle().fill(CameraGlass.ink.opacity(0.12)).frame(width: 1)
                         }
                 }
                 .buttonStyle(.plain)
@@ -54,7 +54,6 @@ struct EdgeToolbar: View {
                       label: label,
                       isSelected: selected,
                       isEnabled: enabled,
-                      backgroundTint: Color(hex: 0x14101E, alpha: 0.62),
                       accessibilityIdentifier: "workoutToolbar.\(label.lowercased().replacingOccurrences(of: " ", with: "_"))") {
             onAction(control)
         }
@@ -64,7 +63,6 @@ struct EdgeToolbar: View {
         HUDIconButton(icon: "skip_next",
                       label: "Next set",
                       isEnabled: canAdvanceSet,
-                      backgroundTint: Color(hex: 0x14101E, alpha: 0.62),
                       accessibilityIdentifier: "workoutToolbar.next_set") {
             onAction(.nextSet)
         }

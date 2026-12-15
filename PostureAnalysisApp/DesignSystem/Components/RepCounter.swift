@@ -28,7 +28,7 @@ struct RepCounter: View {
                           : Typography.repCounter)
                     .tracking(isResting ? -1.7 : -3)
                     .monospacedDigit()
-                    .foregroundStyle(ColorTokens.palette().textPrimary)
+                    .foregroundStyle(CameraGlass.ink)
                     .contentTransition(.numericText())
                     .scaleEffect(repPulse ? 1.08 : 1, anchor: .bottomLeading)
                     .designAnchor("camera.repCount")
@@ -37,7 +37,7 @@ struct RepCounter: View {
                 if let target {
                     Text(target)
                         .font(.system(size: 26, weight: .bold, design: .rounded))
-                        .foregroundStyle(ColorTokens.palette().textSecondary)
+                        .foregroundStyle(CameraGlass.secondary)
                         .accessibilityHidden(true)
                 }
             }

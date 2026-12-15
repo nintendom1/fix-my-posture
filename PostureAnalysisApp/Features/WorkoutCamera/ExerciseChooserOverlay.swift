@@ -9,10 +9,10 @@ struct ExerciseSummaryLabel: View {
         VStack(alignment: .leading, spacing: 2) {
             Text(exercise.displayName)
                 .textStyle(.headline)
-                .foregroundStyle(ColorTokens.palette(for: .dark).textPrimary)
+                .foregroundStyle(CameraGlass.ink)
             Text(detail ?? "\(exercise.sets) sets × \(exercise.targetLabel) reps")
                 .textStyle(.caption1)
-                .foregroundStyle(ColorTokens.palette(for: .dark).textSecondary)
+                .foregroundStyle(CameraGlass.secondary)
         }
         .accessibilityElement(children: .combine)
     }
@@ -26,7 +26,7 @@ struct ExerciseChooserOverlay: View {
     let onSelect: (ExerciseID) -> Void
     let onCancel: () -> Void
 
-    private var palette: ColorPalette { ColorTokens.palette(for: .dark) }
+    private var palette: ColorPalette { ColorTokens.palette(for: .light) }
 
     var body: some View {
         VStack(spacing: 12) {
@@ -51,7 +51,7 @@ struct ExerciseChooserOverlay: View {
                     }
                     .padding(12)
                     .frame(maxWidth: .infinity, minHeight: 64, alignment: .leading)
-                    .background(palette.backgroundCard, in: RoundedRectangle(cornerRadius: Metrics.Radius.row, style: .continuous))
+                    .background(CameraGlass.rowFill, in: RoundedRectangle(cornerRadius: Metrics.Radius.row, style: .continuous))
                     .overlay(RoundedRectangle(cornerRadius: Metrics.Radius.row, style: .continuous)
                         .strokeBorder(exercise.id == session.exerciseID ? palette.tabActive.opacity(0.3) : palette.borderCard, lineWidth: 1))
                     .contentShape(RoundedRectangle(cornerRadius: Metrics.Radius.row, style: .continuous))
@@ -64,17 +64,16 @@ struct ExerciseChooserOverlay: View {
                     .textStyle(.caption1)
                     .foregroundStyle(palette.textMuted)
             }
-            CapsuleButton(title: "Cancel", tint: palette.tabActive, action: onCancel)
+            CapsuleButton(title: "Cancel", tint: palette.textPrimary, appearance: .light, action: onCancel)
                 .accessibilityIdentifier("cancelChooseExerciseButton")
         }
         .padding(20)
         .frame(maxWidth: 360)
-        .background(Color(hex: 0x1A1526), in: RoundedRectangle(cornerRadius: 32, style: .continuous))
-        .overlay(RoundedRectangle(cornerRadius: 32, style: .continuous)
-            .strokeBorder(palette.borderCard, lineWidth: 1))
+        .cameraCard(in: RoundedRectangle(cornerRadius: 32, style: .continuous))
+        .compositingGroup()
         .shadow(color: .black.opacity(0.4), radius: 24, y: 12)
         .padding(24)
-        .environment(\.colorScheme, .dark)
+        .environment(\.colorScheme, .light)
     }
 
     private func detail(for exercise: ExerciseDefinition) -> String {

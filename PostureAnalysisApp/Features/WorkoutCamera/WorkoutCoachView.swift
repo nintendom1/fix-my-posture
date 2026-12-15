@@ -180,7 +180,7 @@ struct WorkoutCoachView: View {
             .presentationDetents([.large])
             .presentationCornerRadius(32)
             .presentationDragIndicator(.hidden)
-            .presentationBackground(Color(hex: 0x1A1526))
+            .presentationBackground(RePhaseColors.porcelain)
         }
     }
 
@@ -221,7 +221,7 @@ struct WorkoutCoachView: View {
                 WorkoutTipOverlayView(tip: model.activeTip,
                                       protectedRects: tipProtectedRects(in: geo.size),
                                       hudRects: hudRects,
-                                      borderTint: model.hud.visual.primary == .tip ? ColorTokens.palette(for: .dark).warning : nil)
+                                      borderTint: model.hud.visual.primary == .tip ? CameraGlass.warning : nil)
                     .frame(width: geo.size.width, height: geo.size.height)
 
                 WorkoutCameraScreen(state: model.hud, onIntent: sendHUDIntent)
@@ -369,15 +369,15 @@ struct WorkoutCoachView: View {
         VStack(spacing: 16) {
             Image(systemName: "camera.fill.badge.ellipsis")
                 .font(.system(size: 60))
-                .foregroundColor(.gray)
+                .foregroundColor(CameraGlass.muted)
             Text("Camera Access Required")
                 .font(.title2)
                 .bold()
-                .foregroundColor(.white)
+                .foregroundColor(CameraGlass.ink)
             Text("Enable camera access in Settings so the coach can count your reps. Frames are analyzed on this iPhone and never recorded.")
                 .multilineTextAlignment(.center)
                 .font(.subheadline)
-                .foregroundColor(.gray)
+                .foregroundColor(CameraGlass.muted)
                 .padding(.horizontal)
 
             HStack(spacing: 16) {
@@ -386,28 +386,32 @@ struct WorkoutCoachView: View {
 
                 Button("Close", action: close)
                     .buttonStyle(.bordered)
-                    .foregroundColor(.white)
+                    .foregroundColor(CameraGlass.ink)
             }
         }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .lightMenuScreen()
     }
 
     private func failureView(message: String) -> some View {
         VStack(spacing: 16) {
             Image(systemName: "exclamationmark.triangle.fill")
                 .font(.system(size: 60))
-                .foregroundColor(.orange)
+                .foregroundColor(CameraGlass.warning)
             Text("Camera Error")
                 .font(.title2)
                 .bold()
-                .foregroundColor(.white)
+                .foregroundColor(CameraGlass.ink)
             Text(message)
                 .font(.subheadline)
-                .foregroundColor(.gray)
+                .foregroundColor(CameraGlass.muted)
                 .multilineTextAlignment(.center)
                 .padding(.horizontal)
             Button("Close", action: close)
                 .buttonStyle(.borderedProminent)
         }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .lightMenuScreen()
     }
 }
 
