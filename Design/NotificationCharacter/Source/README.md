@@ -41,8 +41,8 @@ Sutemo, Female Character Sprite for Visual Novel:
 - Using the artwork in the app, including rendered portraits, is allowed. That covers commercial use and altering
   the artwork.
 - Do not sell the PSD or the portraits as assets, and do not use either for NFTs.
-- Credit both authors. See [`THIRD_PARTY_NOTICES.md`](../../../THIRD_PARTY_NOTICES.md). The in-app Acknowledgements entry
-  is added when portraits ship in the app bundle.
+- Credit both authors. See [`THIRD_PARTY_NOTICES.md`](../../../THIRD_PARTY_NOTICES.md). The rendered portraits ship in the
+  app bundle, and both authors are credited under Settings → Acknowledgements → Character Artwork.
 - This repository is public, so committing the PSD republishes the whole pack: five hair colors, eleven
   expressions, and nine outfits. The terms above allow free use but not resale. The PSD is not covered by any
   license this repository has. If either author asks for removal, delete the file and stop rendering from it.
