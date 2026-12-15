@@ -1,0 +1,52 @@
+import SwiftUI
+
+/// One credited music source. Keep in sync with THIRD_PARTY_NOTICES.md and Design/Audio/SOURCES.md.
+struct MusicCredit: Identifiable, Equatable {
+    let artist: String
+    let work: String
+    let terms: String
+    let url: URL?
+
+    var id: String { artist }
+
+    static let all: [MusicCredit] = [
+        MusicCredit(
+            artist: "Lite Saturation",
+            work: "Sparkling Twilight",
+            terms: "CC BY-ND 4.0",
+            url: URL(string: "https://freemusicarchive.org/music/lite-saturation/shimmer-of-affection/sparkling-twilight-background-piano-instrumental/")
+        ),
+        MusicCredit(
+            artist: "juanjo_sound",
+            work: "Starlight Platformer Music Pack",
+            terms: "Used with the author's permission",
+            url: nil
+        )
+    ]
+}
+
+/// The Music section of the acknowledgements.
+struct MusicCreditsView: View {
+    var credits: [MusicCredit] = MusicCredit.all
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Text("Music")
+                .font(.title3.weight(.semibold))
+            ForEach(credits) { credit in
+                VStack(alignment: .leading, spacing: 4) {
+                    Text("\(credit.work) by \(credit.artist)")
+                        .font(.subheadline.weight(.semibold))
+                    Text(credit.terms)
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
+                    if let url = credit.url {
+                        Link(url.absoluteString, destination: url)
+                            .font(.footnote)
+                    }
+                }
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+}
