@@ -47,12 +47,27 @@ public struct NarrativeCheckpoint: Codable, Equatable, Sendable {
     public let scene: SceneID
     public let node: NodeID
     public let flags: [FlagID: Bool]
+    /// The `random` picks made so far, so a restored visit never re-rolls them.
+    public let picks: [NodeID: Int]
 
-    public init(id: CheckpointID, scene: SceneID, node: NodeID, flags: [FlagID: Bool]) {
+    public init(id: CheckpointID, scene: SceneID, node: NodeID, flags: [FlagID: Bool], picks: [NodeID: Int] = [:]) {
         self.id = id
         self.scene = scene
         self.node = node
         self.flags = flags
+        self.picks = picks
+    }
+
+    private enum CodingKeys: String, CodingKey { case id, scene, node, flags, picks }
+
+    /// Tolerates checkpoints saved before `picks` existed.
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        id = try c.decode(CheckpointID.self, forKey: .id)
+        scene = try c.decode(SceneID.self, forKey: .scene)
+        node = try c.decode(NodeID.self, forKey: .node)
+        flags = try c.decode([FlagID: Bool].self, forKey: .flags)
+        picks = try c.decodeIfPresent([NodeID: Int].self, forKey: .picks) ?? [:]
     }
 }
 
@@ -174,7 +189,7 @@ public struct NarrativeRuntime: Equatable, Sendable {
         guard checkpoint.flags.keys.allSatisfy(declaredFlags.contains) else {
             return invalidCheckpoint(path: "checkpoint.flags", message: "Checkpoint contains an undeclared flag.")
         }
-        return NarrativeRestoreResult(state: NarrativeState(scene: checkpoint.scene, node: checkpoint.node, flags: checkpoint.flags), issues: [])
+        return NarrativeRestoreResult(state: NarrativeState(scene: checkpoint.scene, node: checkpoint.node, flags: checkpoint.flags, picks: checkpoint.picks), issues: [])
     }
 
     private func resolve(from original: NarrativeState) -> NarrativeRuntimeResult {
@@ -236,7 +251,7 @@ public struct NarrativeRuntime: Equatable, Sendable {
             case let .checkpoint(_, checkpointID):
                 steps += 1
                 guard steps <= stepLimit else { return stepLimitFailure(original) }
-                crossedCheckpoint = NarrativeCheckpoint(id: checkpointID, scene: state.scene, node: state.node, flags: state.flags)
+                crossedCheckpoint = NarrativeCheckpoint(id: checkpointID, scene: state.scene, node: state.node, flags: state.flags, picks: state.picks)
                 guard let next = successor(of: node, state: state) else {
                     state = ending(state)
                     return NarrativeRuntimeResult(step: .end, state: state, checkpoint: crossedCheckpoint)

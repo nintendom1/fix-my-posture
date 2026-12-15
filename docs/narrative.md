@@ -64,7 +64,7 @@ An unknown `type` decodes as unsupported and is reported as `unknownNodeKind`; t
 
 A `workout` node pauses the scene. The runtime emits `.workout` and leaves the state on that node. The host runs the workout, builds `NarrativeFacts` that include `workout_rough` (0 or 1), calls `runtime.with(facts:)`, and calls `advance(from:)` to resume. A `branch` on the `workout_rough` fact picks the reaction; lines after the reaction can play for both results. A saved state at the workout node resumes with `resume(_:)`, which emits `.workout` again.
 
-"Inside a branch" means the node is reached from only one side of some `branch` before the two sides join again. A workout before a branch, or after its sides rejoin, is fine.
+"Inside a branch" means the node is reached from only one side of some `branch` before the two sides join again. A workout before a branch, or after its sides rejoin, is fine. A `jump` into another scene that runs a workout (directly or through further jumps) counts the same: it is an error (`workoutInBranch`) when only one side of a branch reaches it.
 
 ### Random picks
 
@@ -123,7 +123,7 @@ Emitted steps:
 
 The host performs each step, then calls `advance(from:)` to move on. `setFlag`, `checkpoint`, `branch`, and `jump` resolve silently and never surface as steps.
 
-Crossing a checkpoint node returns an in-memory `NarrativeCheckpoint` with its ID, scene, node, and current flags. `restore(_:)` checks that the scene and node exist, that the node declares the same checkpoint ID, and that all flags are declared. The restored state points at the checkpoint node; call `advance(from:)` to resume after it.
+Crossing a checkpoint node returns an in-memory `NarrativeCheckpoint` with its ID, scene, node, current flags, and `random` picks (older saved checkpoints decode with no picks). `restore(_:)` checks that the scene and node exist, that the node declares the same checkpoint ID, and that all flags are declared. The restored state points at the checkpoint node; call `advance(from:)` to resume after it.
 
 ## Asset fallbacks
 

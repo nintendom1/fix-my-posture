@@ -190,6 +190,7 @@ public enum NarrativeScriptValidator {
         var scenesByID: [SceneID: NarrativeScene] = [:]
         var nodesByScene: [SceneID: [NodeID: NarrativeNode]] = [:]
         var ordersByKind: [NarrativeSceneKind: Set<Int>] = [:]
+        let workoutScenes = scenesWithWorkout(scenes)
 
         for (sceneIndex, scene) in scenes.enumerated() {
             let scenePath = "scenes[\(sceneIndex)]"
@@ -290,7 +291,7 @@ public enum NarrativeScriptValidator {
                 }
             }
             nodesByScene[scene.id] = sceneNodes
-            validateWorkoutNodes(scene, scenePath: scenePath, into: &issues)
+            validateWorkoutNodes(scene, scenePath: scenePath, workoutScenes: workoutScenes, into: &issues)
             if sceneNodes[scene.entry] == nil {
                 issues.append(NarrativeIssue(code: .missingNode, path: "\(scenePath).entry", message: "Scene entry node does not exist."))
             }
@@ -349,9 +350,8 @@ public enum NarrativeScriptValidator {
 
     /// A scene has at most one workout node, and it never sits inside a branch: reachable from only one side
     /// of some `branch` (the part before the two sides join again).
-    private static func validateWorkoutNodes(_ scene: NarrativeScene, scenePath: String, into issues: inout [NarrativeIssue]) {
+    private static func validateWorkoutNodes(_ scene: NarrativeScene, scenePath: String, workoutScenes: Set<SceneID>, into issues: inout [NarrativeIssue]) {
         let workoutIndexes = scene.nodes.indices.filter { if case .workout = scene.nodes[$0] { true } else { false } }
-        guard !workoutIndexes.isEmpty else { return }
         for index in workoutIndexes.dropFirst() {
             issues.append(NarrativeIssue(code: .multipleWorkoutNodes, path: "\(scenePath).nodes[\(index)]", message: "A scene can have only one workout node."))
         }
@@ -375,6 +375,32 @@ public enum NarrativeScriptValidator {
         for index in workoutIndexes where inside.contains(scene.nodes[index].id) {
             issues.append(NarrativeIssue(code: .workoutInBranch, path: "\(scenePath).nodes[\(index)]", message: "The workout node must not sit inside a branch; put it before the branch, or after the branch's sides rejoin."))
         }
+        // A jump into another scene's workout path, on only one side of a branch, makes the workout optional too.
+        for (index, node) in scene.nodes.enumerated() {
+            guard case let .jump(_, target) = node, let target, target.scene != scene.id,
+                  workoutScenes.contains(target.scene), inside.contains(node.id) else { continue }
+            issues.append(NarrativeIssue(code: .workoutInBranch, path: "\(scenePath).nodes[\(index)]", message: "This jump leads to a scene with a workout from only one side of a branch; the workout must not be optional."))
+        }
+    }
+
+    /// Scenes that run a workout: they hold a workout node or jump (in any chain) into a scene that does.
+    private static func scenesWithWorkout(_ scenes: [NarrativeScene]) -> Set<SceneID> {
+        var result = Set<SceneID>()
+        for scene in scenes where scene.nodes.contains(where: { if case .workout = $0 { true } else { false } }) {
+            result.insert(scene.id)
+        }
+        var changed = true
+        while changed {
+            changed = false
+            for scene in scenes where !result.contains(scene.id) {
+                for case let .jump(_, target?) in scene.nodes where result.contains(target.scene) {
+                    result.insert(scene.id)
+                    changed = true
+                    break
+                }
+            }
+        }
+        return result
     }
 
     /// Validates the shared presentation contract used by scene lines and future callouts.

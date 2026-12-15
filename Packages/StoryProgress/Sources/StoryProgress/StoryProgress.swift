@@ -93,8 +93,10 @@ public enum StoryProgress {
     private static func startVisit(_ id: String, _ s: inout StoryState, now: Date, calendar: Calendar, config: StoryConfig) {
         expireIfNeeded(&s, now: now, calendar: calendar, config: config)
         // A story visit starts the week, even if the player then picks "Not today". `first-run` starts it at its workout.
-        if s.introDone, s.currentCycle == nil {
-            startWeek(&s, onDayKey: dayKey(for: now, calendar: calendar), calendar: calendar, config: config)
+        // After a clock rollback the new week must not overlap an archived one: start only past its last day.
+        let today = dayKey(for: now, calendar: calendar)
+        if s.introDone, s.currentCycle == nil, today > (s.archivedCycles.compactMap { $0.dayKeys.last }.max() ?? "") {
+            startWeek(&s, onDayKey: today, calendar: calendar, config: config)
         }
         // A wipe pending after Day 7 is cleared silently: the story has no wipe scene for it.
         if s.daySevenUnlocked { s.pendingWipe = false }
@@ -134,6 +136,8 @@ public enum StoryProgress {
         s.seenSceneIDs.insert(id)
         if StorySceneID.wipes.contains(id) { s.pendingWipe = false }
         guard let visit = s.activeVisit, visit.sceneID == id else { return }
+        // Keep the visit's random picks with its saved result, so a replay after a reload shows the same lines.
+        if !visit.randomPicks.isEmpty { s.savedPicks[id] = visit.randomPicks }
         if let result = visit.result {
             s.savedResults[id] = result
             if let key = visit.workoutDayKey, StorySceneID.ordinary.contains(id), !s.storyDoneDayKeys.contains(key) {
@@ -203,9 +207,11 @@ public enum StoryProgress {
         _ s: inout StoryState,
         config: StoryConfig
     ) {
-        guard var cycle = s.currentCycle,
-              !s.creditedWorkoutIDs.contains(id),
-              cycle.dayKeys.contains(dayKey) else { return }
+        guard !s.creditedWorkoutIDs.contains(id) else { return }
+        guard var cycle = s.currentCycle, cycle.dayKeys.contains(dayKey) else {
+            creditArchived(id: id, dayKey: dayKey, finishedSets: finishedSets, poorFinishedSets: poorFinishedSets, &s, config: config)
+            return
+        }
         s.creditedWorkoutIDs.insert(id)
         cycle.finishedSets += finishedSets
         cycle.poorFinishedSets += poorFinishedSets
@@ -219,6 +225,36 @@ public enum StoryProgress {
         }
         s.currentCycle = cycle
         if cycle.score >= config.cycleLength { s.daySevenUnlocked = true }
+    }
+
+    /// A workout saved after its start week was archived (a midnight crossing, a late save) still counts for
+    /// that week: its sets, days, grade, and the Day 7 unlock are updated in place. No new archive is made.
+    /// A workout that started before every archived week matches none and is ignored.
+    private static func creditArchived(
+        id: String,
+        dayKey: String,
+        finishedSets: Int,
+        poorFinishedSets: Int,
+        _ s: inout StoryState,
+        config: StoryConfig
+    ) {
+        guard let index = s.archivedCycles.firstIndex(where: { $0.dayKeys.contains(dayKey) }) else { return }
+        var archived = s.archivedCycles[index]
+        s.creditedWorkoutIDs.insert(id)
+        archived.finishedSets += finishedSets
+        archived.poorFinishedSets += poorFinishedSets
+        if finishedSets > 0 {
+            s.storyWorkoutCount += 1
+            if !archived.creditedDayKeys.contains(dayKey) {
+                archived.creditedDayKeys.append(dayKey)
+                archived.score = min(archived.creditedDayKeys.count, config.cycleLength)
+                s.totalCreditedDays += 1
+            }
+        }
+        archived.grade = config.grade(forScore: archived.score, finishedSets: archived.finishedSets, poorFinishedSets: archived.poorFinishedSets)
+        s.archivedCycles[index] = archived
+        if index == s.archivedCycles.count - 1 { s.lastScore = archived.score }
+        if archived.score >= config.cycleLength { s.daySevenUnlocked = true }
     }
 
     // MARK: Weeks
