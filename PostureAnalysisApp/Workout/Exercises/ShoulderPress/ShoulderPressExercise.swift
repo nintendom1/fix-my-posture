@@ -69,8 +69,23 @@ struct ShoulderPressConfiguration: Codable {
 }
 
 enum ShoulderPressExercise {
-    static func definition(configuration: ShoulderPressConfiguration = .standard) -> ExerciseDefinition {
-        ExerciseDefinition(
+    static func definition(configuration: ShoulderPressConfiguration = .standard,
+                           view: ExerciseCameraView = .front,
+                           sideConfiguration: ShoulderPressSideConfiguration = .standard) -> ExerciseDefinition {
+        let selectedView: ExerciseCameraView = view == .side ? .side : .front
+        let sideOn = selectedView == .side
+        let diagnostics: ExerciseDiagnostics
+        if sideOn {
+            diagnostics = ExerciseDiagnostics(sideConfiguration) { recorded in
+                definition(configuration: configuration, view: .side, sideConfiguration: recorded)
+            }
+        } else {
+            diagnostics = ExerciseDiagnostics(configuration) { recorded in
+                definition(configuration: recorded, view: .front, sideConfiguration: sideConfiguration)
+            }
+        }
+
+        return ExerciseDefinition(
             id: .shoulderPress,
             displayName: "Dumbbell Shoulder Press",
             presentation: ExercisePresentation(
@@ -80,7 +95,7 @@ enum ShoulderPressExercise {
                 gradient: ExerciseGradient(token: .press, stops: ["#7c4dff", "#b06cff"], angle: 135),
                 symbolName: "dumbbell.fill",
                 equipmentLine: "Two dumbbells",
-                cameraSetupLine: "Front, room overhead",
+                cameraSetupLine: "Front or side-on, room overhead",
                 watchesFor: [
                     WatchItem(cueID: .pressFullExtension, text: "Full extension at the top"),
                     WatchItem(cueID: .pressReturnToStart, text: "Lowering to just above your shoulders"),
@@ -96,31 +111,59 @@ enum ShoulderPressExercise {
             targetRangeAnnouncementReps: 8,
             restSeconds: 90,
             // Hips aren't needed for counting, so users can stand closer for steadier tracking.
-            requiredJoints: [.leftShoulder, .rightShoulder, .leftElbow, .rightElbow, .leftWrist, .rightWrist],
-            focusSegments: [
-                FocusSegment(from: .leftShoulder, to: .leftElbow, style: .limb),
-                FocusSegment(from: .leftElbow, to: .leftWrist, style: .limb),
-                FocusSegment(from: .rightShoulder, to: .rightElbow, style: .limb),
-                FocusSegment(from: .rightElbow, to: .rightWrist, style: .limb),
-                FocusSegment(from: .leftShoulder, to: .rightShoulder, style: .reference),
-                FocusSegment(from: .leftHip, to: .rightHip, style: .reference)
-            ],
+            requiredJoints: sideOn ? [] : [.leftShoulder, .rightShoulder, .leftElbow, .rightElbow, .leftWrist, .rightWrist],
+            focusSegments: sideOn ? sideFocusSegments : frontFocusSegments,
             headroomArmLengths: 1.05,
             countsArmsIndependently: false,
-            setupLine: "Face the phone and hold a dumbbell in each hand just above your shoulders.",
+            setupLine: sideOn
+                ? "Stand side-on to the phone with the dumbbells just above your shoulders. The arm nearer the phone is counted."
+                : "Face the phone and hold a dumbbell in each hand just above your shoulders.",
             voiceAliases: ["dumbbell shoulder press", "shoulder press", "shoulder presses", "dumbbell press", "overhead press"],
-            guide: guide,
-            coachingCues: coachingCues,
+            guide: sideOn ? sideOnGuide : guide,
+            coachingCues: sideOn ? sideCoachingCues : coachingCues,
             reminders: [
                 .reminder(CoachingCueID(rawValue: "press.reminder.brace"), "Brace your core."),
                 .reminder(CoachingCueID(rawValue: "press.reminder.breathe"), "Breathe out as you press."),
                 .reminder(CoachingCueID(rawValue: "press.reminder.ribs"), "Keep your ribs down.")
             ],
             // From the shoulders up one arm length overhead, and out past the flared elbows and dumbbells.
-            motionEnvelope: MotionEnvelope(above: 1.05, below: 0.3, outward: 0.75),
-            makeAnalyzer: { epoch in ShoulderPressAnalyzer(epoch: epoch, configuration: configuration) },
-            diagnostics: ExerciseDiagnostics(configuration, definition: definition(configuration:))
+            motionEnvelope: MotionEnvelope(above: 1.05, below: 0.3, outward: sideOn ? 0.6 : 0.75),
+            cameraView: selectedView,
+            anyOfRequiredJoints: sideOn
+                ? [[.leftShoulder, .leftElbow, .leftWrist], [.rightShoulder, .rightElbow, .rightWrist]]
+                : [],
+            makeAnalyzer: { epoch in
+                if sideOn {
+                    return ShoulderPressSideAnalyzer(epoch: epoch, configuration: sideConfiguration)
+                }
+                return ShoulderPressAnalyzer(epoch: epoch, configuration: configuration)
+            },
+            diagnostics: diagnostics,
+            views: [.front, .side],
+            buildView: { definition(configuration: configuration, view: $0, sideConfiguration: sideConfiguration) }
         )
+    }
+
+    private static var frontFocusSegments: [FocusSegment] {
+        [
+            FocusSegment(from: .leftShoulder, to: .leftElbow, style: .limb),
+            FocusSegment(from: .leftElbow, to: .leftWrist, style: .limb),
+            FocusSegment(from: .rightShoulder, to: .rightElbow, style: .limb),
+            FocusSegment(from: .rightElbow, to: .rightWrist, style: .limb),
+            FocusSegment(from: .leftShoulder, to: .rightShoulder, style: .reference),
+            FocusSegment(from: .leftHip, to: .rightHip, style: .reference)
+        ]
+    }
+
+    private static var sideFocusSegments: [FocusSegment] {
+        [
+            FocusSegment(from: .leftShoulder, to: .leftElbow, style: .limb),
+            FocusSegment(from: .leftElbow, to: .leftWrist, style: .limb),
+            FocusSegment(from: .rightShoulder, to: .rightElbow, style: .limb),
+            FocusSegment(from: .rightElbow, to: .rightWrist, style: .limb),
+            FocusSegment(from: .leftShoulder, to: .leftHip, style: .reference),
+            FocusSegment(from: .rightShoulder, to: .rightHip, style: .reference)
+        ]
     }
 
     /// Missing the Top or the Start explains why a rep didn't count, so those come first.
@@ -134,6 +177,44 @@ enum ShoulderPressExercise {
                         joints: [.leftShoulder, .rightShoulder, .leftHip, .rightHip]),
             .corrective(.pressEvenArms, "Press both arms evenly.", trigger: .perRep, priority: 10, joints: arms)
         ]
+    }
+
+    /// Side-on there is one arm to judge, and the torso check looks for a backward lean instead of a sideways one.
+    private static var sideCoachingCues: [CoachingCue] {
+        let arms: Set<LandmarkType> = [.leftElbow, .rightElbow, .leftWrist, .rightWrist]
+        return [
+            .corrective(.pressFullExtension, "Press all the way up.", trigger: .perRep, priority: 50, joints: arms),
+            .corrective(.pressReturnToStart, "Lower to just above your shoulders.", trigger: .perRep, priority: 40, joints: arms),
+            .corrective(.pressControlledLowering, "Lower with control.", trigger: .perRep, priority: 30, joints: arms),
+            .corrective(.pressBodyUpright, "Keep your body upright.", trigger: .continuous, priority: 20,
+                        joints: [.leftShoulder, .rightShoulder, .leftHip, .rightHip]),
+            .corrective(.pressStraightUp, "Press straight up.", trigger: .perRep, priority: 10, joints: arms)
+        ]
+    }
+
+    private static var sideOnGuide: ExerciseGuide {
+        // Elbow a little forward of the body, dumbbell beside the head; the top stacks the wrist over the shoulder.
+        let start = ArmAngles(upperArmElevation: -45, forearmElevation: 95)
+        let top = ArmAngles(upperArmElevation: 85, forearmElevation: 90)
+        return ExerciseGuide(
+            summary: "2 sets × 8–10 reps · Two dumbbells · Room to reach overhead · Stand side-on",
+            steps: [
+                GuideStep(title: "Start", detail: "Stand tall, side-on to the phone. Hold a dumbbell in each hand just above your shoulders, elbows bent and a little forward."),
+                GuideStep(title: "Press", detail: "Push both dumbbells straight up until your arms are straight above your shoulders."),
+                GuideStep(title: "Lower", detail: "Bring them back down to your shoulders with control. That's one rep.")
+            ],
+            tip: "Side-on, the coach sees whether you lean back or press out in front. It counts the arm nearer the phone.",
+            walkthrough: "This is the dumbbell shoulder press, side-on. Stand tall, side-on to the phone. "
+                + "Hold a dumbbell in each hand just above your shoulders, with your elbows bent and a little forward. "
+                + "Press both dumbbells straight up until your arms are straight above your shoulders, keeping your body upright. "
+                + "Then lower them back down with control. The coach counts the arm nearer the phone.",
+            startPositionInstruction: "Hold the dumbbells just above your shoulders",
+            motion: ArmMotion(keyframes: [
+                ArmKeyframe(angles: start, moveDuration: 0, holdDuration: 1.0, stepIndex: 0),
+                ArmKeyframe(angles: top, moveDuration: 1.0, holdDuration: 0.5, stepIndex: 1),
+                ArmKeyframe(angles: start, moveDuration: 1.5, holdDuration: 0, stepIndex: 2)
+            ])
+        )
     }
 
     private static var guide: ExerciseGuide {

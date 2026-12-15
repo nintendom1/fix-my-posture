@@ -24,7 +24,7 @@ final class WorkoutFramePipelineTests: XCTestCase {
     }
 
     func testChangingViewRebuildsAnalyzerWithoutCompletingOldRep() {
-        let exercise = ShoulderPressExercise.definition()
+        let exercise = LateralRaiseExercise.definition()
         let motion = exercise.guide.motion
         var pipeline = WorkoutFramePipeline(exercise: exercise, analyzerEpoch: 1, isCounting: true)
 
@@ -46,7 +46,7 @@ final class WorkoutFramePipelineTests: XCTestCase {
     }
 
     func testStanceDetectorDoesNotRunForASingleViewExercise() {
-        let exercise = ShoulderPressExercise.definition()
+        let exercise = LateralRaiseExercise.definition()
         var pipeline = WorkoutFramePipeline(exercise: exercise)
         pipeline.collectsDiagnostics = true
 
@@ -57,7 +57,7 @@ final class WorkoutFramePipelineTests: XCTestCase {
     }
 
     func testSingleViewExerciseDoesNotBufferRawFramesForViewChanges() {
-        let exercise = ShoulderPressExercise.definition()
+        let exercise = LateralRaiseExercise.definition()
         var pipeline = WorkoutFramePipeline(exercise: exercise)
 
         for index in 0...20 {

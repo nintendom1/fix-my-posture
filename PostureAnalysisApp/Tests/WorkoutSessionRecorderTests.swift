@@ -79,14 +79,14 @@ final class WorkoutSessionRecorderTests: XCTestCase {
             pipeline.exerciseChanged(to: exercise, analyzerEpoch: 1)
             return pipeline.process(frame: frame, at: 1)
         }
-        let singleViewOutput = output(for: ShoulderPressExercise.definition())
+        let singleViewOutput = output(for: LateralRaiseExercise.definition())
         let choiceOutput = output(for: hammerCurl)
         XCTAssertNil(singleViewOutput.diagnostics?.stance)
         XCTAssertNotNil(choiceOutput.diagnostics?.stance)
 
         let store = MemoryWorkoutRecordingStore()
         let recorder = makeRecorder(store)
-        recorder.begin(context(exercises: [ShoulderPressExercise.definition(), hammerCurl]), at: 0)
+        recorder.begin(context(exercises: [LateralRaiseExercise.definition(), hammerCurl]), at: 0)
         recorder.recordFrame(frame, output: singleViewOutput, pitchDegrees: nil, at: 1)
         recorder.recordFrame(frame, output: choiceOutput, pitchDegrees: nil, at: 2)
         let observation = StanceDetector.Observation(settled: .sideOn, turning: true)
@@ -171,11 +171,11 @@ final class WorkoutSessionRecorderTests: XCTestCase {
     func testSingleViewHeaderHasNoAdditionalExerciseEntries() throws {
         let store = MemoryWorkoutRecordingStore()
         let recorder = makeRecorder(store)
-        recorder.begin(context(exercises: [ShoulderPressExercise.definition()]), at: 0)
+        recorder.begin(context(exercises: [LateralRaiseExercise.definition()]), at: 0)
 
         let header = try XCTUnwrap(writer(store).objects.first)
         let exercises = try XCTUnwrap(header["exercises"] as? [String: Any])
-        XCTAssertEqual(Set(exercises.keys), Set(["shoulder_press"]))
+        XCTAssertEqual(Set(exercises.keys), Set(["lateral_raise"]))
         XCTAssertNil((header["settings"] as? [String: Any])?["viewPreferences"])
     }
 

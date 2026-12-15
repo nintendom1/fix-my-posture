@@ -7,8 +7,9 @@ final class ExerciseDetailViewModelTests: XCTestCase {
     private let catalog: any ExerciseCatalogProviding = LiveExerciseCatalog()
 
     func testTilesUseExercisePresentationCopy() throws {
-        let viewModel = makeViewModel()
-        let exercise = try XCTUnwrap(catalog.exercise(.shoulderPress))
+        // An exercise with one camera view; with a choice, the camera tile shows the saved preference instead.
+        let viewModel = makeViewModel(id: .lateralRaise)
+        let exercise = try XCTUnwrap(catalog.exercise(.lateralRaise))
 
         XCTAssertEqual(viewModel.state.equipmentText, exercise.presentation.equipmentLine)
         XCTAssertEqual(viewModel.state.cameraSetupText, exercise.presentation.cameraSetupLine)

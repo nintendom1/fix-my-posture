@@ -143,6 +143,34 @@ final class CameraViewTurnTests: XCTestCase {
         assertSetCarriedOn(rig, from: setStart, spokenFrom: spokenAtStart, reps: 3)
     }
 
+    // MARK: - Pressing overhead
+
+    /// Arms overhead must not read as a turn: a front shoulder press in Auto stays in the front view, with the hips
+    /// in view (shoulder width against the torso) and without them (against the upper arm).
+    func testAFrontPressWithArmsOverheadNeverSwitchesToSideOn() throws {
+        let press = ShoulderPressExercise.definition()
+        for hidden: Set<LandmarkType> in [[], [.leftHip, .rightHip]] {
+            let rig = TurnRig(exercise: press.id)
+            try rig.startSet(standing: press)
+            let setStart = rig.log.count
+            func frame(motionTime: TimeInterval, at time: TimeInterval) -> PoseFrame {
+                without(hidden, ReadyPoseFixtures.demoFrame(press, motionTime: motionTime, at: time))
+            }
+            let duration = press.guide.motion.duration * 3
+            rig.play(seconds: duration + 1) { local, time in
+                frame(motionTime: local < duration ? local : 0, at: time)
+            }
+            XCTAssertEqual(rig.session.repCount, 3, "Hidden: \(hidden)")
+            // Up to the guide's top, then held there well past the stance detector's hold.
+            rig.play(seconds: 2.3) { local, time in frame(motionTime: local, at: time) }
+            rig.play(seconds: stance.holdSeconds + 3) { _, time in frame(motionTime: 2.2, at: time) }
+
+            let set = rig.log[setStart...]
+            XCTAssertTrue(set.allSatisfy { $0.view == .front }, "Switched with hidden: \(hidden)")
+            XCTAssertFalse(set.contains { $0.isTurning }, "Read as turning with hidden: \(hidden)")
+        }
+    }
+
     // MARK: - A curl across the turn
 
     func testCurlUpFrontTurnHoldingTheTopAndLowerSideOnCountsOnce() throws {
@@ -451,7 +479,7 @@ final class CameraViewTurnTests: XCTestCase {
     }
 }
 
-/// One hammer-curl coach in Auto, fed frames at 10 Hz with the scheduler advancing first so ticks fire between frames
+/// One coach in Auto (hammer curls unless told otherwise), fed frames at 10 Hz with the scheduler advancing first so ticks fire between frames
 /// as on device. It logs what the coach showed after every frame and when each line was spoken.
 @MainActor
 private final class TurnRig {
@@ -472,8 +500,8 @@ private final class TurnRig {
     /// Each line with the time of the first frame logged after it.
     private var speech: [(time: TimeInterval, text: String)] = []
 
-    init() {
-        harness = WorkoutCoachHarness.make(preferences: preferences, initialExercise: .hammerCurl)
+    init(exercise: ExerciseID = .hammerCurl) {
+        harness = WorkoutCoachHarness.make(preferences: preferences, initialExercise: exercise)
         harness.model.onAppear(isApplicationActive: true)
         harness.camera.emit(.running)
     }

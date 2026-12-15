@@ -81,8 +81,11 @@ final class LibraryViewModelTests: XCTestCase {
         let curl = try XCTUnwrap(viewModel.state.groups.flatMap(\.exercises).first { $0.id == .hammerCurl })
         let press = try XCTUnwrap(viewModel.state.groups.flatMap(\.exercises).first { $0.id == .shoulderPress })
 
+        let raise = try XCTUnwrap(viewModel.state.groups.flatMap(\.exercises).first { $0.id == .lateralRaise })
+
         XCTAssertEqual(LibraryScreen.cameraLabel(for: curl), "Front or side camera")
-        XCTAssertEqual(LibraryScreen.cameraLabel(for: press), "Front camera")
+        XCTAssertEqual(LibraryScreen.cameraLabel(for: press), "Front or side camera")
+        XCTAssertEqual(LibraryScreen.cameraLabel(for: raise), "Front camera")
     }
 
     func testTappingAnExerciseRoutesToItsDetail() {

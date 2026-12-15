@@ -101,7 +101,7 @@ final class WorkoutSessionReplayTests: XCTestCase {
     }
 
     func testUnsupportedCameraViewIsReportedForAnExerciseWithoutThatView() throws {
-        let exercise = ShoulderPressExercise.definition()
+        let exercise = LateralRaiseExercise.definition()
         let definitions = try WorkoutSessionReplayer.definitions(["exercises": [:]], catalog: [exercise])
         do {
             _ = try WorkoutSessionReplayer.control(
@@ -241,7 +241,7 @@ final class WorkoutSessionReplayTests: XCTestCase {
 
     func testRecordsTheReplayCannotReproduceAreErrors() {
         let header = #"{"k":"header","id":"x","jointOrder":["nose"],"exercises":{}}"#
-        let press = #"{"k":"pipe","t":0,"control":"exercise","exercise":"shoulder_press","cameraView":"front","epoch":1}"#
+        let press = #"{"k":"pipe","t":0,"control":"exercise","exercise":"lateral_raise","cameraView":"front","epoch":1}"#
         let frame = #"{"k":"f","t":0.1,"ts":5,"p":true,"wh":[1080,1920],"j":[[540,300,0.9]]}"#
         func replay(_ records: String...) throws {
             _ = try WorkoutSessionReplayer.replay(WorkoutSessionFile(text: "[\n" + records.joined(separator: ",\n") + "\n]"))
