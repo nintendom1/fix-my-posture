@@ -4,18 +4,34 @@ Package 6 of the Re:Phase run (#204). Home, the cold-launch opening and the Cont
 
 ## Tokens
 
-- Home uses the light Re:Phase tokens (`RePhaseColors`, `RePhasePanelShape`, `rePhasePrimary`) and `HomeStyle` (margin 20, section spacing 12, serif headings, sans body). No raw colors in views.
+- Home uses the light Re:Phase tokens (`RePhaseColors`, `RePhasePanelShape`, `rePhasePrimary`) and `HomeStyle` (margin 18, section spacing 22, tight spacing 12). No raw colors in views.
+- Type (`HomeStyle`, all scaling with Dynamic Type): Home title regular serif 34; story heading regular serif 28; section heading medium serif 22; body regular sans 15; main button semibold 17 (the only semibold text); cycle metadata medium 13; small labels and tab labels medium 11-12.
+- Surfaces: translucent white glass (`homeGlass`, 60% for adaptive training, 45% for Quick Start tiles and the last workout) with a fine white edge, over the gradient. The seven-day record and heading have no card at all.
 - `ColorTokens.palette()` still defaults to `.dark`, so screens outside this package are unchanged. Home passes `.light` explicitly. Camera screens (`Features/WorkoutCamera`) call `.palette(for: .dark)` explicitly.
-- The tab bar uses the light style (`TabBarStyle.design`). Tab changes take 0.2 s or less (`ShellMotion.tabChangeDuration`) and can be interrupted.
-- The visible title of `AppTab.train` is "Home". The internal name stays `train`.
+- The tab bar uses the light style (`TabBarStyle.design`). The visible title of `AppTab.train` is "Home". The internal name stays `train`.
+- Views read `\.effectiveReduceMotion`, never `\.accessibilityReduceMotion`, so the DEBUG bridge's request reaches them.
 
-## Home layers
+## Tab changes
 
-Top to bottom: heading with `Cycle N · Day M`, companion hero (gym backdrop, bottom-anchored sprite, Continue Story), adaptive training (Today's Session or the routine card, with the alternative), cycle record (7 dots), Quick Start, All Exercises, last workout.
+`ShellMotion.tabChangeDuration` is 0.1 s and `tabChangeOffset` 12 pt. The stock `TabView` animates nothing, so each tab's root runs its own change when it is selected (`TabChangeModifier`, a `keyframeAnimator`): it fades in and slides 12 pt from the side of the chosen tab (`ShellMotion.incomingOffset`). With Reduce Motion it only fades. `TabView` stays, so scroll positions and open screens survive. The porcelain ground sits behind it so nothing flashes. The tab takes touches at once, a new selection restarts the change, and at rest the values are exactly opacity 1 and offset 0.
+
+## Home layout
+
+Top to bottom (scrolling; Quick Start may fall below the fold):
+
+1. The story hero, 285 pt, edge to edge, with the gym running up behind the status bar. The date, "Home" and Settings sit on a soft gradient at the top left, away from her face. At the bottom: `Cycle N · Day M` with the seven dots, then Continue Story (near full width, 54 pt). Today's dot is ringed and never filled unless that day is also complete; completed days are filled mint with a check.
+2. Adaptive training: eyebrow, heading ("Find your starting point" when calibrating), a line of body text, one full-width 50 pt button ("Start Calibration" when calibrating, "Start" otherwise; its accessibility label stays the full title), and the alternative ("Or start <routine>") on its own row, at least 44 pt.
+3. Quick Start with All Exercises, the tiles (88 pt thumbnails), the last workout.
+
+At accessibility text sizes the hero stacks: heading, then the picture, then the cycle record, then Continue Story, all in flow.
+
+**Companion presence.** `StoryHomeState.isCompanionPresent` (through `StoryHomeStateProviding.isCompanionPresent(asOf:)`) decides whether the sprite stands in the gym. She is away on Day 1 (the stub's only rule); package 17 supplies the real rule and package 14 connects it. When she is away the gym is shown alone with an even wash, and the text, dots and button keep their places, so nothing leans toward an empty side.
 
 Cycle and day come from `StoryHomeStateProviding`. The stub returns cycle 1, day 1, no dots filled. Home does not link Narrative or StoryProgress.
 
-Each section wears `openingLayer(i)` (layers 0 to 5). Layer 6 is the tab bar, which is UIKit, so a cover rectangle fades it in during the opening.
+The heading and Settings wear `openingLayer(0)`, the hero picture and Continue Story layer 1, training layer 2, the cycle record layer 3, the Quick Start title layer 4 and the tiles layer 5. Layer 6 is the tab bar, which is UIKit, so a cover rectangle fades it in during the opening.
+
+**No transform after the opening.** `openingLayer` wraps a layer in the moving `TimelineView` only while the opening plays (`OpeningLayerWrapping.wraps`). Settled, skipped or never played, the content is returned bare. Leaving the wrapper in place kept the touch area each control had mid-slide, so Settings did not answer a touch until a scroll re-laid the screen out. `storyDissolve` wraps the scrolled content the same way, only while Continue Story opens.
 
 ## Timelines
 
@@ -23,7 +39,7 @@ Both timelines are pure functions of time.
 
 - `OpeningTimeline.frame(at:)`: title in and out, veil, seven layers sliding in by index, reflection, glass and flare. It lasts about 5 s (`OpeningModel.duration(reduced:)`).
 - `StoryTransitionTimeline`: Home dissolves and blurs, then the veil, the gym focus, the companion and the dialogue slide in. The scene is ready at `readyAt`.
-- Drawing uses `TimelineView(.animation)`. Once settled, each wrapper is paused, so its structure never changes.
+- Drawing uses `TimelineView(.animation)`, and only while a timeline runs. Once settled, nothing wraps Home (see "No transform after the opening").
 
 No code may read the music position to drive an animation, or the reverse (owner decision 2026-12-14, see THIRD_PARTY_NOTICES.md).
 
@@ -43,10 +59,10 @@ Sound: Home uses the home music area; Continue Story uses the story area. `Synth
 
 - Opening: no effects, a 0.2 s fade only; a tap does not need to skip it.
 - Continue Story: the overlay appears at its ready frame.
-- The tab bar and tab changes follow `ShellMotion` with the reduced policy.
+- The tab bar follows `ShellMotion`; a tab change fades only, with no slide.
 
 ## Previews and snapshots
 
-`HomeLayoutTests`, `OpeningModelTests` and `ContinueStoryOverlayTests` write PNGs to `build/agents/<name>/snapshots`: Home at standard and largest text and with Reduce Motion, the opening at t = 1, 3.5 and 4.2, and Continue Story at t = 1.0, 1.5 and ready. Layout tests assert frames at 393×852 (the first Quick Start row ends above the tab bar) and no overlap at the largest text size or on iPhone SE (375×667).
+`HomeLayoutTests`, `OpeningModelTests` and `ContinueStoryOverlayTests` write PNGs to `build/agents/<name>/snapshots`: Home at standard and largest text and with Reduce Motion, the opening at t = 1, 3.5 and 4.2, and Continue Story at t = 1.0, 1.5 and ready. Layout tests assert frames at 393×852 (a 270-300 pt hero, Continue Story 52-56 pt, training on the first screen, Quick Start free to fall below the fold) and no overlap at the largest text size or on iPhone SE (375×667). Positions after a settle are read from the anchor's magenta marker in the picture, because the anchor registry reports size changes reliably but not always position-only ones.
 
 Bridge (DEBUG only): routes `continueStory`, `closeStory`, `home`; actions `continueStory`, `closeStory`, `skipOpening`; `state` reports `storyOpen`, `opening`, `openingActive`.

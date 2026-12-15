@@ -13,7 +13,7 @@ final class TabBarStyleTests: XCTestCase {
         XCTAssertEqual(style.hairlineColor.hex, RePhaseColors.Hex.mutedInk)
         XCTAssertEqual(style.hairlineColor.alpha, 0.18, accuracy: 0.0001)
         XCTAssertEqual(style.titleFont.pointSize, 11, accuracy: 0.0001)
-        XCTAssertEqual(style.titleFont.weight, .heavy)
+        XCTAssertEqual(style.titleFont.weight, .medium)
         XCTAssertTrue(style.titleFont.rounded)
     }
 
@@ -26,7 +26,20 @@ final class TabBarStyleTests: XCTestCase {
         }
     }
 
-    func testTabChangesTakeNoMoreThanTwoTenthsOfASecond() {
-        XCTAssertLessThanOrEqual(ShellMotion.tabChangeDuration, 0.2)
+    func testTabChangesTakeOneTenthOfASecondAndMoveTwelvePoints() {
+        XCTAssertEqual(ShellMotion.tabChangeDuration, 0.1, accuracy: 0.0001)
+        XCTAssertEqual(ShellMotion.tabChangeOffset, 12, accuracy: 0.0001)
+    }
+
+    func testTheIncomingTabSlidesFromTheSideOfTheChosenTab() {
+        // Choosing a tab to the right brings the screen in from the right, and the reverse.
+        XCTAssertEqual(ShellMotion.incomingOffset(from: 0, to: 2, reduced: false), 12)
+        XCTAssertEqual(ShellMotion.incomingOffset(from: 3, to: 1, reduced: false), -12)
+        XCTAssertEqual(ShellMotion.incomingOffset(from: 1, to: 2, reduced: false), 12)
+    }
+
+    func testReduceMotionFadesOnlyAndNoChangeMovesNothing() {
+        XCTAssertEqual(ShellMotion.incomingOffset(from: 0, to: 3, reduced: true), 0)
+        XCTAssertEqual(ShellMotion.incomingOffset(from: 2, to: 2, reduced: false), 0)
     }
 }

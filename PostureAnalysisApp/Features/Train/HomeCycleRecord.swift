@@ -1,31 +1,57 @@
 import SwiftUI
 
-/// The cycle record: seven dots, one per day of the cycle. The count and the current day come from
-/// `StoryHomeStateProviding`; until package 14 links the story data they read cycle 1, day 1, none filled.
+/// The cycle record inside the hero: "Cycle 1 · Day 1" and seven dots, one per day. The count and the current day come
+/// from `StoryHomeStateProviding`; until package 14 links the story data they read cycle 1, day 1, none filled.
+///
+/// A completed day is a filled mint dot with a check. Today is a ringed dot with its number, and is never filled unless
+/// it is also complete (then it keeps the ring). The two never look alike.
 struct HomeCycleRecordView: View {
+    static let dotSize: CGFloat = 24
+    static let dotSpacing: CGFloat = 9
+
     let story: StoryHomeState
 
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            Text("Cycle record")
-                .font(HomeStyle.serif(.subheadline))
-                .foregroundStyle(HomeStyle.ink)
-            HStack(spacing: 4) {
-                ForEach(1...StoryHomeState.dayCount, id: \.self) { day in
-                    dayDot(day)
+        Group {
+            if dynamicTypeSize.isAccessibilitySize {
+                VStack(alignment: .leading, spacing: 8) {
+                    summary
+                    dots
+                }
+            } else {
+                HStack(spacing: 8) {
+                    summary
+                    Spacer(minLength: 4)
+                    dots
                 }
             }
-            // The dots are a picture of the cycle; the panel's label reads it out in full.
-            .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
         }
-        .padding(.horizontal, 12)
-        .padding(.vertical, 10)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .rePhasePanel()
+        .designAnchor("train.cycleRecord")
+        // The dots are a picture of the cycle; this label reads it out in full.
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(HomeAccessibility.cycleRecord(story))
+    }
+
+    private var summary: some View {
+        Text(story.summary)
+            .font(HomeStyle.metadata)
+            .foregroundStyle(HomeStyle.ink)
+            .lineLimit(1)
+            .minimumScaleFactor(0.8)
+            .designAnchor("train.cycleDay")
+    }
+
+    private var dots: some View {
+        HStack(spacing: Self.dotSpacing) {
+            ForEach(1...StoryHomeState.dayCount, id: \.self) { day in
+                dayDot(day)
+            }
+        }
+        // Fixed-size dots: the label above scales, the picture does not.
+        .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
     }
 
     private func dayDot(_ day: Int) -> some View {
@@ -33,14 +59,19 @@ struct HomeCycleRecordView: View {
         let isToday = day == story.day
         return ZStack {
             Circle()
-                .fill(isFilled ? RePhaseColors.mint : RePhaseColors.memoryGlass.opacity(0.7))
+                .fill(isFilled ? RePhaseColors.mint : Color.white.opacity(isToday ? 0.9 : 0.4))
             Circle()
-                .strokeBorder(isToday ? RePhaseColors.buttonStart : Color.white, lineWidth: isToday ? 1.5 : 1)
+                .strokeBorder(Color.white.opacity(0.9), lineWidth: 1)
+            if isToday {
+                // A dark ring set just outside the dot, so today reads as "here" and not as "done".
+                Circle()
+                    .strokeBorder(RePhaseColors.buttonStart, lineWidth: 2)
+                    .padding(-3.5)
+            }
             Text(isFilled ? "✓" : "\(day)")
-                .font(HomeStyle.sans(.caption, weight: .bold))
-                .foregroundStyle(isFilled ? RePhaseColors.ink : HomeStyle.muted)
+                .font(HomeStyle.caption)
+                .foregroundStyle(isFilled || isToday ? RePhaseColors.ink : HomeStyle.muted)
         }
-        .frame(width: 28, height: 28)
-        .frame(maxWidth: .infinity)
+        .frame(width: Self.dotSize, height: Self.dotSize)
     }
 }

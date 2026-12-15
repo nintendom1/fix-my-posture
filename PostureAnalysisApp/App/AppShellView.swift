@@ -4,7 +4,7 @@ import SwiftUI
 struct AppShellView: View {
     let environment: AppEnvironment
     @Environment(\.scenePhase) private var scenePhase
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.effectiveReduceMotion) private var reduceMotion
 
     private var router: AppRouter { environment.router }
 
@@ -35,18 +35,22 @@ struct AppShellView: View {
         .easeOut(duration: reduceMotion ? TimelineMath.reducedFadeDuration : 0.25)
     }
 
-    /// Tab changes take 0.2 s or less and are interruptible: a new selection replaces a running animation.
-    private var tabChangeAnimation: Animation? {
-        reduceMotion ? nil : .easeOut(duration: ShellMotion.tabChangeDuration)
+    private var tabShell: some View {
+        // The porcelain ground sits behind the tab view so nothing flashes while an incoming tab fades in.
+        ZStack {
+            RePhaseColors.porcelain.ignoresSafeArea()
+            tabView
+        }
     }
 
-    private var tabShell: some View {
+    private var tabView: some View {
         TabView(selection: selectionBinding) {
             ForEach(AppTab.allCases) { tab in
                 NavigationStack(path: pathBinding(for: tab)) {
                     tabRoot(tab)
                         .navigationDestination(for: AppRoute.self, destination: destination(for:))
                 }
+                .modifier(TabChangeModifier(tab: tab, selected: router.selectedTab))
                 .tabItem {
                     Label {
                         Text(tab.title)
@@ -93,7 +97,6 @@ struct AppShellView: View {
         .onChange(of: router.isStoryOpen) { _, isOpen in
             if isOpen { environment.audioDirector.play(.storyContinue) }
         }
-        .animation(tabChangeAnimation, value: router.selectedTab)
         .onChange(of: scenePhase) { _, phase in
             guard phase == .active else { return }
             environment.workoutReminderCoordinator.reconcile()
@@ -288,17 +291,56 @@ struct AppShellView: View {
     }
 }
 
+/// The incoming tab's own change: it fades in over `ShellMotion.tabChangeDuration` and slides `tabChangeOffset` points
+/// from the side of the chosen tab (fade only with Reduce Motion). The stock `TabView` animates nothing, and the tab is
+/// kept (not rebuilt), so scroll positions and open screens survive. The tab takes touches at once, a new selection
+/// restarts the keyframes, and at rest the values are exactly opacity 1 and offset 0, so nothing is left behind.
+private struct TabChangeModifier: ViewModifier {
+    struct Values {
+        var opacity = 1.0
+        var xOffset = 0.0
+    }
+
+    let tab: AppTab
+    let selected: AppTab
+    @Environment(\.motionPolicy) private var motionPolicy
+    @State private var token = 0
+    @State private var startOffset = 0.0
+
+    func body(content: Content) -> some View {
+        let start = startOffset
+        content
+            .keyframeAnimator(initialValue: Values(), trigger: token) { view, values in
+                view.opacity(values.opacity).offset(x: values.xOffset)
+            } keyframes: { _ in
+                KeyframeTrack(\.opacity) {
+                    MoveKeyframe(0)
+                    LinearKeyframe(1, duration: ShellMotion.tabChangeDuration)
+                }
+                KeyframeTrack(\.xOffset) {
+                    MoveKeyframe(start)
+                    CubicKeyframe(0, duration: ShellMotion.tabChangeDuration)
+                }
+            }
+            .onChange(of: selected) { old, new in
+                guard new == tab else { return }
+                let order = AppTab.allCases
+                startOffset = ShellMotion.incomingOffset(
+                    from: order.firstIndex(of: old) ?? 0,
+                    to: order.firstIndex(of: new) ?? 0,
+                    reduced: motionPolicy == .reduced
+                )
+                token += 1
+            }
+    }
+}
+
 /// Makes the motion policy follow the system's Reduce Motion setting (and the DEBUG bridge's `reduceMotion` option).
 private struct ShellMotionModifier: ViewModifier {
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.effectiveReduceMotion) private var reduceMotion
 
-    @MainActor
     func body(content: Content) -> some View {
-        var reduced = reduceMotion
-        #if DEBUG
-        if AgentBridge.shared?.config.reduceMotion == true { reduced = true }
-        #endif
-        return content.environment(\.motionPolicy, MotionPolicy.resolve(reduceMotion: reduced))
+        content.environment(\.motionPolicy, MotionPolicy.resolve(reduceMotion: reduceMotion))
     }
 }
 

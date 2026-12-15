@@ -13,8 +13,8 @@ extension TrainHomeScreen {
             leading: {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(state.dateLabel)
-                        .font(HomeStyle.sans(.footnote, weight: .semibold))
-                        .foregroundStyle(HomeStyle.muted)
+                        .font(HomeStyle.metadata)
+                        .foregroundStyle(HomeStyle.ink.opacity(0.7))
                     titleRow
                 }
             },
@@ -24,33 +24,20 @@ extension TrainHomeScreen {
         if compact { header.compactBar } else { header }
     }
 
+    /// The title alone: the cycle and day moved into the hero's cycle record.
     private var titleRow: some View {
-        let title = Text("Home")
-            .font(HomeStyle.serif(.largeTitle))
+        Text("Home")
+            .font(HomeStyle.homeTitle)
             .foregroundStyle(HomeStyle.ink)
             .accessibilityAddTraits(.isHeader)
             .designAnchor("train.title")
             .tabRootTitleFrame(in: "train.content")
-        let chip = Text(state.story.summary)
-            .font(HomeStyle.sans(.footnote, weight: .semibold))
-            .foregroundStyle(HomeStyle.ink)
-            .padding(.horizontal, 10)
-            .padding(.vertical, 4)
-            .background(RePhaseColors.memoryGlass.opacity(0.75), in: Capsule())
-            .designAnchor("train.cycleDay")
-        return Group {
-            if dynamicTypeSize.isAccessibilitySize {
-                VStack(alignment: .leading, spacing: 4) { title; chip }
-            } else {
-                HStack(alignment: .firstTextBaseline, spacing: 10) { title; chip }
-            }
-        }
     }
 
     func settingsButton(anchor: String) -> some View {
         Button { send(.openSettings) } label: {
             Image(material: "settings")
-                .font(.system(size: 22, weight: .bold, design: .rounded))
+                .font(.system(size: 22, weight: .medium, design: .rounded))
                 .foregroundStyle(HomeStyle.ink)
                 .frame(width: 44, height: 44)
                 .background(Color.white.opacity(0.7), in: Circle())

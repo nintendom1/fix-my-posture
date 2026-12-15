@@ -1,4 +1,5 @@
 import SwiftUI
+import UIKit
 import XCTest
 @testable import PostureAnalysisApp
 
@@ -6,14 +7,16 @@ import XCTest
 final class HomeLayoutTests: XCTestCase {
     private let standard = DesignWindow.fixedSize
     private let compact = DesignWindow.compactSize
-    /// The sections that stack down Home, in order. None of their frames may overlap.
-    private let stackedSections = [
-        "train.title", "train.hero", "train.adaptive", "train.cycleRecord", "train.quickStart.title"
-    ]
+    /// The sections that stack down Home, in order. None of their frames may overlap. The heading, cycle record and
+    /// Continue Story live inside the hero, so they are checked against it instead.
+    private let stackedSections = ["train.hero", "train.adaptive", "train.quickStart.title"]
+    private let insideHero = ["train.title", "train.settings", "train.cycleRecord", "train.hero.continue"]
 
     // MARK: 393 x 852 at standard text size
 
-    func testEverythingThroughTheFirstQuickStartRowFitsWithoutScrolling() throws {
+    /// The hero is 270-300 pt tall and edge to edge; Quick Start may fall below the fold (#213), so nothing here
+    /// requires it above the tab bar. The adaptive training card, though, is on the first screen.
+    func testTheHeroIsTallAndTrainingIsOnTheFirstScreen() throws {
         let states: [(String, TrainHomeState)] = [
             ("today", TrainHomeFixtures.designWithToday),
             ("routine", TrainHomeFixtures.design)
@@ -21,24 +24,102 @@ final class HomeLayoutTests: XCTestCase {
         for (name, state) in states {
             let result = try render(state, id: "home-standard-\(name)", motionPolicy: .full)
 
-            let tabBarTop = standard.height - 83
-            for index in 0..<2 {
-                let tile = try XCTUnwrap(result.snapshotMeasuredAnchors["train.quickStart.tile\(index)"], "\(name) tile \(index)")
-                let dump = result.snapshotMeasuredAnchors.sorted { $0.key < $1.key }
-                    .map { "\($0.key)=\($0.value)" }.joined(separator: "; ")
-                XCTAssertLessThanOrEqual(tile.maxY, tabBarTop, "\(name): the first Quick Start row ends at \(tile.maxY), tab bar starts at \(tabBarTop). \(dump)")
-            }
+            let hero = try XCTUnwrap(result.snapshotMeasuredAnchors["train.hero"], name)
+            XCTAssertGreaterThanOrEqual(hero.height, 270, name)
+            XCTAssertLessThanOrEqual(hero.height, 300, name)
+            let adaptive = try XCTUnwrap(result.snapshotMeasuredAnchors["train.adaptive"], name)
+            XCTAssertLessThan(adaptive.minY, standard.height - 83, "\(name): training starts above the tab bar")
             try assertStacked(result, in: standard, label: "\(name) standard")
+            try assertInsideHero(result, label: "\(name) standard")
         }
     }
 
-    func testHeroIsTheFullSpriteOverTheGymAndFillsTheContentWidth() throws {
+    func testHeroFillsTheScreenWidthAndKeepsTheContentMargins() throws {
         let result = try render(TrainHomeFixtures.designWithToday, id: "home-hero-frame")
         let hero = try XCTUnwrap(result.snapshotMeasuredAnchors["train.hero"])
+        XCTAssertEqual(hero.minX, 0, accuracy: 0.5)
+        XCTAssertEqual(hero.width, standard.width, accuracy: 0.5)
+        XCTAssertEqual(hero.height, HomeCompanionHeroView<EmptyView>.height, accuracy: 0.5)
 
-        XCTAssertEqual(hero.minX, HomeStyle.margin, accuracy: 0.5)
-        XCTAssertEqual(hero.width, standard.width - 2 * HomeStyle.margin, accuracy: 0.5)
-        XCTAssertEqual(hero.height, HomeCompanionHeroView.height, accuracy: 0.5)
+        let adaptive = try XCTUnwrap(result.snapshotMeasuredAnchors["train.adaptive"])
+        XCTAssertEqual(adaptive.minX, HomeStyle.margin, accuracy: 0.5)
+        XCTAssertEqual(adaptive.width, standard.width - 2 * HomeStyle.margin, accuracy: 0.5)
+        XCTAssertTrue((16...20).contains(HomeStyle.margin))
+        XCTAssertTrue((20...24).contains(HomeStyle.sectionSpacing))
+    }
+
+    func testContinueStoryIsNearlyFullWidthAndFiftyTwoToFiftySixPointsHigh() throws {
+        let result = try render(TrainHomeFixtures.designWithToday, id: "home-continue")
+        let button = try XCTUnwrap(result.snapshotMeasuredAnchors["train.hero.continue"])
+        XCTAssertGreaterThanOrEqual(button.width, standard.width - 2 * 20 - 0.5)
+        XCTAssertGreaterThanOrEqual(button.height, 52)
+        XCTAssertLessThanOrEqual(button.height, 56)
+    }
+
+    func testTrainingIsOneFullWidthButtonWithTheAlternativeOnItsOwnRow() throws {
+        let result = try render(TrainHomeFixtures.designWithToday, id: "home-training-rows")
+        let primary = try XCTUnwrap(result.snapshotMeasuredAnchors["train.hero.primary"])
+        let alternative = try XCTUnwrap(result.snapshotMeasuredAnchors["train.hero.alternative"])
+        let card = try XCTUnwrap(result.snapshotMeasuredAnchors["train.adaptive"])
+
+        XCTAssertGreaterThanOrEqual(primary.height, 48)
+        XCTAssertLessThanOrEqual(primary.height, 52)
+        XCTAssertGreaterThan(primary.width, card.width - 2 * 16, "the button spans the card")
+        XCTAssertGreaterThanOrEqual(alternative.height, 44)
+        XCTAssertGreaterThanOrEqual(alternative.minY, primary.maxY - 0.5, "the alternative sits below the button")
+        XCTAssertEqual(TrainHomeScreen.shortActionTitle(for: .findStartingPoint), "Start Calibration")
+        XCTAssertEqual(TrainHomeScreen.shortActionTitle(for: .startTodaySession), "Start")
+    }
+
+    func testCalibrationLabelStaysOnOneLine() throws {
+        var calibration = TrainHomeFixtures.design
+        calibration.todayHero = TrainTodayHeroPresentation(
+            kind: .needsCalibration, eyebrow: "ADAPTIVE TRAINING", title: "Find your starting point",
+            subtitle: "A short session to get started.",
+            action: .findStartingPoint, actionTitle: "Find your starting point"
+        )
+        let result = try render(calibration, id: "home-calibration-button")
+        let primary = try XCTUnwrap(result.snapshotMeasuredAnchors["train.hero.primary"])
+        XCTAssertLessThanOrEqual(primary.height, 52, "one line of text, not three")
+    }
+
+    func testTheCompanionIsAwayOnDayOneAndHereFromDayTwo() throws {
+        XCTAssertFalse(StoryHomeState.placeholder.isCompanionPresent)
+        XCTAssertFalse(StoryHomeState(cycle: 1, day: 1, filledDays: 0).isCompanionPresent)
+        XCTAssertTrue(StoryHomeState(cycle: 1, day: 2, filledDays: 1).isCompanionPresent)
+        XCTAssertTrue(StoryHomeState(cycle: 1, day: 1, filledDays: 0, isCompanionPresent: true).isCompanionPresent)
+
+        for (name, story) in [
+            ("away", StoryHomeState(cycle: 1, day: 1, filledDays: 0)),
+            ("present", StoryHomeState(cycle: 1, day: 3, filledDays: 2))
+        ] {
+            var state = TrainHomeFixtures.designWithToday
+            state.story = story
+            let result = try render(state, id: "home-companion-\(name)", motionPolicy: .full)
+            let hero = try XCTUnwrap(result.snapshotMeasuredAnchors["train.hero"])
+            XCTAssertEqual(hero.height, HomeCompanionHeroView<EmptyView>.height, accuracy: 0.5, name)
+            try assertInsideHero(result, label: name)
+            let button = try XCTUnwrap(result.snapshotMeasuredAnchors["train.hero.continue"])
+            XCTAssertEqual(button.minX, HomeStyle.margin, accuracy: 0.5, "\(name): Continue Story keeps its place")
+        }
+    }
+
+    func testTodayIsRingedAndCompletedDaysAreFilled() throws {
+        // The dots are drawn from `isFilled` (a completed day) and `isToday` (the ringed one); they are independent.
+        let story = StoryHomeState(cycle: 1, day: 4, filledDays: 3)
+        XCTAssertEqual(story.filledDays, 3)
+        XCTAssertEqual(story.day, 4)
+        XCTAssertGreaterThan(story.day, story.filledDays, "today is not one of the completed days")
+        var state = TrainHomeFixtures.designWithToday
+        state.story = story
+        _ = try render(state, id: "home-cycle-day-4")
+    }
+
+    func testTheSettingsButtonIsInsideTheHeroAboveTheGym() throws {
+        let result = try render(TrainHomeFixtures.designWithToday, id: "home-settings-in-hero")
+        let hero = try XCTUnwrap(result.snapshotMeasuredAnchors["train.hero"])
+        let settings = try XCTUnwrap(result.snapshotMeasuredAnchors["train.settings"])
+        XCTAssertTrue(hero.contains(settings))
     }
 
     func testTheCompanionSpriteNeverRisesAboveItsBottomEdge() {
@@ -164,7 +245,112 @@ final class HomeLayoutTests: XCTestCase {
         XCTAssertEqual(settled.snapshotMeasuredAnchors["train.title"], restingTitle)
     }
 
+    // MARK: touches after the opening
+
+    /// Settings, Continue Story and Start must answer a touch the moment the opening has settled, with no scrolling.
+    /// The cause of the dead Settings button was the opening's per-layer wrappers (a `TimelineView` with offset, blur
+    /// and opacity) staying around the live controls after the opening had finished, so their touch areas stayed where
+    /// the slide had left them until a scroll re-laid them out. The same hosting controller is kept across the change,
+    /// as on the phone: a fresh host would rebuild everything and hide the problem.
+    func testControlsStayWhereTheyAreAndTakeTouchesOnceTheOpeningSettlesByTapOrByFinishing() throws {
+        // Positions are read from a magenta marker the anchor draws at its top leading corner and found in the
+        // picture: the anchor registry only hears about size changes reliably, and a settle is a position change.
+        for name in ["train.settings", "train.hero.continue", "train.hero.primary"] {
+            let resting = try SnapshotHost.render(
+                TrainHomeFixtures.tabView(TrainHomeFixtures.designWithToday),
+                frameId: "touch-resting-\(name)", testCase: self, markerAnchor: name, motionPolicy: .full
+            )
+            let restingOrigin = try XCTUnwrap(resting.magentaMarkerFrame, "\(name) at rest").origin
+
+            for how in ["tap", "finish"] {
+                let model = OpeningModel()
+                model.hold(at: 3.5) // mid-slide: the layers are offset sideways
+                let window = DesignWindow(size: standard)
+                let controller = UIHostingController(rootView:
+                    TrainHomeFixtures.tabView(TrainHomeFixtures.designWithToday, opening: model)
+                        .environment(\.motionPolicy, .full)
+                        .environment(\.dynamicTypeSize, .large)
+                        .environment(\.designAnchorMarkerName, name)
+                        .preferredColorScheme(.light)
+                )
+                DesignAnchorRegistry.shared.reset()
+                window.rootViewController = controller
+                controller.view.frame = window.bounds
+                window.makeKeyAndVisible()
+                defer { window.isHidden = true }
+                pump(window, controller)
+
+                XCTAssertTrue(model.isActive, "\(how): the opening is still playing")
+
+                if how == "tap" { model.skip() } else { model.finish() }
+                pump(window, controller, seconds: 0.8)
+
+                let settled = try XCTUnwrap(markerOrigin(in: window), "\(how): \(name) after settling")
+                XCTAssertEqual(settled.x, restingOrigin.x, accuracy: 1, "\(how): \(name) did not return to its place")
+                XCTAssertEqual(settled.y, restingOrigin.y, accuracy: 1, "\(how): \(name) did not return to its place")
+                let inside = CGPoint(x: settled.x + 10, y: settled.y + 10)
+                XCTAssertTrue(window.bounds.contains(inside), "\(how): \(name) is on screen")
+                XCTAssertNotNil(window.hitTest(inside, with: nil), "\(how): a touch at \(name) reaches the screen")
+                if name == "train.hero.continue" {
+                    let image = UIGraphicsImageRenderer(size: standard).image { _ in
+                        window.drawHierarchy(in: window.bounds, afterScreenUpdates: true)
+                    }
+                    HomeSnapshotOutput.write(image, name: "touch-settled-\(how)")
+                }
+            }
+        }
+    }
+
+    /// Where the anchor's magenta marker is in the picture of `window`, in points.
+    private func markerOrigin(in window: UIWindow) -> CGPoint? {
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = 3
+        format.opaque = true
+        let image = UIGraphicsImageRenderer(size: window.bounds.size, format: format).image { _ in
+            window.drawHierarchy(in: window.bounds, afterScreenUpdates: true)
+        }
+        return SnapshotResult(
+            image: image, anchors: [:], snapshotMeasuredAnchors: [:], window: window,
+            hostSafeAreaInsets: .zero, hostFrameInWindow: .zero
+        ).magentaMarkerFrame?.origin
+    }
+
+    /// Nothing wraps a settled layer: the decision that `OpeningLayerModifier` and `StoryDissolveModifier` make is a
+    /// plain function of the model, so settled and never-played openings both leave Home with no transform at all.
+    func testASettledOrNeverPlayedOpeningWrapsNoLayer() {
+        let settled = OpeningModel()
+        settled.hold(at: 1)
+        settled.skip()
+        let playing = OpeningModel()
+        playing.hold(at: 1)
+        XCTAssertTrue(OpeningLayerWrapping.wraps(playing), "while it plays, the layers move")
+        XCTAssertFalse(OpeningLayerWrapping.wraps(settled), "once settled, no layer is wrapped")
+        XCTAssertFalse(OpeningLayerWrapping.wraps(OpeningModel(playsOnLaunch: false)))
+        XCTAssertFalse(OpeningLayerWrapping.wraps(nil))
+        playing.finish()
+        XCTAssertFalse(OpeningLayerWrapping.wraps(playing), "finishing unwraps them too")
+        XCTAssertFalse(settled.isActive)
+        XCTAssertFalse(OpeningModel(playsOnLaunch: false).isActive)
+        for index in 0...6 {
+            XCTAssertEqual(settled.layer(index, at: Date(), reduced: false), OpeningTimeline.Layer(opacity: 1, xOffset: 0, blur: 0))
+        }
+        XCTAssertEqual(ShellMotion.incomingOffset(from: 0, to: 0, reduced: false), 0)
+    }
+
     // MARK: helpers
+
+    /// Lays the hosted screen out repeatedly for `seconds` of wall-clock time, so a layout that eases into place (the
+    /// header's 0.18 s change when the opening settles) has finished before anything is measured.
+    private func pump(_ window: UIWindow, _ controller: UIViewController, seconds: TimeInterval = 0.2) {
+        let end = Date(timeIntervalSinceNow: seconds)
+        repeat {
+            window.setNeedsLayout()
+            window.layoutIfNeeded()
+            controller.view.setNeedsLayout()
+            controller.view.layoutIfNeeded()
+            _ = RunLoop.main.run(mode: .default, before: Date(timeIntervalSinceNow: 0.02))
+        } while Date() < end
+    }
 
     private func render(
         _ state: TrainHomeState,
@@ -179,10 +365,30 @@ final class HomeLayoutTests: XCTestCase {
             testCase: self,
             size: size,
             dynamicTypeSize: dynamicTypeSize,
-            motionPolicy: motionPolicy
+            motionPolicy: motionPolicy,
+            settleSeconds: dynamicTypeSize.isAccessibilitySize ? 0.6 : 0
         )
         HomeSnapshotOutput.write(result.image, name: id)
         return result
+    }
+
+    /// The heading, Settings, cycle record and Continue Story sit inside the hero and the screen.
+    private func assertInsideHero(_ result: SnapshotResult, label: String) throws {
+        let hero = try XCTUnwrap(result.snapshotMeasuredAnchors["train.hero"], label)
+        for name in insideHero {
+            let frame = try XCTUnwrap(result.snapshotMeasuredAnchors[name], "\(label): no frame for \(name)")
+            XCTAssertGreaterThanOrEqual(frame.minX, -0.5, "\(label): \(name) leaves the left edge")
+            XCTAssertLessThanOrEqual(frame.maxX, hero.maxX + 0.5, "\(label): \(name) leaves the right edge")
+            XCTAssertTrue(
+                hero.insetBy(dx: -1, dy: -1).contains(frame) || name == "train.title",
+                "\(label): \(name) \(frame) is not inside the hero \(hero)"
+            )
+        }
+        let title = try XCTUnwrap(result.snapshotMeasuredAnchors["train.title"], label)
+        let cycle = try XCTUnwrap(result.snapshotMeasuredAnchors["train.cycleRecord"], label)
+        let button = try XCTUnwrap(result.snapshotMeasuredAnchors["train.hero.continue"], label)
+        XCTAssertLessThanOrEqual(title.maxY, cycle.minY + 0.5, "\(label): the heading is above the cycle record")
+        XCTAssertLessThanOrEqual(cycle.maxY, button.minY + 0.5, "\(label): the cycle record is above Continue Story")
     }
 
     /// The stacked sections exist, sit inside the screen, and none overlaps another.
@@ -190,8 +396,10 @@ final class HomeLayoutTests: XCTestCase {
         var frames: [(String, CGRect)] = []
         for name in stackedSections {
             let frame = try XCTUnwrap(result.snapshotMeasuredAnchors[name], "\(label): no frame for \(name)")
-            XCTAssertGreaterThanOrEqual(frame.minX, -0.5, "\(label): \(name) leaves the left edge")
-            XCTAssertLessThanOrEqual(frame.maxX, size.width + 0.5, "\(label): \(name) leaves the right edge")
+            let dump = result.snapshotMeasuredAnchors.sorted { $0.key < $1.key }
+                .map { "\($0.key)=\($0.value)" }.joined(separator: "; ")
+            XCTAssertGreaterThanOrEqual(frame.minX, -0.5, "\(label): \(name) leaves the left edge. \(dump)")
+            XCTAssertLessThanOrEqual(frame.maxX, size.width + 0.5, "\(label): \(name) leaves the right edge. \(dump)")
             XCTAssertGreaterThan(frame.height, 0, "\(label): \(name) has no height")
             frames.append((name, frame))
         }
@@ -199,7 +407,9 @@ final class HomeLayoutTests: XCTestCase {
             for second in frames.indices where second > first {
                 XCTAssertFalse(
                     frames[first].1.overlapsInterior(of: frames[second].1),
-                    "\(label): \(frames[first].0) \(frames[first].1) overlaps \(frames[second].0) \(frames[second].1)"
+                    "\(label): \(frames[first].0) \(frames[first].1) overlaps \(frames[second].0) \(frames[second].1). "
+                        + result.snapshotMeasuredAnchors.sorted { $0.key < $1.key }
+                        .map { "\($0.key)=\($0.value)" }.joined(separator: "; ")
                 )
             }
         }

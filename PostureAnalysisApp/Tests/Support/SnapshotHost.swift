@@ -69,7 +69,8 @@ enum SnapshotHost {
         markerAnchor: String? = nil,
         size: CGSize = DesignWindow.fixedSize,
         dynamicTypeSize: DynamicTypeSize = .large,
-        motionPolicy: MotionPolicy = .reduced
+        motionPolicy: MotionPolicy = .reduced,
+        settleSeconds: TimeInterval = 0
     ) throws -> SnapshotResult {
         UIView.setAnimationsEnabled(false)
         CATransaction.setDisableActions(true)
@@ -96,7 +97,29 @@ enum SnapshotHost {
             controller.view.layoutIfNeeded()
             _ = RunLoop.main.run(mode: .default, before: Date(timeIntervalSinceNow: 0.002))
         }
+        // Layouts that depend on a measurement (a safe-area inset, a preference) settle over several passes. Keep
+        // going until the measured frames stop changing for three passes, so a capture is never mid-settle.
+        var lastFrames = DesignAnchorRegistry.shared.frames
+        var stablePasses = 0
+        for _ in 0..<80 where stablePasses < 8 {
+            window.setNeedsLayout()
+            window.layoutIfNeeded()
+            controller.view.setNeedsLayout()
+            controller.view.layoutIfNeeded()
+            _ = RunLoop.main.run(mode: .default, before: Date(timeIntervalSinceNow: 0.02))
+            let frames = DesignAnchorRegistry.shared.frames
+            stablePasses = frames == lastFrames ? stablePasses + 1 : 0
+            lastFrames = frames
+        }
 
+        if settleSeconds > 0 {
+            // Wall-clock time for a layout that is still easing into place (Home at the largest text size).
+            let end = Date(timeIntervalSinceNow: settleSeconds)
+            while Date() < end {
+                window.layoutIfNeeded()
+                _ = RunLoop.main.run(mode: .default, before: Date(timeIntervalSinceNow: 0.02))
+            }
+        }
         let anchorsAtCapture = DesignAnchorRegistry.shared.frames
         let hostSafeAreaInsets = controller.view.safeAreaInsets
         let hostFrameInWindow = controller.view.convert(controller.view.bounds, to: window)

@@ -11,41 +11,52 @@ struct TrainHomeScreen: View {
     @State private var tabRootTitleFrame: CGRect = .zero
 
     /// The seven opening layers, in order: heading, hero, training, cycle, Quick Start title, exercises, tab bar.
-    /// The tab bar (layer 6) belongs to the shell; the other six are applied here.
+    /// The heading (0), hero picture and button (1) and cycle record (3) now live in the hero; the tab bar (layer 6)
+    /// belongs to the shell. Once the opening has settled no layer carries a transform, blur or opacity modifier.
     var body: some View {
+        screen
+        .onPreferenceChange(TabRootScrollOffsetPreferenceKey.self) { tabRootScrollOffset = $0 }
+        .onPreferenceChange(TabRootTitleFramePreferenceKey.self) { tabRootTitleFrame = $0 }
+        .animation(motionPolicy == .reduced ? nil : .easeInOut(duration: 0.18), value: isTabRootHeaderCollapsed)
+        .toolbar(.hidden, for: .navigationBar)
+        .sheet(isPresented: routinePickerBinding) {
+            routinePickerSheet
+        }
+        .preferredColorScheme(.light)
+        .onAppear { send(.appeared) }
+    }
+
+    private var screen: some View {
         ZStack(alignment: .top) {
             ScrollView {
-                VStack(alignment: .leading, spacing: HomeStyle.sectionSpacing) {
-                    tabRootHeader(compact: false)
-                        .openingLayer(0)
-                    if state.showsPersonaIntro {
-                        PersonaIntroCard(
-                            onDismiss: { send(.dismissPersonaIntro) },
-                            onOpenSettings: { send(.openPersonaSettings) },
-                            appearance: .light
-                        )
-                    }
+                VStack(alignment: .leading, spacing: 0) {
                     companionHero
-                        .openingLayer(1)
-                    adaptiveTraining
-                        .openingLayer(2)
-                    HomeCycleRecordView(story: state.story)
-                        .designAnchor("train.cycleRecord")
-                        .openingLayer(3)
-                    quickStartHeader
-                        .openingLayer(4)
                     VStack(alignment: .leading, spacing: HomeStyle.sectionSpacing) {
-                        quickStartGrid
-                        if let lastWorkout = state.lastWorkout {
-                            lastWorkoutCard(lastWorkout)
+                        if state.showsPersonaIntro {
+                            PersonaIntroCard(
+                                onDismiss: { send(.dismissPersonaIntro) },
+                                onOpenSettings: { send(.openPersonaSettings) },
+                                appearance: .light
+                            )
                         }
+                        adaptiveTraining
+                            .openingLayer(2)
+                        quickStartHeader
+                            .openingLayer(4)
+                        VStack(alignment: .leading, spacing: HomeStyle.tightSpacing) {
+                            quickStartGrid
+                            if let lastWorkout = state.lastWorkout {
+                                lastWorkoutCard(lastWorkout)
+                            }
+                        }
+                        .openingLayer(5)
                     }
-                    .openingLayer(5)
+                    .padding(.horizontal, HomeStyle.margin)
+                    .padding(.top, HomeStyle.sectionSpacing)
+                    .padding(.bottom, 20)
                 }
-                .padding(.horizontal, HomeStyle.margin)
-                .padding(.top, 4)
-                .padding(.bottom, 20)
-                .offset(y: -(initialScrollOffset ?? 0))
+                .storyDissolve()
+                .offsetIfNeeded(y: initialScrollOffset.map { -$0 })
                 .coordinateSpace(name: "train.content")
                 .background {
                     GeometryReader { proxy in
@@ -65,16 +76,6 @@ struct TrainHomeScreen: View {
                     .zIndex(1)
             }
         }
-        .storyDissolve()
-        .onPreferenceChange(TabRootScrollOffsetPreferenceKey.self) { tabRootScrollOffset = $0 }
-        .onPreferenceChange(TabRootTitleFramePreferenceKey.self) { tabRootTitleFrame = $0 }
-        .animation(motionPolicy == .reduced ? nil : .easeInOut(duration: 0.18), value: isTabRootHeaderCollapsed)
-        .toolbar(.hidden, for: .navigationBar)
-        .sheet(isPresented: routinePickerBinding) {
-            routinePickerSheet
-        }
-        .preferredColorScheme(.light)
-        .onAppear { send(.appeared) }
     }
 
     private var isTabRootHeaderCollapsed: Bool {

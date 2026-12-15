@@ -13,10 +13,10 @@ extension TrainHomeScreen {
 
                 VStack(alignment: .leading, spacing: 2) {
                     Text(workout.dateLabel)
-                        .font(HomeStyle.sans(.caption, weight: .semibold))
+                        .font(HomeStyle.caption)
                         .foregroundStyle(HomeStyle.muted)
                     Text(workout.summary)
-                        .font(HomeStyle.sans(.subheadline, weight: .bold))
+                        .font(HomeStyle.body)
                         .foregroundStyle(HomeStyle.ink)
                         .lineLimit(2)
                 }
@@ -29,7 +29,7 @@ extension TrainHomeScreen {
             }
             .padding(12)
             .frame(maxWidth: .infinity, minHeight: 64)
-            .rePhasePanel()
+            .homeGlass(opacity: 0.45)
             .contentShape(RePhasePanelShape())
         }
         .buttonStyle(.plain)

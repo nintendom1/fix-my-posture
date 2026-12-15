@@ -2,19 +2,58 @@ import SwiftUI
 
 /// Re:Phase values Home and its overlays share. Colors come from `RePhaseColors`; type scales with Dynamic Type.
 enum HomeStyle {
-    static let margin: CGFloat = 20
-    static let sectionSpacing: CGFloat = 12
+    /// Horizontal margin, 16-20 pt.
+    static let margin: CGFloat = 18
+    /// Between major sections, 20-24 pt.
+    static let sectionSpacing: CGFloat = 22
+    /// Between a section's heading and its content, and between tiles.
+    static let tightSpacing: CGFloat = 12
     static let ink = RePhaseColors.ink
     static let muted = RePhaseColors.mutedInk
 
-    /// System serif for display text.
-    static func serif(_ style: Font.TextStyle, weight: Font.Weight = .semibold) -> Font {
+    /// System serif for display text. Regular by default: only buttons stay semibold.
+    static func serif(_ style: Font.TextStyle, weight: Font.Weight = .regular) -> Font {
         .system(style, design: .serif).weight(weight)
     }
 
     /// System sans for function text.
     static func sans(_ style: Font.TextStyle, weight: Font.Weight = .regular) -> Font {
         .system(style, design: .default).weight(weight)
+    }
+
+    // The type table (#213), at standard text size. All of it scales with Dynamic Type.
+    /// Home title: regular serif, 34 pt.
+    static let homeTitle = serif(.largeTitle)
+    /// Story heading: regular serif, 28 pt.
+    static let storyHeading = serif(.title)
+    /// Section heading: medium serif, 22 pt.
+    static let sectionHeading = serif(.title2, weight: .medium)
+    /// Body text: regular sans, 15 pt.
+    static let body = sans(.subheadline)
+    /// Main button text: semibold, 17 pt. The only semibold text on Home.
+    static let button = sans(.body, weight: .semibold)
+    /// Cycle metadata: medium, 13 pt.
+    static let metadata = sans(.footnote, weight: .medium)
+    /// Small labels: medium, 12 pt.
+    static let caption = sans(.caption, weight: .medium)
+
+    /// Heights of the main controls.
+    static let continueButtonHeight: CGFloat = 54
+    static let primaryButtonHeight: CGFloat = 50
+    static let minimumTouchTarget: CGFloat = 44
+}
+
+extension View {
+    /// Light translucent glass: a white wash and a fine white edge. `blurred` adds the background blur, for the one or
+    /// two layers that deserve it.
+    func homeGlass(blurred: Bool = false, opacity: Double = 0.5) -> some View {
+        background {
+            if blurred {
+                RePhasePanelShape().fill(.thinMaterial.opacity(0.6))
+            }
+            RePhasePanelShape().fill(Color.white.opacity(opacity))
+        }
+        .overlay(RePhasePanelShape().stroke(Color.white.opacity(0.85), lineWidth: 1))
     }
 }
 

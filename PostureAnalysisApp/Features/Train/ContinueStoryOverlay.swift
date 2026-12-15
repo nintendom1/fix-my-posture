@@ -15,21 +15,32 @@ private struct StoryDissolveModifier: ViewModifier {
     @Environment(\.motionPolicy) private var motionPolicy
     @State private var hasDissolved = false
 
+    @ViewBuilder
     func body(content: Content) -> some View {
         let openedAt = router?.storyOpenedAt
         let reduced = motionPolicy == .reduced
-        TimelineView(.animation(minimumInterval: nil, paused: openedAt == nil || hasDissolved)) { context in
-            let frame = openedAt.map {
-                StoryTransitionTimeline.frame(at: max(0, context.date.timeIntervalSince($0)), reduced: reduced)
-            }
-            let opacity = hasDissolved ? 0 : (frame?.homeOpacity ?? 1)
-            content
-                .opacity(opacity)
-                .blur(radius: opacity > 0.001 ? (frame?.homeBlur ?? 0) : 0)
-                .offset(x: hasDissolved ? 0 : (frame?.homeXOffset ?? 0))
-                .onChange(of: frame?.homeOpacity ?? 1) { _, value in
-                    if value <= 0 { hasDissolved = true }
+        // Wrapped only while the story is opening. Idle, and once Home has fully dissolved, the content is returned
+        // bare, so Home carries no transform, blur or opacity modifier that could disturb hit testing.
+        Group {
+            if let openedAt, !hasDissolved {
+                TimelineView(.animation) { context in
+                    let frame = StoryTransitionTimeline.frame(
+                        at: max(0, context.date.timeIntervalSince(openedAt)), reduced: reduced
+                    )
+                    content
+                        .opacity(frame.homeOpacity)
+                        .blur(radius: frame.homeOpacity > 0.001 ? frame.homeBlur : 0)
+                        .offset(x: frame.homeXOffset)
+                        .onChange(of: frame.homeOpacity) { _, value in
+                            if value <= 0 { hasDissolved = true }
+                        }
                 }
+            } else if openedAt != nil {
+                // Dissolved: Home is hidden under the story.
+                content.opacity(0)
+            } else {
+                content
+            }
         }
         .onChange(of: openedAt) { _, value in
             if value == nil { hasDissolved = false }

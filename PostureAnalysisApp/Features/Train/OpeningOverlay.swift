@@ -25,21 +25,43 @@ extension View {
     }
 }
 
+enum OpeningLayerWrapping {
+    /// Whether a Home layer is wrapped in the opening's moving `TimelineView`. Only while the opening plays; settled,
+    /// skipped or never played, the live controls are returned bare.
+    @MainActor
+    static func wraps(_ model: OpeningModel?) -> Bool { model?.isActive ?? false }
+}
+
 private struct OpeningLayerModifier: ViewModifier {
     let index: Int
     @Environment(\.openingModel) private var model
     @Environment(\.motionPolicy) private var motionPolicy
 
+    @ViewBuilder
     func body(content: Content) -> some View {
-        // The same structure whether or not the opening is playing, so settling never rebuilds the section.
-        TimelineView(.animation(minimumInterval: nil, paused: !(model?.isActive ?? false))) { context in
-            let layer = model?.layer(index, at: context.date, reduced: motionPolicy == .reduced)
-                ?? OpeningTimeline.Layer(opacity: 1, xOffset: 0, blur: 0)
+        // Only while the opening plays is the layer wrapped. Once it settles (or was never played) the content is
+        // returned bare: no TimelineView, opacity, offset or blur. A layer left wrapped kept the hit area it had
+        // mid-slide, so Settings (and the other controls) did not answer a touch until something scrolled.
+        if OpeningLayerWrapping.wraps(model), let model {
+            TimelineView(.animation) { context in
+                let layer = model.layer(index, at: context.date, reduced: motionPolicy == .reduced)
+                content
+                    .opacity(layer.opacity)
+                    .offset(x: layer.xOffset)
+                    .blur(radius: layer.blur)
+            }
+        } else {
             content
-                .opacity(layer.opacity)
-                .offset(x: layer.xOffset)
-                .blur(radius: layer.blur)
         }
+    }
+}
+
+extension View {
+    /// Offsets the view only when there is something to offset by (a design-snapshot aid), so ordinary Home carries
+    /// no offset modifier at all.
+    @ViewBuilder
+    func offsetIfNeeded(y: CGFloat?) -> some View {
+        if let y, y != 0 { offset(y: y) } else { self }
     }
 }
 

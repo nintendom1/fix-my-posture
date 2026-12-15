@@ -4,7 +4,7 @@ extension TrainHomeScreen {
     /// "Quick Start" and the All Exercises link. Direct Training: it never needs a story scene.
     var quickStartHeader: some View {
         let title = Text("Quick Start")
-            .font(HomeStyle.serif(.title3))
+            .font(HomeStyle.sectionHeading)
             .foregroundStyle(HomeStyle.ink)
             .lineLimit(1)
             .minimumScaleFactor(0.9)
@@ -12,7 +12,7 @@ extension TrainHomeScreen {
             .designAnchor("train.quickStart.title")
         let all = Button { send(.openLibrary) } label: {
             Text("All Exercises ›")
-                .font(HomeStyle.sans(.subheadline, weight: .semibold))
+                .font(HomeStyle.sans(.subheadline, weight: .medium))
                 .foregroundStyle(RePhaseColors.navSelected)
                 .frame(minHeight: 44)
                 .contentShape(Rectangle())
@@ -35,7 +35,7 @@ extension TrainHomeScreen {
 
     /// The Quick Start tiles in two columns, or one at accessibility text sizes.
     var quickStartGrid: some View {
-        LazyVGrid(columns: tileColumns, alignment: .center, spacing: 10) {
+        LazyVGrid(columns: tileColumns, alignment: .center, spacing: HomeStyle.tightSpacing) {
             ForEach(Array(state.exercises.enumerated()), id: \.element.id) { index, exercise in
                 Button { send(.startExercise(exercise.id)) } label: {
                     ExerciseTileView(
@@ -55,13 +55,16 @@ extension TrainHomeScreen {
         if dynamicTypeSize.isAccessibilitySize {
             return [GridItem(.flexible())]
         }
-        return [GridItem(.flexible(), spacing: 10), GridItem(.flexible(), spacing: 10)]
+        return [
+            GridItem(.flexible(), spacing: HomeStyle.tightSpacing),
+            GridItem(.flexible(), spacing: HomeStyle.tightSpacing)
+        ]
     }
 }
 
 private struct ExerciseTileView: View {
     /// The thumbnail's height. The tile grows below it with the text.
-    static let thumbnailHeight: CGFloat = 64
+    static let thumbnailHeight: CGFloat = 88
 
     let exercise: TrainExerciseTile
     let thumbAnchor: String
@@ -74,12 +77,12 @@ private struct ExerciseTileView: View {
 
             VStack(alignment: .leading, spacing: 2) {
                 Text(exercise.name)
-                    .font(HomeStyle.sans(.subheadline, weight: .bold))
+                    .font(HomeStyle.sans(.subheadline, weight: .medium))
                     .foregroundStyle(HomeStyle.ink)
                     .lineLimit(2)
                     .frame(maxWidth: .infinity, alignment: .leading)
                 Text(exercise.target)
-                    .font(HomeStyle.sans(.caption, weight: .semibold))
+                    .font(HomeStyle.caption)
                     .foregroundStyle(HomeStyle.muted)
                     .lineLimit(2)
                     .frame(maxWidth: .infinity, alignment: .leading)
@@ -87,6 +90,6 @@ private struct ExerciseTileView: View {
         }
         .padding(8)
         .frame(maxWidth: .infinity, alignment: .topLeading)
-        .rePhasePanel()
+        .homeGlass(opacity: 0.45)
     }
 }

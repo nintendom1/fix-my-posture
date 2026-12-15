@@ -24,7 +24,10 @@ enum TabBarAppearance {
             alpha: style.hairlineColor.alpha
         )
 
-        let titleFont = UIFont.systemFont(ofSize: style.titleFont.pointSize, weight: .heavy)
+        let titleFont = UIFont.systemFont(
+            ofSize: style.titleFont.pointSize,
+            weight: style.titleFont.weight == .heavy ? .heavy : .medium
+        )
         let roundedDescriptor = titleFont.fontDescriptor.withDesign(.rounded) ?? titleFont.fontDescriptor
         let roundedTitleFont = UIFont(descriptor: roundedDescriptor, size: style.titleFont.pointSize)
         let itemAppearance = UITabBarItemAppearance()
