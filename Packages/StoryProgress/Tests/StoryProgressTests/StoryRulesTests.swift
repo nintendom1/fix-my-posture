@@ -366,6 +366,57 @@ final class StoryRulesTests: XCTestCase {
         XCTAssertEqual(r.currentCycle?.score, 1)
     }
 
+    func testReconcileKeepsTheStoredDayKeyOfAnIgnoredWorkoutAfterATimeZoneChange() {
+        let la = Fx.calendar("America/Los_Angeles")
+        let tokyo = Fx.calendar("Asia/Tokyo")
+        let s0 = Fx.started(2027, 1, 10)
+        let late = Fx.date(2027, 1, 9, 23, 30)
+        let workouts: [(id: String, endedAt: Date)] = [(id: "late", endedAt: late)]
+        let first = StoryProgress.reconcile(workouts: workouts, state: s0, now: Fx.date(2027, 1, 10, 13), calendar: la, config: Fx.config)
+        XCTAssertEqual(first.totalCreditedDays, 0)
+        XCTAssertEqual(first.workoutDayKeys["late"], "2027-01-09")
+        let later = StoryProgress.reconcile(workouts: workouts, state: first, now: Fx.date(2027, 1, 10, 14), calendar: tokyo, config: Fx.config)
+        XCTAssertEqual(later.totalCreditedDays, 0)
+        XCTAssertTrue(later.queuedScenes.isEmpty)
+        XCTAssertEqual(later.workoutDayKeys["late"], "2027-01-09")
+    }
+
+    func testRecoveryFromAPreviousCopyBeforeACycleTransitionKeepsTheWorkout() {
+        let previous = Fx.started(2027, 1, 10)
+        let live = Fx.save("w17", endedAt: Fx.date(2027, 1, 17, 9), previous)
+        XCTAssertEqual(live.currentCycle?.number, 2)
+        XCTAssertEqual(live.totalCreditedDays, 1)
+        let recovered = StoryProgress.reconcile(
+            workouts: [(id: "w17", endedAt: Fx.date(2027, 1, 17, 9))],
+            state: previous, now: Fx.date(2027, 1, 18, 9), calendar: Fx.calendar(), config: Fx.config
+        )
+        XCTAssertEqual(recovered.currentCycle?.number, 2)
+        XCTAssertEqual(recovered.currentCycle?.score, 1)
+        XCTAssertEqual(recovered.totalCreditedDays, 1)
+        XCTAssertEqual(recovered.queuedScenes, live.queuedScenes)
+        XCTAssertEqual(recovered.archivedCycles.count, 1)
+    }
+
+    func testReconcilingFullHistoryFromAFreshStateMatchesTheLivePath() {
+        let events: [(id: String, endedAt: Date)] = [
+            (id: "a", endedAt: Fx.date(2027, 1, 10, 9)),
+            (id: "b", endedAt: Fx.date(2027, 1, 12, 9)),
+            (id: "c", endedAt: Fx.date(2027, 1, 17, 9)),
+            (id: "d", endedAt: Fx.date(2027, 1, 18, 9))
+        ]
+        var live = Fx.started(2027, 1, 10)
+        for e in events { live = Fx.save(e.id, endedAt: e.endedAt, live) }
+        let rebuilt = StoryProgress.reconcile(
+            workouts: events.reversed(), state: Fx.started(2027, 1, 10),
+            now: Fx.date(2027, 1, 18, 9), calendar: Fx.calendar(), config: Fx.config
+        )
+        XCTAssertEqual(rebuilt.currentCycle, live.currentCycle)
+        XCTAssertEqual(rebuilt.archivedCycles, live.archivedCycles)
+        XCTAssertEqual(rebuilt.totalCreditedDays, live.totalCreditedDays)
+        XCTAssertEqual(rebuilt.queuedScenes, live.queuedScenes)
+        XCTAssertEqual(rebuilt.creditedWorkoutIDs, live.creditedWorkoutIDs)
+    }
+
     // MARK: Codable, determinism
 
     func testCodableRoundTripOfStateEventAndConfig() throws {

@@ -80,23 +80,31 @@ public enum StoryProgress {
             stash(ordered, &s, now: now, calendar: calendar)
             return
         }
-        creditAll(ordered, &s, calendar: calendar, config: config)
+        // Oldest first, advancing cycles as of each workout's own day, as the live path would have.
+        for w in ordered {
+            let key = storedDayKey(for: w, &s, calendar: calendar)
+            if w.endedAt <= now {
+                expire(&s, asOfDayKey: key, calendar: calendar, config: config)
+            }
+            credit(id: w.id, dayKey: key, &s, config: config)
+        }
         expireIfNeeded(&s, now: now, calendar: calendar, config: config)
-        creditAll(ordered, &s, calendar: calendar, config: config)
+    }
+
+    /// The day key of a workout id, computed the first time the id is seen and never recomputed.
+    private static func storedDayKey(for w: Workout, _ s: inout StoryState, calendar: Calendar) -> String {
+        if let known = s.workoutDayKeys[w.id] { return known }
+        let key = dayKey(for: w.endedAt, calendar: calendar)
+        s.workoutDayKeys[w.id] = key
+        return key
     }
 
     private static func stash(_ ordered: [Workout], _ s: inout StoryState, now: Date, calendar: Calendar) {
         for w in ordered where !s.preIntroWorkouts.contains(where: { $0.id == w.id }) {
-            s.preIntroWorkouts.append(PreIntroWorkout(id: w.id, dayKey: dayKey(for: w.endedAt, calendar: calendar)))
+            s.preIntroWorkouts.append(PreIntroWorkout(id: w.id, dayKey: storedDayKey(for: w, &s, calendar: calendar)))
         }
         let today = dayKey(for: now, calendar: calendar)
         s.preIntroWorkouts.removeAll { $0.dayKey != today }
-    }
-
-    private static func creditAll(_ ordered: [Workout], _ s: inout StoryState, calendar: Calendar, config: StoryConfig) {
-        for w in ordered {
-            credit(id: w.id, dayKey: dayKey(for: w.endedAt, calendar: calendar), &s, config: config)
-        }
     }
 
     /// A workout counts only if its stored day falls inside the current cycle. An id is credited once.
@@ -121,9 +129,13 @@ public enum StoryProgress {
 
     /// Archives exactly one cycle however long the absence. A clock behind `lastSeenDate` never expires anything.
     private static func expireIfNeeded(_ s: inout StoryState, now: Date, calendar: Calendar, config: StoryConfig) {
-        guard let cycle = s.currentCycle, let lastDay = cycle.dayKeys.last else { return }
         if let seen = s.lastSeenDate, now < seen { return }
-        guard dayKey(for: now, calendar: calendar) > lastDay else { return }
+        expire(&s, asOfDayKey: dayKey(for: now, calendar: calendar), calendar: calendar, config: config)
+    }
+
+    /// Archives the current cycle if `key` is past its last day; the next cycle starts on `key`.
+    private static func expire(_ s: inout StoryState, asOfDayKey key: String, calendar: Calendar, config: StoryConfig) {
+        guard let cycle = s.currentCycle, let lastDay = cycle.dayKeys.last, key > lastDay else { return }
         s.archivedCycles.append(ArchivedCycle(
             number: cycle.number,
             dayKeys: cycle.dayKeys,
@@ -132,8 +144,16 @@ public enum StoryProgress {
             grade: config.grade(forScore: cycle.score)
         ))
         s.lastScore = cycle.score
-        s.currentCycle = makeCycle(number: cycle.number + 1, start: now, calendar: calendar, config: config)
+        s.currentCycle = makeCycle(number: cycle.number + 1, start: startDate(forKey: key, calendar: calendar), calendar: calendar, config: config)
         s.pendingAmnesia = true
+    }
+
+    private static func startDate(forKey key: String, calendar: Calendar) -> Date {
+        let p = key.split(separator: "-").compactMap { Int($0) }
+        guard p.count == 3, let d = calendar.date(from: DateComponents(year: p[0], month: p[1], day: p[2])) else {
+            return Date(timeIntervalSince1970: 0)
+        }
+        return d
     }
 
     private static func complete(_ id: String, _ s: inout StoryState) {

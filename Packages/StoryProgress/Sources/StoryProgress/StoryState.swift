@@ -86,6 +86,8 @@ public struct StoryState: Codable, Equatable, Sendable {
     /// Latest time seen, for backward-clock detection.
     public var lastSeenDate: Date?
     public var preIntroWorkouts: [PreIntroWorkout]
+    /// Immutable day key of every workout id ever observed, credited or ignored. Never recomputed.
+    public var workoutDayKeys: [String: String]
 
     public init(
         schemaVersion: Int = StoryState.currentSchemaVersion,
@@ -100,8 +102,10 @@ public struct StoryState: Codable, Equatable, Sendable {
         lastScore: Int = 0,
         storyFamiliarity: Int = 0,
         lastSeenDate: Date? = nil,
-        preIntroWorkouts: [PreIntroWorkout] = []
+        preIntroWorkouts: [PreIntroWorkout] = [],
+        workoutDayKeys: [String: String] = [:]
     ) {
+        self.workoutDayKeys = workoutDayKeys
         self.schemaVersion = schemaVersion
         self.introDone = introDone
         self.currentCycle = currentCycle
