@@ -54,6 +54,9 @@ public struct PostureMeasurementCard: View {
         return darkAppearance ? Color.white.opacity(0.8) : Color.secondary
     }
 
+    /// System orange is unreadable on the light glass card.
+    private var lowConfidenceColor: Color { glass ? Color(hex: 0x8A5200) : .orange }
+
     public var body: some View {
         let severityColor = PostureFeedbackPalette.color(for: feedback, darkAppearance: darkAppearance)
         VStack(alignment: .leading, spacing: compact ? 6 : 10) {
@@ -72,7 +75,7 @@ public struct PostureMeasurementCard: View {
 
             Label(feedback.label, systemImage: feedback.symbolName)
                 .font(.system(size: compactLabelSize, weight: .bold, design: .rounded))
-                .foregroundStyle(feedback.isLowConfidence ? Color.orange : severityColor)
+                .foregroundStyle(feedback.isLowConfidence ? lowConfidenceColor : severityColor)
                 .lineLimit(2)
 
             if let explanation {
