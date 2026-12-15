@@ -18,7 +18,7 @@ The companion has no name label and the panel has no empty gap. Other speakers s
 
 ### Stage
 
-Backdrop: visible, focus, blur and scale. Sprite: art (full or chibi), expression, x, y (lowering her out of view), scale and blur. Effects: `flare`, `dissolve`, `zoomToFace` (never zooms less than 1.6x) and `jolt`. Reduce Motion replaces every effect with a quick fade and `jolt` does nothing.
+Backdrop: visible, focus, blur and scale. Sprite: art (full or chibi), expression, x, y (lowering her out of view), scale and blur. Effects: `flare`, `dissolve`, `zoomToFace` (never zooms less than 1.6x) and `jolt`. Reduce Motion replaces every effect with a quick fade and `jolt` does nothing. Consecutive stage nodes are queued and play one after another, each for its authored duration; Skip and resume go straight to the final state. A visit that resumes with a stored workout result (its week ended) passes the workout step into the closing.
 
 ### Workout step
 
@@ -26,7 +26,7 @@ At a workout node the player stops and calls `onWorkoutReached`. The host shows 
 
 ### Music
 
-Scene moods go to `AudioDirector.setStoryMood`. `MusicMap.storyMoods` maps a mood to a track key. `silence` or a null entry fades out over 0.8 s, no mood keeps the track, and a changed mood crossfades over 0.8 s with no dwell. Resuming a scene restores the mood.
+Scene moods go to `AudioDirector.setStoryMood`. `MusicMap.storyMoods` maps a mood to the file name of a track. `silence` or a null entry fades out over 0.8 s, no mood keeps the track, and a changed mood crossfades over 0.8 s with no dwell. Resuming a scene restores the mood.
 
 ## Rating and workout result
 

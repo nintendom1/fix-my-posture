@@ -185,6 +185,90 @@ final class StoryPlayerViewTests: XCTestCase {
         XCTAssertEqual(StoryAccessibility.continueHint, "Double tap to continue")
     }
 
+    @Observable
+    final class Entrance {
+        var isReady = false
+    }
+
+    private struct Hosted: View {
+        let model: StoryPlayerModel
+        let entrance: Entrance
+        let voiceOver: StoryVoiceOver
+
+        var body: some View {
+            var ready = StoryEntrance.settled
+            ready.isReady = entrance.isReady
+            var player = StoryPlayerView(model: model, entrance: ready, onClose: {})
+            player.voiceOver = voiceOver
+            return player
+        }
+    }
+
+    private func settle() async throws {
+        try await Task.sleep(nanoseconds: 300_000_000)
+    }
+
+    private func host(_ view: some View) -> (window: UIWindow, controller: UIHostingController<AnyView>) {
+        let window = UIWindow(frame: CGRect(origin: .zero, size: screen))
+        let controller = UIHostingController(rootView: AnyView(view))
+        window.rootViewController = controller
+        window.isHidden = false
+        return (window, controller)
+    }
+
+    /// Empties the hosted view and lets that happen, so it cannot report design anchors into a later test.
+    private func close(_ hosted: (window: UIWindow, controller: UIHostingController<AnyView>)) async throws {
+        hosted.controller.rootView = AnyView(EmptyView())
+        hosted.window.layoutIfNeeded()
+        try await settle()
+        hosted.window.isHidden = true
+        hosted.window.rootViewController = nil
+    }
+
+    func testVoiceOverAnnouncesTheFirstAndResumedLineOnceTheEntranceIsReady() async throws {
+        for node in [nil, "n06"] as [String?] {
+            let model = try makeModel(at: node)
+            let entrance = Entrance()
+            var said: [String] = []
+            let voiceOver = StoryVoiceOver(isRunning: { true }, announce: { said.append($0) })
+            let hosted = host(Hosted(model: model, entrance: entrance, voiceOver: voiceOver))
+
+            try await settle()
+            XCTAssertEqual(said, [], "nothing while the entrance runs")
+            let first = try XCTUnwrap(model.line?.spokenText)
+            entrance.isReady = true
+            try await settle()
+            XCTAssertEqual(said, [first])
+
+            entrance.isReady = false
+            try await settle()
+            entrance.isReady = true
+            try await settle()
+            XCTAssertEqual(said, [first], "no repeat for the same line")
+
+            model.advance()
+            try await settle()
+            XCTAssertEqual(said, [first, try XCTUnwrap(model.line?.spokenText)])
+            try await close(hosted)
+        }
+    }
+
+    func testTheHostedViewPlaysQueuedStages() async throws {
+        let model = try StoryTestFixtures.model(seed: 3)
+        model.revealsInstantly = true
+        model.start(scene: "fixture")
+        XCTAssertFalse(model.queuedStages.isEmpty)
+        let hosted = host(StoryPlayerView(model: model, onClose: {}))
+        try await settle()
+        XCTAssertTrue(model.queuedStages.isEmpty)
+
+        model.advance() // queues the dissolve while the view is up
+        XCTAssertFalse(model.queuedStages.isEmpty)
+        try await settle()
+        XCTAssertTrue(model.queuedStages.isEmpty)
+        try await close(hosted)
+    }
+
     func testSkipIsDisabledAtTheWorkoutStep() throws {
         let model = try makeModel(at:"n13")
         XCTAssertFalse(model.canSkip)

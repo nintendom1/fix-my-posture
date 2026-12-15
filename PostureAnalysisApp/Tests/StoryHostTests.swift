@@ -191,6 +191,33 @@ final class StoryHostTests: XCTestCase {
         XCTAssertEqual(afterWorkout.model?.hasPassedWorkout, true)
     }
 
+    func testAVisitLeftBeforeItsWorkoutUntilTheWeekEndsGoesToTheRoughClosing() throws {
+        var today = clock
+        let host = StoryHost(content: try content(), config: .placeholderDefault,
+                             now: { today }, calendar: calendar)
+        host.beginVisit() // first-run, which starts the week
+        _ = try playToTheWorkout(host)
+        host.chooseWorkout(.complete)
+        for _ in 0..<10 where host.model?.isFinished == false { host.model?.advance() }
+        host.endVisit()
+        host.beginVisit() // a daily visit, closed on its first line
+        XCTAssertEqual(host.currentSceneID, "daily")
+        host.endVisit()
+
+        today = clock.addingTimeInterval(8 * 24 * 60 * 60)
+        host.beginVisit()
+        XCTAssertEqual(host.state.activeVisit?.result, .rough)
+
+        let model = try XCTUnwrap(host.model)
+        model.revealsInstantly = true
+        for _ in 0..<20 where model.line?.text != "“Rough one.”" {
+            XCTAssertNotEqual(model.phase, .awaitingWorkout, "no chooser for an expired visit")
+            if case .waiting = model.phase { model.waitFinished() } else { model.advance() }
+        }
+        XCTAssertEqual(model.line?.text, "“Rough one.”")
+        XCTAssertEqual(host.state.activeVisit?.result, .rough)
+    }
+
     func testMoodsReachTheAudioDirectorAndAResumeRestoresTheCurrentOne() throws {
         let audio = RecordingAudio()
         let first = try makeHost(audio: audio)

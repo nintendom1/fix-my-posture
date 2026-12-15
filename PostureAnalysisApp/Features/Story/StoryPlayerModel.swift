@@ -90,6 +90,10 @@ final class StoryPlayerModel {
     private(set) var line: StoryLine?
     private(set) var revealedCount = 0
     private(set) var staging = StoryStaging.initial
+    /// Stage nodes reached by playing that the view has not shown yet, oldest first. `staging` is the last of them.
+    private(set) var queuedStages: [StoryStaging] = []
+    /// Counts Skips: the view then drops what it was playing and shows `staging` at once.
+    private(set) var stageJumps = 0
     /// Every line shown so far, oldest first.
     private(set) var history: [StoryLine] = []
     /// The mood that should be playing now (a scene's last music node with a mood), or nil before any.
@@ -117,6 +121,8 @@ final class StoryPlayerModel {
     private var currentState: NarrativeState?
     private var lineExpression: String?
     private var lineCounter = 0
+    /// A result saved before the scene reached its workout (its week ended): the workout step passes it on.
+    private var carriedResult: StoryWorkoutResult?
 
     private enum Mode { case live, replay, skip }
 
@@ -207,6 +213,7 @@ final class StoryPlayerModel {
         guard let node, scene.nodes.contains(where: { $0.id.rawValue == node }) else {
             // Nothing saved yet (or a node the scene no longer has): begin again, keeping the saved picks.
             let entry = NarrativeState(scene: scene.id, node: scene.entry, flags: [:], picks: pickMap)
+            carriedResult = result
             drive(runtime.resume(entry))
             return
         }
@@ -252,6 +259,8 @@ final class StoryPlayerModel {
             finish(skipped: true)
             return
         }
+        queuedStages = []
+        stageJumps += 1
         var result = runtime.advance(from: state)
         for _ in 0..<Self.stepLimit {
             guard let next = result.state else { phase = .failed("The scene lost its place."); return }
@@ -266,6 +275,12 @@ final class StoryPlayerModel {
             case .workout:
                 currentState = next
                 line = nil
+                if let carried = carriedResult {
+                    announceMood()
+                    applyWorkoutResult(carried)
+                    drive(runtime.advance(from: next))
+                    return
+                }
                 phase = .awaitingWorkout
                 announceMood()
                 saveProgress()
@@ -287,6 +302,11 @@ final class StoryPlayerModel {
         drive(runtime.advance(from: state))
     }
 
+    /// The oldest stage the view has not shown, which it now takes.
+    func takeNextStage() -> StoryStaging? {
+        queuedStages.isEmpty ? nil : queuedStages.removeFirst()
+    }
+
     // MARK: Private
 
     private static let stepLimit = 4000
@@ -302,6 +322,8 @@ final class StoryPlayerModel {
         line = nil
         revealedCount = 0
         staging = .initial
+        queuedStages = []
+        carriedResult = nil
         history = []
         mood = nil
         hasPassedWorkout = false
@@ -319,6 +341,7 @@ final class StoryPlayerModel {
     private func applyWorkoutResult(_ result: StoryWorkoutResult) {
         factValues[NarrativeFacts.workoutRoughID] = result == .rough ? 1 : 0
         runtime = runtime.with(facts: facts)
+        carriedResult = nil
         hasPassedWorkout = true
     }
 
@@ -344,6 +367,11 @@ final class StoryPlayerModel {
             case .workout:
                 currentState = state
                 line = nil
+                if let carried = carriedResult {
+                    applyWorkoutResult(carried)
+                    result = runtime.advance(from: state)
+                    continue
+                }
                 phase = .awaitingWorkout
                 saveProgress()
                 onWorkoutReached?()
@@ -380,6 +408,7 @@ final class StoryPlayerModel {
             currentState = state
             absorb(result.step, mode: .replay)
             if state.node == target {
+                if !hasPassedWorkout { carriedResult = savedResult }
                 land(on: result.step, state: state, savedResult: savedResult)
                 return
             }
@@ -440,6 +469,7 @@ final class StoryPlayerModel {
                 duration: mode == .live ? stage.duration : 0,
                 token: staging.token + 1
             )
+            if mode == .live { queuedStages.append(staging) }
         case .music(let moodID):
             guard let moodID else { return }
             mood = moodID.rawValue
