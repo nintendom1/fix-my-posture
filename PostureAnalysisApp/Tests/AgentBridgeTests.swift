@@ -60,6 +60,26 @@ final class AgentBridgeConfigTests: XCTestCase {
         XCTAssertEqual(decoded, response)
     }
 
+    func testReducedMotionIsRequestedOrSystemNeverLowered() {
+        XCTAssertTrue(AgentMotion.reduceMotion(requested: true, system: false))
+        XCTAssertTrue(AgentMotion.reduceMotion(requested: false, system: true))
+        XCTAssertTrue(AgentMotion.reduceMotion(requested: true, system: true))
+        XCTAssertFalse(AgentMotion.reduceMotion(requested: false, system: false))
+    }
+
+    func testViewsReadTheEffectiveReduceMotionValueSoTheRequestReachesThem() throws {
+        let appDirectory = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
+        let enumerator = try XCTUnwrap(FileManager.default.enumerator(at: appDirectory, includingPropertiesForKeys: nil))
+        var readers = 0
+        for case let file as URL in enumerator where file.pathExtension == "swift" && !file.path.contains("/Tests/") && !file.path.contains("/AgentBridge/") {
+            let text = try String(contentsOf: file, encoding: .utf8)
+            if text.contains("@Environment(\\.effectiveReduceMotion)") { readers += 1 }
+            XCTAssertFalse(text.contains("@Environment(\\.accessibilityReduceMotion)"),
+                           "\(file.lastPathComponent) must read \\.effectiveReduceMotion")
+        }
+        XCTAssertGreaterThanOrEqual(readers, 9)
+    }
+
     func testTextSizeNamesMapToDynamicTypeSizes() {
         XCTAssertEqual(AgentTextSize.dynamicTypeSize(named: "accessibility5"), .accessibility5)
         XCTAssertEqual(AgentTextSize.dynamicTypeSize(named: "large"), .large)
@@ -147,6 +167,80 @@ final class AgentBridgeTransportTests: XCTestCase {
                                              from: Data(contentsOf: paths.outbox.appendingPathComponent("5.json")))
         XCTAssertFalse(reply.ok)
         XCTAssertNotNil(reply.error)
+    }
+
+    private func readyMarker(_ paths: AgentPaths) throws -> [String: AgentJSON] {
+        try JSONDecoder().decode([String: AgentJSON].self,
+                                 from: Data(contentsOf: paths.outbox.appendingPathComponent("ready.json")))
+    }
+
+    func testOnlyCanonicalNumbersAreCommandNames() {
+        XCTAssertEqual(AgentFileTransport.commandNumber(forFileName: "1.json"), 1)
+        XCTAssertEqual(AgentFileTransport.commandNumber(forFileName: "123456789.json"), 123456789)
+        for name in ["ready.json", "0.json.tmp", "01.json", "007.json", "-1.json", "+1.json", "1.5.json", ".json",
+                     "1234567890.json", "1.JSON", "１.json", "1", "1.txt", "a1.json"] {
+            XCTAssertNil(AgentFileTransport.commandNumber(forFileName: name), name)
+        }
+    }
+
+    func testReservedAndMalformedInboxNamesAreDroppedWithoutAReplyOrTouchingReady() throws {
+        let paths = AgentPaths(root: root)
+        var seen: [String] = []
+        let transport = AgentFileTransport(paths: paths) { command, n in
+            seen.append(n)
+            return .success(n: n, command: command.command)
+        }
+        try transport.start(readyInfo: ["sandbox": true])
+        defer { transport.stop() }
+        let before = try readyMarker(paths)
+        for name in ["ready.json", "007.json", "x.json", "12345678901.json"] {
+            try Data("{\"command\":\"state\"}".utf8).write(to: paths.inbox.appendingPathComponent(name))
+        }
+        XCTAssertEqual(transport.processPending(), 0)
+        XCTAssertEqual(seen, [])
+        XCTAssertEqual(try readyMarker(paths), before)
+        XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: paths.outbox.path), ["ready.json"])
+        XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: paths.inbox.path), [])
+    }
+
+    func testOversizedCommandFileIsRejectedWithoutRunningIt() throws {
+        let paths = AgentPaths(root: root)
+        var seen: [String] = []
+        let transport = AgentFileTransport(paths: paths) { command, n in
+            seen.append(n)
+            return .success(n: n, command: command.command)
+        }
+        try transport.start()
+        defer { transport.stop() }
+        let padding = String(repeating: " ", count: AgentFileTransport.maxCommandBytes)
+        try Data("{\"command\":\"state\"\(padding)}".utf8).write(to: paths.inbox.appendingPathComponent("4.json"))
+        try Data("{\"command\":\"state\"}".utf8).write(to: paths.inbox.appendingPathComponent("5.json"))
+        XCTAssertEqual(transport.processPending(), 2)
+        XCTAssertEqual(seen, ["5"])
+        let big = try JSONDecoder().decode(AgentResponse.self,
+                                           from: Data(contentsOf: paths.outbox.appendingPathComponent("4.json")))
+        XCTAssertFalse(big.ok)
+        XCTAssertTrue(big.error?.contains("larger") == true)
+        XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: paths.inbox.path), [])
+    }
+
+    func testSymlinkAndDirectoryEntriesAreNeverFollowed() throws {
+        let paths = AgentPaths(root: root)
+        var seen: [String] = []
+        let transport = AgentFileTransport(paths: paths) { command, n in
+            seen.append(n)
+            return .success(n: n, command: command.command)
+        }
+        try transport.start()
+        defer { transport.stop() }
+        let target = root.appendingPathComponent("outside.json")
+        try Data("{\"command\":\"state\"}".utf8).write(to: target)
+        try FileManager.default.createSymbolicLink(at: paths.inbox.appendingPathComponent("3.json"), withDestinationURL: target)
+        try FileManager.default.createDirectory(at: paths.inbox.appendingPathComponent("6.json"), withIntermediateDirectories: true)
+        XCTAssertEqual(transport.processPending(), 0)
+        XCTAssertEqual(seen, [])
+        XCTAssertTrue(FileManager.default.fileExists(atPath: target.path), "the link's target is untouched")
+        XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: paths.outbox.path), ["ready.json"])
     }
 
     func testStartClearsLeftoversAndWritesReadyFile() throws {
@@ -355,9 +449,182 @@ final class AgentBridgeSandboxTests: XCTestCase {
         XCTAssertEqual(response.data?["track"], "none")
     }
 
+    // MARK: F3 – @AppStorage follows the sandbox suite
+
+    func testAppStorageDefaultsAreTheSandboxSuiteNotStandard() throws {
+        let key = PreferenceKey.feedbackRefreshRate
+        let standardBefore = UserDefaults.standard.object(forKey: key) as? Int
+        let paths = AgentPaths(root: root.appendingPathComponent("agent"))
+        let suite = suiteName()
+        let configuration = try AgentSandbox.configuration(for: AgentLaunchConfig(sandbox: true), paths: paths,
+                                                           clock: AgentClock(), suiteName: suite)
+        let environment = AppEnvironment(inMemory: false, configuration: configuration)
+        XCTAssertFalse(environment.appStorageDefaults === UserDefaults.standard)
+        environment.appStorageDefaults.set(77, forKey: key)
+        XCTAssertEqual(UserDefaults(suiteName: suite)?.integer(forKey: key), 77)
+        XCTAssertEqual(environment.preferences.feedbackRefreshRate, 77)
+        XCTAssertEqual(UserDefaults.standard.object(forKey: key) as? Int, standardBefore)
+    }
+
+    func testNonSandboxAppStorageStaysOnStandardDefaults() {
+        let environment = AppEnvironment(inMemory: true)
+        XCTAssertTrue(environment.appStorageDefaults === UserDefaults.standard)
+    }
+
+    // MARK: F4 – assessment images stay inside the sandbox
+
+    private func tinyImage() -> UIImage {
+        UIGraphicsImageRenderer(size: CGSize(width: 4, height: 4)).image { context in
+            UIColor.red.setFill()
+            context.fill(CGRect(x: 0, y: 0, width: 4, height: 4))
+        }
+    }
+
+    func testSandboxImagesLiveBeneathTheSandboxStoreAndNotInDocuments() throws {
+        let paths = AgentPaths(root: root.appendingPathComponent("agent"))
+        let configuration = try AgentSandbox.configuration(for: AgentLaunchConfig(sandbox: true), paths: paths,
+                                                           clock: AgentClock(), suiteName: suiteName())
+        XCTAssertEqual(configuration.imagesDirectory, paths.sandboxImages)
+        XCTAssertTrue(paths.sandboxImages.path.hasPrefix(paths.sandboxStore.path + "/"))
+        let environment = AppEnvironment(inMemory: false, configuration: configuration)
+        let images = try XCTUnwrap(environment.repositories?.images)
+        let name = "agent-test-\(UUID().uuidString).jpeg"
+        let saved = try images.saveImage(tinyImage(), filename: name)
+        XCTAssertTrue(FileManager.default.fileExists(atPath: paths.sandboxImages.appendingPathComponent(saved).path))
+        let documents = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
+        XCTAssertFalse(FileManager.default.fileExists(
+            atPath: documents.appendingPathComponent("AssessmentImages").appendingPathComponent(saved).path))
+        XCTAssertNotNil(images.loadImage(relativePath: saved))
+        images.deleteImage(relativePath: saved)
+        XCTAssertFalse(FileManager.default.fileExists(atPath: paths.sandboxImages.appendingPathComponent(saved).path))
+    }
+
+    func testSeedResetRemovesSandboxImages() throws {
+        let paths = AgentPaths(root: root.appendingPathComponent("agent"))
+        let suite = suiteName()
+        let first = try AgentSandbox.configuration(for: AgentLaunchConfig(sandbox: true), paths: paths,
+                                                   clock: AgentClock(), suiteName: suite)
+        let images = ImageStoreAdapter(store: ImageStore(directory: try XCTUnwrap(first.imagesDirectory)))
+        let saved = try images.saveImage(tinyImage())
+        XCTAssertTrue(FileManager.default.fileExists(atPath: paths.sandboxImages.appendingPathComponent(saved).path))
+        _ = try AgentSandbox.configuration(for: AgentLaunchConfig(sandbox: true, seed: 1), paths: paths,
+                                           clock: AgentClock(), suiteName: suite)
+        XCTAssertFalse(FileManager.default.fileExists(atPath: paths.sandboxImages.appendingPathComponent(saved).path))
+        XCTAssertTrue(FileManager.default.fileExists(atPath: paths.sandboxImages.path), "the folder is recreated empty")
+    }
+
+    // MARK: F5 – notification previews are silent in a sandbox
+
+    func testSandboxNotificationPreviewNeverReachesUserNotifications() async throws {
+        let paths = AgentPaths(root: root.appendingPathComponent("agent"))
+        let configuration = try AgentSandbox.configuration(for: AgentLaunchConfig(sandbox: true), paths: paths,
+                                                           clock: AgentClock(), suiteName: suiteName())
+        XCTAssertTrue(configuration.previewScheduler is AgentSilentPreviewScheduler)
+        let environment = AppEnvironment(inMemory: false, configuration: configuration)
+        let preview = environment.makeNotificationPreviewViewModel()
+        await preview.refreshAuthorization()
+        XCTAssertEqual(preview.authorization, .denied)
+        await preview.send()
+        XCTAssertEqual(preview.authorization, .denied, "Send reads the silent scheduler and is refused")
+        let persona = environment.makePersonaDebugViewModel()
+        await persona.send()
+        XCTAssertNotEqual(persona.authorization, .authorized)
+        let silent = try XCTUnwrap(configuration.previewScheduler as? AgentSilentPreviewScheduler)
+        XCTAssertEqual(silent.droppedRequestCount, 0, "denied, so nothing was even attempted")
+        let delivered = try await silent.schedule(try XCTUnwrap(preview.preview), after: 1)
+        XCTAssertEqual(delivered, "agent-sandbox.dropped")
+        XCTAssertEqual(silent.droppedRequestCount, 1)
+    }
+
+    // MARK: F7 – the frozen clock reaches business dates
+
+    func testInvitationSnoozeUsesTheEnvironmentClock() throws {
+        let fixed = try XCTUnwrap(ISO8601DateFormatter().date(from: "2031-03-04T10:00:00Z"))
+        let paths = AgentPaths(root: root.appendingPathComponent("agent"))
+        let clock = AgentClock(frozen: fixed)
+        let configuration = try AgentSandbox.configuration(for: AgentLaunchConfig(sandbox: true), paths: paths,
+                                                           clock: clock, suiteName: suiteName())
+        let environment = AppEnvironment(inMemory: false, configuration: configuration)
+        XCTAssertEqual(environment.now(), fixed)
+        environment.adaptiveInvitation.evaluate(now: environment.now())
+        try XCTSkipUnless(environment.adaptiveInvitation.isPresented, "an empty sandbox should offer calibration")
+        environment.adaptiveInvitation.notNow()
+        let snoozed = try XCTUnwrap(environment.preferences.adaptiveInvitationSnoozedUntil)
+        XCTAssertEqual(snoozed.timeIntervalSince(fixed), TimeInterval(AdaptiveInvitationPolicy.snoozeDays * 86_400),
+                       accuracy: 1)
+    }
+
+    func testBusinessDateConsumersReadTheEnvironmentClockNotDate() throws {
+        let appDirectory = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
+        for relative in ["App/AppShellView.swift", "Features/WorkoutCamera/WorkoutCoachView.swift"] {
+            let text = try String(contentsOf: appDirectory.appendingPathComponent(relative), encoding: .utf8)
+            // The one allowed Date() is the @State placeholder that onAppear replaces with the app's clock.
+            let uses = text.components(separatedBy: "Date()").count - 1
+            XCTAssertLessThanOrEqual(uses, relative.hasSuffix("WorkoutCoachView.swift") ? 1 : 0, relative)
+        }
+        let shell = try String(contentsOf: appDirectory.appendingPathComponent("App/AppShellView.swift"), encoding: .utf8)
+        XCTAssertTrue(shell.contains("evaluate(now: environment.now())"))
+        let coach = try String(contentsOf: appDirectory.appendingPathComponent("Features/WorkoutCamera/WorkoutCoachView.swift"),
+                               encoding: .utf8)
+        XCTAssertTrue(coach.contains("endedAt: appNow"))
+        XCTAssertTrue(coach.contains("startedAt = appNow()"))
+    }
+
+    // MARK: F6 – the helper script never evaluates counter-file contents
+
+    func testAppScriptValidatesItsCounterBeforeArithmetic() throws {
+        let repositoryRoot = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
+            .deletingLastPathComponent()
+        let script = try String(contentsOf: repositoryRoot.appendingPathComponent("scripts/agent/app.sh"), encoding: .utf8)
+        XCTAssertFalse(script.contains("n=\"$(cat \"$counter\")\""), "the raw counter must not reach $((…))")
+        XCTAssertTrue(script.contains("^[0-9]{1,9}$"))
+        XCTAssertTrue(script.contains("chmod 700 \"$work_root\""))
+    }
+
     private static func listing(of directory: URL) throws -> [String] {
         let enumerator = FileManager.default.enumerator(at: directory, includingPropertiesForKeys: nil)
         return (enumerator?.allObjects as? [URL] ?? []).map { $0.path.replacingOccurrences(of: directory.path, with: "") }.sorted()
+    }
+}
+
+@MainActor
+final class AgentBridgeLaunchTests: XCTestCase {
+    private var root: URL!
+
+    override func setUpWithError() throws {
+        root = FileManager.default.temporaryDirectory
+            .appendingPathComponent("AgentBridgeLaunchTests-\(UUID().uuidString)", isDirectory: true)
+    }
+
+    override func tearDownWithError() throws {
+        try? FileManager.default.removeItem(at: root)
+    }
+
+    func testNoRequestMeansTheBridgeIsDisabled() {
+        guard case .disabled = AgentBridge.startIfRequested(environmentVariables: [:], paths: AgentPaths(root: root)) else {
+            return XCTFail("expected .disabled")
+        }
+        XCTAssertFalse(FileManager.default.fileExists(atPath: root.path))
+    }
+
+    func testMalformedRequestIsAFailureNotARealDataLaunch() {
+        let outcome = AgentBridge.startIfRequested(
+            environmentVariables: [AgentLaunchConfig.environmentKey: "{not json"], paths: AgentPaths(root: root))
+        guard case .failed(let message) = outcome else { return XCTFail("expected .failed") }
+        XCTAssertFalse(message.isEmpty)
+        XCTAssertFalse(FileManager.default.fileExists(atPath: root.path))
+    }
+
+    func testSandboxSetupFailureIsAFailureNotARealDataLaunch() throws {
+        // The agent folder's parent is a regular file, so the sandbox folder cannot be created.
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+        let blocker = root.appendingPathComponent("blocker")
+        try Data("x".utf8).write(to: blocker)
+        let paths = AgentPaths(root: blocker.appendingPathComponent("agent"))
+        let outcome = AgentBridge.startIfRequested(
+            environmentVariables: [AgentLaunchConfig.environmentKey: "{\"sandbox\":true,\"seed\":1}"], paths: paths)
+        guard case .failed(let message) = outcome else { return XCTFail("expected .failed, not a started environment") }
+        XCTAssertTrue(message.contains("no data was opened"))
     }
 }
 #endif

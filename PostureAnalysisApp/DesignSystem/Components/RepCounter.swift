@@ -9,7 +9,7 @@ struct RepCounter: View {
     var repEventCount = 0
     var isResting = false
 
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.effectiveReduceMotion) private var reduceMotion
     @State private var repPulse = false
 
     var body: some View {

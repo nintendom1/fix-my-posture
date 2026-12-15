@@ -20,7 +20,7 @@ public struct RealtimeCorrectionView: View {
     @Environment(\.scenePhase) private var scenePhase
 
     @StateObject private var cameraModel = RealtimeCameraModel()
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.effectiveReduceMotion) private var reduceMotion
     @AppStorage(PreferenceKey.feedbackRefreshRate) private var feedbackRate = 5
     @AppStorage(PreferenceKey.cameraTiltCompensationEnabled) private var cameraTiltCompensationEnabled = true
     @AppStorage(PreferenceKey.showHorizonLine) private var showHorizonLine = true

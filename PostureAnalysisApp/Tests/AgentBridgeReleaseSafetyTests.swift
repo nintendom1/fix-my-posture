@@ -11,7 +11,7 @@ final class AgentBridgeReleaseSafetyTests: XCTestCase {
     private static let bridgeSymbols = [
         "AgentBridge", "AgentLaunchConfig", "AgentCommandHandler", "AgentFileTransport", "AgentSandbox",
         "AgentSilentReminderScheduler", "AgentOverridesModifier", "AgentClock", "AgentPaths", "AgentWindowCapture",
-        "AgentLayoutCollector", "AgentFrameMonitor"
+        "AgentLayoutCollector", "AgentFrameMonitor", "AgentSilentPreviewScheduler", "AgentMotion"
     ]
 
     func testEveryBridgeFileIsWhollyInsideIfDebug() throws {

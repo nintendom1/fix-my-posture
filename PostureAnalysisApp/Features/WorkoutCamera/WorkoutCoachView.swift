@@ -62,17 +62,20 @@ struct WorkoutCoachView: View {
 
     @Environment(\.dismiss) private var dismiss
     @Environment(\.scenePhase) private var scenePhase
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.effectiveReduceMotion) private var reduceMotion
     @Environment(\.appRepositories) private var appRepositories
     @Environment(\.appRouter) private var appRouter
     @Environment(\.preferences) private var preferences
     @Environment(\.workoutReminderReconciliation) private var workoutReminderReconciliation
+    @Environment(\.appNow) private var appNow
     @State private var model: any WorkoutCoachViewModeling
     /// Open the Voice Commands help once the guide finishes dismissing.
     @State private var showVoiceCommandsAfterGuide = false
     /// Top and bottom HUD frames, which tips keep clear of.
     @State private var hudRects: [CGRect] = []
     @State private var startedAt = Date()
+    /// `startedAt` is re-read from the app's clock once, when the screen first appears.
+    @State private var startStamped = false
     @State private var historySaved = false
     @State private var planCompletionRecord: WorkoutRecord?
     @State private var finishedRecord: WorkoutRecord?
@@ -105,6 +108,10 @@ struct WorkoutCoachView: View {
             }
         }
         .onAppear {
+            if !startStamped {
+                startStamped = true
+                startedAt = appNow()
+            }
             // Hands-free use depends on the screen staying awake.
             UIApplication.shared.isIdleTimerDisabled = true
             // A first-time guide opens before capture, so no permission prompt covers it.
@@ -314,7 +321,7 @@ struct WorkoutCoachView: View {
         guard !historySaved else { return }
         historySaved = true
         finishedRecord = WorkoutCoachHistory.save(
-            session: model.session, startedAt: startedAt, endedAt: { Date() }, workoutID: model.workoutID,
+            session: model.session, startedAt: startedAt, endedAt: appNow, workoutID: model.workoutID,
             savesHistory: savesHistory, history: appRepositories?.workoutHistory, preferences: preferences,
             reminders: workoutReminderReconciliation, notifying: model)
     }
@@ -324,7 +331,7 @@ struct WorkoutCoachView: View {
     }
 
     private func completionRecord() -> WorkoutRecord {
-        let endedAt = Date()
+        let endedAt = appNow()
         return WorkoutRecord(session: model.session, startedAt: startedAt, endedAt: endedAt, id: model.workoutID)
             ?? WorkoutRecord(id: model.workoutID, startedAt: startedAt, endedAt: endedAt,
                              planName: model.session.plan?.name, entries: [])

@@ -8,7 +8,7 @@ struct WorkoutGhostOverlayView: View {
     let motion: ArmMotion
     var cameraView: ExerciseCameraView = .front
 
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.effectiveReduceMotion) private var reduceMotion
     @State private var glideStart: Date?
     @State private var lastFit: WorkoutOverlayState?
     /// The way a floor push-up last faced, kept while only the arm is in view.

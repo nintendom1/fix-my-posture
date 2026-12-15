@@ -37,7 +37,15 @@ else
 fi
 
 # Replies and (for the phone) copied PNGs land here, outside the repository.
-work="${TMPDIR:-/private/tmp}/fmp-agent/$udid"
+work_root="${TMPDIR:-/private/tmp}/fmp-agent-$(id -u)"
+umask 077
+mkdir -p "$work_root"
+chmod 700 "$work_root"
+if [[ -L "$work_root" || ! -O "$work_root" ]]; then
+    echo "Error: $work_root is not a private directory owned by you." >&2
+    exit 1
+fi
+work="$work_root/$udid"
 mkdir -p "$work"
 
 sim_agent_dir() {
@@ -75,8 +83,12 @@ wait_for_reply() { # outbox file name, seconds
 next_number() {
     # The next unused number: one past the highest reply in the outbox, tracked locally for the phone.
     local counter="$work/counter"
-    local n=0
-    [[ -f "$counter" ]] && n="$(cat "$counter")"
+    local n=0 stored
+    if [[ -f "$counter" && ! -L "$counter" ]]; then
+        stored="$(head -c 12 "$counter")"
+        # Only a bounded decimal number is ever used in arithmetic; anything else restarts the count.
+        if [[ "$stored" =~ ^[0-9]{1,9}$ ]]; then n=$((10#$stored)); fi
+    fi
     n=$((n + 1))
     echo "$n" >"$counter"
     echo "$n"

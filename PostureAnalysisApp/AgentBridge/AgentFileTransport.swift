@@ -37,25 +37,72 @@ final class AgentFileTransport {
         timer = nil
     }
 
-    /// Handles every waiting command in numeric order and returns how many it answered.
+    /// The largest command file the bridge reads. Real commands are a few hundred bytes.
+    static let maxCommandBytes = 64 * 1024
+
+    /// A canonical command number: decimal digits, no sign, no leading zeros, at most nine digits. Names such as
+    /// `ready` (reserved for the transport's own marker) or `007` are not commands.
+    static func commandNumber(forFileName name: String) -> Int? {
+        let bytes = Array(name.utf8)
+        guard name.hasSuffix(".json") else { return nil }
+        let stem = bytes.dropLast(5)
+        guard (1...9).contains(stem.count), stem.allSatisfy({ $0 >= 0x30 && $0 <= 0x39 }) else { return nil }
+        if stem.count > 1 && stem.first == 0x30 { return nil }
+        return Int(String(decoding: stem, as: UTF8.self))
+    }
+
+    private enum ReadOutcome {
+        case data(Data)
+        case tooLarge
+        case unreadable
+    }
+
+    /// Reads at most `maxCommandBytes + 1` bytes from a regular file, never following a symlink.
+    private static func readBounded(_ url: URL) -> ReadOutcome {
+        let descriptor = open(url.path, O_RDONLY | O_NOFOLLOW | O_NONBLOCK)
+        guard descriptor >= 0 else { return .unreadable }
+        let handle = FileHandle(fileDescriptor: descriptor, closeOnDealloc: true)
+        var info = stat()
+        guard fstat(descriptor, &info) == 0, (info.st_mode & S_IFMT) == S_IFREG else { return .unreadable }
+        if info.st_size > off_t(maxCommandBytes) { return .tooLarge }
+        guard let data = try? handle.read(upToCount: maxCommandBytes + 1) else { return .unreadable }
+        return data.count > maxCommandBytes ? .tooLarge : .data(data)
+    }
+
+    /// Handles every waiting command in numeric order and returns how many it answered. Files that are not canonical
+    /// numbered `.json` regular files are deleted without an answer.
     @discardableResult
     func processPending() -> Int {
-        let urls = (try? FileManager.default.contentsOfDirectory(at: paths.inbox, includingPropertiesForKeys: nil)) ?? []
-        let commands = urls.filter { $0.pathExtension == "json" }.sorted { lhs, rhs in
-            let left = Int(lhs.deletingPathExtension().lastPathComponent) ?? Int.max
-            let right = Int(rhs.deletingPathExtension().lastPathComponent) ?? Int.max
-            return left == right ? lhs.lastPathComponent < rhs.lastPathComponent : left < right
+        let keys: [URLResourceKey] = [.isRegularFileKey, .isSymbolicLinkKey]
+        let urls = (try? FileManager.default.contentsOfDirectory(at: paths.inbox, includingPropertiesForKeys: keys)) ?? []
+        var commands: [(number: Int, url: URL)] = []
+        for url in urls {
+            let values = try? url.resourceValues(forKeys: Set(keys))
+            if let number = Self.commandNumber(forFileName: url.lastPathComponent),
+               values?.isSymbolicLink != true, values?.isRegularFile == true {
+                commands.append((number, url))
+            } else if url.pathExtension != "tmp" {
+                try? FileManager.default.removeItem(at: url)
+            }
         }
-        for url in commands {
-            let n = url.deletingPathExtension().lastPathComponent
-            let data = try? Data(contentsOf: url)
+        commands.sort { $0.number < $1.number }
+        for (number, url) in commands {
+            let n = String(number)
+            let outcome = Self.readBounded(url)
             // Remove first, so a command that crashes the handler is not replayed on the next launch.
             try? FileManager.default.removeItem(at: url)
             let response: AgentResponse
-            if let data, let command = try? AgentCommand.decoder.decode(AgentCommand.self, from: data) {
-                response = handler(command, n)
-            } else {
-                response = .failure(n: n, command: "unknown", "The command file is not valid JSON with a \"command\" key.")
+            switch outcome {
+            case .data(let data):
+                if let command = try? AgentCommand.decoder.decode(AgentCommand.self, from: data) {
+                    response = handler(command, n)
+                } else {
+                    response = .failure(n: n, command: "unknown", "The command file is not valid JSON with a \"command\" key.")
+                }
+            case .tooLarge:
+                response = .failure(n: n, command: "unknown", "The command file is larger than \(Self.maxCommandBytes) bytes.")
+            case .unreadable:
+                response = .failure(n: n, command: "unknown", "The command file is not a readable regular file.")
             }
             try? write(response, to: paths.outbox.appendingPathComponent("\(n).json"))
         }

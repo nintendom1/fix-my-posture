@@ -12,13 +12,20 @@ struct AppEnvironmentConfiguration {
     var clock: () -> Date
     /// Replaces the UserNotifications scheduler; nil uses the real one. The DEBUG agent sandbox sets a silent one.
     var reminderScheduler: (any WorkoutReminderScheduling)?
+    /// Folder for assessment photos; nil uses `Documents/AssessmentImages`.
+    var imagesDirectory: URL?
+    /// Replaces the developer notification-preview sender; nil uses the real one. The DEBUG agent sandbox sets a silent one.
+    var previewScheduler: (any NotificationPreviewScheduling)?
 
     init(storeDirectory: URL? = nil, preferencesSuiteName: String? = nil, clock: @escaping () -> Date = Date.init,
-         reminderScheduler: (any WorkoutReminderScheduling)? = nil) {
+         reminderScheduler: (any WorkoutReminderScheduling)? = nil, imagesDirectory: URL? = nil,
+         previewScheduler: (any NotificationPreviewScheduling)? = nil) {
         self.storeDirectory = storeDirectory
         self.preferencesSuiteName = preferencesSuiteName
         self.clock = clock
         self.reminderScheduler = reminderScheduler
+        self.imagesDirectory = imagesDirectory
+        self.previewScheduler = previewScheduler
     }
 
     static var live: AppEnvironmentConfiguration { AppEnvironmentConfiguration() }
@@ -63,10 +70,17 @@ final class AppEnvironment {
 
     /// The clock the app reads the current time from.
     let now: () -> Date
+    /// Sends developer notification previews.
+    private let previewScheduler: any NotificationPreviewScheduling
+    /// The defaults store `@AppStorage` bindings read and write; the shell installs it with `defaultAppStorage`, so
+    /// they follow the preferences suite instead of `UserDefaults.standard`.
+    let appStorageDefaults: UserDefaults
 
     init(inMemory: Bool = false, configuration: AppEnvironmentConfiguration = .live) {
         router = AppRouter()
         now = configuration.clock
+        appStorageDefaults = configuration.preferencesSuiteName.flatMap { UserDefaults(suiteName: $0) } ?? .standard
+        previewScheduler = configuration.previewScheduler ?? UserNotificationPreviewScheduler()
         preferences = inMemory
             ? InMemoryPreferences()
             : UserDefaultsPreferences(suiteName: configuration.preferencesSuiteName)
@@ -116,7 +130,13 @@ final class AppEnvironment {
 
         do {
             let container = try AppModelContainer.make(inMemory: inMemory, storeDirectory: configuration.storeDirectory)
-            let repositories = AppRepositories(context: container.mainContext)
+            let repositories: AppRepositories
+            if let imagesDirectory = configuration.imagesDirectory {
+                repositories = AppRepositories(context: container.mainContext,
+                                               images: ImageStoreAdapter(store: ImageStore(directory: imagesDirectory)))
+            } else {
+                repositories = AppRepositories(context: container.mainContext)
+            }
             let reminderCoordinator = WorkoutReminderCoordinator(
                 preferences: preferences,
                 routines: repositories.routines,
@@ -126,6 +146,7 @@ final class AppEnvironment {
                 scheduler: configuration.reminderScheduler,
                 scenarioCatalog: notificationScenarioCatalog,
                 eventLog: notificationEventLog,
+                now: configuration.clock,
                 assessments: repositories.assessments,
                 personaCatalog: personaContentCatalog,
                 personaTraces: personaTraceStore,
@@ -144,7 +165,8 @@ final class AppEnvironment {
             adaptiveInvitation = AdaptiveInvitationModel(
                 preferences: preferences,
                 provider: coordinator,
-                router: router
+                router: router,
+                now: configuration.clock
             )
             workoutReminderCoordinator = reminderCoordinator
             workoutCoachFactory = WorkoutCoachFactory(
@@ -153,7 +175,8 @@ final class AppEnvironment {
                 routines: repositories.routines,
                 recordings: workoutRecordings,
                 adaptive: coordinator,
-                audioHandover: director
+                audioHandover: director,
+                now: configuration.clock
             )
             trainHomeViewModel = TrainHomeViewModel(
                 routines: repositories.routines,
@@ -201,7 +224,8 @@ final class AppEnvironment {
             adaptiveInvitation = AdaptiveInvitationModel(
                 preferences: preferences,
                 provider: nil,
-                router: router
+                router: router,
+                now: configuration.clock
             )
             let reminderCoordinator = WorkoutReminderCoordinator(
                 preferences: preferences,
@@ -212,6 +236,7 @@ final class AppEnvironment {
                 scheduler: configuration.reminderScheduler,
                 scenarioCatalog: notificationScenarioCatalog,
                 eventLog: notificationEventLog,
+                now: configuration.clock,
                 personaCatalog: personaContentCatalog,
                 personaTraces: personaTraceStore,
                 isAppActive: isAppActive
@@ -222,7 +247,8 @@ final class AppEnvironment {
                 exerciseCatalog: exerciseCatalog,
                 routines: nil,
                 recordings: workoutRecordings,
-                audioHandover: director
+                audioHandover: director,
+                now: configuration.clock
             )
             trainHomeViewModel = TrainHomeViewModel(
                 routines: nil,
@@ -289,7 +315,7 @@ final class AppEnvironment {
             catalog: personaContentCatalog,
             loadError: personaContentError,
             provider: workoutReminderCoordinator,
-            scheduler: UserNotificationPreviewScheduler(),
+            scheduler: previewScheduler,
             preferences: preferences
         )
     }
@@ -321,7 +347,7 @@ final class AppEnvironment {
             loadError: notificationScenarioError,
             personaCatalog: personaContentCatalog,
             preferences: preferences,
-            scheduler: UserNotificationPreviewScheduler(),
+            scheduler: previewScheduler,
             diagnostics: UserNotificationDiagnosticsProvider(eventLog: notificationEventLog),
             diagnosticsReportURL: FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0]
                 .appendingPathComponent("notification-diagnostics.txt")
@@ -442,6 +468,10 @@ private struct ExerciseCatalogEnvironmentKey: EnvironmentKey {
     static let defaultValue: any ExerciseCatalogProviding = LiveExerciseCatalog()
 }
 
+private struct AppNowEnvironmentKey: EnvironmentKey {
+    static let defaultValue: () -> Date = { Date() }
+}
+
 private struct WorkoutCoachFactoryEnvironmentKey: EnvironmentKey {
     static let defaultValue: WorkoutCoachFactory? = nil
 }
@@ -459,6 +489,12 @@ extension EnvironmentValues {
     var exerciseCatalog: any ExerciseCatalogProviding {
         get { self[ExerciseCatalogEnvironmentKey.self] }
         set { self[ExerciseCatalogEnvironmentKey.self] = newValue }
+    }
+
+    /// The app's clock, which the bridge's sandbox can freeze. Business dates and saved timestamps read it.
+    var appNow: () -> Date {
+        get { self[AppNowEnvironmentKey.self] }
+        set { self[AppNowEnvironmentKey.self] = newValue }
     }
 
     var workoutCoachFactory: WorkoutCoachFactory? {

@@ -6,10 +6,23 @@ public final class ImageStore {
     public static let shared = ImageStore()
 
     private let fileManager = FileManager.default
+    private let directoryOverride: URL?
+
+    /// `directory` replaces `Documents/AssessmentImages`; the DEBUG agent sandbox uses it to keep photos out of the real folder.
+    public init(directory: URL? = nil) {
+        directoryOverride = directory
+    }
+
+    var imagesDirectory: URL { imagesDirectoryURL }
 
     private var imagesDirectoryURL: URL {
-        let paths = fileManager.urls(for: .documentDirectory, in: .userDomainMask)
-        let dir = paths[0].appendingPathComponent("AssessmentImages", isDirectory: true)
+        let dir: URL
+        if let directoryOverride {
+            dir = directoryOverride
+        } else {
+            let paths = fileManager.urls(for: .documentDirectory, in: .userDomainMask)
+            dir = paths[0].appendingPathComponent("AssessmentImages", isDirectory: true)
+        }
         if !fileManager.fileExists(atPath: dir.path) {
             try? fileManager.createDirectory(at: dir, withIntermediateDirectories: true)
         }

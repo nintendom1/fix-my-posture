@@ -27,6 +27,20 @@ final class AgentSilentReminderScheduler: WorkoutReminderScheduling {
     func removeAllPersonaRequests() async {}
 }
 
+/// The same for the developer notification previews (Settings → notification preview and persona debug): it denies
+/// authorization and schedules nothing, so a Send tap cannot reach UserNotifications.
+@MainActor
+final class AgentSilentPreviewScheduler: NotificationPreviewScheduling {
+    private(set) var droppedRequestCount = 0
+
+    func authorizationStatus() async -> WorkoutReminderAuthorizationStatus { .denied }
+    func requestAuthorization() async -> WorkoutReminderAuthorizationStatus { .denied }
+    func schedule(_ content: CharacterNotificationContent, after delay: TimeInterval) async throws -> String {
+        droppedRequestCount += 1
+        return "agent-sandbox.dropped"
+    }
+}
+
 /// Where the bridge keeps its files and how the sandbox is set up.
 struct AgentPaths: Equatable {
     /// `Library/Caches/agent`
@@ -35,6 +49,8 @@ struct AgentPaths: Equatable {
     var inbox: URL { root.appendingPathComponent("inbox", isDirectory: true) }
     var outbox: URL { root.appendingPathComponent("outbox", isDirectory: true) }
     var sandboxStore: URL { root.appendingPathComponent("sandbox", isDirectory: true) }
+    /// Assessment photos of a sandbox run; inside `sandboxStore`, so a seeded reset removes them too.
+    var sandboxImages: URL { sandboxStore.appendingPathComponent("AssessmentImages", isDirectory: true) }
 
     static let sandboxSuiteName = "com.nm2w3jmg55.PostureAnalysisApp.agent-sandbox"
 
@@ -60,8 +76,11 @@ enum AgentSandbox {
         guard config.sandbox else { return AppEnvironmentConfiguration(clock: clockSource) }
         if config.seed != nil { try resetSandbox(paths: paths, suiteName: suiteName) }
         try FileManager.default.createDirectory(at: paths.sandboxStore, withIntermediateDirectories: true)
+        try FileManager.default.createDirectory(at: paths.sandboxImages, withIntermediateDirectories: true)
         return AppEnvironmentConfiguration(storeDirectory: paths.sandboxStore, preferencesSuiteName: suiteName,
-                                           clock: clockSource, reminderScheduler: AgentSilentReminderScheduler())
+                                           clock: clockSource, reminderScheduler: AgentSilentReminderScheduler(),
+                                           imagesDirectory: paths.sandboxImages,
+                                           previewScheduler: AgentSilentPreviewScheduler())
     }
 
     /// Empties only the sandbox folder and suite; it never touches the real store.

@@ -16,19 +16,29 @@ final class AgentBridge {
         self.transport = transport
     }
 
-    /// Builds the app environment for the launch config and starts polling. Returns nil when the bridge is off.
+    /// What a launch turned out to be. A requested bridge that cannot start is a failure, never a normal launch:
+    /// the app must not fall back to the user's real data when a sandbox was asked for.
+    enum LaunchOutcome {
+        /// `FMP_AGENT` is absent: launch as usual.
+        case disabled
+        case started(AppEnvironment)
+        /// The request was present but setup failed; show this message and do not open any real data.
+        case failed(String)
+    }
+
+    /// Builds the app environment for the launch config and starts polling.
     static func startIfRequested(
         environmentVariables: [String: String] = ProcessInfo.processInfo.environment,
         paths: AgentPaths = .live
-    ) -> AppEnvironment? {
+    ) -> LaunchOutcome {
         let parsed: AgentLaunchConfig?
         do {
             parsed = try AgentLaunchConfig.parse(environmentVariables[AgentLaunchConfig.environmentKey])
         } catch {
-            NSLog("AgentBridge: FMP_AGENT is not valid JSON (\(error)); starting without the bridge.")
-            return nil
+            NSLog("AgentBridge: FMP_AGENT is not valid JSON (\(error)).")
+            return .failed("FMP_AGENT is not valid JSON, so the test bridge did not start. Nothing was opened. (\(error))")
         }
-        guard let config = parsed else { return nil }
+        guard let config = parsed else { return .disabled }
         do {
             let clock = AgentClock(frozen: config.now)
             let configuration = try AgentSandbox.configuration(for: config, paths: paths, clock: clock)
@@ -39,10 +49,10 @@ final class AgentBridge {
             handler.frames.start()
             shared = AgentBridge(config: config, handler: handler, transport: transport)
             if let name = config.route { openLaunchRoute(name, handler: handler) }
-            return environment
+            return .started(environment)
         } catch {
-            NSLog("AgentBridge: could not start (\(error)); starting without the bridge.")
-            return nil
+            NSLog("AgentBridge: could not start (\(error)).")
+            return .failed("The test bridge could not start, so no data was opened. (\(error))")
         }
     }
 
@@ -79,17 +89,24 @@ enum AgentTextSize {
     }
 }
 
+enum AgentMotion {
+    /// Reduced motion when the launch asked for it or the system setting is on; the system value is never lowered.
+    static func reduceMotion(requested: Bool, system: Bool) -> Bool { requested || system }
+}
+
 /// Applies the launch config's text size and reduced-motion request to the root view.
 struct AgentOverridesModifier: ViewModifier {
     @Environment(\.dynamicTypeSize) private var systemSize
+    @Environment(\.accessibilityReduceMotion) private var systemReduceMotion
 
     @MainActor
     func body(content: Content) -> some View {
         let config = AgentBridge.shared?.config
         let size = config?.textSize.flatMap(AgentTextSize.dynamicTypeSize(named:))
-        let reduce = config?.reduceMotion ?? false
+        let reduce = AgentMotion.reduceMotion(requested: config?.reduceMotion ?? false, system: systemReduceMotion)
         content
             .dynamicTypeSize(size ?? systemSize)
+            .environment(\.reduceMotionRequest, reduce)
             .transaction { transaction in
                 if reduce { transaction.disablesAnimations = true }
             }

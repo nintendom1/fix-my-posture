@@ -6,7 +6,7 @@ struct WorkoutCameraScreen: View {
     let state: WorkoutHUDViewState
     let onIntent: (WorkoutIntent) -> Void
 
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.effectiveReduceMotion) private var reduceMotion
     @State private var toolbarVisibility: EdgeToolbarVisibilityController
     @State private var confirmingEnd = false
     @State private var showingCameraViewPicker = false
