@@ -103,6 +103,27 @@ final class SceneLibraryTests: XCTestCase {
         XCTAssertFalse(result.problems.contains { $0.code == .decoding })
     }
 
+    func testStoryFlagWithInvalidIDSyntaxIsReportedAtLoad() throws {
+        let story = #"{"order":[],"grades":[{"letter":"F","minimumScore":0}],"familiarityWeights":{},"flags":[{"id":"Bad","scope":"player"}]}"#
+        let result = SceneLibrary.load(sceneDataByName: [:], storyData: Data(story.utf8))
+        XCTAssertTrue(result.problems.contains { $0.code == .invalidIDSyntax && $0.path == "story.flags[0].id" && $0.severity == .error }, "\(result.problems)")
+        XCTAssertTrue(result.hasErrors)
+    }
+
+    func testDuplicateStoryFlagAcrossScopesIsReportedAtLoad() throws {
+        let story = #"{"order":[],"grades":[{"letter":"F","minimumScore":0}],"familiarityWeights":{},"flags":[{"id":"met","scope":"player"},{"id":"met","scope":"loop"}]}"#
+        let result = SceneLibrary.load(sceneDataByName: [:], storyData: Data(story.utf8))
+        XCTAssertTrue(result.problems.contains { $0.code == .duplicateID && $0.path == "story.flags[1].id" }, "\(result.problems)")
+        XCTAssertFalse(result.problems.contains { $0.code == .invalidIDSyntax })
+    }
+
+    func testSameUppercaseFlagInBothScopesReportsEveryProblem() throws {
+        let story = #"{"order":[],"grades":[{"letter":"F","minimumScore":0}],"familiarityWeights":{},"flags":[{"id":"Bad","scope":"player"},{"id":"Bad","scope":"loop"}]}"#
+        let result = SceneLibrary.load(sceneDataByName: [:], storyData: Data(story.utf8))
+        XCTAssertEqual(result.problems.filter { $0.code == .invalidIDSyntax }.map(\.path), ["story.flags[0].id", "story.flags[1].id"])
+        XCTAssertEqual(result.problems.filter { $0.code == .duplicateID }.map(\.path), ["story.flags[1].id"])
+    }
+
     // MARK: Helpers
 
     private func sampleLibrary() throws -> SceneLibrary {

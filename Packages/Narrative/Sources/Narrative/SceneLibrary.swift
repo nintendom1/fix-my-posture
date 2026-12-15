@@ -117,8 +117,22 @@ public struct SceneLibrary: Equatable, Sendable {
             issues: &problems
         )
         if let story { validate(story, scenes: scenes, issues: &problems) }
+        validateFlags(resolvedStory.flags, issues: &problems)
 
         return SceneLibraryLoadResult(library: SceneLibrary(story: resolvedStory, scenes: scenes), problems: problems)
+    }
+
+    /// The same identifier-syntax and duplicate checks `NarrativeScriptValidator` applies to a script's flags,
+    /// across both scopes, so a bad declaration is reported at load rather than only when the script is validated.
+    private static func validateFlags(_ flags: [NarrativeFlag], issues: inout [NarrativeIssue]) {
+        var seen = Set<FlagID>()
+        for (index, flag) in flags.enumerated() {
+            let path = "story.flags[\(index)].id"
+            NarrativeScriptValidator.checkID(flag.id, path: path, into: &issues)
+            if !seen.insert(flag.id).inserted {
+                issues.append(NarrativeIssue(code: .duplicateID, path: path, message: "Flag id is duplicated."))
+            }
+        }
     }
 
     private static func validate(_ story: NarrativeStory, scenes: [NarrativeScene], issues: inout [NarrativeIssue]) {
