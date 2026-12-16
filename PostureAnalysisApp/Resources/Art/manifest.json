@@ -1,0 +1,59 @@
+{
+  "expressions": [
+    "smile",
+    "smile2",
+    "normal",
+    "laugh",
+    "delighted",
+    "sad",
+    "angry",
+    "annoyed",
+    "smug",
+    "sleepy",
+    "shocked"
+  ],
+  "files": {
+    "Backdrops/gym-blur.jpg": "c3c14138dbc9adc3e298fc8a3c7fab79d2f0c33a871745dca26dd974dcc794db",
+    "Backdrops/gym.jpg": "e40212dfe54073fc86b11b052b2fd18e33e66aaf6b5424ef901b2baf33828422",
+    "Sprites/chibi/base.png": "e3abd9933fdc214b53ab8b88d4baf9550addf2efc5d5e661a0923da89580e2cd",
+    "Sprites/chibi/face-angry.png": "4678d5de1012da3e4ce60c49909ee74aac9e0654706194a18c7fd65b032a1657",
+    "Sprites/chibi/face-annoyed.png": "077bda8e9435e7ca2a18dd1a2880731f1cac070776c07a36bf85ea5963568cda",
+    "Sprites/chibi/face-delighted.png": "8b3e26ffae183ba746ec0d2d158b1d7616dfd138a6894156783b0afc030760c2",
+    "Sprites/chibi/face-laugh.png": "b7b13bebed53ef51a7378fc6765494fd3eda2203d7e180f0820a5ca891bdfed5",
+    "Sprites/chibi/face-normal.png": "b6d531347593864348a4dde6519ba66e728f1a1073e0e30998b7a948100abd2d",
+    "Sprites/chibi/face-sad.png": "cd8915ceeebcb06d06a74b0d4dd3c22cc3f42d83ca89a7cb4c1a65b82ec70a4f",
+    "Sprites/chibi/face-shocked.png": "8f30dc4c5d9a60f23643ee022ccd020792e328448553bd6cce2d7a6a454aea89",
+    "Sprites/chibi/face-sleepy.png": "a04d736460b51ae0de1d5ecfefc17261cdf86240029bdce3db02407f402417ef",
+    "Sprites/chibi/face-smile.png": "61863080650c07c7b8dffc19e9b90e248e7ff708f0b7931a9003d32f4920cacc",
+    "Sprites/chibi/face-smile2.png": "84d7cfcdd4fa84130457b9f301ec5f1595bc36ebff61ab43cf59aa06097d8d3e",
+    "Sprites/chibi/face-smug.png": "6b3202172fa1a618073a019e2abbd77c35fcbd10006b6f6431c5e7b33e5666bc",
+    "Sprites/full/base.png": "c66524694c25c78a089405d20f7d379339bda6f429d61723a2517011d0c1c321",
+    "Sprites/full/face-angry.png": "a83b9ac23fd3c91f82c6449fa93a8b5cea461ecf68e0feb5a2598ef020c34811",
+    "Sprites/full/face-annoyed.png": "569f7763a1edd5634467b021484b2a05f06001511de4c04dc22a5dfca00d93e4",
+    "Sprites/full/face-delighted.png": "f8d8f2b1344951c739450f4b60a0b0861e4d080bf7e4a2448424bd11994249e9",
+    "Sprites/full/face-laugh.png": "0de75c429e3abae1b0b9ba0eca7d0d080e6b5430e511b37f499c5ecefdef2ce8",
+    "Sprites/full/face-normal.png": "c57394d2af5a82f5ea8003f7f5992322617178ac8a4b23659128c61e6bc6b194",
+    "Sprites/full/face-sad.png": "529214f39a314095fa0c0066463b11150140f6c0543c57fd956df15a5ab77840",
+    "Sprites/full/face-shocked.png": "65f8e7ba14c3590decb4105f777f06208d003f6dcbd19dc8d1a1ea344922fcd9",
+    "Sprites/full/face-sleepy.png": "d099bed1b128119d946f5f731daeedd26f5e03c038e806eb81a6b8ab1d121b9b",
+    "Sprites/full/face-smile.png": "8f6e78de84c8cb313dea037bec70888199ebd60f6da66d9da2655d80c3bdd9c8",
+    "Sprites/full/face-smile2.png": "54ca8e2ad4022abca0bc3b57f51035ef2436bc78a3dc81df5fe7e19340578b86",
+    "Sprites/full/face-smug.png": "0538e8f1af52b888e167343a903098ac5fc769ddb04860ceed426ddd2d2b71bb"
+  },
+  "gymBlurRadius": 18,
+  "gymCrop": [
+    1328,
+    0,
+    1919,
+    1281
+  ],
+  "gymSize": [
+    1182,
+    2562
+  ],
+  "sources": {
+    "chibiPsdSha256": "d0a47af46065ba5bbfe34b987f31a80f44742458f291c832ae4e9d6f139d34cd",
+    "gymPhotoSha256": "24bd85984760d7eacb1a64857126185dc2049a4c25db6f50a3f6b977f3cf7dcf",
+    "sutemoFullPsdSha256": "2bd8236648b0e1ba711e9f6ba41a83cc2fc0e3d1638fe9c266eb213ccb33cb4d"
+  }
+}

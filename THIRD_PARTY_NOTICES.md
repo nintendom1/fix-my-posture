@@ -43,6 +43,22 @@ The same notice is shown in the app under **Settings (gear) → Acknowledgements
 - **Original characters:** [Female Character Sprite for Visual Novel](https://sutemo.itch.io/female-character) by Sutemo, which the chibi pack is based on
 - **Terms:** neither author ships a license file. Their itch.io pages allow personal and commercial use and alteration, and forbid reselling the artwork on its own (the chibi pack also forbids NFT use). Credit is appreciated. The terms are quoted as read on 2026-10-22 in `Design/NotificationCharacter/Source/README.md`. No license this repository may have covers the PSD.
 
+## Full-body story sprite: Sutemo
+
+- **Used in:** the story character. `PostureAnalysisApp/Resources/Art/Sprites/full/` holds transparent layers rendered from the silver-hair hoodie variant of the layers in `Female Sprite by Sutemo 2.psd`. Details and the exact layers are in `Design/RePhase/SOURCES.md`.
+- **Source:** [Female Character Sprite for Visual Novel](https://sutemo.itch.io/female-character) by Sutemo
+- **Terms:** the page says it "can be used in personal or commercial projects" but not resold on its own, and the artist's comments allow editing. It says nothing about redistributing the PSD, so **the PSD is not committed** to this public repository (owner decision, 2026-12-14). Only the rendered layers of one character ship.
+- **Credit:** Settings → Acknowledgements → Character Artwork.
+
+## Gym backdrop photograph
+
+- **Used in:** the story and home backdrops. `PostureAnalysisApp/Resources/Art/Backdrops/` holds a cropped, resized derivative and a blurred copy of it.
+- **Photographer:** Max Vakhtbovych
+- **Source:** Pexels; [exact original source page](https://www.pexels.com/photo/interior-of-modern-fitness-club-with-various-machines-and-equipment-7031705/)
+- **Source ID:** 7031705
+- **License/status:** Pexels License
+- **Processing:** crop, resize and Gaussian blur only; no generative alteration. See `Design/RePhase/SOURCES.md`.
+
 ## Exercise Photography
 
 Each bundled exercise thumbnail is a cropped/resized derivative of the specific photograph below. Only crop and resize were used; no AI generation or generative alteration was performed. These credits and exact-source links also appear under **Settings → Acknowledgements → Exercise Photography**.
