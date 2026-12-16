@@ -14,7 +14,12 @@ struct AppShellView: View {
         ZStack {
             tabShell
             if router.isStoryOpen, let openedAt = router.storyOpenedAt {
-                ContinueStoryOverlay(openedAt: openedAt, onClose: { router.closeStory() })
+                ContinueStoryOverlay(
+                    openedAt: openedAt,
+                    host: environment.story,
+                    requestedScene: router.storyScene,
+                    onClose: { router.closeStory() }
+                )
                     .transition(.opacity)
                     .zIndex(1)
             }

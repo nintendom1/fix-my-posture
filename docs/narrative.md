@@ -1,4 +1,4 @@
-Dormant and internal: not linked into the app target; no user sees or hears any of this.
+Linked into the app by the story player (`Features/Story`). Scenes are bundled in `Resources/Story`.
 
 # Narrative package
 
@@ -139,7 +139,7 @@ When a line's expression asset is unavailable, the runtime returns the character
 
 ## Story progress rules (`Packages/StoryProgress`)
 
-Also Foundation-only and dormant. It decides which scene plays and keeps the weekly score; the screens only call it.
+Also Foundation-only. It decides which scene plays and keeps the weekly score; the screens only call it.
 
 - **Scene order** (`StoryProgress.plan`): an unfinished scene resumes; intro not done is `first-run`; Day 7 unlocked and unseen is `day-7`; a pending wipe with Day 7 not unlocked is `wipe-first` (never seen) or `wipe-again`; otherwise `daily`, also for a second visit on one day. The plan is a list of `StoryPlanItem`s (`resume`, `scene`, `rating`); call it again after each item with the scene ids already played this visit.
 - **A day scores** with at least one finished set, from story or direct training. The day key is the local date the workout started and is stored once. Grades: S 7 days, A 4–6, B 2–3, C 1, D when the only finished set all week was poor, none for 0 days (`StoryConfig`).
@@ -155,4 +155,4 @@ Also Foundation-only and dormant. It decides which scene plays and keeps the wee
 
 Run the Mac package tests with `swift test --package-path Packages/Narrative`. `PackageBoundaryTests` also verifies Foundation-only source imports and that the app project does not reference this package.
 
-A later package links the package through the app composition root and chooses asset and audio ownership. Until that work is reviewed and merged, the package stays dormant and the installed app does not use it.
+The app links both packages through `Features/Story` and the app composition root; the story player (see `docs/story-player.md`) owns asset and audio mapping.

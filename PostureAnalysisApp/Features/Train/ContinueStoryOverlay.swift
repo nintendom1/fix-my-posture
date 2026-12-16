@@ -49,10 +49,13 @@ private struct StoryDissolveModifier: ViewModifier {
 }
 
 /// The Continue Story overlay: a router-driven layer above the tab view. Home dissolves and blurs underneath, a veil
-/// passes, the gym comes into focus, and the companion and dialogue slide in. The scene is a placeholder stand-in for
-/// the real player (package 13): the sprite over the gym with one bracketed line and a Close button.
+/// passes, the gym comes into focus, and the story player's companion and dialogue slide in. The host picks the
+/// scene (or the router names one, for developers) and the player plays it.
 struct ContinueStoryOverlay: View {
     let openedAt: Date
+    var host: StoryHost?
+    /// A scene a developer asked for by name; nil plays whatever the story plan says.
+    var requestedScene: String?
     let onClose: () -> Void
 
     @Environment(\.motionPolicy) private var motionPolicy
@@ -60,26 +63,80 @@ struct ContinueStoryOverlay: View {
 
     var body: some View {
         let reduced = motionPolicy == .reduced
-        TimelineView(.animation(minimumInterval: nil, paused: isReady)) { context in
-            let t = isReady ? StoryTransitionTimeline.readyAt : max(0, context.date.timeIntervalSince(openedAt))
-            let frame = StoryTransitionTimeline.frame(at: t, reduced: reduced)
-            ContinueStoryFrameView(frame: frame, onClose: onClose)
+        // The outer reader keeps the real safe area, which the full-bleed art below ignores.
+        GeometryReader { outer in
+            TimelineView(.animation(minimumInterval: nil, paused: isReady)) { context in
+                let t = isReady ? StoryTransitionTimeline.readyAt : max(0, context.date.timeIntervalSince(openedAt))
+                let frame = StoryTransitionTimeline.frame(at: t, reduced: reduced)
+                ContinueStoryFrameView(frame: frame) { entrance in
+                    StoryOverlayScene(host: host, entrance: entrance, safeInsets: outer.safeAreaInsets, onClose: close)
+                }
                 .onChange(of: frame.isReady) { _, ready in
                     if ready { isReady = true }
                 }
+            }
+            .ignoresSafeArea()
         }
-        .ignoresSafeArea()
+        .task { host?.beginVisit(scene: requestedScene) }
+        .onChange(of: host?.isVisitOver) { _, isOver in
+            if isOver == true { onClose() }
+        }
         .accessibilityElement(children: .contain)
         .accessibilityAddTraits(.isModal)
     }
+
+    private func close() {
+        host?.endVisit()
+        onClose()
+    }
 }
 
-/// One frame of the transition, pure in `frame`, so tests and snapshots can draw any time.
-struct ContinueStoryFrameView: View {
-    static let placeholderLine = "[A moment of recognition.]"
+/// The player (or why there is none) inside the transition. It reads the host itself, so a new scene replaces the
+/// old one without the transition's frames having to redraw it.
+private struct StoryOverlayScene: View {
+    let host: StoryHost?
+    let entrance: StoryEntrance
+    let safeInsets: EdgeInsets
+    let onClose: () -> Void
 
+    var body: some View {
+        if let host, let model = host.model {
+            StoryPlayerView(model: model, entrance: entrance, safeInsets: safeInsets, onClose: onClose) {
+                StoryWorkoutStandIn { host.chooseWorkout($0) }
+            }
+            .id(ObjectIdentifier(model))
+        } else {
+            VStack(spacing: 0) {
+                Spacer(minLength: 0)
+                VStack(alignment: .leading, spacing: 10) {
+                    Text(host?.problem ?? "Nothing to play.")
+                        .font(HomeStyle.body)
+                        .foregroundStyle(HomeStyle.muted)
+                    Button(action: onClose) { Text(HomeAccessibility.closeStory) }
+                        .buttonStyle(.rePhasePrimary)
+                        .accessibilityIdentifier("home.closeStory")
+                }
+                .padding(16)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .rePhasePanel()
+                .padding(.horizontal, HomeStyle.margin)
+                .padding(.bottom, max(safeInsets.bottom, 12) + 16)
+                .opacity(entrance.dialogueOpacity)
+            }
+        }
+    }
+}
+
+/// One frame of the transition, pure in `frame`, so tests and snapshots can draw any time. `scene` draws above the
+/// gym and under the veil and sheen, and gets the entrance values it rides in on.
+struct ContinueStoryFrameView<Scene: View>: View {
     let frame: StoryTransitionTimeline.Frame
-    var onClose: () -> Void = {}
+    let scene: (StoryEntrance) -> Scene
+
+    init(frame: StoryTransitionTimeline.Frame, @ViewBuilder scene: @escaping (StoryEntrance) -> Scene) {
+        self.frame = frame
+        self.scene = scene
+    }
 
     var body: some View {
         GeometryReader { proxy in
@@ -91,30 +148,11 @@ struct ContinueStoryFrameView: View {
                 )
                 .opacity(frame.gymOpacity)
 
-                VStack(spacing: 0) {
-                    Spacer(minLength: 0)
-                    // Bottom edge on the screen bottom: the art stops at the waist.
-                    CompanionSpriteView(
-                        art: .full,
-                        expression: "smile",
-                        offset: CGSize(width: frame.companionXOffset, height: 0)
-                    )
-                    .frame(height: proxy.size.height * 0.66)
-                    .designAnchor("story.sprite")
-                    .opacity(frame.companionOpacity)
-                }
-
-                VStack(spacing: 0) {
-                    Spacer(minLength: 0)
-                    dialogue
-                        .padding(.horizontal, HomeStyle.margin)
-                        .padding(.bottom, 28)
-                        .opacity(frame.dialogueOpacity)
-                        .offset(y: frame.dialogueYOffset)
-                }
+                scene(StoryEntrance(frame: frame))
 
                 RePhaseColors.ambientGradient
                     .opacity(frame.veilOpacity)
+                    .allowsHitTesting(false)
                 RePhaseSheenView(
                     reflectionOpacity: frame.reflectionOpacity,
                     reflectionOffsetPercent: frame.reflectionTravel,
@@ -122,36 +160,9 @@ struct ContinueStoryFrameView: View {
                     glassOffsetPercent: frame.glassTravel,
                     flareOpacity: frame.flareOpacity
                 )
+                .allowsHitTesting(false)
             }
             .frame(width: proxy.size.width, height: proxy.size.height)
         }
-    }
-
-    private var dialogue: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            Text("Companion")
-                .font(HomeStyle.sans(.caption, weight: .bold))
-                .tracking(1)
-                .foregroundStyle(HomeStyle.muted)
-            Text(Self.placeholderLine)
-                .font(HomeStyle.serif(.title3))
-                .foregroundStyle(HomeStyle.ink)
-                .fixedSize(horizontal: false, vertical: true)
-            Text("Temporary dialogue · author to replace")
-                .font(HomeStyle.sans(.caption))
-                .foregroundStyle(HomeStyle.muted)
-            Button(action: onClose) {
-                Text(HomeAccessibility.closeStory)
-            }
-            .buttonStyle(.rePhasePrimary)
-            .accessibilityIdentifier("home.closeStory")
-            .accessibilityLabel(HomeAccessibility.closeStory)
-            .allowsHitTesting(frame.dialogueOpacity > 0.6)
-            .designAnchor("story.close")
-        }
-        .padding(16)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .rePhasePanel()
-        .designAnchor("story.dialogue")
     }
 }

@@ -430,6 +430,8 @@
 		A10000012B00000000000437 /* WorkoutSessionReplay.swift in TestSources */ = {isa = PBXBuildFile; fileRef = B10000012B00000000000437 /* WorkoutSessionReplay.swift */; };
 		A10000012B00000000000438 /* WorkoutSessionReplayTests.swift in TestSources */ = {isa = PBXBuildFile; fileRef = B10000012B00000000000438 /* WorkoutSessionReplayTests.swift */; };
 		A10000012B00000000000439 /* AdaptiveTraining in Frameworks */ = {isa = PBXBuildFile; productRef = P10000012B00000000000001 /* AdaptiveTraining */; };
+		A10000012B00000000013001 /* Narrative in Frameworks */ = {isa = PBXBuildFile; productRef = P10000012B00000000000002 /* Narrative */; };
+		A10000012B00000000013002 /* StoryProgress in Frameworks */ = {isa = PBXBuildFile; productRef = P10000012B00000000000003 /* StoryProgress */; };
 		A10000012B00000000000440 /* ExerciseVariantBridge.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000012B00000000000440 /* ExerciseVariantBridge.swift */; };
 		A10000012B00000000000441 /* ExerciseVariantBridgeTests.swift in TestSources */ = {isa = PBXBuildFile; fileRef = B10000012B00000000000441 /* ExerciseVariantBridgeTests.swift */; };
 		A10000012B00000000000442 /* SchemaV2.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000012B00000000000442 /* SchemaV2.swift */; };
@@ -583,6 +585,16 @@
 		A10000012B00000000000591 /* ContinueStoryOverlayTests.swift in TestSources */ = {isa = PBXBuildFile; fileRef = B10000012B00000000000591 /* ContinueStoryOverlayTests.swift */; };
 		A10000012B00000000000592 /* HomeLayoutTests.swift in TestSources */ = {isa = PBXBuildFile; fileRef = B10000012B00000000000592 /* HomeLayoutTests.swift */; };
 		A10000012B00000000000593 /* StoryScenesTests.swift in TestSources */ = {isa = PBXBuildFile; fileRef = B10000012B00000000000593 /* StoryScenesTests.swift */; };
+		A10000012B00000000013003 /* StoryPlayerModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000012B00000000013003 /* StoryPlayerModel.swift */; };
+		A10000012B00000000013004 /* StoryContent.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000012B00000000013004 /* StoryContent.swift */; };
+		A10000012B00000000013005 /* StoryHost.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000012B00000000013005 /* StoryHost.swift */; };
+		A10000012B00000000013006 /* StoryPlayerView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000012B00000000013006 /* StoryPlayerView.swift */; };
+		A10000012B00000000013007 /* StoryWorkoutStandIn.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000012B00000000013007 /* StoryWorkoutStandIn.swift */; };
+		A10000012B00000000013008 /* StoryTestFixtures.swift in TestSources */ = {isa = PBXBuildFile; fileRef = B10000012B00000000013008 /* StoryTestFixtures.swift */; };
+		A10000012B00000000013009 /* StoryPlayerModelTests.swift in TestSources */ = {isa = PBXBuildFile; fileRef = B10000012B00000000013009 /* StoryPlayerModelTests.swift */; };
+		A10000012B00000000013010 /* StoryMoodMusicTests.swift in TestSources */ = {isa = PBXBuildFile; fileRef = B10000012B00000000013010 /* StoryMoodMusicTests.swift */; };
+		A10000012B00000000013011 /* StoryPlayerViewTests.swift in TestSources */ = {isa = PBXBuildFile; fileRef = B10000012B00000000013011 /* StoryPlayerViewTests.swift */; };
+		A10000012B00000000013012 /* StoryHostTests.swift in TestSources */ = {isa = PBXBuildFile; fileRef = B10000012B00000000013012 /* StoryHostTests.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -1021,6 +1033,8 @@
 		B10000012B00000000000437 /* WorkoutSessionReplay.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WorkoutSessionReplay.swift; sourceTree = "<group>"; };
 		B10000012B00000000000438 /* WorkoutSessionReplayTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WorkoutSessionReplayTests.swift; sourceTree = "<group>"; };
 		B10000012B00000000000439 /* AdaptiveTraining */ = {isa = PBXFileReference; lastKnownFileType = wrapper; path = Packages/AdaptiveTraining; sourceTree = "<group>"; };
+		B10000012B00000000013001 /* Narrative */ = {isa = PBXFileReference; lastKnownFileType = wrapper; path = Packages/Narrative; sourceTree = "<group>"; };
+		B10000012B00000000013002 /* StoryProgress */ = {isa = PBXFileReference; lastKnownFileType = wrapper; path = Packages/StoryProgress; sourceTree = "<group>"; };
 		B10000012B00000000000440 /* ExerciseVariantBridge.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ExerciseVariantBridge.swift; sourceTree = "<group>"; };
 		B10000012B00000000000441 /* ExerciseVariantBridgeTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ExerciseVariantBridgeTests.swift; sourceTree = "<group>"; };
 		B10000012B00000000000442 /* SchemaV2.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SchemaV2.swift; sourceTree = "<group>"; };
@@ -1174,6 +1188,16 @@
 		B10000012B00000000000591 /* ContinueStoryOverlayTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ContinueStoryOverlayTests.swift; sourceTree = "<group>"; };
 		B10000012B00000000000592 /* HomeLayoutTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HomeLayoutTests.swift; sourceTree = "<group>"; };
 		B10000012B00000000000593 /* StoryScenesTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StoryScenesTests.swift; sourceTree = "<group>"; };
+		B10000012B00000000013003 /* StoryPlayerModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StoryPlayerModel.swift; sourceTree = "<group>"; };
+		B10000012B00000000013004 /* StoryContent.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StoryContent.swift; sourceTree = "<group>"; };
+		B10000012B00000000013005 /* StoryHost.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StoryHost.swift; sourceTree = "<group>"; };
+		B10000012B00000000013006 /* StoryPlayerView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StoryPlayerView.swift; sourceTree = "<group>"; };
+		B10000012B00000000013007 /* StoryWorkoutStandIn.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StoryWorkoutStandIn.swift; sourceTree = "<group>"; };
+		B10000012B00000000013008 /* StoryTestFixtures.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StoryTestFixtures.swift; sourceTree = "<group>"; };
+		B10000012B00000000013009 /* StoryPlayerModelTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StoryPlayerModelTests.swift; sourceTree = "<group>"; };
+		B10000012B00000000013010 /* StoryMoodMusicTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StoryMoodMusicTests.swift; sourceTree = "<group>"; };
+		B10000012B00000000013011 /* StoryPlayerViewTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StoryPlayerViewTests.swift; sourceTree = "<group>"; };
+		B10000012B00000000013012 /* StoryHostTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StoryHostTests.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -1182,6 +1206,8 @@
 			buildActionMask = 2147483647;
 			files = (
 				A10000012B00000000000439 /* AdaptiveTraining in Frameworks */,
+				A10000012B00000000013001 /* Narrative in Frameworks */,
+				A10000012B00000000013002 /* StoryProgress in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -1200,6 +1226,8 @@
 			children = (
 				H10000012B00000000000002 /* PostureAnalysisApp */,
 				B10000012B00000000000439 /* AdaptiveTraining */,
+				B10000012B00000000013001 /* Narrative */,
+				B10000012B00000000013002 /* StoryProgress */,
 				H10000012B00000000000012 /* Products */,
 			);
 			sourceTree = "<group>";
@@ -1509,6 +1537,11 @@
 				B10000012B00000000000591 /* ContinueStoryOverlayTests.swift */,
 				B10000012B00000000000592 /* HomeLayoutTests.swift */,
 				B10000012B00000000000593 /* StoryScenesTests.swift */,
+				B10000012B00000000013008 /* StoryTestFixtures.swift */,
+				B10000012B00000000013009 /* StoryPlayerModelTests.swift */,
+				B10000012B00000000013010 /* StoryMoodMusicTests.swift */,
+				B10000012B00000000013011 /* StoryPlayerViewTests.swift */,
+				B10000012B00000000013012 /* StoryHostTests.swift */,
 			);
 			path = Tests;
 			sourceTree = "<group>";
@@ -1916,6 +1949,7 @@
 				H10000012B00000000000067 /* WorkoutRecordings */,
 				H10000012B00000000000069 /* AdaptiveDebug */,
 				H10000012B00000000000073 /* Calibration */,
+				H10000012B00000000000078 /* Story */,
 			);
 			path = Features;
 			sourceTree = "<group>";
@@ -2387,6 +2421,18 @@
 			path = AgentBridge;
 			sourceTree = "<group>";
 		};
+		H10000012B00000000000078 /* Story */ = {
+			isa = PBXGroup;
+			children = (
+				B10000012B00000000013003 /* StoryPlayerModel.swift */,
+				B10000012B00000000013004 /* StoryContent.swift */,
+				B10000012B00000000013005 /* StoryHost.swift */,
+				B10000012B00000000013006 /* StoryPlayerView.swift */,
+				B10000012B00000000013007 /* StoryWorkoutStandIn.swift */,
+			);
+			path = Story;
+			sourceTree = "<group>";
+		};
 /* End PBXGroup section */
 
 /* Begin PBXNativeTarget section */
@@ -2405,6 +2451,8 @@
 			name = PostureAnalysisApp;
 			packageProductDependencies = (
 				P10000012B00000000000001 /* AdaptiveTraining */,
+				P10000012B00000000000002 /* Narrative */,
+				P10000012B00000000000003 /* StoryProgress */,
 			);
 			productName = PostureAnalysisApp;
 			productReference = F10000012B00000000000001 /* PostureAnalysisApp.app */;
@@ -2848,6 +2896,11 @@
 				A10000012B00000000000585 /* HomeCycleRecord.swift in Sources */,
 				A10000012B00000000000586 /* OpeningOverlay.swift in Sources */,
 				A10000012B00000000000587 /* ContinueStoryOverlay.swift in Sources */,
+				A10000012B00000000013003 /* StoryPlayerModel.swift in Sources */,
+				A10000012B00000000013004 /* StoryContent.swift in Sources */,
+				A10000012B00000000013005 /* StoryHost.swift in Sources */,
+				A10000012B00000000013006 /* StoryPlayerView.swift in Sources */,
+				A10000012B00000000013007 /* StoryWorkoutStandIn.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -3062,6 +3115,11 @@
 				A10000012B00000000000591 /* ContinueStoryOverlayTests.swift in TestSources */,
 				A10000012B00000000000592 /* HomeLayoutTests.swift in TestSources */,
 				A10000012B00000000000593 /* StoryScenesTests.swift in TestSources */,
+				A10000012B00000000013008 /* StoryTestFixtures.swift in TestSources */,
+				A10000012B00000000013009 /* StoryPlayerModelTests.swift in TestSources */,
+				A10000012B00000000013010 /* StoryMoodMusicTests.swift in TestSources */,
+				A10000012B00000000013011 /* StoryPlayerViewTests.swift in TestSources */,
+				A10000012B00000000013012 /* StoryHostTests.swift in TestSources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -3268,6 +3326,14 @@
 		P10000012B00000000000001 /* AdaptiveTraining */ = {
 			isa = XCSwiftPackageProductDependency;
 			productName = AdaptiveTraining;
+		};
+		P10000012B00000000000002 /* Narrative */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = Narrative;
+		};
+		P10000012B00000000000003 /* StoryProgress */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = StoryProgress;
 		};
 /* End XCSwiftPackageProductDependency section */
 	};

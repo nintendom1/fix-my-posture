@@ -30,7 +30,7 @@ final class PackageBoundaryTests: XCTestCase {
         }
     }
 
-    func testAppProjectDoesNotReferenceNarrativePackage() throws {
+    func testAppProjectLinksTheStoryPackages() throws {
         let repositoryRoot = URL(fileURLWithPath: #filePath)
             .deletingLastPathComponent()
             .deletingLastPathComponent()
@@ -39,7 +39,8 @@ final class PackageBoundaryTests: XCTestCase {
             .deletingLastPathComponent()
         let project = repositoryRoot.appendingPathComponent("PostureAnalysisApp.xcodeproj/project.pbxproj")
         let contents = try String(contentsOf: project, encoding: .utf8)
-        XCTAssertFalse(contents.contains("Packages/Narrative"))
-        XCTAssertFalse(contents.contains("Narrative"), "The app project must not link the dormant package.")
+        // The story player links both packages (package 13); they stay Foundation-only (see the import test above).
+        XCTAssertTrue(contents.contains("Packages/Narrative"), "The story player links the Narrative package.")
+        XCTAssertTrue(contents.contains("Packages/StoryProgress"), "The story player links the StoryProgress package.")
     }
 }

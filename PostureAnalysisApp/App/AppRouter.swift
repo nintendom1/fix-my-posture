@@ -18,6 +18,8 @@ final class AppRouter {
     private(set) var isStoryOpen = false
     /// When the overlay opened. `StoryTransitionTimeline` is a pure function of the time since then.
     private(set) var storyOpenedAt: Date?
+    /// A scene a developer asked for by name (the DEBUG bridge). Nil plays whatever the story plan says.
+    private(set) var storyScene: String?
 
     init(selectedTab: AppTab = .train) {
         self.selectedTab = selectedTab
@@ -61,16 +63,18 @@ final class AppRouter {
 
     /// Opens the Continue Story overlay from Home. Direct Training never goes through it, and a full-screen route
     /// (a workout, Settings) keeps the screen, so the overlay does not open over one.
-    func openStory(at date: Date = Date()) {
+    func openStory(at date: Date = Date(), scene: String? = nil) {
         guard presentedFullScreenRoute == nil, !isStoryOpen else { return }
         isStoryOpen = true
         storyOpenedAt = date
+        storyScene = scene
     }
 
     func closeStory() {
         guard isStoryOpen else { return }
         isStoryOpen = false
         storyOpenedAt = nil
+        storyScene = nil
     }
 
     /// Returns to the Train tab's root: closes any full-screen route and clears the Train stack. Other tabs keep theirs.
