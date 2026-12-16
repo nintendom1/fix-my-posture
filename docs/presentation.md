@@ -8,12 +8,12 @@ Package 6 of the Re:Phase run (#204). Home, the cold-launch opening and the Cont
 - Type (`HomeStyle`, all scaling with Dynamic Type): Home title regular serif 34; story heading regular serif 28; section heading medium serif 22; body regular sans 15; main button semibold 17 (the only semibold text); cycle metadata medium 13; small labels and tab labels medium 11-12.
 - Surfaces: translucent white glass (`homeGlass`, 60% for adaptive training, 45% for Quick Start tiles and the last workout) with a fine white edge, over the gradient. The seven-day record and heading have no card at all.
 - `ColorTokens.palette()` still defaults to `.dark`, so screens outside this package are unchanged. Home passes `.light` explicitly. Camera screens (`Features/WorkoutCamera`) call `.palette(for: .dark)` explicitly.
-- The tab bar uses the light style (`TabBarStyle.design`). The visible title of `AppTab.train` is "Home". The internal name stays `train`.
+- The tab bar uses the light style (`TabBarStyle.design`): the selected item is ink on a mint plate, filled where the symbol has a filled form, and bounces once (`TabBarBounce`, not with Reduce Motion); the others are faded muted ink. The visible title of `AppTab.train` is "Home". The internal name stays `train`.
 - Views read `\.effectiveReduceMotion`, never `\.accessibilityReduceMotion`, so the DEBUG bridge's request reaches them.
 
 ## Tab changes
 
-`ShellMotion.tabChangeDuration` is 0.1 s and `tabChangeOffset` 12 pt. The stock `TabView` animates nothing, so each tab's root runs its own change when it is selected (`TabChangeModifier`, a `keyframeAnimator`): it fades in and slides 12 pt from the side of the chosen tab (`ShellMotion.incomingOffset`). With Reduce Motion it only fades. `TabView` stays, so scroll positions and open screens survive. The porcelain ground sits behind it so nothing flashes. The tab takes touches at once, a new selection restarts the change, and at rest the values are exactly opacity 1 and offset 0.
+`ShellMotion.tabChangeDuration` is 0.1 s and `tabChangeOffset` 12 pt. The stock `TabView` animates nothing, so each tab's root runs its own change when it is selected (`TabChangeModifier`, a `keyframeAnimator`): it blurs in (from a 12 pt blur, with opacity) and slides 12 pt from the side of the chosen tab (`ShellMotion.incomingOffset`). With Reduce Motion it only fades. `TabView` stays, so scroll positions and open screens survive. The porcelain ground sits behind it so nothing flashes. The tab takes touches at once, a new selection restarts the change, and at rest the values are exactly opacity 1 and offset 0.
 
 ## Home layout
 
@@ -51,7 +51,7 @@ No code may read the music position to drive an animation, or the reverse (owner
 
 ## Continue Story
 
-A router-driven overlay above the tab view (`AppRouter.isStoryOpen`, `storyOpenedAt`). The scene is a placeholder: sprite over the gym, the line "[A moment of recognition.]" and a Close button. Opening a route or a full-screen cover closes it. Direct training (Quick Start, Today's Session, routines) never needs a scene.
+A router-driven overlay above the tab view (`AppRouter.isStoryOpen`, `storyOpenedAt`); it and the opening blur in and out (`AnyTransition.blurFade`). The scene is a placeholder: sprite over the gym, the line "[A moment of recognition.]" and a Close button. Opening a route or a full-screen cover closes it. Direct training (Quick Start, Today's Session, routines) never needs a scene.
 
 Sound: Home uses the home music area; Continue Story uses the story area. `SynthCue.tabSwitch` plays on tab changes and `.storyContinue` on Continue Story, through `AudioDirector.play`.
 

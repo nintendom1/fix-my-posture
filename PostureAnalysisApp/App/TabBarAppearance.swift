@@ -4,56 +4,102 @@ import UIKit
 enum TabBarAppearance {
     @MainActor
     static func configure() {
-        let style = TabBarStyle.design
+        let appearance = make(style: .design)
+        let tabBar = UITabBar.appearance()
+        tabBar.standardAppearance = appearance
+        tabBar.scrollEdgeAppearance = appearance
+        tabBar.selectionIndicatorImage = appearance.selectionIndicatorImage
+    }
+
+    static func make(style: TabBarStyle) -> UITabBarAppearance {
         let appearance = UITabBarAppearance()
         appearance.configureWithDefaultBackground()
         switch style.backgroundBlur {
         case .darkMaterial: appearance.backgroundEffect = UIBlurEffect(style: .systemMaterialDark)
         case .lightMaterial: appearance.backgroundEffect = UIBlurEffect(style: .systemMaterialLight)
         }
-        appearance.backgroundColor = UIColor(
-            red: style.background.red,
-            green: style.background.green,
-            blue: style.background.blue,
-            alpha: style.background.alpha
-        )
-        appearance.shadowColor = UIColor(
-            red: style.hairlineColor.red,
-            green: style.hairlineColor.green,
-            blue: style.hairlineColor.blue,
-            alpha: style.hairlineColor.alpha
-        )
+        appearance.backgroundColor = style.background.uiColor
+        appearance.shadowColor = style.hairlineColor.uiColor
+        appearance.selectionIndicatorImage = plateImage(style.selectionPlate)
 
-        let titleFont = UIFont.systemFont(
-            ofSize: style.titleFont.pointSize,
-            weight: style.titleFont.weight == .heavy ? .heavy : .medium
-        )
-        let roundedDescriptor = titleFont.fontDescriptor.withDesign(.rounded) ?? titleFont.fontDescriptor
-        let roundedTitleFont = UIFont(descriptor: roundedDescriptor, size: style.titleFont.pointSize)
         let itemAppearance = UITabBarItemAppearance()
-        itemAppearance.normal.iconColor = UIColor(
-            red: style.inactiveColor.red,
-            green: style.inactiveColor.green,
-            blue: style.inactiveColor.blue,
-            alpha: style.inactiveColor.alpha
-        )
+        itemAppearance.normal.iconColor = style.inactiveColor.uiColor
         itemAppearance.normal.titleTextAttributes = [
-            .foregroundColor: UIColor(
-                red: style.inactiveColor.red,
-                green: style.inactiveColor.green,
-                blue: style.inactiveColor.blue,
-                alpha: style.inactiveColor.alpha
-            ),
-            .font: roundedTitleFont
+            .foregroundColor: style.inactiveColor.uiColor,
+            .font: font(style.titleFont)
         ]
-        itemAppearance.selected.titleTextAttributes = [.font: roundedTitleFont]
+        itemAppearance.selected.iconColor = style.selectedColor.uiColor
+        itemAppearance.selected.titleTextAttributes = [
+            .foregroundColor: style.selectedColor.uiColor,
+            .font: font(style.selectedTitleFont)
+        ]
 
         appearance.stackedLayoutAppearance = itemAppearance
         appearance.inlineLayoutAppearance = itemAppearance
         appearance.compactInlineLayoutAppearance = itemAppearance
+        return appearance
+    }
 
-        let tabBar = UITabBar.appearance()
-        tabBar.standardAppearance = appearance
-        tabBar.scrollEdgeAppearance = appearance
+    /// The pill UIKit centers behind the selected item.
+    static func plateImage(_ plate: TabBarSelectionPlate) -> UIImage {
+        let size = CGSize(width: plate.width, height: plate.height)
+        return UIGraphicsImageRenderer(size: size).image { _ in
+            plate.color.uiColor.setFill()
+            UIBezierPath(roundedRect: CGRect(origin: .zero, size: size), cornerRadius: size.height / 2).fill()
+        }
+        .withRenderingMode(.alwaysOriginal)
+    }
+
+    private static func font(_ title: TabBarTitleFont) -> UIFont {
+        let weight: UIFont.Weight
+        switch title.weight {
+        case .medium: weight = .medium
+        case .semibold: weight = .semibold
+        case .heavy: weight = .heavy
+        }
+        let base = UIFont.systemFont(ofSize: title.pointSize, weight: weight)
+        guard title.rounded, let descriptor = base.fontDescriptor.withDesign(.rounded) else { return base }
+        return UIFont(descriptor: descriptor, size: title.pointSize)
+    }
+}
+
+extension TabBarColor {
+    var uiColor: UIColor { UIColor(red: red, green: green, blue: blue, alpha: alpha) }
+}
+
+/// Bounces the selected tab's symbol once. A SwiftUI `tabItem` ignores `symbolEffect`, so this runs the same effect on
+/// the image view inside the native `UITabBar`. If UIKit ever lays the bar out differently, nothing is found and the
+/// tab simply does not bounce.
+enum TabBarBounce {
+    @MainActor
+    static func bounceItem(at index: Int) {
+        let windows = UIApplication.shared.connectedScenes
+            .compactMap { $0 as? UIWindowScene }
+            .flatMap(\.windows)
+        guard let tabBar = windows.lazy.compactMap({ tabBar(in: $0) }).first else { return }
+        symbolView(in: tabBar, at: index)?.addSymbolEffect(.bounce)
+    }
+
+    @MainActor
+    static func tabBar(in view: UIView) -> UITabBar? {
+        if let tabBar = view as? UITabBar { return tabBar }
+        return view.subviews.lazy.compactMap { tabBar(in: $0) }.first
+    }
+
+    /// The symbol image view of the item at `index`, counted in reading order.
+    @MainActor
+    static func symbolView(in tabBar: UITabBar, at index: Int) -> UIImageView? {
+        var buttons = tabBar.subviews
+            .filter { $0 is UIControl }
+            .sorted { $0.frame.minX < $1.frame.minX }
+        if tabBar.effectiveUserInterfaceLayoutDirection == .rightToLeft { buttons.reverse() }
+        guard buttons.indices.contains(index) else { return nil }
+        return firstSymbolView(in: buttons[index])
+    }
+
+    @MainActor
+    private static func firstSymbolView(in view: UIView) -> UIImageView? {
+        if let imageView = view as? UIImageView, imageView.image?.isSymbolImage == true { return imageView }
+        return view.subviews.lazy.compactMap { firstSymbolView(in: $0) }.first
     }
 }

@@ -151,7 +151,7 @@ The native `TabView` order is Train, Routines, Progress, Posture. Each tab owns 
 
 Workout history and posture assessment history are distinct: `.history` is workout history with weight editing under Progress, while `.postureHistory` is the saved assessment list with baseline selection under Posture. The report's Developer Diagnostics button and assessment landmark editor remain in the Posture assessment flow.
 
-The tab bar uses a dark material blur with `rgba(18,14,28,.84)`, a white 6% top hairline, inactive `#7D758C` icons and labels, and 11 pt rounded Heavy labels. The selected tint is `#C9B3FF` for Train, Routines, and Progress, and `#9FB0FF` for Posture. `TabBarStyle` holds the testable values; `TabBarAppearance` applies the UIKit appearance once at launch.
+The tab bar is the native one over a light material blur with porcelain at 88% and a muted-ink 18% top hairline. The selected item is ink, with a semibold label and a mint rounded plate (76×46 pt) behind its icon and label; its symbol is filled where SF Symbols has a filled form, and bounces once on selection (not with Reduce Motion). The other items are muted ink at 45%. Labels are 11 pt rounded. `TabBarStyle` holds the testable values; `TabBarAppearance` applies the UIKit appearance once at launch.
 
 `View.stickyCTA { ... }` reserves a 58 pt button, 16 pt horizontal insets, and bottom spacing through a safe-area inset. Routine detail and exercise detail use it; `StickyCTALayoutFixture` also exercises the layout in DEBUG snapshots.
 
