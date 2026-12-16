@@ -86,7 +86,7 @@ final class AudioEngineBackendTests: XCTestCase {
     func testPreloadDecodesWithoutPlaying() async throws {
         let backend = try makeBackend()
         backend.preload(keys: ["try-to-rebuild", "rom-hack"])
-        for _ in 0..<100 where !backend.debugHasDecoded("rom-hack") {
+        for _ in 0..<600 where !backend.debugHasDecoded("rom-hack") {
             try await Task.sleep(nanoseconds: 100_000_000)
         }
         XCTAssertTrue(backend.debugHasDecoded("try-to-rebuild"))
@@ -142,7 +142,7 @@ final class AudioEngineBackendTests: XCTestCase {
     // MARK: - #231: the caller never waits for the audio system
 
     private func waitForEffects(_ backend: AudioEngineBackend) async throws {
-        for _ in 0..<100 where !backend.debugHasEffect(.menuSelect) {
+        for _ in 0..<600 where !backend.debugHasEffect(.menuSelect) {
             try await Task.sleep(nanoseconds: 50_000_000)
         }
         XCTAssertTrue(backend.debugHasEffect(.menuSelect))

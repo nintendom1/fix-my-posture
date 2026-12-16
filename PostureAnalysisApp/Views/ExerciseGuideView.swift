@@ -34,7 +34,7 @@ struct ExerciseGuideView: View {
                         staticDemonstration
                         steps(activeIndex: nil)
                     } else {
-                        TimelineView(.animation) { timeline in
+                        TimelineView(.animation(paused: !AppActivity.shared.isActive)) { timeline in
                             let sample = guide.motion.sample(at: timeline.date.timeIntervalSinceReferenceDate)
                             VStack(alignment: .leading, spacing: 16) {
                                 animatedDemonstration(sample)
