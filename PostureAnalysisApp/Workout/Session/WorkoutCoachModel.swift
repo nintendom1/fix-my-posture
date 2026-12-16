@@ -136,7 +136,7 @@ final class WorkoutCoachModel: WorkoutCoachViewModeling {
     @ObservationIgnored private var framePipeline = WorkoutFramePipeline()
     @ObservationIgnored private var generation = UUID()
     @ObservationIgnored private var isViewActive = false
-    @ObservationIgnored private var isApplicationActive = false
+    @ObservationIgnored private var activity = WorkoutAppActivity.background
     @ObservationIgnored private var isRequestingPermission = false
     @ObservationIgnored private var didApplyInitialMicMute = false
     @ObservationIgnored private var didBeginRecording = false
@@ -235,13 +235,13 @@ final class WorkoutCoachModel: WorkoutCoachViewModeling {
     // MARK: - Lifecycle
 
     private var canCapture: Bool {
-        isViewActive && isApplicationActive && !isGuidePresented && session.phase != .ended
+        isViewActive && activity != .background && !isGuidePresented && session.phase != .ended
     }
 
     func onAppear(isApplicationActive: Bool) {
         beginRecordingIfNeeded()
         isViewActive = true
-        self.isApplicationActive = isApplicationActive
+        activity = isApplicationActive ? .active : .background
         if isMicMuted, !didApplyInitialMicMute {
             voice?.setMuted(true)
             didApplyInitialMicMute = true
@@ -279,13 +279,28 @@ final class WorkoutCoachModel: WorkoutCoachViewModeling {
         StoryWorkoutItems.items(in: session, tally: storyTally)
     }
 
-    func setApplicationActive(_ active: Bool) {
-        guard active != isApplicationActive else { return }
-        isApplicationActive = active
-        if active {
+    /// Inactive pauses the set and silences the coach but leaves the camera running. Coming back from the
+    /// background passes through inactive, which counts as background until the app is active.
+    func setApplicationActivity(_ newActivity: WorkoutAppActivity) {
+        guard newActivity != activity else { return }
+        switch (activity, newActivity) {
+        case (.background, .inactive):
+            return
+        case (_, .inactive):
+            activity = .inactive
+            dispatch(.appInactivated)
+            speech.stopAll()
+        case (.inactive, .active):
+            activity = .active
+            dispatch(.appActivated)
+            if cameraStatus == .running { openIfNeeded() }
+            speakVoiceTipIfNeeded()
+        case (_, .active):
+            activity = .active
             dispatch(.appForegrounded)
             startCaptureIfPossible()
-        } else {
+        case (_, .background):
+            activity = .background
             dispatch(.appBackgrounded)
             stopCapture()
             speech.stopAll()
@@ -294,6 +309,13 @@ final class WorkoutCoachModel: WorkoutCoachViewModeling {
     }
 
     private func handleVoiceCommand(_ command: WorkoutCommand, source: WorkoutCommandSource = .touch) {
+        // The coach can't be heard or seen answering while the app is inactive; only markers still count.
+        if source == .voice, activity == .inactive {
+            if case .mark = command {} else {
+                lastHeardPhrase = nil
+                return
+            }
+        }
         var command = command
         let wasSuppressingCameraViewConfirmation = suppressCameraViewConfirmation
         if case .setCameraView(_) = command, session.exercise?.hasViewChoice == true,
@@ -545,9 +567,7 @@ final class WorkoutCoachModel: WorkoutCoachViewModeling {
             cameraStatus = .running
             recorder?.recordEvent(.cameraRunning, at: clock.now)
             if !hasOpened {
-                hasOpened = true
-                dispatch(.opened)
-                speakVoiceTipIfNeeded()
+                openIfNeeded()
             } else if wasInterrupted {
                 dispatch(.interruptionEnded)
             }
@@ -565,6 +585,14 @@ final class WorkoutCoachModel: WorkoutCoachViewModeling {
             resetTracking()
             speech.stopAll()
         }
+    }
+
+    /// The introduction waits out a permission prompt, which would otherwise swallow it.
+    private func openIfNeeded() {
+        guard !hasOpened, activity != .inactive else { return }
+        hasOpened = true
+        dispatch(.opened)
+        speakVoiceTipIfNeeded()
     }
 
     private func process(_ frame: PoseFrame) {
@@ -717,7 +745,7 @@ final class WorkoutCoachModel: WorkoutCoachViewModeling {
                 say(utterance, muted: isCoachMuted)
             case .repeatLastInstruction:
                 recorder?.recordEvent(.repeatLastInstruction(muted: isCoachMuted), at: clock.now)
-                if !isCoachMuted { speech.repeatLastInstruction() }
+                if !isCoachMuted, activity != .inactive { speech.repeatLastInstruction() }
                 notifyObserver { $0.coachDidRepeatLastInstruction(muted: isCoachMuted) }
             case .resetAnalyzer(let epoch):
                 analysisStart = max(analysisStart, dispatchTime ?? clock.now)
@@ -1145,6 +1173,7 @@ final class WorkoutCoachModel: WorkoutCoachViewModeling {
 
     /// Speaks through the coach unless `muted`, and records the line either way.
     private func say(_ utterance: Utterance, muted: Bool) {
+        let muted = muted || activity == .inactive
         recorder?.recordEvent(.speak(utterance, muted: muted), at: clock.now)
         if !muted { speech.speak(utterance) }
         notifyObserver { $0.coachDidSay(utterance, muted: muted) }
@@ -1267,7 +1296,7 @@ final class WorkoutCoachModel: WorkoutCoachViewModeling {
 
     /// Once per install, after the intro and once voice works, mention the help command.
     private func speakVoiceTipIfNeeded() {
-        guard hasOpened, micStatus.isUsable, !isCoachMuted, !preferences.workoutCoachVoiceTipSpoken else { return }
+        guard hasOpened, activity != .inactive, micStatus.isUsable, !isCoachMuted, !preferences.workoutCoachVoiceTipSpoken else { return }
         preferences.workoutCoachVoiceTipSpoken = true
         say(Utterance(text: Self.voiceTip, isInstruction: false), muted: false)
     }

@@ -379,7 +379,7 @@ final class WorkoutSessionReplayTests: XCTestCase {
 
     func testPhaseLabelsParseBack() {
         let phases: [WorkoutPhase] = [.choosingExercise, .framing, .ready, .exercising, .paused(.user), .paused(.background),
-                                      .paused(.interruption), .resting, .changingExercise(previous: .exercising),
+                                      .paused(.interruption), .paused(.inactive), .resting, .changingExercise(previous: .exercising),
                                       .exerciseComplete, .ended]
         for phase in phases {
             XCTAssertEqual(WorkoutSessionReplayer.phase(WorkoutStateSnapshot.label(phase)), phase)

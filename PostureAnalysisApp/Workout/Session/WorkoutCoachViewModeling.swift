@@ -60,6 +60,13 @@ enum WorkoutCameraStatus: Equatable {
     case failed(String)
 }
 
+/// Whether the app is in front, on screen but not active, or in the background.
+enum WorkoutAppActivity: Equatable {
+    case active
+    case inactive
+    case background
+}
+
 @MainActor
 protocol WorkoutCoachViewModeling: AnyObject, Observable {
     var hud: WorkoutHUDViewState { get }
@@ -93,7 +100,7 @@ protocol WorkoutCoachViewModeling: AnyObject, Observable {
     func send(_ intent: WorkoutIntent)
     func onAppear(isApplicationActive: Bool)
     func onDisappear()
-    func setApplicationActive(_ active: Bool)
+    func setApplicationActivity(_ activity: WorkoutAppActivity)
     func startHoldProgress() -> Double?
     func rateEffort(_ effort: EffortFeedback)
     func skipEffort()
@@ -112,6 +119,11 @@ protocol WorkoutCoachViewModeling: AnyObject, Observable {
 }
 
 extension WorkoutCoachViewModeling {
+    /// The foreground and background pair.
+    func setApplicationActive(_ active: Bool) {
+        setApplicationActivity(active ? .active : .background)
+    }
+
     /// The completion card or summary waits until the last item's question is answered or skipped, and its bonus offer
     /// is taken or declined.
     var showsCompletionCard: Bool { hud.visual.showsCompletionCard && effortCard == nil && bonusOffer == nil }

@@ -106,6 +106,9 @@ final class SystemAmbientAudioSession: AmbientAudioSession {
 /// `AudioGate`. Other apps' audio always wins, and the workout audio session takes over from it cleanly.
 @MainActor
 final class AudioDirector: AudioDirecting, WorkoutAudioHandover {
+    /// How fast music leaves when the app stops being active.
+    static let inactiveFade = 0.3
+
     private let preferences: any AppPreferencesStoring
     private let session: any AmbientAudioSession
     private let backend: any AudioBackend
@@ -185,8 +188,14 @@ final class AudioDirector: AudioDirecting, WorkoutAudioHandover {
         guard !started else { return }
         started = true
         gate.isBackground = UIApplication.shared.applicationState == .background
+        gate.isInactive = UIApplication.shared.applicationState == .inactive
+        observe(UIApplication.willResignActiveNotification) { director, _ in
+            director.gate.isInactive = true
+            director.evaluate()
+        }
         observe(UIApplication.didBecomeActiveNotification) { director, _ in
             director.gate.isBackground = false
+            director.gate.isInactive = false
             director.refreshExternalAudio()
         }
         observe(UIApplication.didEnterBackgroundNotification) { director, _ in
@@ -340,7 +349,8 @@ final class AudioDirector: AudioDirecting, WorkoutAudioHandover {
                     apply(actions)
                 }
             } else if var scheduler {
-                let actions = scheduler.suspend(now: clock(), fade: MusicTiming.crossfade)
+                let fade = gate.isInactive ? Self.inactiveFade : MusicTiming.crossfade
+                let actions = scheduler.suspend(now: clock(), fade: fade)
                 self.scheduler = scheduler
                 apply(actions)
             }

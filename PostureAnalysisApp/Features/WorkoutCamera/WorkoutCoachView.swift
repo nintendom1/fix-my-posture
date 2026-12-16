@@ -91,6 +91,14 @@ struct WorkoutCoachView: View {
         self.savesHistory = savesHistory
     }
 
+    static func activity(for phase: ScenePhase) -> WorkoutAppActivity {
+        switch phase {
+        case .background: return .background
+        case .inactive: return .inactive
+        default: return .active
+        }
+    }
+
     var body: some View {
         ZStack {
             Color.black.ignoresSafeArea()
@@ -123,13 +131,14 @@ struct WorkoutCoachView: View {
             // A first-time guide opens before capture, so no permission prompt covers it.
             presentGuideIfUnseen()
             model.onAppear(isApplicationActive: scenePhase != .background)
+            if scenePhase == .inactive { model.setApplicationActivity(.inactive) }
         }
         .onDisappear {
             UIApplication.shared.isIdleTimerDisabled = false
             model.onDisappear()
         }
         .onChange(of: scenePhase) { _, phase in
-            model.setApplicationActive(phase != .background)
+            model.setApplicationActivity(Self.activity(for: phase))
         }
         .onChange(of: model.session.exerciseID) { _, _ in
             presentGuideIfUnseen()

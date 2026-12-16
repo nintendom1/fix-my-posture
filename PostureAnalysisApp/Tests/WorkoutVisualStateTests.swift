@@ -40,7 +40,7 @@ final class WorkoutVisualStateTests: XCTestCase {
     }
 
     func testPausedStatePreservesEachPauseReason() {
-        for reason in [PauseReason.user, .background, .interruption] {
+        for reason in [PauseReason.user, .background, .interruption, .inactive] {
             let state = WorkoutVisualState.derive(inputs(phase: .paused(reason)))
             XCTAssertEqual(state.primary, .paused(reason))
             XCTAssertEqual(state.label, "Paused")

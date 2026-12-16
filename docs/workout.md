@@ -110,7 +110,7 @@ Ending a workout saves it automatically: End Workout on the completion card, End
 
 ## Session state machine
 
-Phases: `choosingExercise`, `framing`, `ready`, `exercising`, `paused(user | background | interruption)`, `resting`, `changingExercise(previous)`, `exerciseComplete`, and `ended`.
+Phases: `choosingExercise`, `framing`, `ready`, `exercising`, `paused(user | background | interruption | inactive)`, `resting`, `changingExercise(previous)`, `exerciseComplete`, and `ended`.
 
 - **Entry.** Train quick-start tiles, Library exercise details, and routine details start the camera with the selected exercise or plan. Exercise detail lets the user adjust sets and reps; the values are remembered on this phone (`ExerciseTargetStore`, with Reset to Default; the built-in definition never changes). `choosingExercise` remains for a session started without an exercise.
 - **Completion.** When a standalone exercise's last set finishes, a card fades in over the camera (instantly with Reduce Motion). It shows "<Exercise> complete", this round's reps per set and in total, and anything else done in the workout. Its buttons are **Another Round**, **Choose Exercise** (shown when there are other exercises), and **End Workout**. The coach says the same choices: "Say another round, change exercise, or end workout", or "Tap Another Round, Choose Exercise, or End Workout" without voice. A completed Saved Set shows the full workout summary screen.
@@ -130,6 +130,8 @@ Tracking reliability is a separate input. While exercising and unreliable, count
 | End | Asks for confirmation when tapped mid-workout, with **Keep Going** first. The message (`WorkoutEndNotice`) says what is saved: finished sets, plus the reps or held seconds of the set under way. It also names what is not: a self-reported set not marked done, an unanswered "How was that?" question, and unfinished plan exercises. A calibration sample saves nothing. Then stops the camera, restores other audio, and shows a summary with Done and View History actions. From a standalone exercise's completion card, End Workout returns to Train because the card already showed the results. |
 
 Backgrounding the app or locking the phone pauses an active set with the matching reason and stops the camera and microphone. On return the set stays paused, and the coach says "Paused. Say resume when ready." (or "Tap Resume" without voice control). Camera and audio-session interruptions pause the same way.
+
+When the app is only inactive (Notification Center, Control Center, the app switcher, Siri, a full-screen call, a permission prompt), an active set pauses and **resumes by itself** on return, with no countdown. Meanwhile no reps count, a timed hold and the rest timer stand still (a rest keeps all its remaining time), a start position doesn't begin a set, the coach stops speaking, and voice commands other than markers are ignored. The camera may keep running. A user pause stays a user pause. If the app then goes to the background or an interruption arrives, that reason replaces the inactive one and the set waits for "resume"; time in the background counts toward a rest as before. The introduction waits until the app is active.
 
 Stale events are dropped. Every analyzer instance carries an epoch, and the session ignores reps from replaced analyzers. Camera events carry a generation, so results from an old capture start are discarded.
 
@@ -755,6 +757,7 @@ Simulator tests cannot validate the camera, Vision detections, speech, or audio 
     - Lean back during a press: “Keep your body upright.” Finish a few presses with your hands well in front of your shoulders: “Press straight up.” With your hips out of view, the upright cue never appears.
     - Turn mid-set from facing to side-on and back: the phase and counted reps stay, and there's no “I can't see you” prompt. Press up, turn, lower: the rep counts once. Watch that pressing overhead while facing the phone never switches the view.
     - Lock Side-on by voice (“side view”), then lock Front by tapping the workout title; both keep the reps and survive a relaunch.
+- [ ] **7a.** Mid-set, open Control Center, then Notification Center, then the app switcher: nothing counts, and on return the set resumes by itself. Repeat during a timed hold and a rest: neither has advanced.
 - [ ] **7.** Background the app or lock the phone mid-set. The set must be paused on return, with no added reps. Then resume.
 - [ ] **8.** Leave the screen idle for longer than the auto-lock interval and confirm it never locks.
 
