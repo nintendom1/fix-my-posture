@@ -10,7 +10,7 @@ catalog does not change.
 
 | Layer | Source |
 |---|---|
-| Background | Linear gradient, top left to bottom right: `#9EB7C9` → `#D4E0E7` @0.55 → `#F5EBD9` (the Re:Phase hero colours) |
+| Background | Linear gradient, top left to bottom right: `#9EB7C9` → `#D4E0E7` @0.55 → `#F5EBD9` (the Re:Phase hero colours, in the icon's own direction) |
 | Portrait | `Resources/Art/Sprites/full/base.png` with `face-smile.png`, cropped to the square at (135, 165), side 735, resized to 1024 with Lanczos |
 | Badge | [`posture-glyph.svg`](posture-glyph.svg), 260 px, 56 px in from the bottom right corner |
 
@@ -28,7 +28,7 @@ The PNG is opaque RGB with no metadata; iOS applies the corner mask.
 
 Needs Pillow and numpy (the pinned versions in
 [`../NotificationCharacter/requirements.txt`](../NotificationCharacter/requirements.txt), which
-`make notification-character` installs into `build/notification-character/venv`) and `resvg` (`brew install resvg`).
+`make notification-character` installs into `build/notification-character/venv`) and `resvg` (`brew install resvg`). The committed PNG was exported with resvg 0.48.1.
 
 ```bash
 build/notification-character/venv/bin/python Design/AppIcon/export-character-icon.py          # write the PNG

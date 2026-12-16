@@ -2,7 +2,8 @@
 """Export the app icon: the companion's face over the Re:Phase gradient, with the posture badge.
 
 Only layer selection, compositing, crop and resize of committed art. Needs Pillow and numpy (the versions in
-Design/NotificationCharacter/requirements.txt) and resvg (`brew install resvg`).
+Design/NotificationCharacter/requirements.txt) and resvg (`brew install resvg`;
+the committed PNG was exported with 0.48.1).
 
     build/notification-character/venv/bin/python Design/AppIcon/export-character-icon.py          # write the PNG
     build/notification-character/venv/bin/python Design/AppIcon/export-character-icon.py --check  # fail if stale

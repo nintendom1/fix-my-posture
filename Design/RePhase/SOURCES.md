@@ -24,6 +24,9 @@ build/notification-character/venv/bin/python Design/RePhase/export_art.py --chec
 
 The art stops at the waist. The layer pixels below y = 1145 are stray lines and are cropped away.
 
+The app icon is also built from this sprite (`base.png` and `face-smile.png`) by
+[`../AppIcon/export-character-icon.py`](../AppIcon/export-character-icon.py).
+
 ## Chibi sprite (notification character)
 
 `Sprites/chibi/` uses the same layer choice from `Design/NotificationCharacter/Source/chibis_600x400.psd`
