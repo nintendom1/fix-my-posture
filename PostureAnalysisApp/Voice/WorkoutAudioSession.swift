@@ -391,7 +391,11 @@ private actor WorkoutAudioSessionWorker {
             keepsActive = false
             endDucking()
             measured(.deactivate) {
-                _ = setActive(false, options: .notifyOthersOnDeactivation)
+                if setActive(false, options: .notifyOthersOnDeactivation), restoreAttempt > 0 {
+                    // Released now: a restore retry still waiting would release the session of whoever takes it next.
+                    restoreAttempt = 0
+                    configureBaseCategory()
+                }
                 isActive = false
             }
         case .interruption(let interruptionEvents, let began):

@@ -554,4 +554,125 @@ final class AudioDirectorTests: XCTestCase {
         XCTAssertTrue(completed)
         XCTAssertFalse(director.snapshot.isInWorkout)
     }
+
+    // MARK: - Playback lost after the hand-back
+
+    private func audibleDirector(_ area: MusicArea = .home) throws -> AudioDirector {
+        let director = try makeDirector()
+        director.setArea(area)
+        director.refreshExternalAudio()
+        return director
+    }
+
+    private func returnFromWorkout(_ director: AudioDirector) {
+        director.prepareForWorkout {}
+        fireDelayed()
+        director.workoutDidEnd()
+    }
+
+    func testDroppedPlaybackAfterAWorkoutRestartsTheMusicByItself() throws {
+        let director = try audibleDirector()
+        now = 20
+        returnFromWorkout(director)
+        delays = []
+        backend.losePlayback()
+        XCTAssertEqual(delays, [0.25])
+        fireDelayed()
+        XCTAssertEqual(backend.log.last, "start sparkling-twilight a offset=20.0 fadeIn=0.5")
+        XCTAssertTrue(backend.isRunning)
+        XCTAssertEqual(session.activateCount, 3, "the session is activated again, not assumed")
+    }
+
+    func testAStartThatKeepsFailingIsRetriedAFewTimesWithGrowingDelaysAndThenLeftAlone() throws {
+        let director = try audibleDirector()
+        backend.failsToStart = true
+        returnFromWorkout(director)
+        delays = [delays.last!]
+        for _ in 0..<10 where !delayed.isEmpty { fireDelayed() }
+        XCTAssertEqual(delays, [0.25, 0.5, 1, 2, 4])
+        XCTAssertTrue(delayed.isEmpty)
+
+        // Something new happening allows another round, and it can succeed.
+        backend.failsToStart = false
+        director.setArea(.routines)
+        XCTAssertEqual(director.snapshot.currentTrack, "loading")
+    }
+
+    func testPlaybackThatKeepsBeingDroppedIsNotRestartedForever() throws {
+        let director = try audibleDirector()
+        delays = []
+        for _ in 0..<10 {
+            backend.losePlayback()
+            fireDelayed()
+        }
+        XCTAssertEqual(delays, [0.25, 0.5, 1, 2, 4])
+        XCTAssertEqual(director.snapshot.area, "home")
+    }
+
+    func testAnEffectThatRestartsAStoppedEngineRestartsTheMusicToo() throws {
+        let director = try audibleDirector()
+        backend.isRunning = false
+        now = 3
+        director.play(.menuSelect)
+        XCTAssertEqual(backend.startedKeys, ["sparkling-twilight", "sparkling-twilight"])
+        XCTAssertEqual(backend.played.count, 1)
+    }
+
+    func testAnAreaChangeThatRestartsAStoppedEngineRestartsTheMusicThenFollowsTheArea() throws {
+        let director = try audibleDirector()
+        backend.isRunning = false
+        director.setArea(.routines)
+        XCTAssertEqual(backend.startedKeys, ["sparkling-twilight", "sparkling-twilight"])
+        now = 2
+        director.tick()
+        XCTAssertEqual(backend.startedKeys.last, "loading")
+    }
+
+    func testStoryMusicComesBackAtItsSavedPosition() throws {
+        let director = try audibleDirector(.story)
+        let track = try XCTUnwrap(director.snapshot.currentTrack)
+        now = 7
+        returnFromWorkout(director)
+        let starts = backend.startedKeys.count
+        backend.losePlayback()
+        fireDelayed()
+        XCTAssertEqual(backend.startedKeys.count, starts + 1)
+        XCTAssertEqual(director.snapshot.currentTrack, track)
+        XCTAssertTrue(try XCTUnwrap(backend.log.last).hasPrefix("start \(track) "))
+        XCTAssertTrue(try XCTUnwrap(backend.log.last).contains("offset=7.0"))
+    }
+
+    func testARetryStartsNothingWhileMusicMustStaySilent() throws {
+        let blockers: [(String, (AudioDirector) -> Void)] = [
+            ("music off", { [preferences] director in
+                preferences.musicEnabled = false
+                director.preferencesChanged()
+            }),
+            ("other audio", { [session] director in
+                session.isOtherAudioPlaying = true
+                director.refreshExternalAudio()
+            }),
+            ("workout", { $0.prepareForWorkout {} })
+        ]
+        for (name, block) in blockers {
+            preferences.musicEnabled = true
+            session.isOtherAudioPlaying = false
+            delayed = []
+            let director = try audibleDirector()
+            backend.losePlayback()
+            block(director)
+            let started = backend.startedKeys.count
+            for _ in 0..<10 where !delayed.isEmpty { fireDelayed() }
+            XCTAssertEqual(backend.startedKeys.count, started, name)
+        }
+    }
+
+    func testLossReportedDuringAWorkoutIsIgnored() throws {
+        let director = try audibleDirector()
+        director.prepareForWorkout {}
+        fireDelayed()
+        delays = []
+        backend.onPlaybackLost?()
+        XCTAssertTrue(delays.isEmpty)
+    }
 }

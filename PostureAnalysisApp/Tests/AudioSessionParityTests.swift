@@ -115,6 +115,24 @@ final class AudioSessionParityTests: XCTestCase {
         XCTAssertFalse(audio.isActive)
     }
 
+    /// The app's music takes the session back after `deactivate`; a restore retry still waiting must not release it.
+    func testARestoreRetryLeftOverFromSpeechDoesNotReleaseTheSessionAfterDeactivate() async throws {
+        let session = RecordingAudioSessioning()
+        let audio = WorkoutAudioSession(session: session)
+        audio.beginDucking()
+        await audio.waitForPendingSessionWork()
+        session.activeFailures = [false]
+
+        audio.endDucking()
+        audio.deactivate()
+        await audio.waitForPendingSessionWork()
+        let calls = session.calls.count
+        try await Task.sleep(nanoseconds: 600_000_000)
+        await audio.waitForPendingSessionWork()
+
+        XCTAssertEqual(session.calls.count, calls)
+    }
+
     func testInterruptionNotificationsReportBeganAndBothResumeValues() async {
         let session = RecordingAudioSessioning()
         let audio = WorkoutAudioSession(session: session)

@@ -10,6 +10,7 @@ final class FakeAudioBackend: AudioBackend {
     var onError: ((String) -> Void)?
     var onFanfareFinished: (() -> Void)?
     var onFanfareStarted: (() -> Void)?
+    var onPlaybackLost: (() -> Void)?
     var failsToStart = false
     /// Everything the director asked for, in order, as short strings.
     private(set) var log: [String] = []
@@ -19,6 +20,12 @@ final class FakeAudioBackend: AudioBackend {
     private(set) var rebuildCount = 0
 
     struct StartFailure: Error {}
+
+    /// The engine stopped and dropped what it was playing, as the real backend reports it.
+    func losePlayback() {
+        isRunning = false
+        onPlaybackLost?()
+    }
 
     func start() throws {
         if failsToStart { throw StartFailure() }
