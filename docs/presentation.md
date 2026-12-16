@@ -43,6 +43,10 @@ Both timelines are pure functions of time.
 
 No code may read the music position to drive an animation, or the reverse (owner decision 2026-12-14, see THIRD_PARTY_NOTICES.md).
 
+## While inactive
+
+The opening, the Continue Story transition, the edge glow pulse and the exercise detail demonstration hold while the app is inactive and carry on from the same point (`AppActivity`, `ActiveSleep.swift`); none jumps to its end.
+
 ## Opening rules
 
 - Plays on cold launch only, as an overlay on the real Home.

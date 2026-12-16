@@ -155,8 +155,10 @@ struct ExerciseDetailScreen: View {
         if motionPolicy == .reduced {
             demoFigure(exercise, sample: exercise.guide.motion.sample(at: 0))
         } else {
-            TimelineView(.animation(minimumInterval: 1 / 30, paused: false)) { timeline in
-                demoFigure(exercise, sample: exercise.guide.motion.sample(at: timeline.date.timeIntervalSinceReferenceDate))
+            TimelineView(.animation(minimumInterval: 1 / 30, paused: !AppActivity.shared.isActive)) { timeline in
+                let seconds = AppActivity.shared.activeElapsed(since: Date(timeIntervalSinceReferenceDate: 0),
+                                                               at: timeline.date)
+                demoFigure(exercise, sample: exercise.guide.motion.sample(at: seconds))
             }
         }
     }

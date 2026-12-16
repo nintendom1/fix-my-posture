@@ -110,7 +110,8 @@ struct HomeCompanionHeroView<Header: View>: View {
                         : .blurFade.combined(with: .offset(y: StoryStagingMath.presenceSlide)))
             }
         }
-        .animation(.easeOut(duration: StoryStagingMath.presenceSeconds), value: story.isCompanionPresent)
+        .animation(.easeOut(duration: StoryStagingMath.presenceSeconds).freezingWhenInactive,
+                   value: story.isCompanionPresent)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 

@@ -17,6 +17,14 @@ extension EnvironmentValues {
     }
 }
 
+extension OpeningModel {
+    /// The date to draw at, so the opening holds while the app is inactive and then carries on.
+    func activeDate(_ date: Date) -> Date {
+        guard case .playing(let start) = phase else { return date }
+        return AppActivity.shared.activeDate(date, since: start)
+    }
+}
+
 extension View {
     /// Slides one of Home's seven opening layers in (heading, hero, training, cycle, Quick Start title, exercises,
     /// tab bar) and leaves the view untouched once the opening has settled.
@@ -43,8 +51,8 @@ private struct OpeningLayerModifier: ViewModifier {
         // returned bare: no TimelineView, opacity, offset or blur. A layer left wrapped kept the hit area it had
         // mid-slide, so Settings (and the other controls) did not answer a touch until something scrolled.
         if OpeningLayerWrapping.wraps(model), let model {
-            TimelineView(.animation) { context in
-                let layer = model.layer(index, at: context.date, reduced: motionPolicy == .reduced)
+            TimelineView(.animation(minimumInterval: nil, paused: !AppActivity.shared.isActive)) { context in
+                let layer = model.layer(index, at: model.activeDate(context.date), reduced: motionPolicy == .reduced)
                 content
                     .opacity(layer.opacity)
                     .offset(x: layer.xOffset)
@@ -73,8 +81,8 @@ struct OpeningOverlay: View {
 
     var body: some View {
         let reduced = motionPolicy == .reduced
-        TimelineView(.animation) { context in
-            let frame = model.frame(at: context.date, reduced: reduced)
+        TimelineView(.animation(minimumInterval: nil, paused: !AppActivity.shared.isActive)) { context in
+            let frame = model.frame(at: model.activeDate(context.date), reduced: reduced)
             OpeningFrameView(frame: frame)
                 .onChange(of: frame.isSettled) { _, settled in
                     if settled { model.finish() }

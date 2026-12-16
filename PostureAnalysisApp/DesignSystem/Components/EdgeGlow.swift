@@ -34,7 +34,8 @@ struct EdgeGlow: View {
         .allowsHitTesting(false)
         .accessibilityHidden(true)
         .onAppear { pulse = 1 }
-        .animation(pulseAllowed ? .easeInOut(duration: 1.2).repeatForever(autoreverses: true) : nil,
+        .animation(pulseAllowed
+                       ? .easeInOut(duration: 1.2).repeatForever(autoreverses: true).freezingWhenInactive : nil,
                    value: pulse)
     }
 }

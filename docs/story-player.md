@@ -14,6 +14,8 @@ Tap the text box or the floor under it to advance (a first tap finishes the typi
 
 Close always asks first. The alert says what is kept (`StoryCloseNotice`), with **Keep reading** as the cancel button, and auto-advance waits while it or History is up.
 
+Story time only counts while the app is active (`ActiveSleep`, `AppActivity` in `DesignSystem/Motion/`). Under Notification Center, Control Center, the app switcher, Siri, a call or a permission prompt, typing, auto-advance, scene waits, stage and rating reveals and their animations hold, then carry on where they were. Use `ActiveSleep.sleep` rather than `Task.sleep`, and `.freezingWhenInactive` on an `Animation`. The 0.3 s jolt keyframes are not held.
+
 ### Layout
 
 - **Text box.** A fixed height (170 pt, scaled with Dynamic Type, at most 40% of the screen), so it does not jump between lines or while typing. A longer line scrolls.

@@ -196,12 +196,12 @@ struct StoryRatingView: View {
         let filled = StoryRatingText.filledDots(rating)
         while !reveal.isFinished {
             let pause = reveal.dots < StoryRatingReveal.dotCount ? 0.22 : 0.45
-            try? await Task.sleep(nanoseconds: UInt64(pause * 1_000_000_000))
+            try? await ActiveSleep.sleep(seconds: pause)
             // A tap may have finished the screen while this slept.
             if Task.isCancelled || reveal.isFinished { return }
             let dotsBefore = reveal.dots
             let letterBefore = reveal.showsLetter
-            withAnimation(.easeOut(duration: 0.25)) { reveal.step() }
+            withAnimation(.easeOut(duration: 0.25).freezingWhenInactive) { reveal.step() }
             if reveal.dots > dotsBefore, filled[dotsBefore] { audio?.play(.scorePoint) }
             if reveal.showsLetter, !letterBefore, rating.grade != nil { audio?.play(.gradeReveal) }
         }
