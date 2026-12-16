@@ -1,0 +1,5 @@
+{"constructs": [
+ {"id": "narration", "group": "Lines", "name": "Narration", "pattern": "text", "explanation": "A line with no speaker.", "example": "The gym is quiet."},
+ {"id": "her", "group": "Lines", "name": "Her line", "pattern": "Her (expression): \"text\"", "explanation": "She speaks. The quotes are part of the text.", "example": "Her (smile): \"Hi.\""},
+ {"id": "music", "group": "Directions", "name": "Music", "pattern": "[music mood]", "explanation": "Crossfades to a mood.", "example": "[music meeting]"}
+], "facts": [{"id": "workout_rough", "explanation": "1 after a rough workout.", "sample": "if rough:"}]}

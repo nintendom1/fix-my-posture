@@ -1,0 +1,20 @@
+{"ok": true, "forced": {}, "target": null, "problems": [], "boxes": [
+ {"line": 6, "endLine": 8, "nodeID": "dy-003", "kind": "random", "speaker": "companion", "expression": "smile",
+  "text": "\"You're here! Go ahead and take the lead.\"",
+  "choices": ["\"You're here! Go ahead and take the lead.\"", "\"Hello. Ready to get started?\""], "choice": 0,
+  "seconds": null, "mood": "meeting", "sounds": [],
+  "stage": {"backdrop": {"visible": true, "focus": 1, "blur": 0, "scale": 1}, "sprite": {"art": "full", "visible": true, "expression": "smile", "x": 0, "y": 0, "scale": 1, "blur": 0}},
+  "transitions": [{"line": 5, "effect": "none", "duration": 0, "backdrop": {"visible": true, "focus": 1, "blur": 0, "scale": 1}, "sprite": {"art": "full", "visible": true, "expression": "normal", "x": 0, "y": 0, "scale": 1, "blur": 0}}]},
+ {"line": 9, "endLine": 9, "nodeID": "dy-004", "kind": "workout", "speaker": null, "expression": null, "text": null,
+  "choices": [], "choice": null, "seconds": null, "mood": "meeting", "sounds": [],
+  "stage": {"backdrop": {"visible": true, "focus": 1, "blur": 0, "scale": 1}, "sprite": {"art": "full", "visible": true, "expression": "smile", "x": 0, "y": 0, "scale": 1, "blur": 0}},
+  "transitions": []},
+ {"line": 13, "endLine": 13, "nodeID": "dy-007", "kind": "line", "speaker": "companion", "expression": "delighted",
+  "text": "\"Nice work!\"", "choices": [], "choice": null, "seconds": null, "mood": "meeting", "sounds": [],
+  "stage": {"backdrop": {"visible": true, "focus": 1, "blur": 0, "scale": 1}, "sprite": {"art": "full", "visible": true, "expression": "delighted", "x": 0, "y": 0, "scale": 1, "blur": 0}},
+  "transitions": []},
+ {"line": 14, "endLine": 14, "nodeID": "dy-008", "kind": "line", "speaker": "me", "expression": null,
+  "text": "Thanks.", "choices": [], "choice": null, "seconds": null, "mood": "meeting", "sounds": [],
+  "stage": {"backdrop": {"visible": true, "focus": 1, "blur": 0, "scale": 1}, "sprite": {"art": "full", "visible": true, "expression": "delighted", "x": 0, "y": 0, "scale": 1, "blur": 0}},
+  "transitions": []}
+]}

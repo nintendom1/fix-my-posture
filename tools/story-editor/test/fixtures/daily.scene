@@ -1,0 +1,15 @@
+scene daily (repeatable) "Daily visit"
+note: Owner draft, 2026-12-15
+
+[music meeting]  #dy-001
+[gym shown focus 1; her shown normal]  #dy-002
+random Her (smile):  #dy-003
+  "You're here! Go ahead and take the lead."
+  "Hello. Ready to get started?"
+[workout]  #dy-004
+if rough:  #dy-005
+  Her (sad): "Take it easy next time."  #dy-006
+else:
+  Her (delighted): "Nice work!"  #dy-007
+Me: Thanks.  #dy-008
+[end]  #dy-009
