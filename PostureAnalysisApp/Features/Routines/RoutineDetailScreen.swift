@@ -4,6 +4,10 @@ struct RoutineDetailScreen: View {
     let state: RoutineDetailState
     let send: (RoutineDetailIntent) -> Void
 
+    @Environment(\.playCue) private var playCue
+
+    private var palette: ColorPalette { ColorTokens.palette(for: .light) }
+
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 0) {
@@ -17,9 +21,9 @@ struct RoutineDetailScreen: View {
                     Color.clear.frame(height: 30)
                     actions
                     Text("The coach runs them in this order, with rest between sets.")
-                        .font(.system(size: 12, weight: .semibold, design: .rounded))
-                        .foregroundStyle(ColorTokens.palette().textMuted)
-                        .lineLimit(2)
+                        .font(HomeStyle.caption)
+                        .foregroundStyle(palette.textMuted)
+                        .fixedSize(horizontal: false, vertical: true)
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .padding(.top, 12)
                 } else {
@@ -36,7 +40,7 @@ struct RoutineDetailScreen: View {
             PrimaryButton(
                 title: "Start Routine",
                 icon: "play.fill",
-                variant: .gradient,
+                variant: .rePhase,
                 size: .sticky
             ) {
                 send(.start)
@@ -45,6 +49,7 @@ struct RoutineDetailScreen: View {
             .opacity(state.routine?.canStart == true ? 1 : 0.55)
             .designAnchor("cta.sticky")
         }
+        .rePhaseMenuScreen()
         .onAppear { send(.appeared) }
         .alert(deleteTitle, isPresented: deleteConfirmationBinding) {
             Button("Delete", role: .destructive) { send(.confirmDelete) }
@@ -56,15 +61,18 @@ struct RoutineDetailScreen: View {
 
     private var navigationHeader: some View {
         HStack {
-            Button { send(.back) } label: {
+            Button {
+                playCue(.menuBack)
+                send(.back)
+            } label: {
                 HStack(spacing: 4) {
                     Image(material: "chevron_left")
                         .font(.system(size: 28, weight: .bold, design: .rounded))
                     Text("Routines")
-                        .font(.system(size: 17, weight: .heavy, design: .rounded))
+                        .font(HomeStyle.button)
                 }
-                .foregroundStyle(ColorTokens.palette().tabActive)
-                .frame(height: 36)
+                .foregroundStyle(palette.tabActive)
+                .frame(minHeight: 36)
                 .contentShape(Rectangle())
                 .designAnchor("routine.back")
             }
@@ -76,8 +84,8 @@ struct RoutineDetailScreen: View {
             if state.routine?.showsEditButton == true {
                 Button { send(.edit) } label: {
                     Text("Edit")
-                        .font(.system(size: 17, weight: .heavy, design: .rounded))
-                        .foregroundStyle(ColorTokens.palette().tabActive)
+                        .font(HomeStyle.button)
+                        .foregroundStyle(palette.tabActive)
                         .fixedSize()
                         .designAnchor("routine.edit")
                 }
@@ -85,36 +93,31 @@ struct RoutineDetailScreen: View {
                 .accessibilityLabel("Edit routine")
             }
         }
-        .frame(height: 36)
+        .frame(minHeight: 36)
     }
 
     private func titleBlock(_ routine: RoutineDetailPresentation) -> some View {
         VStack(alignment: .leading, spacing: 0) {
             Text(routine.name)
-                .font(.system(size: 32, weight: .black, design: .rounded))
-                .foregroundStyle(ColorTokens.palette().textPrimary)
-                .lineLimit(1)
-                .minimumScaleFactor(0.75)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .frame(height: 38, alignment: .leading)
+                .font(HomeStyle.homeTitle)
+                .foregroundStyle(palette.textPrimary)
+                .fixedSize(horizontal: false, vertical: true)
+                .frame(maxWidth: .infinity, minHeight: 38, alignment: .leading)
                 .designAnchor("routine.title")
 
             Text(routine.summary)
-                .font(Typography.body)
-                .foregroundStyle(ColorTokens.palette().textSecondary)
-                .lineLimit(1)
-                .minimumScaleFactor(0.8)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .frame(height: 18, alignment: .leading)
+                .font(HomeStyle.body)
+                .foregroundStyle(palette.textSecondary)
+                .fixedSize(horizontal: false, vertical: true)
+                .frame(maxWidth: .infinity, minHeight: 18, alignment: .leading)
                 .designAnchor("routine.summary")
 
             if let lastDoneLabel = routine.lastDoneLabel {
                 Text(lastDoneLabel)
-                    .font(.system(size: 12, weight: .bold, design: .rounded))
-                    .foregroundStyle(ColorTokens.palette().textMuted)
-                    .lineLimit(1)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .frame(height: 16, alignment: .leading)
+                    .font(HomeStyle.caption)
+                    .foregroundStyle(palette.textMuted)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .frame(maxWidth: .infinity, minHeight: 16, alignment: .leading)
             }
         }
     }
@@ -135,7 +138,7 @@ struct RoutineDetailScreen: View {
                     RoutineActionButton(
                         title: action.title,
                         icon: "content_copy",
-                        tint: ColorTokens.palette().tabActive,
+                        tint: palette.tabActive,
                         action: { send(action == .duplicate ? .duplicate : .edit) }
                     )
                     .designAnchor("routine.actions.duplicate")
@@ -143,14 +146,14 @@ struct RoutineDetailScreen: View {
                     RoutineActionButton(
                         title: action.title,
                         icon: "delete",
-                        tint: ColorTokens.palette().danger,
+                        tint: palette.danger,
                         action: { send(.requestDelete) }
                     )
                     .designAnchor("routine.actions.delete")
                 }
             }
         }
-        .frame(height: 68)
+        .frame(minHeight: 68)
     }
 
     private var deleteTitle: String {
@@ -172,29 +175,27 @@ private struct SequenceStepView: View {
     let step: RoutineStepPresentation
     let isLast: Bool
 
-    private var gradient: LinearGradient {
-        GradientTokens.linearGradient(from: step.gradient)
-    }
+    private var palette: ColorPalette { ColorTokens.palette(for: .light) }
 
     var body: some View {
         HStack(alignment: .top, spacing: 12) {
             VStack(spacing: 4) {
                 Text("\(step.number)")
-                    .font(.system(size: 13, weight: .black, design: .rounded))
+                    .font(.system(size: 13, weight: .semibold))
                     .foregroundStyle(.white)
                     .frame(width: 28, height: 28)
-                    .background(gradient, in: Circle())
+                    .background(RePhaseColors.buttonGradient, in: Circle())
 
                 if !isLast {
                     Capsule()
-                        .fill(Color.white.opacity(0.1))
+                        .fill(RePhaseColors.sentimentalBlue.opacity(0.6))
                         .frame(width: 3)
                         .padding(.vertical, 4)
                 } else {
                     Color.clear.frame(width: 3)
                 }
             }
-            .frame(width: 28, height: 78)
+            .frame(width: 28)
 
             HStack(spacing: 12) {
                 ExerciseThumbnailView(exerciseID: step.exerciseID)
@@ -202,33 +203,25 @@ private struct SequenceStepView: View {
 
                 VStack(alignment: .leading, spacing: 2) {
                     Text(step.name)
-                        .font(.system(size: 16, weight: .black, design: .rounded))
-                        .foregroundStyle(ColorTokens.palette().textPrimary)
-                        .lineLimit(1)
+                        .font(HomeStyle.sans(.callout, weight: .medium))
+                        .foregroundStyle(palette.textPrimary)
                     Text(step.targetLine)
-                        .font(.system(size: 13, weight: .bold, design: .rounded))
-                        .foregroundStyle(ColorTokens.palette().textSecondary)
-                        .lineLimit(1)
+                        .font(HomeStyle.metadata)
+                        .foregroundStyle(palette.textSecondary)
                     Text(step.camera)
-                        .font(.system(size: 12, weight: .bold, design: .rounded))
-                        .foregroundStyle(ColorTokens.palette().textMuted)
-                        .lineLimit(1)
+                        .font(HomeStyle.caption)
+                        .foregroundStyle(palette.textMuted)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
 
                 RoutineReorderGrip()
             }
             .padding(10)
-            .frame(maxWidth: .infinity)
-            .frame(height: 78)
-            .background(Color.white.opacity(0.06), in: RoundedRectangle(cornerRadius: 20, style: .continuous))
-            .overlay {
-                RoundedRectangle(cornerRadius: 20, style: .continuous)
-                    .strokeBorder(Color.white.opacity(0.07), lineWidth: 1)
-            }
+            .frame(maxWidth: .infinity, minHeight: 78)
+            .homeGlass(opacity: 0.6)
             .designAnchor(stepAnchor(for: step.exerciseID))
         }
-        .frame(height: 78, alignment: .top)
+        .fixedSize(horizontal: false, vertical: true)
     }
 
     private func stepAnchor(for id: ExerciseID) -> String {
@@ -252,7 +245,7 @@ private struct RoutineReorderGrip: View {
                 }
             }
         }
-        .foregroundStyle(ColorTokens.palette().textSubtle)
+        .foregroundStyle(ColorTokens.palette(for: .light).textSubtle)
         .frame(width: 12, height: 14)
         .accessibilityHidden(true)
     }
@@ -268,15 +261,15 @@ private struct RoutineActionButton: View {
         Button(action: action) {
             VStack(spacing: 2) {
                 Image(material: icon)
-                    .font(.system(size: 22, weight: .bold, design: .rounded))
+                    .font(.system(size: 22, weight: .bold))
                 Text(title)
-                    .font(.system(size: 13, weight: .heavy, design: .rounded))
+                    .font(HomeStyle.button)
+                    .multilineTextAlignment(.center)
             }
             .foregroundStyle(tint)
-            .frame(maxWidth: .infinity)
-            .frame(height: 68)
-            .background(Color.white.opacity(0.06), in: RoundedRectangle(cornerRadius: 18, style: .continuous))
-            .contentShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
+            .frame(maxWidth: .infinity, minHeight: 68)
+            .homeGlass(opacity: 0.6)
+            .contentShape(RePhasePanelShape())
         }
         .buttonStyle(.plain)
     }
