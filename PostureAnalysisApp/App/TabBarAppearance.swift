@@ -76,8 +76,11 @@ enum TabBarBounce {
         let windows = UIApplication.shared.connectedScenes
             .compactMap { $0 as? UIWindowScene }
             .flatMap(\.windows)
-        guard let tabBar = windows.lazy.compactMap({ tabBar(in: $0) }).first else { return }
-        symbolView(in: tabBar, at: index)?.addSymbolEffect(.bounce)
+        for window in windows {
+            guard let tabBar = tabBar(in: window) else { continue }
+            symbolView(in: tabBar, at: index)?.addSymbolEffect(.bounce)
+            return
+        }
     }
 
     @MainActor
