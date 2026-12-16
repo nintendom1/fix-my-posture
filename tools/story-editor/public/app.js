@@ -1,5 +1,5 @@
 import { highlight } from "./highlight.mjs";
-import { SceneDocument } from "./lines.mjs";
+import { cutEdit, lineAt, pasteEdit, SceneDocument } from "./lines.mjs";
 import { checkedMusicEdit, drawMusic, suggestMoodName } from "./music.mjs";
 import { Preview } from "./preview.mjs";
 import { Sound } from "./audio.mjs";
@@ -146,6 +146,117 @@ function insert(snippet, ownLine) {
     edited();
   }
 }
+
+// MARK: Line clipboard
+
+/** The last line copied or cut with nothing selected. Pasted as a line only while the clipboard still holds it. */
+let lineClip = null;
+/** The text the next `copy` event must write, while a shortcut is copying a line. */
+let copying = null;
+const isMac = /Mac|iP(ad|hone)/.test(navigator.platform);
+const nothingSelected = () => source.selectionStart === source.selectionEnd;
+const clipText = () => `${lineClip.text}\n`;
+
+/** Replaces a range through the browser's editing, as one Cmd-Z step, then puts the cursor at `caret`. */
+function replace({ start, end, text = "", caret }) {
+  source.focus({ preventScroll: true });
+  source.setSelectionRange(start, end);
+  const done = start === end && !text
+    || (text ? document.execCommand("insertText", false, text) : document.execCommand("delete"));
+  if (!done) {
+    source.setRangeText(text, start, end);
+    edited();
+  }
+  source.setSelectionRange(caret, caret);
+  cursorMoved();
+}
+
+/** Holds the cursor's line, and takes it out of the script when `cut`. */
+function takeLine(cut) {
+  const at = source.selectionStart;
+  const { index } = lineAt(source.value, at);
+  if (!cut) {
+    lineClip = scene.copyLine(index);
+    return;
+  }
+  const edit = cutEdit(source.value, at);
+  lineClip = scene.cutLine(index);
+  replace(edit);
+}
+
+/** Cmd-C or Cmd-X with nothing selected. Safari sends no `copy` event then, so the line is selected for it. */
+function copyWholeLine(cut) {
+  const shown = source.value;
+  const at = source.selectionStart;
+  const line = lineAt(shown, at);
+  copying = `${line.text}\n`;
+  source.setSelectionRange(line.start, Math.min(line.end + 1, shown.length));
+  document.execCommand("copy");
+  source.setSelectionRange(at, at);
+  const refused = copying;
+  copying = null;
+  if (refused === null) return takeLine(cut);
+  const id = current;
+  navigator.clipboard.writeText(refused).then(() => {
+    if (id === current && source.value === shown && source.selectionStart === at) takeLine(cut);
+  }, report);
+}
+
+/** Returns whether `text` was the held line, and so has been pasted as a new line. */
+function pasteWholeLine(text) {
+  if (!lineClip || !nothingSelected() || text.replace(/\r\n?/g, "\n") !== clipText()) return false;
+  const at = source.selectionStart;
+  const edit = pasteEdit(source.value, at, clipText());
+  scene.pasteLine(lineAt(source.value, at).index, lineClip);
+  replace(edit);
+  return true;
+}
+
+/** Ctrl-V on a Mac pages down and sends no `paste` event, so the clipboard is read instead. */
+async function pasteByControl() {
+  const id = current;
+  try {
+    const text = await navigator.clipboard.readText();
+    if (id !== current || !text || pasteWholeLine(text)) return;
+    if (!document.execCommand("insertText", false, text)) {
+      source.setRangeText(text, source.selectionStart, source.selectionEnd, "end");
+      edited();
+    }
+  } catch { report(new Error("The browser did not let the editor read the clipboard. Paste with Cmd-V.")); }
+}
+
+for (const type of ["copy", "cut"]) {
+  source.addEventListener(type, (event) => {
+    if (copying !== null) {
+      event.clipboardData.setData("text/plain", copying);
+      copying = null;
+    } else if (nothingSelected()) {
+      // From the Edit menu, in browsers that send the event with nothing selected.
+      event.clipboardData.setData("text/plain", `${lineAt(source.value, source.selectionStart).text}\n`);
+      takeLine(type === "cut");
+    } else {
+      lineClip = null;
+      return;
+    }
+    event.preventDefault();
+  });
+}
+source.addEventListener("paste", (event) => {
+  if (pasteWholeLine(event.clipboardData.getData("text/plain"))) event.preventDefault();
+});
+source.addEventListener("keydown", (event) => {
+  if (!(event.metaKey || event.ctrlKey) || event.shiftKey || event.altKey) return;
+  const key = event.key.toLowerCase();
+  // On a Mac, Control does none of the three by itself.
+  const control = isMac && !event.metaKey;
+  if (key === "c" || key === "x") {
+    if (nothingSelected()) copyWholeLine(key === "x");
+    else if (control) document.execCommand(key === "x" ? "cut" : "copy");
+    else return;
+  } else if (key === "v" && control) pasteByControl();
+  else return;
+  event.preventDefault();
+});
 
 // MARK: Preview
 

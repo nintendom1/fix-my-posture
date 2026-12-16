@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { parseFile, SceneDocument, usualPrefix, visibleText } from "../public/lines.mjs";
+import { cutEdit, lineAt, parseFile, pasteEdit, SceneDocument, usualPrefix, visibleText } from "../public/lines.mjs";
 import { fakeNodeLines } from "./fake-node-lines.mjs";
 import { scene } from "./temporary-root.mjs";
 
@@ -157,4 +157,88 @@ test("without nodeLines the tags are hidden, and a reload keeps the replaced tex
   reloaded.inherit(typed);
   reloaded.update("A.\nMine.");
   assert.equal(reloaded.compose([1, 2]), "A.  #x-aaaaa\nMine.  #x-bbbbb");
+});
+
+// MARK: Whole lines
+
+const applied = (value, { start, end, text = "" }) => value.slice(0, start) + text + value.slice(end);
+
+test("cutting a line keeps the column on the line that moves up", () => {
+  const cut = (value, at) => {
+    const edit = cutEdit(value, at);
+    return [applied(value, edit), edit.caret];
+  };
+  assert.deepEqual(cut("abc\ndefg\nhi", 2), ["defg\nhi", 2]); // first
+  assert.deepEqual(cut("abc\ndefg\nhi", 7), ["abc\nhi", 6]); // middle, column clamped
+  assert.deepEqual(cut("abc\ndefg\nhi", 10), ["abc\ndefg", 5]); // last
+  assert.deepEqual(cut("abc", 2), ["", 0]); // only
+  assert.deepEqual(cut("", 0), ["", 0]);
+  assert.deepEqual(cut("\nb", 0), ["b", 0]); // a leading empty line
+});
+
+test("a pasted line goes above the cursor's line and the cursor stays with its text", () => {
+  for (const at of [4, 6, 8]) {
+    const edit = pasteEdit("abc\ndefg", at, "new\n");
+    assert.equal(applied("abc\ndefg", edit), "abc\nnew\ndefg");
+    assert.equal(edit.caret, at + 4);
+  }
+  assert.equal(lineAt("\nb", 0).index, 0);
+});
+
+/** Cuts or pastes as the editor does: the document first, then the textarea's new value. */
+const cutAt = (document, index) => {
+  const line = document.cutLine(index);
+  document.update(document.text);
+  return line;
+};
+const pasteAt = (document, index, line) => {
+  document.pasteLine(index, line);
+  document.update(document.text);
+};
+const tagged = (source) => new SceneDocument(source, { sceneID: "x", nodeLines: source.split("\n").map((_, i) => i + 1) });
+const ids = (document) => document.entries.map((entry) => entry.id);
+
+test("a cut line pasted elsewhere keeps its id, once", () => {
+  const document = tagged("A.  #x-1\nB.  #x-2\nC.  #x-3");
+  const line = cutAt(document, 0);
+  pasteAt(document, 2, line);
+  assert.equal(document.compose([1, 2, 3]), "B.  #x-2\nC.  #x-3\nA.  #x-1");
+  pasteAt(document, 0, line);
+  const composed = document.compose([1, 2, 3, 4]).split("\n");
+  assert.equal(composed[3], "A.  #x-1");
+  assert.match(composed[0], /^A\. {2}#x-[0-9a-z]{5}$/);
+});
+
+test("a copied line pasted as a duplicate gets a new id and the original keeps its own", () => {
+  const document = tagged("A.  #x-1\nB.  #x-2");
+  pasteAt(document, 0, document.copyLine(0));
+  const composed = document.compose([1, 2, 3]).split("\n");
+  assert.match(composed[0], /^A\. {2}#x-[0-9a-z]{5}$/);
+  assert.equal(composed[1], "A.  #x-1");
+});
+
+test("the right one of two identical lines is cut, and undo and redo restore each id", () => {
+  const document = tagged("[end]  #x-1\n[end]  #x-2\nA.  #x-3");
+  const line = cutAt(document, 0);
+  assert.equal(line.id, "x-1");
+  assert.deepEqual(ids(document), ["x-2", "x-3"]);
+  document.update("[end]\n[end]\nA.");
+  assert.deepEqual(ids(document), ["x-1", "x-2", "x-3"]);
+  document.update("[end]\nA.");
+  assert.deepEqual(ids(document), ["x-2", "x-3"]);
+  pasteAt(document, 2, line);
+  assert.deepEqual(ids(document), ["x-2", "x-3", "x-1"]);
+  document.update("[end]\nA.");
+  assert.deepEqual(ids(document), ["x-2", "x-3"]);
+});
+
+test("the only line can be cut and pasted back, and another scene's cut line gets a new id", () => {
+  const document = tagged("A.  #x-1");
+  const line = cutAt(document, 0);
+  assert.equal(document.text, "");
+  pasteAt(document, 0, line);
+  assert.deepEqual([document.text, ids(document)], ["A.\n", ["x-1", null]]);
+  const other = new SceneDocument("B.  #y-1", { sceneID: "y", nodeLines: [1] });
+  pasteAt(other, 0, line);
+  assert.deepEqual(ids(other), [null, "y-1"]);
 });

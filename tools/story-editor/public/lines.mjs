@@ -20,6 +20,37 @@ export function parseFile(source, nodeLines = []) {
   });
 }
 
+// MARK: Whole lines (Cmd-C, Cmd-X and Cmd-V with nothing selected)
+
+/** The line holding offset `at`: its 0-based `index`, `start`, `end` (before the newline), `column` and `text`. */
+export function lineAt(value, at) {
+  const start = at > 0 ? value.lastIndexOf("\n", at - 1) + 1 : 0;
+  const found = value.indexOf("\n", at);
+  const end = found < 0 ? value.length : found;
+  return { index: value.slice(0, start).split("\n").length - 1, start, end, column: at - start,
+    text: value.slice(start, end) };
+}
+
+/** What to delete to cut the cursor's line, and where the cursor goes: the same column of the line that moves up. */
+export function cutEdit(value, at) {
+  const line = lineAt(value, at);
+  if (line.end < value.length) {
+    const next = lineAt(value, line.end + 1);
+    return { start: line.start, end: line.end + 1, caret: line.start + Math.min(line.column, next.text.length) };
+  }
+  if (line.start === 0) return { start: 0, end: line.end, caret: 0 };
+  // The last line: nothing moves up, so the cursor goes to the line above.
+  const previous = lineAt(value, line.start - 1);
+  return { start: line.start - 1, end: line.end,
+    caret: previous.start + Math.min(line.column, previous.text.length) };
+}
+
+/** Where a copied or cut line `clip` (with its newline) goes: above the cursor's line, the cursor staying put. */
+export function pasteEdit(value, at, clip) {
+  const { start } = lineAt(value, at);
+  return { start, end: start, text: clip, caret: at + clip.length };
+}
+
 export function visibleText(entries) {
   return entries.map((entry) => entry.text).join("\n");
 }
@@ -69,6 +100,8 @@ export class SceneDocument {
     this.random = random;
     /** Text of a removed line to the ids it had, so cut-and-paste and undo give a line its id back. */
     this.removed = new Map();
+    /** The documents either side of each line cut or paste, so undo and redo restore exactly those ids. */
+    this.steps = [];
     this.prefix = usualPrefix(this.entries.map((entry) => entry.id), sceneID);
   }
 
@@ -81,9 +114,45 @@ export class SceneDocument {
     for (const [text, item] of lost) this.removed.set(text, [...(this.removed.get(text) ?? []), { ...item }]);
   }
 
+  /** Line `index` as the line clipboard holds it. The id stays here, never on the system clipboard. */
+  copyLine(index) {
+    const { text, id } = this.entries[index];
+    return { text, id, sceneID: this.sceneID, cut: false };
+  }
+
+  /** Removes exactly line `index`, which a comparison of texts cannot tell from an identical neighbour. */
+  cutLine(index) {
+    const line = { ...this.copyLine(index), cut: true };
+    const only = this.entries.length === 1;
+    this.step(this.entries.toSpliced(index, 1, ...(only ? [{ text: "", id: null }] : [])));
+    if (line.id) this.removed.set(line.text, [...(this.removed.get(line.text) ?? []), { id: line.id, index }]);
+    return line;
+  }
+
+  /** Inserts `line` above line `index`. A cut line brings its id while no line here has it; a copy gets a new one. */
+  pasteLine(index, line) {
+    const moved = line.cut && line.sceneID === this.sceneID && !this.entries.some((entry) => entry.id === line.id);
+    this.step(this.entries.toSpliced(index, 0, { text: line.text, id: moved ? line.id : null }));
+  }
+
+  step(entries) {
+    this.steps.push([this.entries, entries].map((list) => ({ text: visibleText(list), entries: list })));
+    this.entries = entries;
+  }
+
   /** Takes the textarea's new value and carries each id to the line it now belongs to. */
   update(value) {
-    const next = value.replace(/\r\n?/g, "\n").split("\n");
+    const shown = value.replace(/\r\n?/g, "\n");
+    const current = this.text;
+    if (shown === current) return;
+    for (const [before, after] of this.steps.toReversed()) {
+      const back = current === after.text && shown === before.text;
+      if (back || (current === before.text && shown === after.text)) {
+        this.entries = (back ? before : after).entries;
+        return;
+      }
+    }
+    const next = shown.split("\n");
     const old = this.entries;
     const ids = new Array(next.length).fill(null);
     const oldUsed = new Array(old.length).fill(false);
