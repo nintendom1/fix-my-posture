@@ -152,7 +152,7 @@ empty payload unchanged.
 The payload is `persona.traceID` and `persona.observationKey`, nothing else. It never holds a prescription, variant,
 dose, exercise ID, or workout target.
 
-A tap or **Open Today's Session** opens the Train tab's root, where the Today's Session hero is. It clears any older
+A tap or **Open Today's Session** opens the Home tab's root, where the Today's Session hero is. It clears any older
 Train stack and starts nothing. The hero reads the current session, and its **Start** button issues the current
 prescription. A workout or calibration already in progress is left alone. A dismissal opens nothing. Taps, the button,
 and dismissals count only as persona engagement; they never change adaptive training.

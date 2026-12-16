@@ -5,7 +5,7 @@ Package 6 of the Re:Phase run (#204). Home, the cold-launch opening and the Cont
 ## Tokens
 
 - Home uses the light Re:Phase tokens (`RePhaseColors`, `RePhasePanelShape`, `rePhasePrimary`) and `HomeStyle` (margin 18, section spacing 22, tight spacing 12). No raw colors in views.
-- Type (`HomeStyle`, all scaling with Dynamic Type): Home title regular serif 34; story heading regular serif 28; section heading medium serif 22; body regular sans 15; main button semibold 17 (the only semibold text); day record medium 13; small labels and tab labels medium 11-12.
+- Type (`HomeStyle`, all scaling with Dynamic Type): Home title regular serif 34; story heading regular serif 28; section heading medium serif 22; body regular sans 15; main button semibold 17 (the only semibold text besides the selected tab label); day record medium 13; small labels medium 11-12; tab labels 11, medium, semibold when selected.
 - Surfaces: translucent white glass (`homeGlass`, 60% for adaptive training, 45% for Quick Start tiles and the last workout) with a fine white edge, over the gradient. The seven-day record and heading have no card at all.
 - `ColorTokens.palette()` defaults to `.dark`, so screens pass `.light` explicitly (`lightMenuScreen()` gives a menu screen Home's look). The live camera overlay keeps `.dark`.
 - The tab bar uses the light style (`TabBarStyle.design`): the selected item is ink on a mint plate, filled where the symbol has a filled form, and bounces once (`TabBarBounce`, not with Reduce Motion); the others are faded muted ink. The visible title of `AppTab.train` is "Home". The internal name stays `train`.
@@ -45,7 +45,7 @@ No code may read the music position to drive an animation, or the reverse (owner
 
 The opening, the Continue Story transition, the edge glow pulse and the exercise detail demonstration hold while the app is inactive and carry on from the same point (`AppActivity`, `ActiveSleep.swift`); none jumps to its end.
 
-New code that must pause follows the same rules: wait with `ActiveSleep.sleep`, not `Task.sleep`; measure elapsed time with `AppActivity.shared.activeElapsed`, not by subtracting dates; pause a `TimelineView(.animation)` while inactive; and add `.freezingWhenInactive` to a timed `Animation`. Workouts have their own [inactive rules](workout.md#session-state-machine), and sound its own ([audio.md](audio.md#app-music-and-effects-204)).
+New code that must pause follows the same rules: wait with `ActiveSleep.sleep`, not `Task.sleep`; measure elapsed time with `AppActivity.shared.activeElapsed`, not by subtracting dates; pause a `TimelineView(.animation)` with `paused: !AppActivity.shared.isActive` and read its date through `AppActivity.shared.activeDate` or `activeElapsed`; and add `.freezingWhenInactive` to a timed `Animation`. Workouts have their own [inactive rules](workout.md#session-state-machine), and sound its own ([audio.md](audio.md#app-music-and-effects-204)).
 
 ## Opening rules
 

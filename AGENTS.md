@@ -19,7 +19,7 @@ PostureAnalysisApp/
   Persistence/{Schema,Repositories}/ SwiftData schema and storage boundaries
   Workout/{Exercises,Analysis,Session,Presentation,Coaching,Diagnostics,Camera}/
                                 Workout Coach domain and camera infrastructure
-  Audio/                        Music and effects outside workouts
+  Audio/                        App music and effects, and the workout hand-over
   Voice/ LandmarkEditing/ Utilities/ Views/ Tests/{Support,Fakes,Design}/
 Packages/AdaptiveTraining/      Foundation-only progression engine (`swift test`)
 Packages/Narrative/             Foundation-only story script runtime (`swift test`)
@@ -45,10 +45,10 @@ Feature screens exchange state and intents with view models. `AppEnvironment` co
 
 ## Story, Audio and UI Rules
 
-- Anything that must pause while the app is inactive counts active time (`ActiveSleep`, `AppActivity`), never wall-clock time ([While inactive](docs/presentation.md)).
+- Anything that must pause while the app is inactive counts active time (`ActiveSleep`, `AppActivity`), never wall-clock time ([While inactive](docs/presentation.md)). Workouts instead pause through the session's `paused(inactive)` phase ([workout.md](docs/workout.md)).
 - `.scene` files are the only source of story text ([Story scenes](docs/story.md)).
 - The main thread never waits for the audio system to play or stop ([Audio threading rule](docs/audio.md)).
-- Buttons are `TapButton`s, which own the tap sound ([Taps and transitions](docs/design.md)).
+- Buttons on screen are `TapButton`s, which own the tap sound; alert, context-menu and swipe actions stay system `Button`s ([Taps and transitions](docs/design.md)).
 
 ## Workout Exercise Guidance
 

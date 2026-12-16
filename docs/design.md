@@ -145,7 +145,7 @@ The current design coverage defers richer progress charts, exercise favourites, 
 
 `PostureAnalysisApp/App/` owns the composition root and the app shell. `AppEnvironment` constructs the router, preferences, SwiftData container and repositories, exercise catalog, and workout factory once, then provides them through SwiftUI's environment. `PostureAnalysisApp` starts at `AppShellView`.
 
-The native `TabView` order is Train, Routines, Progress, Posture. Each tab owns a `NavigationStack` and an `[AppRoute]` path managed by the Foundation-only `AppRouter`. Selecting a different tab preserves its path; selecting the active tab again returns it to its root. `AppRoute` is Codable and Hashable so route state can be tested without rendering SwiftUI. `AppRoute.isPresentedFullScreen` and `AppShellView.fullScreenDestination(for:)` cover `settings`, `workout`, `todaySession`, `calibration`, and `livePostureCheck`. All other routes use their owning tab's stack destination.
+The native `TabView` order is Train (shown as Home), Routines, Progress, Posture. Each tab owns a `NavigationStack` and an `[AppRoute]` path managed by the Foundation-only `AppRouter`. Selecting a different tab preserves its path; selecting the active tab again returns it to its root. `AppRoute` is Codable and Hashable so route state can be tested without rendering SwiftUI. `AppRoute.isPresentedFullScreen` and `AppShellView.fullScreenDestination(for:)` cover `settings`, `workout`, `todaySession`, `calibration`, and `livePostureCheck`. All other routes use their owning tab's stack destination.
 
 | Route | Tab or presentation | Current entry point |
 |---|---|---|
