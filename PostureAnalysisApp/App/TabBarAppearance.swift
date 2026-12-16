@@ -83,7 +83,11 @@ enum TabBarBounce {
     @MainActor
     static func tabBar(in view: UIView) -> UITabBar? {
         if let tabBar = view as? UITabBar { return tabBar }
-        return view.subviews.lazy.compactMap { tabBar(in: $0) }.first
+        // A plain loop: `lazy.compactMap(...).first` runs the search twice at every level, which doubles with depth.
+        for subview in view.subviews {
+            if let found = tabBar(in: subview) { return found }
+        }
+        return nil
     }
 
     /// The symbol image view of the item at `index`, counted in reading order.
@@ -101,6 +105,9 @@ enum TabBarBounce {
     @MainActor
     private static func firstSymbolView(in view: UIView) -> UIImageView? {
         if let imageView = view as? UIImageView, imageView.image?.isSymbolImage == true { return imageView }
-        return view.subviews.lazy.compactMap { firstSymbolView(in: $0) }.first
+        for subview in view.subviews {
+            if let found = firstSymbolView(in: subview) { return found }
+        }
+        return nil
     }
 }
