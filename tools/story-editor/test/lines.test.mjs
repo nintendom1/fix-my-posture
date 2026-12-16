@@ -68,6 +68,13 @@ test("editing and inserting in one change pairs the edited line, not the new one
   assert.equal(idOf(document, "Thanks a lot"), "dy-008");
 });
 
+test("a line extended and followed by a similar new line keeps its id", () => {
+  const document = new SceneDocument("Me: Hey!  #wf-004\n[music silence]  #wf-005", { sceneID: "wipe-first" });
+  document.update("Me: Hey! Anyone here?\nMe: Hello?\n[music silence]");
+  assert.equal(idOf(document, "Anyone here?"), "wf-004");
+  assert.notEqual(idOf(document, "Me: Hello?"), "wf-004");
+});
+
 test("pasting over a block keeps the ids of the lines that stayed", () => {
   const document = open();
   edit(document, (next) => {

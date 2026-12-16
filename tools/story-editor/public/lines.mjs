@@ -60,7 +60,9 @@ function similarity(a, b) {
   if (x.size === 0 || y.size === 0) return 0;
   let shared = 0;
   for (const gram of x) if (y.has(gram)) shared += 1;
-  return (2 * shared) / (x.size + y.size);
+  // How alike the two are, and how much of the old line `a` survives in `b`: a line that was only extended is
+  // still that line, even when a shorter new neighbour looks more alike.
+  return ((2 * shared) / (x.size + y.size) + shared / x.size) / 2;
 }
 
 /** Best order-preserving pairing of `n` items with `m` items; `score` returns 0 for a pair that may not be made. */
