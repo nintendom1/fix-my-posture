@@ -24,64 +24,45 @@ final class NarrativeRuntimeTests: XCTestCase {
         XCTAssertEqual(openingState.node, NodeID(rawValue: "intro"))
         XCTAssertFalse(openingState.isEnded)
 
-        let choice = runtime.advance(from: openingState)
-        guard case let .choice(prompt, options) = choice.step else { return XCTFail("Expected choice, got \(choice.step)") }
-        XCTAssertEqual(prompt, "What next?")
-        XCTAssertEqual(options.map(\.id), [ChoiceID(rawValue: "continue"), ChoiceID(rawValue: "skip")])
-        let checkpoint = try XCTUnwrap(choice.checkpoint)
+        // The checkpoint and the passing branch resolve automatically on the way to "finish".
+        let finished = runtime.advance(from: openingState)
+        guard case let .line(finish, _) = finished.step else { return XCTFail("Expected finish line, got \(finished.step)") }
+        XCTAssertEqual(finish.expression, ExpressionID(rawValue: "happy"))
+        XCTAssertEqual(finish.text, "Good work.")
+        XCTAssertEqual(finished.state?.node, NodeID(rawValue: "finish"))
+        XCTAssertNil(finished.state?.flags[FlagID(rawValue: "met_today")])
+        let checkpoint = try XCTUnwrap(finished.checkpoint)
         XCTAssertEqual(checkpoint.id, CheckpointID(rawValue: "after_intro"))
         XCTAssertEqual(checkpoint.node, NodeID(rawValue: "mark"))
         XCTAssertEqual(checkpoint.flags, [:])
 
-        let selected = runtime.choose(ChoiceID(rawValue: "continue"), from: try XCTUnwrap(choice.state))
-        guard case let .line(finish, _) = selected.step else { return XCTFail("Expected finish line, got \(selected.step)") }
-        XCTAssertEqual(finish.character, CharacterID(rawValue: "mika"))
-        XCTAssertEqual(finish.expression, ExpressionID(rawValue: "happy"))
-        XCTAssertEqual(finish.text, "Good work.")
-        XCTAssertEqual(finish.kind, .sceneLine)
-        XCTAssertTrue(finish.blocking)
-        XCTAssertEqual(selected.state?.flags[FlagID(rawValue: "met_today")], true)
-        XCTAssertEqual(selected.state?.node, NodeID(rawValue: "finish"))
-
-        let outro = runtime.advance(from: try XCTUnwrap(selected.state))
+        let outro = runtime.advance(from: try XCTUnwrap(finished.state))
         guard case let .line(outroPresentation, _) = outro.step else { return XCTFail("Expected outro line, got \(outro.step)") }
         XCTAssertEqual(outroPresentation.text, "See you soon.")
         XCTAssertEqual(outro.state?.scene, SceneID(rawValue: "outro"))
-        XCTAssertEqual(outro.state?.node, NodeID(rawValue: "outro_line"))
         let ended = runtime.advance(from: try XCTUnwrap(outro.state))
         XCTAssertEqual(ended.step, .end)
         XCTAssertTrue(try XCTUnwrap(ended.state).isEnded)
         XCTAssertEqual(runtime.advance(from: try XCTUnwrap(ended.state)).step, .end)
     }
 
-    func testChoiceVisibilityHiddenAndUnknownChoiceLeaveStateUnchanged() throws {
-        let runtime = NarrativeRuntime(script: try validatedFixture(), facts: NarrativeFacts(values: [FactID(rawValue: "workouts_this_week"): 2]))
+    func testFailingBranchSetsFlagBeforeNextLine() throws {
+        let runtime = NarrativeRuntime(script: try validatedFixture(), facts: NarrativeFacts(values: [FactID(rawValue: "workouts_this_week"): 1]))
         let opening = runtime.start(scene: SceneID(rawValue: "opening"))
-        let choice = runtime.advance(from: try XCTUnwrap(opening.state))
-        guard case let .choice(_, options) = choice.step else { return XCTFail("Expected choice") }
-        XCTAssertEqual(options.map(\.id), [ChoiceID(rawValue: "skip")])
-        let state = try XCTUnwrap(choice.state)
-
-        let hidden = runtime.choose(ChoiceID(rawValue: "continue"), from: state)
-        XCTAssertEqual(hidden.step.issueCode, .invalidChoice)
-        XCTAssertEqual(hidden.step.issuePath, "runtime")
-        XCTAssertEqual(hidden.state, state)
-
-        let unknown = runtime.choose(ChoiceID(rawValue: "not_declared"), from: state)
-        XCTAssertEqual(unknown.step.issueCode, .invalidChoice)
-        XCTAssertEqual(unknown.step.issuePath, "runtime")
-        XCTAssertEqual(unknown.state, state)
+        let next = runtime.advance(from: try XCTUnwrap(opening.state))
+        guard case let .line(presentation, _) = next.step else { return XCTFail("Expected line, got \(next.step)") }
+        XCTAssertEqual(presentation.text, "Good work.")
+        XCTAssertEqual(next.state?.flags[FlagID(rawValue: "met_today")], true)
     }
 
     func testUnknownFactsEvaluateFalse() throws {
         let json = NarrativeFixtures.twoSceneScript.replacingOccurrences(of: "\"fact\": \"workouts_this_week\"", with: "\"fact\": \"custom_unknown\"")
-        let loaded = NarrativeFixtures.load(json)
-        let validated = try XCTUnwrap(loaded.validatedScript)
-        let runtime = NarrativeRuntime(script: validated, facts: NarrativeFacts(values: [:]))
+        let validated = try XCTUnwrap(NarrativeFixtures.load(json).validatedScript)
+        let runtime = NarrativeRuntime(script: validated, facts: NarrativeFacts(values: [FactID(rawValue: "custom_unknown"): 9], knownFactIDs: []))
         let opening = runtime.start(scene: SceneID(rawValue: "opening"))
-        let choice = runtime.advance(from: try XCTUnwrap(opening.state))
-        guard case let .choice(_, visible) = choice.step else { return XCTFail("Expected choice") }
-        XCTAssertFalse(visible.contains { $0.id == ChoiceID(rawValue: "continue") })
+        let next = runtime.advance(from: try XCTUnwrap(opening.state))
+        // The false branch sets the flag; a true branch would not.
+        XCTAssertEqual(next.state?.flags[FlagID(rawValue: "met_today")], true)
     }
 
     func testBranchAndJumpCyclesStopAtLimitWithoutChangingInputState() throws {
@@ -114,10 +95,10 @@ final class NarrativeRuntimeTests: XCTestCase {
     }
 
     func testCheckpointRoundTripAndInvalidRestore() throws {
-        let runtime = NarrativeRuntime(script: try validatedFixture())
+        let runtime = NarrativeRuntime(script: try validatedFixture(), facts: NarrativeFacts(values: [FactID(rawValue: "workouts_this_week"): 3]))
         let opening = runtime.start(scene: SceneID(rawValue: "opening"))
-        let choice = runtime.advance(from: try XCTUnwrap(opening.state))
-        let checkpoint = try XCTUnwrap(choice.checkpoint)
+        let next = runtime.advance(from: try XCTUnwrap(opening.state))
+        let checkpoint = try XCTUnwrap(next.checkpoint)
         let encoded = try JSONEncoder().encode(checkpoint)
         let decoded = try JSONDecoder().decode(NarrativeCheckpoint.self, from: encoded)
         XCTAssertEqual(decoded, checkpoint)
@@ -155,12 +136,80 @@ final class NarrativeRuntimeTests: XCTestCase {
         let firstStart = first.start(scene: SceneID(rawValue: "opening"))
         let secondStart = second.start(scene: SceneID(rawValue: "opening"))
         XCTAssertEqual(firstStart, secondStart)
-        let firstChoice = first.advance(from: try XCTUnwrap(firstStart.state))
-        let secondChoice = second.advance(from: try XCTUnwrap(secondStart.state))
-        XCTAssertEqual(firstChoice, secondChoice)
-        let firstLine = first.choose(ChoiceID(rawValue: "continue"), from: try XCTUnwrap(firstChoice.state))
-        let secondLine = second.choose(ChoiceID(rawValue: "continue"), from: try XCTUnwrap(secondChoice.state))
+        let firstLine = first.advance(from: try XCTUnwrap(firstStart.state))
+        let secondLine = second.advance(from: try XCTUnwrap(secondStart.state))
         XCTAssertEqual(firstLine, secondLine)
+    }
+
+    // MARK: Stage, music, sound, wait
+
+    func testStageMusicSoundWaitEmitStepsInOrderAndThenEnd() throws {
+        let scene = try sampleScene()
+        let script = NarrativeScript(id: ScriptID(rawValue: "sample"), characters: [
+            NarrativeCharacter(id: CharacterID(rawValue: "mika"), allowedExpressions: [ExpressionID(rawValue: "calm")], defaultExpression: ExpressionID(rawValue: "calm"))
+        ], scenes: [scene])
+        let validated = try XCTUnwrap(NarrativeScriptValidator.validate(script).validatedScript)
+        let runtime = NarrativeRuntime(script: validated)
+
+        let first = runtime.start(scene: scene.id)
+        guard case let .stage(stage) = first.step else { return XCTFail("Expected stage, got \(first.step)") }
+        XCTAssertEqual(stage.backdrop, NarrativeBackdrop(focus: 0.4, blur: 6, scale: 1.1))
+        XCTAssertEqual(stage.sprite.expression, "calm")
+        XCTAssertEqual(stage.sprite.art, .full)
+        XCTAssertEqual(stage.sprite.x, 0.25)
+        XCTAssertEqual(stage.effect, .dissolve)
+        XCTAssertEqual(stage.duration, 1.5)
+
+        let music = runtime.advance(from: try XCTUnwrap(first.state))
+        XCTAssertEqual(music.step, .music(track: AudioRef(rawValue: "theme_calm")))
+        let sound = runtime.advance(from: try XCTUnwrap(music.state))
+        XCTAssertEqual(sound.step, .sound(cue: CueID(rawValue: "chime")))
+        let wait = runtime.advance(from: try XCTUnwrap(sound.state))
+        XCTAssertEqual(wait.step, .wait(seconds: 0.5))
+        let line = runtime.advance(from: try XCTUnwrap(wait.state))
+        guard case .line = line.step else { return XCTFail("Expected line, got \(line.step)") }
+        XCTAssertEqual(runtime.advance(from: try XCTUnwrap(line.state)).step, .end)
+    }
+
+    func testExplicitNextOverridesArrayOrderAndNilMusicKeepsTrack() throws {
+        let nodes = #"[{"type":"music","id":"entry","track":null,"next":"target"},{"type":"wait","id":"skipped","seconds":1},{"type":"sound","id":"target","cue":"ping"},{"type":"end","id":"done"}]"#
+        let validated = try validated(nodes: nodes)
+        let runtime = NarrativeRuntime(script: validated)
+        let first = runtime.start(scene: SceneID(rawValue: "scene"))
+        XCTAssertEqual(first.step, .music(track: nil))
+        let second = runtime.advance(from: try XCTUnwrap(first.state))
+        XCTAssertEqual(second.step, .sound(cue: CueID(rawValue: "ping")))
+        XCTAssertEqual(second.state?.node, NodeID(rawValue: "target"))
+    }
+
+    func testCheckpointBeforeStageIsReportedAndStatePersistsThroughCodable() throws {
+        let nodes = #"[{"type":"checkpoint","id":"entry","checkpointID":"saved"},{"type":"wait","id":"pause","seconds":2},{"type":"end","id":"done"}]"#
+        let runtime = NarrativeRuntime(script: try validated(nodes: nodes))
+        let result = runtime.start(scene: SceneID(rawValue: "scene"))
+        XCTAssertEqual(result.step, .wait(seconds: 2))
+        XCTAssertEqual(result.checkpoint?.id, CheckpointID(rawValue: "saved"))
+        let state = try XCTUnwrap(result.state)
+        let roundTrip = try JSONDecoder().decode(NarrativeState.self, from: JSONEncoder().encode(state))
+        XCTAssertEqual(roundTrip, state)
+        let stepRoundTrip = try JSONDecoder().decode(NarrativeStep.self, from: JSONEncoder().encode(result.step))
+        XCTAssertEqual(stepRoundTrip, result.step)
+        let restored = try XCTUnwrap(runtime.restore(try XCTUnwrap(result.checkpoint)).state)
+        XCTAssertEqual(runtime.advance(from: restored).step, .wait(seconds: 2))
+    }
+
+    func testNodeCodableRoundTripForEveryKind() throws {
+        let scene = try sampleScene()
+        let data = try JSONEncoder().encode(scene)
+        XCTAssertEqual(try JSONDecoder().decode(NarrativeScene.self, from: data), scene)
+    }
+
+    private func sampleScene() throws -> NarrativeScene {
+        try JSONDecoder().decode(NarrativeScene.self, from: try NarrativeFixtures.fixtureData("sample_scene.json"))
+    }
+
+    private func validated(nodes: String) throws -> NarrativeValidatedScript {
+        let result = NarrativeFixtures.load(NarrativeFixtures.script(nodes: nodes, characters: NarrativeFixtures.mikaCharacter))
+        return try XCTUnwrap(result.validatedScript, "\(result.issues)")
     }
 
     private func validatedFixture() throws -> NarrativeValidatedScript {
@@ -168,7 +217,7 @@ final class NarrativeRuntimeTests: XCTestCase {
     }
 }
 
-private extension NarrativeStep {
+extension NarrativeStep {
     var issueCode: NarrativeIssueCode? {
         guard case let .failed(issue) = self else { return nil }
         return issue.code

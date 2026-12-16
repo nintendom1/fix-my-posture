@@ -3,7 +3,7 @@ import XCTest
 @testable import Narrative
 
 final class NarrativeRuntimeReviewTests: XCTestCase {
-    func testFailedAdvanceAndChooseRestoreExactCallerStateAfterMutationsAndCheckpoint() throws {
+    func testFailedAdvanceRestoresExactCallerStateAfterMutationsAndCheckpoint() throws {
         let flags = #"[{"id":"seen","scope":"player"}]"#
         let lineLoop = #"[{"type":"line","id":"entry","speaker":"mika","expression":"calm","text":"Waiting."},{"type":"setFlag","id":"set_seen","flag":"seen","value":true},{"type":"checkpoint","id":"mark","checkpointID":"loop_start"},{"type":"jump","id":"loop","target":{"scene":"scene","node":"loop"}},{"type":"end","id":"unreachable"}]"#
         let lineRuntime = NarrativeRuntime(script: try validated(nodes: lineLoop, flags: flags), automaticStepLimit: 4)
@@ -16,16 +16,13 @@ final class NarrativeRuntimeReviewTests: XCTestCase {
         XCTAssertEqual(advance.state, lineState)
         XCTAssertNil(advance.checkpoint, "A failed transition must not expose a checkpoint crossed by tentative execution.")
 
-        let choiceLoop = #"[{"type":"choice","id":"entry","prompt":"Continue?","options":[{"id":"go","text":"Go","target":"set_seen"}]},{"type":"setFlag","id":"set_seen","flag":"seen","value":true},{"type":"checkpoint","id":"mark","checkpointID":"loop_start"},{"type":"jump","id":"loop","target":{"scene":"scene","node":"loop"}},{"type":"end","id":"unreachable"}]"#
-        let choiceRuntime = NarrativeRuntime(script: try validated(nodes: choiceLoop, flags: flags), automaticStepLimit: 4)
-        let choice = choiceRuntime.start(scene: SceneID(rawValue: "scene"))
-        let choiceState = try XCTUnwrap(choice.state)
-        XCTAssertEqual(choiceState.node, NodeID(rawValue: "entry"))
-        let chosen = choiceRuntime.choose(ChoiceID(rawValue: "go"), from: choiceState)
-        XCTAssertEqual(chosen.step.issueCode, .stepLimitExceeded)
-        XCTAssertEqual(chosen.step.issuePath, "runtime")
-        XCTAssertEqual(chosen.state, choiceState)
-        XCTAssertNil(chosen.checkpoint)
+        let waitLoop = #"[{"type":"wait","id":"entry","seconds":1},{"type":"setFlag","id":"set_seen","flag":"seen","value":true},{"type":"checkpoint","id":"mark","checkpointID":"loop_start"},{"type":"jump","id":"loop","target":{"scene":"scene","node":"loop"}},{"type":"end","id":"unreachable"}]"#
+        let waitRuntime = NarrativeRuntime(script: try validated(nodes: waitLoop, flags: flags), automaticStepLimit: 4)
+        let waitState = try XCTUnwrap(waitRuntime.start(scene: SceneID(rawValue: "scene")).state)
+        let failed = waitRuntime.advance(from: waitState)
+        XCTAssertEqual(failed.step.issueCode, .stepLimitExceeded)
+        XCTAssertEqual(failed.state, waitState)
+        XCTAssertNil(failed.checkpoint)
     }
 
     func testAutomaticStepLimitAllowsFiniteChainAtLimitAndFailsOneStepBelow() throws {
@@ -57,8 +54,8 @@ final class NarrativeRuntimeReviewTests: XCTestCase {
         for (comparison, values) in cases {
             let condition = #"{"type":"fact","fact":"workouts_this_week","comparison":"\#(comparison)","value":3}"#
             for (factValue, expected) in values {
-                let visible = try visibleOptions(condition: condition, facts: NarrativeFacts(values: [FactID(rawValue: "workouts_this_week"): factValue]))
-                XCTAssertEqual(visible.contains(ChoiceID(rawValue: "take")), expected, "\(comparison) at \(factValue)")
+                let taken = try branchTaken(condition: condition, facts: NarrativeFacts(values: [FactID(rawValue: "workouts_this_week"): factValue]))
+                XCTAssertEqual(taken, expected, "\(comparison) at \(factValue)")
             }
         }
     }
@@ -70,26 +67,26 @@ final class NarrativeRuntimeReviewTests: XCTestCase {
         let equalsFalse = #"{"type":"flagEquals","flag":"enabled","value":false}"#
         let enabled = FlagID(rawValue: "enabled")
 
-        XCTAssertTrue(try visibleOptions(condition: isSet, flags: [enabled: true]).contains(ChoiceID(rawValue: "take")))
-        XCTAssertFalse(try visibleOptions(condition: isSet, flags: [enabled: false]).contains(ChoiceID(rawValue: "take")))
-        XCTAssertTrue(try visibleOptions(condition: isUnset, flags: [enabled: false]).contains(ChoiceID(rawValue: "take")))
-        XCTAssertFalse(try visibleOptions(condition: isUnset, flags: [enabled: true]).contains(ChoiceID(rawValue: "take")))
-        XCTAssertTrue(try visibleOptions(condition: equalsTrue, flags: [enabled: true]).contains(ChoiceID(rawValue: "take")))
-        XCTAssertFalse(try visibleOptions(condition: equalsTrue, flags: [enabled: false]).contains(ChoiceID(rawValue: "take")))
-        XCTAssertTrue(try visibleOptions(condition: equalsFalse, flags: [enabled: false]).contains(ChoiceID(rawValue: "take")))
-        XCTAssertFalse(try visibleOptions(condition: equalsFalse, flags: [enabled: true]).contains(ChoiceID(rawValue: "take")))
-        XCTAssertTrue(try visibleOptions(condition: #"{"type":"not","condition":{"type":"flagIsSet","flag":"enabled"}}"#, flags: [enabled: false]).contains(ChoiceID(rawValue: "take")))
-        XCTAssertFalse(try visibleOptions(condition: #"{"type":"not","condition":{"type":"flagIsSet","flag":"enabled"}}"#, flags: [enabled: true]).contains(ChoiceID(rawValue: "take")))
+        XCTAssertTrue(try branchTaken(condition: isSet, flags: [enabled: true]))
+        XCTAssertFalse(try branchTaken(condition: isSet, flags: [enabled: false]))
+        XCTAssertTrue(try branchTaken(condition: isUnset, flags: [enabled: false]))
+        XCTAssertFalse(try branchTaken(condition: isUnset, flags: [enabled: true]))
+        XCTAssertTrue(try branchTaken(condition: equalsTrue, flags: [enabled: true]))
+        XCTAssertFalse(try branchTaken(condition: equalsTrue, flags: [enabled: false]))
+        XCTAssertTrue(try branchTaken(condition: equalsFalse, flags: [enabled: false]))
+        XCTAssertFalse(try branchTaken(condition: equalsFalse, flags: [enabled: true]))
+        XCTAssertTrue(try branchTaken(condition: #"{"type":"not","condition":{"type":"flagIsSet","flag":"enabled"}}"#, flags: [enabled: false]))
+        XCTAssertFalse(try branchTaken(condition: #"{"type":"not","condition":{"type":"flagIsSet","flag":"enabled"}}"#, flags: [enabled: true]))
 
         let workouts = FactID(rawValue: "workouts_this_week")
         let factCondition = #"{"type":"fact","fact":"workouts_this_week","comparison":"greaterThanOrEqual","value":3}"#
         let allCondition = #"{"type":"all","conditions":[{"type":"flagEquals","flag":"enabled","value":true},\#(factCondition)]}"#
         let anyCondition = #"{"type":"any","conditions":[{"type":"flagIsSet","flag":"enabled"},\#(factCondition)]}"#
         let facts = NarrativeFacts(values: [workouts: 3])
-        XCTAssertTrue(try visibleOptions(condition: allCondition, flags: [enabled: true], facts: facts).contains(ChoiceID(rawValue: "take")))
-        XCTAssertFalse(try visibleOptions(condition: allCondition, flags: [enabled: false], facts: facts).contains(ChoiceID(rawValue: "take")))
-        XCTAssertTrue(try visibleOptions(condition: anyCondition, flags: [enabled: false], facts: facts).contains(ChoiceID(rawValue: "take")))
-        XCTAssertFalse(try visibleOptions(condition: anyCondition, flags: [enabled: false], facts: NarrativeFacts(values: [workouts: 2])).contains(ChoiceID(rawValue: "take")))
+        XCTAssertTrue(try branchTaken(condition: allCondition, flags: [enabled: true], facts: facts))
+        XCTAssertFalse(try branchTaken(condition: allCondition, flags: [enabled: false], facts: facts))
+        XCTAssertTrue(try branchTaken(condition: anyCondition, flags: [enabled: false], facts: facts))
+        XCTAssertFalse(try branchTaken(condition: anyCondition, flags: [enabled: false], facts: NarrativeFacts(values: [workouts: 2])))
 
         let branchNodes = #"[{"type":"setFlag","id":"entry","flag":"enabled","value":false},{"type":"branch","id":"branch","condition":{"type":"flagIsSet","flag":"enabled"},"thenTarget":"yes","elseTarget":"no"},{"type":"end","id":"yes"},{"type":"end","id":"no"}]"#
         let script = try validated(nodes: branchNodes, flags: #"[{"id":"enabled","scope":"player"}]"#)
@@ -107,53 +104,25 @@ final class NarrativeRuntimeReviewTests: XCTestCase {
 
     func testUnknownKnownAndKnownWithoutValueFactsEvaluateFalseOrTrue() throws {
         let condition = #"{"type":"fact","fact":"custom_fact","comparison":"greaterThanOrEqual","value":3}"#
-        let result = NarrativeFixtures.load(NarrativeFixtures.script(nodes: choiceNodes(condition: condition)))
-        XCTAssertTrue(result.issues.contains { $0.code == .unknownFact && $0.severity == .warning })
-        let validated = try XCTUnwrap(result.validatedScript)
         let fact = FactID(rawValue: "custom_fact")
+        let nodes = branchNodes(condition: condition)
+        let result = NarrativeFixtures.load(NarrativeFixtures.script(nodes: nodes))
+        XCTAssertTrue(result.issues.contains { $0.code == .unknownFact && $0.severity == .warning })
 
-        let unknownButValued = NarrativeRuntime(script: validated, facts: NarrativeFacts(values: [fact: 3], knownFactIDs: [])).advance(from: choiceState())
-        XCTAssertFalse(visibleOptions(from: unknownButValued).contains(ChoiceID(rawValue: "take")))
-
-        let knownAndValued = NarrativeRuntime(script: validated, facts: NarrativeFacts(values: [fact: 3], knownFactIDs: [fact])).advance(from: choiceState())
-        XCTAssertTrue(visibleOptions(from: knownAndValued).contains(ChoiceID(rawValue: "take")))
-
-        let knownWithoutValue = NarrativeRuntime(script: validated, facts: NarrativeFacts(values: [:], knownFactIDs: [fact])).advance(from: choiceState())
-        XCTAssertFalse(visibleOptions(from: knownWithoutValue).contains(ChoiceID(rawValue: "take")))
+        XCTAssertFalse(try branchTaken(condition: condition, facts: NarrativeFacts(values: [fact: 3], knownFactIDs: [])))
+        XCTAssertTrue(try branchTaken(condition: condition, facts: NarrativeFacts(values: [fact: 3], knownFactIDs: [fact])))
+        XCTAssertFalse(try branchTaken(condition: condition, facts: NarrativeFacts(values: [:], knownFactIDs: [fact])))
     }
 
-    func testVisibleAlternateChoiceAndCompletePresentationAndTerminalState() throws {
-        let runtime = NarrativeRuntime(script: try validatedFixture(), facts: NarrativeFacts(values: [FactID(rawValue: "workouts_this_week"): 2]))
-        let choice = runtime.advance(from: try XCTUnwrap(runtime.start(scene: SceneID(rawValue: "opening")).state))
-        guard case let .choice(prompt, options) = choice.step else { return XCTFail("Expected opening choice") }
-        XCTAssertEqual(prompt, "What next?")
-        XCTAssertEqual(options, [NarrativeVisibleOption(id: ChoiceID(rawValue: "skip"), text: "Skip ahead")])
-
-        let skipped = runtime.choose(ChoiceID(rawValue: "skip"), from: try XCTUnwrap(choice.state))
-        guard case let .line(presentation, fallbacks) = skipped.step else { return XCTFail("Expected skip line") }
-        XCTAssertEqual(presentation.character, CharacterID(rawValue: "mika"))
-        XCTAssertEqual(presentation.expression, ExpressionID(rawValue: "calm"))
-        XCTAssertEqual(presentation.text, "We can pick this up later.")
-        XCTAssertEqual(presentation.kind, .sceneLine)
-        XCTAssertTrue(presentation.blocking)
-        XCTAssertEqual(presentation.dismissal, .tap)
-        XCTAssertNil(presentation.audio)
-        XCTAssertTrue(fallbacks.isEmpty)
-        XCTAssertEqual(skipped.state?.node, NodeID(rawValue: "skip_line"))
-
-        let ended = runtime.advance(from: try XCTUnwrap(skipped.state))
+    func testTerminalStateStaysEnded() throws {
+        let runtime = NarrativeRuntime(script: try validatedFixture(), facts: NarrativeFacts(values: [FactID(rawValue: "workouts_this_week"): 3]))
+        let opening = runtime.start(scene: SceneID(rawValue: "opening"))
+        let finish = runtime.advance(from: try XCTUnwrap(opening.state))
+        let outro = runtime.advance(from: try XCTUnwrap(finish.state))
+        let ended = runtime.advance(from: try XCTUnwrap(outro.state))
         XCTAssertEqual(ended.step, .end)
         XCTAssertTrue(try XCTUnwrap(ended.state).isEnded)
         XCTAssertEqual(runtime.advance(from: try XCTUnwrap(ended.state)).state, ended.state)
-    }
-
-    func testChooseRejectsTerminalStateWithoutRestartingChoice() throws {
-        let runtime = NarrativeRuntime(script: try validatedFixture())
-        let terminalChoice = NarrativeState(scene: SceneID(rawValue: "opening"), node: NodeID(rawValue: "question"), flags: [:], isEnded: true)
-        let rejected = runtime.choose(ChoiceID(rawValue: "skip"), from: terminalChoice)
-        XCTAssertEqual(rejected.step.issueCode, .invalidChoice)
-        XCTAssertEqual(rejected.step.issuePath, "runtime")
-        XCTAssertEqual(rejected.state, terminalChoice)
     }
 
     func testUnknownSceneAndInvalidStateFailuresKeepTheirIssuePathsAndInput() throws {
@@ -169,11 +138,10 @@ final class NarrativeRuntimeReviewTests: XCTestCase {
         XCTAssertEqual(rejectedAdvance.step.issuePath, "runtime")
         XCTAssertEqual(rejectedAdvance.state, invalidCursor)
 
-        let undeclaredFlagState = NarrativeState(scene: SceneID(rawValue: "opening"), node: NodeID(rawValue: "question"), flags: [FlagID(rawValue: "unknown"): true])
-        let rejectedChoice = runtime.choose(ChoiceID(rawValue: "skip"), from: undeclaredFlagState)
-        XCTAssertEqual(rejectedChoice.step.issueCode, .invalidChoice)
-        XCTAssertEqual(rejectedChoice.step.issuePath, "runtime")
-        XCTAssertEqual(rejectedChoice.state, undeclaredFlagState)
+        let undeclaredFlagState = NarrativeState(scene: SceneID(rawValue: "opening"), node: NodeID(rawValue: "intro"), flags: [FlagID(rawValue: "unknown"): true])
+        let rejectedFlags = runtime.advance(from: undeclaredFlagState)
+        XCTAssertEqual(rejectedFlags.step.issueCode, .invalidState)
+        XCTAssertEqual(rejectedFlags.state, undeclaredFlagState)
     }
 
     func testCheckpointResumePreservesFlagsAndRejectsEveryInvalidLocation() throws {
@@ -271,7 +239,7 @@ final class NarrativeRuntimeReviewTests: XCTestCase {
         XCTAssertTrue(noDefaultFallbacks.contains(.expressionAssetMissing(requested: ExpressionID(rawValue: "happy"), used: ExpressionID(rawValue: "calm"), asset: AssetRef(rawValue: "mika_happy"))))
     }
 
-    func testDeterminismCoversTraceFailureFallbackRestoreAndReset() throws {
+    func testDeterminismCoversTraceFallbackRestoreAndReset() throws {
         let script = try validatedFixture()
         let facts = NarrativeFacts(values: [FactID(rawValue: "workouts_this_week"): 3])
         let first = NarrativeRuntime(script: script, facts: facts)
@@ -279,18 +247,8 @@ final class NarrativeRuntimeReviewTests: XCTestCase {
         let firstStart = first.start(scene: SceneID(rawValue: "opening"))
         let secondStart = second.start(scene: SceneID(rawValue: "opening"))
         XCTAssertEqual(firstStart, secondStart)
-        let firstChoice = first.advance(from: try XCTUnwrap(firstStart.state))
-        let secondChoice = second.advance(from: try XCTUnwrap(secondStart.state))
-        XCTAssertEqual(firstChoice, secondChoice)
-        let choiceState1 = try XCTUnwrap(firstChoice.state)
-        let choiceState2 = try XCTUnwrap(secondChoice.state)
-        let firstFailure = first.choose(ChoiceID(rawValue: "missing"), from: choiceState1)
-        let secondFailure = second.choose(ChoiceID(rawValue: "missing"), from: choiceState2)
-        XCTAssertEqual(firstFailure, secondFailure)
-        XCTAssertEqual(firstFailure.state, choiceState1)
-
-        let firstLine = first.choose(ChoiceID(rawValue: "continue"), from: choiceState1)
-        let secondLine = second.choose(ChoiceID(rawValue: "continue"), from: choiceState2)
+        let firstLine = first.advance(from: try XCTUnwrap(firstStart.state))
+        let secondLine = second.advance(from: try XCTUnwrap(secondStart.state))
         XCTAssertEqual(firstLine, secondLine)
         let firstOutro = first.advance(from: try XCTUnwrap(firstLine.state))
         let secondOutro = second.advance(from: try XCTUnwrap(secondLine.state))
@@ -304,42 +262,29 @@ final class NarrativeRuntimeReviewTests: XCTestCase {
         let fallbackSecond = NarrativeRuntime(script: script, assetManifest: manifest).start(scene: SceneID(rawValue: "opening"))
         XCTAssertEqual(fallbackFirst, fallbackSecond)
 
-        let checkpoint = try XCTUnwrap(firstChoice.checkpoint)
+        let checkpoint = try XCTUnwrap(firstLine.checkpoint)
         XCTAssertEqual(first.restore(checkpoint), second.restore(checkpoint))
-        let resetInput = NarrativeState(scene: choiceState1.scene, node: choiceState1.node, flags: [FlagID(rawValue: "met_today"): true, FlagID(rawValue: "loop_seen"): true], isEnded: true)
+        let resetInput = NarrativeState(scene: SceneID(rawValue: "opening"), node: NodeID(rawValue: "intro"), flags: [FlagID(rawValue: "met_today"): true, FlagID(rawValue: "loop_seen"): true], isEnded: true)
         XCTAssertEqual(resetInput.resettingLoopMemory(in: script.script), resetInput.resettingLoopMemory(in: script.script))
     }
 
-    private func validated(nodes: String, flags: String = "[]", characters: String = #"[{"id":"mika","allowedExpressions":["calm"],"defaultExpression":"calm","expressionAssets":[{"expression":"calm","asset":"calm_asset"}]}]"#) throws -> NarrativeValidatedScript {
+    private func validated(nodes: String, flags: String = "[]", characters: String = NarrativeFixtures.mikaCharacter) throws -> NarrativeValidatedScript {
         let json = NarrativeFixtures.script(nodes: nodes, characters: characters, flags: flags)
         let result = NarrativeFixtures.load(json)
         return try XCTUnwrap(result.validatedScript, "\(result.issues)")
     }
 
-    private func choiceNodes(condition: String) -> String {
-        "[{\"type\":\"choice\",\"id\":\"entry\",\"prompt\":\"Pick\",\"options\":[{\"id\":\"take\",\"text\":\"Take\",\"condition\":\(condition),\"target\":\"yes\"},{\"id\":\"otherwise\",\"text\":\"Otherwise\",\"target\":\"no\"}]},{\"type\":\"end\",\"id\":\"yes\"},{\"type\":\"end\",\"id\":\"no\"}]"
+    private func branchNodes(condition: String) -> String {
+        "[{\"type\":\"branch\",\"id\":\"entry\",\"condition\":\(condition),\"thenTarget\":\"yes\",\"elseTarget\":\"no\"},{\"type\":\"end\",\"id\":\"yes\"},{\"type\":\"end\",\"id\":\"no\"}]"
     }
 
-    private func visibleOptions(condition: String, flags: [FlagID: Bool] = [:], facts: NarrativeFacts = .empty) throws -> [ChoiceID] {
+    /// Runs a one-branch scene from its entry and reports whether the "then" side was taken.
+    private func branchTaken(condition: String, flags: [FlagID: Bool] = [:], facts: NarrativeFacts = .empty) throws -> Bool {
         let flagsJSON = #"[{"id":"enabled","scope":"player"}]"#
-        let script = try validated(nodes: choiceNodes(condition: condition), flags: flagsJSON, characters: "[]")
-        let runtime = NarrativeRuntime(script: script, facts: facts)
+        let script = try validated(nodes: branchNodes(condition: condition), flags: flagsJSON, characters: "[]")
         let state = NarrativeState(scene: SceneID(rawValue: "scene"), node: NodeID(rawValue: "entry"), flags: flags)
-        let result = runtime.advance(from: state)
-        guard case let .choice(_, options) = result.step else {
-            XCTFail("Expected a valid choice node, got \(result.step)")
-            return []
-        }
-        return options.map(\.id)
-    }
-
-    private func visibleOptions(from result: NarrativeRuntimeResult) -> [ChoiceID] {
-        guard case let .choice(_, options) = result.step else { return [] }
-        return options.map(\.id)
-    }
-
-    private func choiceState() -> NarrativeState {
-        NarrativeState(scene: SceneID(rawValue: "scene"), node: NodeID(rawValue: "entry"), flags: [:])
+        let result = NarrativeRuntime(script: script, facts: facts).advance(from: state)
+        return result.state?.node == NodeID(rawValue: "yes")
     }
 
     private func replacingExpressionAssets(in json: String, with array: String) -> String {
@@ -354,17 +299,5 @@ final class NarrativeRuntimeReviewTests: XCTestCase {
 
     private func validatedFixture() throws -> NarrativeValidatedScript {
         try XCTUnwrap(NarrativeFixtures.load(NarrativeFixtures.twoSceneScript).validatedScript)
-    }
-}
-
-private extension NarrativeStep {
-    var issueCode: NarrativeIssueCode? {
-        guard case let .failed(issue) = self else { return nil }
-        return issue.code
-    }
-
-    var issuePath: String? {
-        guard case let .failed(issue) = self else { return nil }
-        return issue.path
     }
 }

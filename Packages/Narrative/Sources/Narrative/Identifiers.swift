@@ -55,11 +55,6 @@ public struct ExpressionID: NarrativeIdentifier {
     public init(rawValue: String) { self.rawValue = rawValue }
 }
 
-public struct ChoiceID: NarrativeIdentifier {
-    public let rawValue: String
-    public init(rawValue: String) { self.rawValue = rawValue }
-}
-
 public struct FlagID: NarrativeIdentifier {
     public let rawValue: String
     public init(rawValue: String) { self.rawValue = rawValue }

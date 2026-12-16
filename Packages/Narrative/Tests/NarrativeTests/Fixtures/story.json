@@ -1,0 +1,10 @@
+{
+  "order": ["sample_intro"],
+  "grades": [
+    {"letter": "A", "minimumScore": 90},
+    {"letter": "B", "minimumScore": 70},
+    {"letter": "F", "minimumScore": 0}
+  ],
+  "familiarityWeights": {"recent": 0.5, "older": 0.25},
+  "placeholder": true
+}
