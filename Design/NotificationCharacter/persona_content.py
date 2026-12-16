@@ -22,6 +22,19 @@ if str(DESIGN_DIR) not in sys.path:
     sys.path.insert(0, str(DESIGN_DIR))
 import notification_scenarios as scenarios  # noqa: E402
 
+# Mirrors NotificationVoiceRules: she is timid, and proud only of a week she has seen.
+STAGE_TONES = {stage: ("warm", "pleased", "relieved", "concerned") for stage in scenarios.STAGES}
+STAGE_TONES["thisWeek"] += ("proud",)
+# Banter that says nothing until she has met the player (PersonaContentCatalog.silentInNeutral).
+SILENT_IN_NEUTRAL = {
+    "pattern.weekday", "pattern.weekday.established", "pattern.weekday.upcoming", "pattern.routineRepeat",
+    "pattern.timeOfDay", "lapse.skippedExercise", "lapse.skippedExercise.escalated", "lapse.neglectedRoutine",
+    "lapse.decliningWeeks", "lapse.comeback",
+}
+# Fragments are banter, so only This week has them. The intro limit is wider only for "I notice little things…".
+FRAGMENT_STAGE = "thisWeek"
+FRAGMENT_LIMITS = {"openers": 18, "closers": 18, "intro": 23}
+
 TONES = (
     "proud", "pleased", "relieved", "annoyed", "disappointed", "smug",
     "competitive", "concerned", "warm",
@@ -110,10 +123,9 @@ def _validate_art(art, where, outfits, crops, expressions):
 
 
 def _validate_variants(variants, where, tones, familiarity_order, declared_tokens, reserved_tokens,
-                       max_length, *, fragments=False):
+                       max_length, noun, *, fragments=False):
     if not isinstance(variants, list) or not variants:
         raise PersonaContentError(f"{where} must be a non-empty list of variants.")
-    seen_text = set()
     normalized = []
     for index, variant in enumerate(variants):
         item_where = f"{where}[{index}]"
@@ -121,12 +133,14 @@ def _validate_variants(variants, where, tones, familiarity_order, declared_token
         allowed = {"text", "tones", "minFamiliarity"}
         if not set(variant) <= allowed or "text" not in variant:
             raise PersonaContentError(f"{item_where} must contain text and may contain only tones and minFamiliarity.")
-        text = _string(variant["text"], f"{item_where}.text")
-        if text in seen_text:
+        row = variant["text"]
+        problem = scenarios.row_problem(row)
+        if problem:
+            raise PersonaContentError(f"{item_where}.text: {problem}")
+        if scenarios.repeats_within_a_stage([item["row"] for item in normalized] + [row]):
             raise PersonaContentError(f"{where} texts must be distinct.")
-        seen_text.add(text)
-        if len(text) > max_length:
-            noun = "fragment" if fragments else ("title" if max_length == 36 else "body")
+        texts = scenarios.line_texts(row)
+        if any(len(text) > max_length for text in texts):
             raise PersonaContentError(f"{item_where}: {noun} is longer than {max_length} characters.")
 
         variant_tones = None
@@ -144,19 +158,23 @@ def _validate_variants(variants, where, tones, familiarity_order, declared_token
             if min_familiarity not in familiarity_order:
                 raise PersonaContentError(f"{item_where}: unknown familiarity '{min_familiarity}'.")
 
-        used_tokens = set(TOKEN_PATTERN.findall(text))
-        without_tokens = TOKEN_PATTERN.sub("", text)
-        if "{" in without_tokens or "}" in without_tokens:
-            raise PersonaContentError(f"{item_where}: unbalanced braces in \"{text}\".")
+        used_tokens = set()
+        for text in texts:
+            used_tokens |= set(TOKEN_PATTERN.findall(text))
+            without_tokens = TOKEN_PATTERN.sub("", text)
+            if "{" in without_tokens or "}" in without_tokens:
+                raise PersonaContentError(f"{item_where}: unbalanced braces in \"{text}\".")
         if fragments and used_tokens:
             raise PersonaContentError(f"{item_where}: fragments must not use tokens.")
+        if fragments and (not isinstance(row, dict) or set(row) != {FRAGMENT_STAGE}):
+            raise PersonaContentError(f"{item_where}: fragments are said in {FRAGMENT_STAGE} only.")
         for token in sorted(used_tokens):
             if token not in declared_tokens:
                 raise PersonaContentError(f"{item_where}: unknown token '{{{token}}}'.")
             if token in reserved_tokens:
                 raise PersonaContentError(f"{item_where}: reserved token '{{{token}}}' is not allowed in v1 copy.")
         normalized.append({
-            "text": text,
+            "row": row,
             "tones": variant_tones,
             "minFamiliarity": min_familiarity,
             "usedTokens": used_tokens,
@@ -169,6 +187,28 @@ def _eligible(variant, tone, familiarity, familiarity_order):
         (variant["tones"] is None or tone in variant["tones"])
         and familiarity_order[variant["minFamiliarity"]] <= familiarity_order[familiarity]
     )
+
+
+def _check_voices(key, titles, bodies, familiarity_order):
+    """Every stage needs a title and a body in one tone it allows, for a new user and facts older than her memory."""
+    where = f"content.{key}"
+    silent = key in SILENT_IN_NEUTRAL
+    if silent and any(scenarios.wordings(variant["row"], "neutral") for variant in titles + bodies):
+        raise PersonaContentError(f"{where} is silent in Neutral: word its lines by stage and leave neutral out.")
+    for stage in scenarios.STAGES:
+        if silent and stage == "neutral":
+            continue
+        if not any(
+            all(
+                any(
+                    _eligible(variant, tone, "new", familiarity_order) and scenarios.speaks(variant["row"], stage)
+                    for variant in variants
+                )
+                for variants in (titles, bodies)
+            )
+            for tone in STAGE_TONES[stage]
+        ):
+            raise PersonaContentError(f"{where}: nothing to say in {stage}.")
 
 
 def validate(data, scenario_data, expression_choices=None):
@@ -233,7 +273,7 @@ def validate(data, scenario_data, expression_choices=None):
             raise PersonaContentError(f"fragments is missing '{name}'.")
         validated_fragments[name] = _validate_variants(
             fragments[name], f"fragments.{name}", set(tones), familiarity_order, set(tokens),
-            set(reserved_tokens), 18, fragments=True,
+            set(reserved_tokens), FRAGMENT_LIMITS[name], "fragment", fragments=True,
         )
     # The first persona message can carry any tone at new familiarity, so an intro line must fit every tone there.
     for tone in tones:
@@ -272,11 +312,11 @@ def validate(data, scenario_data, expression_choices=None):
 
         title_variants = _validate_variants(
             entry["title"], f"{where}.title", set(tones), familiarity_order, set(tokens),
-            set(reserved_tokens), 36,
+            set(reserved_tokens), 36, "title",
         )
         body_variants = _validate_variants(
             entry["body"], f"{where}.body", set(tones), familiarity_order, set(tokens),
-            set(reserved_tokens), 70,
+            set(reserved_tokens), 70, "body",
         )
         used_entry_tokens = set().union(*(variant["usedTokens"] for variant in title_variants + body_variants))
         unlisted_tokens = used_entry_tokens - set(entry_tokens)
@@ -299,6 +339,8 @@ def validate(data, scenario_data, expression_choices=None):
                             f"{where}.{field}[{index}]: annoyed or disappointed lines need minFamiliarity established or later."
                         )
 
+        _check_voices(key, title_variants, body_variants, familiarity_order)
+
         art = _mapping(entry["art"], f"{where}.art")
         for tone, override in art.items():
             if tone not in tones:
@@ -307,7 +349,7 @@ def validate(data, scenario_data, expression_choices=None):
 
 
 def string_count(data):
-    """Count all authored titles, bodies, and fragments (before token substitution)."""
+    """Count all authored title, body, and fragment rows (not their per-stage wordings)."""
     count = sum(
         len(entry[field])
         for entry in data["content"].values()
@@ -364,10 +406,14 @@ def _art_name(art):
     return scenarios.asset_name(**art)
 
 
-def _variant_line(variant):
+def _variant_lines(variant):
     tones = "all tones" if "tones" not in variant else ", ".join(f"`{tone}`" for tone in variant["tones"])
     familiarity = variant.get("minFamiliarity", "new")
-    return f"- `{variant['text']}` — tones: {tones}; minimum familiarity: `{familiarity}`"
+    gate = f"tones: {tones}; minimum familiarity: `{familiarity}`"
+    row = variant["text"]
+    if isinstance(row, str):
+        return [f"- `{row}` — {gate}"]
+    return [f"- By stage — {gate}", *scenarios.describe_row(row, "  ", "`")]
 
 
 def render_docs(content, scenario_data):
@@ -382,7 +428,14 @@ def render_docs(content, scenario_data):
         " character portraits, and this page are generated from it. To change copy or art, edit"
         " `Design/NotificationCharacter/persona-content.json` and run `make notification-character`.",
         "",
-        f"- {len(content['content'])} content entries, {string_count(content)} authored strings.",
+        f"- {len(content['content'])} content entries, {string_count(content)} authored rows.",
+        "",
+        "A row is one line for every story voice stage or worded per stage (Neutral, Stranger, Forgotten, This week);"
+        " *week* and *reported* mark the memory a wording needs, and — means the row is not said in that stage."
+        " [notification-scenarios.md](notification-scenarios.md#voice-stages) describes the stages. Neutral has no art and"
+        " never says \"I\", \"me\" or \"we\".",
+        "",
+        "Silent in Neutral: " + ", ".join(f"`{key}`" for key in content["content"] if key in SILENT_IN_NEUTRAL) + ".",
         "",
         "## Tokens",
         "",
@@ -415,13 +468,13 @@ def render_docs(content, scenario_data):
             lines.append("- **Art overrides:** none")
         for field in ("title", "body"):
             lines += ["", f"**{field.title()} variants**"]
-            lines.extend(_variant_line(variant) for variant in entry[field])
+            lines.extend(line for variant in entry[field] for line in _variant_lines(variant))
         lines.append("")
 
-    lines += ["## Fragments", ""]
+    lines += ["## Fragments", "", "Said in This week only.", ""]
     for name in ("openers", "closers", "intro"):
         lines += [f"### {name.title()}", ""]
-        lines.extend(_variant_line(variant) for variant in content["fragments"][name])
+        lines.extend(line for variant in content["fragments"][name] for line in _variant_lines(variant))
         lines.append("")
 
     uses = {}
