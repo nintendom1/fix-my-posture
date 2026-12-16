@@ -1,0 +1,97 @@
+{
+  "areas": {
+    "amnesia": "try-to-rebuild",
+    "home": "sparkling-twilight",
+    "opening": "sparkling-twilight",
+    "posture": "rom-hack",
+    "progress": "loading-2",
+    "repeatableStory": "low-fi",
+    "routines": "loading",
+    "settings": "sparkling-twilight",
+    "story": "hopeful-flute",
+    "workout": "low-fi"
+  },
+  "fanfares": {
+    "gradeReveal": {
+      "plays": 2,
+      "then": "progress",
+      "track": "random-house-joint"
+    },
+    "workoutResults": {
+      "plays": 2,
+      "then": "home",
+      "track": "castle-grounds"
+    }
+  },
+  "menuTargetLufs": -23,
+  "provisional": true,
+  "schemaVersion": 1,
+  "tracks": {
+    "castle-grounds": {
+      "file": "castle grounds (juanjo_sound).mp3",
+      "gainDb": -6.9,
+      "loops": false,
+      "seconds": 7,
+      "sha256": "d33c5cb1bbf717f321a74a9b2e24fff54789cb54fffeea3a963b709bbf370fa0"
+    },
+    "hopeful-flute": {
+      "file": "hopeful flute eventually (juanjo_sound).mp3",
+      "gainDb": -5.8,
+      "loops": true,
+      "seconds": 37,
+      "sha256": "6aef7efb9fa0d424641b94229303ea2899baa8e9abb5b18a2bcafcd459b60356"
+    },
+    "loading": {
+      "file": "Loading (juanjo_sound).mp3",
+      "gainDb": -11.2,
+      "loops": true,
+      "seconds": 27,
+      "sha256": "6068b700438222842d99c5e369e9fe3441ad67b7246bb54ca7cabd570f394ad0"
+    },
+    "loading-2": {
+      "file": "Loading 2 (juanjo_sound).mp3",
+      "gainDb": -4.8,
+      "loops": true,
+      "seconds": 26,
+      "sha256": "9a72ee434ad2727331151849b15ac4a3359eed80845aff84d14fdc38e0be2447"
+    },
+    "low-fi": {
+      "file": "low fi (juanjo_sound).mp3",
+      "gainDb": -12.6,
+      "loops": true,
+      "seconds": 24,
+      "sha256": "de8c3a73b9acb4be9ce469a5fe8a9703d24993f372129ee23d8ce4f79d6e34e2"
+    },
+    "random-house-joint": {
+      "file": "random house joint (juanjo_sound).mp3",
+      "gainDb": -12.7,
+      "loops": false,
+      "seconds": 8,
+      "sha256": "54bb55866a0b3ca8acae57ae0053f6555316cc32b30225a7f7f9cfc58c479a4b"
+    },
+    "rom-hack": {
+      "file": "rom hack (juanjo_sound).mp3",
+      "gainDb": -3.4,
+      "loops": true,
+      "seconds": 15,
+      "sha256": "e29efac63fcdeb80db60d86538dda9b0290d38890c277505d40d368fd1b040a1"
+    },
+    "sparkling-twilight": {
+      "file": "Lite Saturation - Sparkling Twilight (Background Piano Instrumental).mp3",
+      "gainDb": -5.6,
+      "loops": false,
+      "seconds": 182,
+      "sha256": "a76af98613bc7e976c5d6c140e9c1d7410902482997d1ee3e1748f8720808c3d"
+    },
+    "try-to-rebuild": {
+      "file": "try to rebuild (juanjo_sound).mp3",
+      "gainDb": 0.0,
+      "loops": true,
+      "seconds": 14,
+      "sha256": "d5c8f77feb5c603a4845b7bb572c560f650da7ce690ab2fe2f45cc4d78115ac5"
+    }
+  },
+  "unusedSources": [
+    "generic af (juanjo_sound).mp3"
+  ]
+}

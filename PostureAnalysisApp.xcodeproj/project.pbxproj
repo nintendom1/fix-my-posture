@@ -542,6 +542,13 @@
 		A10000012B00000000000550 /* RePhaseContrastTests.swift in TestSources */ = {isa = PBXBuildFile; fileRef = B10000012B00000000000550 /* RePhaseContrastTests.swift */; };
 		A10000012B00000000000551 /* RePhaseTimelineTests.swift in TestSources */ = {isa = PBXBuildFile; fileRef = B10000012B00000000000551 /* RePhaseTimelineTests.swift */; };
 		A10000012B00000000000552 /* RePhaseDesignTests.swift in TestSources */ = {isa = PBXBuildFile; fileRef = B10000012B00000000000552 /* RePhaseDesignTests.swift */; };
+		A10000012B00000000000553 /* SynthEffects.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000012B00000000000553 /* SynthEffects.swift */; };
+		A10000012B00000000000554 /* MusicMap.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000012B00000000000554 /* MusicMap.swift */; };
+		A10000012B00000000000555 /* AppRouteMusic.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000012B00000000000555 /* AppRouteMusic.swift */; };
+		A10000012B00000000000556 /* MusicCreditsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000012B00000000000556 /* MusicCreditsView.swift */; };
+		A10000012B00000000000557 /* SynthEffectsTests.swift in TestSources */ = {isa = PBXBuildFile; fileRef = B10000012B00000000000557 /* SynthEffectsTests.swift */; };
+		A10000012B00000000000558 /* MusicMapTests.swift in TestSources */ = {isa = PBXBuildFile; fileRef = B10000012B00000000000558 /* MusicMapTests.swift */; };
+		A10000012B00000000000559 /* MusicCreditsTests.swift in TestSources */ = {isa = PBXBuildFile; fileRef = B10000012B00000000000559 /* MusicCreditsTests.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -1092,6 +1099,13 @@
 		B10000012B00000000000550 /* RePhaseContrastTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RePhaseContrastTests.swift; sourceTree = "<group>"; };
 		B10000012B00000000000551 /* RePhaseTimelineTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RePhaseTimelineTests.swift; sourceTree = "<group>"; };
 		B10000012B00000000000552 /* RePhaseDesignTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RePhaseDesignTests.swift; sourceTree = "<group>"; };
+		B10000012B00000000000553 /* SynthEffects.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SynthEffects.swift; sourceTree = "<group>"; };
+		B10000012B00000000000554 /* MusicMap.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MusicMap.swift; sourceTree = "<group>"; };
+		B10000012B00000000000555 /* AppRouteMusic.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppRouteMusic.swift; sourceTree = "<group>"; };
+		B10000012B00000000000556 /* MusicCreditsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MusicCreditsView.swift; sourceTree = "<group>"; };
+		B10000012B00000000000557 /* SynthEffectsTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SynthEffectsTests.swift; sourceTree = "<group>"; };
+		B10000012B00000000000558 /* MusicMapTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MusicMapTests.swift; sourceTree = "<group>"; };
+		B10000012B00000000000559 /* MusicCreditsTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MusicCreditsTests.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -1147,6 +1161,7 @@
 				H10000012B00000000000038 /* Features */,
 				H10000012B00000000000055 /* Notifications */,
 				H10000012B00000000000068 /* AdaptiveTraining */,
+				H10000012B00000000000076 /* Audio */,
 			);
 			path = PostureAnalysisApp;
 			sourceTree = "<group>";
@@ -1408,6 +1423,9 @@
 				B10000012B00000000000531 /* SitToStandSideAnalyzerTests.swift */,
 				B10000012B00000000000533 /* CharacterArtCreditsTests.swift */,
 				B10000012B00000000000538 /* AppEnvironmentConfigurationTests.swift */,
+				B10000012B00000000000557 /* SynthEffectsTests.swift */,
+				B10000012B00000000000558 /* MusicMapTests.swift */,
+				B10000012B00000000000559 /* MusicCreditsTests.swift */,
 			);
 			path = Tests;
 			sourceTree = "<group>";
@@ -1973,6 +1991,7 @@
 				B10000012B00000000000479 /* AdaptiveTrainingSettingsViewModel.swift */,
 				B10000012B00000000000480 /* AdaptiveTrainingSettingsPage.swift */,
 				B10000012B00000000000532 /* CharacterArtCredits.swift */,
+				B10000012B00000000000556 /* MusicCreditsView.swift */,
 			);
 			path = Settings;
 			sourceTree = "<group>";
@@ -2246,6 +2265,16 @@
 				B10000012B00000000000542 /* StoryTransitionTimeline.swift */,
 			);
 			path = Motion;
+			sourceTree = "<group>";
+		};
+		H10000012B00000000000076 /* Audio */ = {
+			isa = PBXGroup;
+			children = (
+				B10000012B00000000000553 /* SynthEffects.swift */,
+				B10000012B00000000000554 /* MusicMap.swift */,
+				B10000012B00000000000555 /* AppRouteMusic.swift */,
+			);
+			path = Audio;
 			sourceTree = "<group>";
 		};
 /* End PBXGroup section */
@@ -2685,6 +2714,10 @@
 				A10000012B00000000000547 /* GymBackdrop.swift in Sources */,
 				A10000012B00000000000548 /* BackdropCredit.swift in Sources */,
 				A10000012B00000000000549 /* RePhaseGallerySection.swift in Sources */,
+				A10000012B00000000000553 /* SynthEffects.swift in Sources */,
+				A10000012B00000000000554 /* MusicMap.swift in Sources */,
+				A10000012B00000000000555 /* AppRouteMusic.swift in Sources */,
+				A10000012B00000000000556 /* MusicCreditsView.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -2882,6 +2915,9 @@
 				A10000012B00000000000550 /* RePhaseContrastTests.swift in TestSources */,
 				A10000012B00000000000551 /* RePhaseTimelineTests.swift in TestSources */,
 				A10000012B00000000000552 /* RePhaseDesignTests.swift in TestSources */,
+				A10000012B00000000000557 /* SynthEffectsTests.swift in TestSources */,
+				A10000012B00000000000558 /* MusicMapTests.swift in TestSources */,
+				A10000012B00000000000559 /* MusicCreditsTests.swift in TestSources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
