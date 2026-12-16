@@ -34,8 +34,8 @@ struct RePhaseGallerySection: View {
             .padding(Metrics.Spacing.large)
             .frame(maxWidth: .infinity, alignment: .leading)
             .rePhasePanel()
-            Button("Continue Story") {}.buttonStyle(.rePhasePrimary)
-            Button("Start") {}.buttonStyle(.rePhaseStart)
+            TapButton("Continue Story") {}.buttonStyle(.rePhasePrimary)
+            TapButton("Start") {}.buttonStyle(.rePhaseStart)
 
             title("Re:Phase companion")
             CompanionSpriteView(art: .full, expression: "smile", scale: 1)

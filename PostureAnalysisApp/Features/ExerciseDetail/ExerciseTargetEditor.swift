@@ -36,7 +36,7 @@ struct ExerciseTargetEditor: View {
                 }
                 .listRowBackground(Color.white.opacity(0.7))
                 Section {
-                    Button("Reset to Default") { target = ExerciseTarget(exercise) }
+                    TapButton("Reset to Default") { target = ExerciseTarget(exercise) }
                         .disabled(target == ExerciseTarget(exercise))
                 }
                 .listRowBackground(Color.white.opacity(0.7))
@@ -49,7 +49,7 @@ struct ExerciseTargetEditor: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("Done") {
+                    TapButton("Done") {
                         ExerciseTargetStore.setTarget(target == ExerciseTarget(exercise) ? nil : target,
                                                       for: exercise.id, preferences: preferences)
                         onChange()

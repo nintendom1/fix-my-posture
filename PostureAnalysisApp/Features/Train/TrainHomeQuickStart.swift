@@ -10,7 +10,7 @@ extension TrainHomeScreen {
             .minimumScaleFactor(0.9)
             .accessibilityAddTraits(.isHeader)
             .designAnchor("train.quickStart.title")
-        let all = Button { send(.openLibrary) } label: {
+        let all = TapButton(action: { send(.openLibrary) }) {
             Text("All Exercises ›")
                 .font(HomeStyle.sans(.subheadline, weight: .medium))
                 .foregroundStyle(RePhaseColors.navSelected)
@@ -18,7 +18,7 @@ extension TrainHomeScreen {
                 .contentShape(Rectangle())
                 .designAnchor("train.quickStart.all")
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.tap(.control))
         .accessibilityLabel(HomeAccessibility.allExercises)
         return Group {
             if dynamicTypeSize.isAccessibilitySize {
@@ -37,14 +37,14 @@ extension TrainHomeScreen {
     var quickStartGrid: some View {
         LazyVGrid(columns: tileColumns, alignment: .center, spacing: HomeStyle.tightSpacing) {
             ForEach(Array(state.exercises.enumerated()), id: \.element.id) { index, exercise in
-                Button { send(.startExercise(exercise.id)) } label: {
+                TapButton(action: { send(.startExercise(exercise.id)) }) {
                     ExerciseTileView(
                         exercise: exercise,
                         thumbAnchor: "train.quickStart.tile\(index).thumb"
                     )
                     .contentShape(RePhasePanelShape())
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(.tap(.card))
                 .accessibilityLabel(HomeAccessibility.exerciseTile(name: exercise.name, target: exercise.target))
                 .designAnchor("train.quickStart.tile\(index)")
             }

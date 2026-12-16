@@ -365,7 +365,8 @@ struct StoryPlayerView<WorkoutStep: View>: View {
     private var controls: some View {
         let reads = model.phase != .awaitingWorkout && !isFailed
         return HStack(spacing: 10) {
-            controlButton("xmark", label: StoryAccessibility.close, id: "story.close") { asksToClose = true }
+            controlButton("xmark", label: StoryAccessibility.close, id: "story.close",
+                          cue: .menuBack) { asksToClose = true }
             Spacer(minLength: 0)
             if reads {
                 controlButton(
@@ -390,8 +391,9 @@ struct StoryPlayerView<WorkoutStep: View>: View {
 
     private var isFailed: Bool { if case .failed = model.phase { return true }; return false }
 
-    private func controlButton(_ symbol: String, label: String, id: String, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
+    private func controlButton(_ symbol: String, label: String, id: String, cue: SynthCue = .menuSelect,
+                               action: @escaping () -> Void) -> some View {
+        TapButton(cue: cue, action: action) {
             Image(systemName: symbol)
                 .font(.system(size: 17, weight: .medium))
                 .foregroundStyle(HomeStyle.ink)
@@ -399,7 +401,7 @@ struct StoryPlayerView<WorkoutStep: View>: View {
                 .background(Circle().fill(Color.white.opacity(0.62)))
                 .overlay(Circle().stroke(Color.white.opacity(0.9), lineWidth: 1))
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.tap(.icon))
         .accessibilityIdentifier(id)
         .accessibilityLabel(label)
         .designAnchor(id)
@@ -447,7 +449,7 @@ struct StoryPlayerView<WorkoutStep: View>: View {
             Text(message)
                 .font(HomeStyle.body)
                 .foregroundStyle(HomeStyle.muted)
-            Button(action: onClose) { Text(HomeAccessibility.closeStory) }
+            TapButton(cue: .menuBack, action: onClose) { Text(HomeAccessibility.closeStory) }
                 .buttonStyle(.rePhasePrimary)
         }
         .padding(16)
@@ -611,7 +613,7 @@ struct StoryHistoryView: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("Done", action: onDone).accessibilityIdentifier("story.history.done")
+                    TapButton("Done", cue: .menuBack, action: onDone).accessibilityIdentifier("story.history.done")
                 }
             }
             .overlay {

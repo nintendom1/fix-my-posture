@@ -182,6 +182,11 @@ struct WorkoutCoachView: View {
             .presentationDragIndicator(.hidden)
             .presentationBackground(RePhaseColors.porcelain)
         }
+        // The app's cue player is silent during a workout, so taps here sound through the workout's own audio. It
+        // reads the model when a button is tapped, and stays quiet while the coach is speaking.
+        .environment(\.playCue, PlayCueAction { [model, preferences] cue in
+            WorkoutTapCuePlayer.shared.play(cue, isCoachSpeaking: model.isCoachSpeaking, preferences: preferences)
+        })
     }
 
     private var workoutContent: some View {
@@ -230,6 +235,7 @@ struct WorkoutCoachView: View {
                                     onIntent: sendHUDIntent)
 
                 // Over the camera but clear of the bottom controls, so the next set can start while it is open.
+                // The three question cards fade on opacity: blurring them over the live preview costs more than it shows.
                 if let card = model.effortCard {
                     EffortCardView(state: card, showsVoiceHint: model.micStatus.isUsable,
                                    onAdjust: { model.adjustEffortAmount(by: $0) },
@@ -262,13 +268,13 @@ struct WorkoutCoachView: View {
                                                                router: appRouter),
                             onDone: endAndSave
                         )
-                        .transition(.opacity)
+                        .transition(.blurFade)
                     } else {
                         ExerciseCompleteCard(session: model.session,
                                              onAnotherRound: { routeIntent(.anotherRound) },
                                              onChooseExercise: { routeIntent(.changeExercise) },
                                              onEndWorkout: { routeIntent(.endWorkout) })
-                            .transition(.opacity)
+                            .transition(.blurFade)
                     }
                 }
 
@@ -391,10 +397,10 @@ struct WorkoutCoachView: View {
                 .padding(.horizontal)
 
             HStack(spacing: 16) {
-                Button("Open Settings") { routeIntent(.openSettings) }
+                TapButton("Open Settings") { routeIntent(.openSettings) }
                 .buttonStyle(.borderedProminent)
 
-                Button("Close", action: close)
+                TapButton("Close", cue: .menuBack, action: close)
                     .buttonStyle(.bordered)
                     .foregroundColor(CameraGlass.ink)
             }
@@ -417,7 +423,7 @@ struct WorkoutCoachView: View {
                 .foregroundColor(CameraGlass.muted)
                 .multilineTextAlignment(.center)
                 .padding(.horizontal)
-            Button("Close", action: close)
+            TapButton("Close", cue: .menuBack, action: close)
                 .buttonStyle(.borderedProminent)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)

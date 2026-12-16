@@ -77,12 +77,12 @@ extension TrainHomeScreen {
     @ViewBuilder
     private func mainAction(hero: TrainTodayHeroPresentation, routine: TrainHomeRoutinePresentation?) -> some View {
         if let action = hero.action, let actionTitle = hero.actionTitle {
-            Button {
+            TapButton(action: {
                 switch action {
                 case .startTodaySession: send(.startTodaySession)
                 case .findStartingPoint: send(.findStartingPoint)
                 }
-            } label: {
+            }) {
                 primaryLabel(Self.shortActionTitle(for: action))
             }
             .buttonStyle(.rePhaseStart)
@@ -90,7 +90,7 @@ extension TrainHomeScreen {
             .accessibilityIdentifier("train.hero.primary")
             .designAnchor("train.hero.primary")
         } else if hero.kind == .completed, let routine {
-            Button { send(.startRoutine) } label: {
+            TapButton(action: { send(.startRoutine) }) {
                 primaryLabel(HomeAccessibility.startNamedRoutine(routine.name))
             }
             .buttonStyle(.rePhaseStart)
@@ -111,7 +111,7 @@ extension TrainHomeScreen {
 
     /// "Or start <routine>" on its own row, at least 44 pt.
     private func alternativeLink(_ routine: TrainHomeRoutinePresentation) -> some View {
-        Button { send(.startRoutine) } label: {
+        TapButton(action: { send(.startRoutine) }) {
             Text(HomeAccessibility.orStartNamedRoutine(routine.name))
                 .font(HomeStyle.sans(.subheadline, weight: .medium))
                 .foregroundStyle(RePhaseColors.navSelected)
@@ -119,7 +119,7 @@ extension TrainHomeScreen {
                 .frame(maxWidth: .infinity, minHeight: HomeStyle.minimumTouchTarget)
                 .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.tap(.control))
         .disabled(!routine.canStart)
         .opacity(routine.canStart ? 1 : 0.55)
         .designAnchor("train.hero.alternative")
@@ -164,7 +164,7 @@ extension TrainHomeScreen {
     }
 
     private func startRoutineButton(_ routine: TrainHomeRoutinePresentation) -> some View {
-        Button { send(.startRoutine) } label: {
+        TapButton(action: { send(.startRoutine) }) {
             primaryLabel(HomeAccessibility.startRoutine)
         }
         .buttonStyle(.rePhaseStart)
@@ -174,14 +174,14 @@ extension TrainHomeScreen {
     }
 
     private var pickAnotherButton: some View {
-        Button { send(.pickAnother) } label: {
+        TapButton(action: { send(.pickAnother) }) {
             Text(HomeAccessibility.pickAnother)
                 .font(HomeStyle.sans(.subheadline, weight: .medium))
                 .foregroundStyle(RePhaseColors.navSelected)
                 .frame(maxWidth: .infinity, minHeight: HomeStyle.minimumTouchTarget)
                 .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.tap(.control))
     }
 
     private var createRoutineTile: some View {
@@ -193,7 +193,7 @@ extension TrainHomeScreen {
                 .font(HomeStyle.body)
                 .foregroundStyle(HomeStyle.muted)
                 .fixedSize(horizontal: false, vertical: true)
-            Button { send(.createRoutine) } label: {
+            TapButton(action: { send(.createRoutine) }) {
                 primaryLabel(HomeAccessibility.createRoutine)
             }
             .buttonStyle(.rePhaseStart)

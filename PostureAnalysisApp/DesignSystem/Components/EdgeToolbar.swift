@@ -24,9 +24,10 @@ struct EdgeToolbar: View {
                          control: .showMeasurements,
                          selected: showsMeasurements)
                 }
+                // Opacity, not blur: this sits over the live camera preview.
                 .transition(.opacity)
             } else {
-                Button(action: onReveal) {
+                TapButton(action: onReveal) {
                     Image(systemName: "chevron.left")
                         .font(.system(size: 14, weight: .bold, design: .rounded))
                         .foregroundStyle(CameraGlass.ink)
@@ -39,7 +40,7 @@ struct EdgeToolbar: View {
                             Rectangle().fill(CameraGlass.ink.opacity(0.12)).frame(width: 1)
                         }
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(.tap(.icon))
                 .accessibilityLabel("Show workout controls")
                 .transition(.opacity)
             }

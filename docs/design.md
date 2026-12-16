@@ -112,6 +112,16 @@ The 60 Material Symbols mappings used by `Image(material:)` live in [`IconMap.sw
 
 `Components/` contains previewed, value-driven building blocks: `PrimaryButton` (gradient or white, 56/58 pt, 18 pt Black label and 24 pt icon), `CapsuleButton`, `FilterChip`, `StatusChip`, `SectionHeader`, `ProgressBar`, `EmptyStateTile`, `SettingsRow`, and `TabRootHeader`. Workout camera components are `HUDPill`, `HUDIconButton`, `EdgeToolbar`, `RepCounter`, and `EdgeGlow`. Interactive chips keep a 44 pt hit target. The filter pill is 36 pt high, uses 14 pt Heavy text and the HTML's selected/unselected colors; the status chip is 24 pt high with a 12 pt Heavy label and green/red text tint. The HUD toggle button is 44 pt. The progress bar is 10 pt high with a 5 pt rounded end, 16% white track, and a gradient fill. The gallery preview shows the tokens, type ramp, icon map, and base components.
 
+### Taps and transitions
+
+Every button is a `TapButton` ([`TapFeedback.swift`](../PostureAnalysisApp/DesignSystem/Components/TapFeedback.swift)): its cue plays on release, before the action, so a cancelled press or a disabled button is silent. The default cue is `.menuSelect`; back, close, cancel, and dismiss-only Done buttons pass `cue: .menuBack`. Never call `playCue` for a menu cue beside a button (`TapFeedbackTests` scans for it). Advancing story dialogue keeps `dialogueAdvance` as its only sound.
+
+Plain buttons use `.buttonStyle(.tap(.card))`, `.control`, or `.icon` (the larger the control, the less it shrinks). The rePhase primary and Start styles share the same `PressFeedback`: a spring, a dim instead of scaling with Reduce Motion, and no response while disabled. Stock bordered and default styles keep their look and have no press animation of their own.
+
+During a workout the app's cue player is silent, so `WorkoutCoachView` overrides `playCue` to play taps on the workout's audio session at the effects volume, never while the coach is speaking.
+
+Screens fade with `.transition(.blurFade)`. Small elements over the live camera preview (HUD chips, tips, the question cards, the edge toolbar) stay on `.opacity`.
+
 ## Anchors
 
 SwiftUI fixtures may still attach `.designAnchor("screen.element")` so the snapshot harness and scripts can find an element. Position and size comparisons against `Design/Metrics/design-metrics.json` were retired by issue 204, so no test fails when an anchor moves. Keep anchor names stable when moving a view between files, because the icon map and frame coverage tests still read them.

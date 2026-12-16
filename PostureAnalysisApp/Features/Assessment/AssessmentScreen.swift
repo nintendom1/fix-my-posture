@@ -65,7 +65,7 @@ struct AssessmentScreen: View {
 
     private var header: some View {
         HStack {
-            Button(action: { dismiss() }) {
+            TapButton(cue: .menuBack, action: { dismiss() }) {
                 HStack(spacing: 2) {
                     Image(systemName: "chevron.left")
                         .font(.system(size: 30, weight: .medium))
@@ -76,7 +76,7 @@ struct AssessmentScreen: View {
                     .frame(minWidth: 92, minHeight: 36, alignment: .leading)
                     .contentShape(Rectangle())
             }
-            .buttonStyle(.plain)
+            .buttonStyle(.tap(.control))
             .alignmentGuide(.leading) { $0[.leading] + 6 }
             .designAnchor("assessment.back")
             .frame(minHeight: 44, alignment: .leading)
@@ -132,7 +132,7 @@ struct AssessmentScreen: View {
             showsReportControls: false
         )
         .overlay(alignment: .bottomTrailing) {
-            Button { showLandmarkEditor = true } label: {
+            TapButton(action: { showLandmarkEditor = true }) {
                 Label("Adjust points", systemImage: "pencil")
                     .font(HomeStyle.sans(.subheadline, weight: .semibold))
                     .foregroundStyle(palette.textPrimary)
@@ -141,7 +141,7 @@ struct AssessmentScreen: View {
                     .background(RePhaseColors.porcelain.opacity(0.9), in: Capsule())
                     .designAnchor("assessment.adjustPoints")
             }
-            .buttonStyle(.plain)
+            .buttonStyle(.tap(.control))
             .padding(.trailing, 12)
             .padding(.bottom, 12)
         }

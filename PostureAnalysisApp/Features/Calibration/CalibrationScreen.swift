@@ -6,7 +6,6 @@ import SwiftUI
 struct CalibrationScreen: View {
     @Bindable var viewModel: CalibrationViewModel
     @Environment(\.workoutCoachFactory) private var coachFactory
-    @Environment(\.playCue) private var playCue
 
     private var palette: ColorPalette { ColorTokens.palette(for: .light) }
 
@@ -55,10 +54,7 @@ struct CalibrationScreen: View {
 
     private var topBar: some View {
         HStack(spacing: 12) {
-            Button {
-                playCue(.menuBack)
-                viewModel.requestExit()
-            } label: {
+            TapButton(cue: .menuBack, action: { viewModel.requestExit() }) {
                 Image(systemName: "xmark")
                     .font(.system(size: 16, weight: .heavy, design: .rounded))
                     .foregroundStyle(palette.textPrimary)
@@ -67,7 +63,7 @@ struct CalibrationScreen: View {
                     .frame(minWidth: Metrics.Size.tapTarget, minHeight: Metrics.Size.tapTarget)
                     .contentShape(Rectangle())
             }
-            .buttonStyle(.plain)
+            .buttonStyle(.tap(.icon))
             .accessibilityLabel(CalibrationCopy.close)
             .accessibilityIdentifier("calibrationCloseButton")
 
@@ -85,7 +81,8 @@ struct CalibrationScreen: View {
     private var content: some View {
         if viewModel.couldNotStart {
             messageCard(CalibrationCopy.couldNotStart, identifier: "calibrationCouldNotStart")
-            secondaryButton(CalibrationCopy.close, identifier: "calibrationCloseTextButton") { viewModel.requestExit() }
+            secondaryButton(CalibrationCopy.close, identifier: "calibrationCloseTextButton",
+                            cue: .menuBack) { viewModel.requestExit() }
         } else if let outcome = viewModel.outcome {
             if outcome == .committed {
                 doneStep
@@ -236,7 +233,7 @@ struct CalibrationScreen: View {
         if let coachFactory {
             Self.sampleCoach(model: coachFactory.makeCalibrationProbe(launch))
         } else {
-            secondaryButton(CalibrationCopy.close, identifier: "calibrationSampleCloseButton") {
+            secondaryButton(CalibrationCopy.close, identifier: "calibrationSampleCloseButton", cue: .menuBack) {
                 viewModel.sampleClosed()
             }
             .padding(20)
@@ -284,7 +281,7 @@ struct CalibrationScreen: View {
             if !viewModel.summaryLines.isEmpty {
                 primaryButton(CalibrationCopy.useThese, identifier: "calibrationUseTheseButton") { viewModel.useThese() }
             }
-            secondaryButton(CalibrationCopy.leaveWithoutSaving, identifier: "calibrationLeaveButton") {
+            secondaryButton(CalibrationCopy.leaveWithoutSaving, identifier: "calibrationLeaveButton", cue: .menuBack) {
                 viewModel.leave()
             }
         }
@@ -356,10 +353,7 @@ struct CalibrationScreen: View {
     private func choiceRow(title: String, detail: String = "", isSelected: Bool, showsSeparator: Bool,
                            identifier: String, action: @escaping () -> Void) -> some View {
         VStack(spacing: 0) {
-            Button {
-                playCue(.menuSelect)
-                action()
-            } label: {
+            TapButton(action: action) {
                 HStack(spacing: 12) {
                     rowText(title: title, detail: detail)
                     Spacer(minLength: 8)
@@ -371,7 +365,7 @@ struct CalibrationScreen: View {
                 .frame(minHeight: 56)
                 .contentShape(Rectangle())
             }
-            .buttonStyle(.plain)
+            .buttonStyle(.tap(.card))
             .accessibilityElement(children: .combine)
             .accessibilityAddTraits(isSelected ? [.isButton, .isSelected] : [.isButton])
             .accessibilityIdentifier(identifier)
@@ -383,10 +377,7 @@ struct CalibrationScreen: View {
     private func answerRow(title: String, detail: String = "", showsSeparator: Bool = true, identifier: String,
                            action: @escaping () -> Void) -> some View {
         VStack(spacing: 0) {
-            Button {
-                playCue(.menuSelect)
-                action()
-            } label: {
+            TapButton(action: action) {
                 HStack(spacing: 12) {
                     rowText(title: title, detail: detail)
                     Spacer(minLength: 8)
@@ -398,7 +389,7 @@ struct CalibrationScreen: View {
                 .frame(minHeight: 56)
                 .contentShape(Rectangle())
             }
-            .buttonStyle(.plain)
+            .buttonStyle(.tap(.card))
             .accessibilityElement(children: .combine)
             .accessibilityIdentifier(identifier)
             if showsSeparator { separator }
@@ -423,27 +414,22 @@ struct CalibrationScreen: View {
 
     private func primaryButton(_ title: String, isEnabled: Bool = true, identifier: String,
                                action: @escaping () -> Void) -> some View {
-        PrimaryButton(title: title, variant: .rePhase) {
-            playCue(.menuSelect)
-            action()
-        }
+        PrimaryButton(title: title, variant: .rePhase, action: action)
             .disabled(!isEnabled)
             .opacity(isEnabled ? 1 : 0.45)
             .accessibilityIdentifier(identifier)
     }
 
-    private func secondaryButton(_ title: String, identifier: String, action: @escaping () -> Void) -> some View {
-        Button {
-            playCue(.menuSelect)
-            action()
-        } label: {
+    private func secondaryButton(_ title: String, identifier: String, cue: SynthCue = .menuSelect,
+                                 action: @escaping () -> Void) -> some View {
+        TapButton(cue: cue, action: action) {
             Text(title)
                 .font(HomeStyle.button)
                 .foregroundStyle(palette.textSecondary)
                 .frame(maxWidth: .infinity, minHeight: 48)
                 .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.tap(.control))
         .accessibilityIdentifier(identifier)
     }
 }
@@ -462,7 +448,7 @@ struct CalibrationUnavailableView: View {
                     .foregroundStyle(palette.textSecondary)
                     .multilineTextAlignment(.center)
                     .accessibilityIdentifier("calibrationUnavailable")
-                Button(CalibrationCopy.close) { dismiss() }
+                TapButton(CalibrationCopy.close, cue: .menuBack) { dismiss() }
                     .font(HomeStyle.button)
                     .foregroundStyle(palette.tabActive)
                     .frame(minHeight: 48)

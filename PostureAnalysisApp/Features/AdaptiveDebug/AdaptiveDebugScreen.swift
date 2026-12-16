@@ -62,15 +62,15 @@ struct AdaptiveDebugScreen: View {
     /// The developer entry point to the first calibration. The Train hero takes over in a later PR.
     private var startCalibrationCard: some View {
         debugCard {
-            Button {
+            TapButton(action: {
                 viewModel.startCalibration()
-            } label: {
+            }) {
                 Text("Find my starting point")
                     .font(HomeStyle.button)
                     .frame(maxWidth: .infinity, minHeight: 48)
                     .contentShape(Rectangle())
             }
-            .buttonStyle(.plain)
+            .buttonStyle(.tap(.card))
             .foregroundStyle(viewModel.canStartCalibration ? palette.tabActive : palette.textMuted)
             .disabled(!viewModel.canStartCalibration)
             .accessibilityIdentifier("adaptiveDebugStartCalibrationButton")
@@ -81,15 +81,15 @@ struct AdaptiveDebugScreen: View {
     private var startTodayCard: some View {
         debugCard {
             VStack(alignment: .leading, spacing: 8) {
-                Button {
+                TapButton(action: {
                     viewModel.startTodaySession()
-                } label: {
+                }) {
                     Text("Start Today's Session")
                         .font(HomeStyle.button)
                         .frame(maxWidth: .infinity, minHeight: 48)
                         .contentShape(Rectangle())
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(.tap(.card))
                 .foregroundStyle(viewModel.canStartToday ? palette.tabActive : palette.textMuted)
                 .disabled(!viewModel.canStartToday)
                 .accessibilityIdentifier("adaptiveDebugStartTodayButton")
@@ -202,7 +202,7 @@ struct AdaptiveDebugScreen: View {
             }
 
             if viewModel.exportedJSON != nil {
-                Button(viewModel.didCopy ? "Copied" : "Copy JSON") {
+                TapButton(viewModel.didCopy ? "Copied" : "Copy JSON") {
                     viewModel.copyJSON()
                 }
                 .font(HomeStyle.metadata)

@@ -80,7 +80,7 @@ struct PhotoAssessmentFlowScreen: View {
             if currentAssessment != nil {
                 ToolbarItem(placement: .topBarLeading) {
                     // An assessment on screen is never saved yet: saving closes it.
-                    Button("Close") { asksToDiscard = true }
+                    TapButton("Close", cue: .menuBack) { asksToDiscard = true }
                         .accessibilityIdentifier("closeAssessmentButton")
                         .accessibilityHint("Returns to Posture without saving the assessment")
                 }
@@ -146,14 +146,14 @@ struct PhotoAssessmentFlowScreen: View {
             }
             Spacer()
             VStack(spacing: 12) {
-                Button { showCamera = true } label: {
+                TapButton(action: { showCamera = true }) {
                     Label("Take Standing Photo", systemImage: "camera")
                         .frame(minHeight: 56)
                 }
                 .buttonStyle(.rePhasePrimary)
                 .accessibilityIdentifier("takePhotoButton")
 
-                Button { showLibraryPicker = true } label: {
+                TapButton(action: { showLibraryPicker = true }) {
                     Label("Choose from Library", systemImage: "photo.on.rectangle")
                         .font(HomeStyle.button)
                         .frame(maxWidth: .infinity, minHeight: 56)
@@ -161,7 +161,7 @@ struct PhotoAssessmentFlowScreen: View {
                         .homeGlass(opacity: 0.6)
                         .contentShape(RePhasePanelShape())
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(.tap(.card))
                 .accessibilityIdentifier("choosePhotoButton")
             }
             .padding(.horizontal, Metrics.Spacing.screenMargin)
@@ -221,7 +221,7 @@ struct PhotoAssessmentFlowScreen: View {
 
                     Spacer()
 
-                    Button { showEditLandmarks = true } label: {
+                    TapButton(action: { showEditLandmarks = true }) {
                         Label("Edit Points", systemImage: "pencil.circle")
                     }
                     .buttonStyle(.bordered)
@@ -278,14 +278,14 @@ struct PhotoAssessmentFlowScreen: View {
                 .padding(.horizontal)
 
                 HStack(spacing: 12) {
-                    Button(action: saveCurrentAssessment) {
+                    TapButton(action: saveCurrentAssessment) {
                         Label("Save Assessment", systemImage: "square.and.arrow.down")
                             .frame(minHeight: HomeStyle.continueButtonHeight)
                     }
                     .buttonStyle(.rePhasePrimary)
                     .accessibilityIdentifier("saveAssessmentButton")
 
-                    Button { showDebugView = true } label: {
+                    TapButton(action: { showDebugView = true }) {
                         Image(systemName: "ladybug")
                             .frame(width: 48, height: 48)
                     }

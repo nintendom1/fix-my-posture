@@ -155,7 +155,7 @@ private struct StoryOverlayScene: View {
                     .animation(.easeOut(duration: StoryStagingMath.presenceSeconds), value: isLeaving)
                     .onAppear { host.ratingAppeared() }
                     .id(request.rating.cycleNumber)
-                    .transition(.opacity)
+                    .transition(.blurFade)
             }
         } else if let host, let model = host.model {
             StoryPlayerView(model: model, entrance: entrance, safeInsets: safeInsets, isLeaving: isLeaving,
@@ -173,7 +173,7 @@ private struct StoryOverlayScene: View {
                 )
             }
             .id(ObjectIdentifier(model))
-            .transition(.opacity)
+            .transition(.blurFade)
         } else {
             VStack(spacing: 0) {
                 Spacer(minLength: 0)
@@ -181,7 +181,7 @@ private struct StoryOverlayScene: View {
                     Text(host?.problem ?? "Nothing to play.")
                         .font(HomeStyle.body)
                         .foregroundStyle(HomeStyle.muted)
-                    Button(action: onClose) { Text(HomeAccessibility.closeStory) }
+                    TapButton(cue: .menuBack, action: onClose) { Text(HomeAccessibility.closeStory) }
                         .buttonStyle(.rePhasePrimary)
                         .accessibilityIdentifier("home.closeStory")
                 }

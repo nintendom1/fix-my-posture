@@ -123,14 +123,14 @@ struct ExerciseCompleteCard: View {
     private func secondaryButton(_ title: String, systemImage: String,
                                  tint: Color = CameraGlass.ink,
                                  action: @escaping () -> Void) -> some View {
-        Button(action: action) {
+        TapButton(action: action) {
             Label(title, systemImage: systemImage)
                 .font(.system(size: 15, weight: .heavy, design: .rounded))
                 .foregroundStyle(tint)
                 .frame(maxWidth: .infinity, minHeight: 44)
                 .background(CameraGlass.rowFill, in: Capsule())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.tap(.control))
     }
 }
 

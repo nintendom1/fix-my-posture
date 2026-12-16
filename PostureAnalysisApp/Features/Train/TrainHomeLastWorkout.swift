@@ -2,7 +2,7 @@ import SwiftUI
 
 extension TrainHomeScreen {
     func lastWorkoutCard(_ workout: TrainLastWorkoutPresentation) -> some View {
-        Button { send(.openHistory) } label: {
+        TapButton(action: { send(.openHistory) }) {
             HStack(spacing: 12) {
                 Image(material: "check")
                     .font(.system(size: 22, weight: .bold, design: .rounded))
@@ -32,7 +32,7 @@ extension TrainHomeScreen {
             .homeGlass(opacity: 0.45)
             .contentShape(RePhasePanelShape())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.tap(.card))
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("\(workout.dateLabel), \(workout.summary)")
         .accessibilityAddTraits(.isButton)

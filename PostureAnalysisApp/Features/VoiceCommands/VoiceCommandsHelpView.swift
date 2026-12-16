@@ -70,7 +70,7 @@ struct VoiceCommandsHelpView: View {
             .toolbarColorScheme(.light, for: .navigationBar)
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("Done", action: onDone)
+                    TapButton("Done", cue: .menuBack, action: onDone)
                         .font(HomeStyle.button)
                         .tint(palette.tabActive)
                         .accessibilityIdentifier("voiceCommandsDoneButton")
@@ -153,7 +153,7 @@ struct VoiceCommandsHelpView: View {
                 Text(message)
                     .font(HomeStyle.body)
                     .foregroundStyle(palette.textPrimary)
-                Button(button.title, action: button.action)
+                TapButton(button.title, action: button.action)
                     .font(HomeStyle.button)
                     .foregroundStyle(palette.warning)
             }

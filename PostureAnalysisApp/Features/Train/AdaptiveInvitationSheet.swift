@@ -16,7 +16,6 @@ struct AdaptiveInvitationSheet: View {
     let onNotNow: () -> Void
 
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
-    @Environment(\.playCue) private var playCue
 
     var body: some View {
         VStack(alignment: .leading, spacing: 18) {
@@ -40,18 +39,13 @@ struct AdaptiveInvitationSheet: View {
                 icon: "arrow.right",
                 iconFontSize: 22,
                 contentSpacing: 6,
-                variant: .rePhase
-            ) {
-                playCue(.menuSelect)
-                onAccept()
-            }
+                variant: .rePhase,
+                action: onAccept
+            )
             .frame(maxWidth: .infinity)
             .accessibilityIdentifier("adaptiveInvitationFindStartingPoint")
 
-            Button(AdaptiveInvitationCopy.notNow) {
-                playCue(.menuBack)
-                onNotNow()
-            }
+            TapButton(AdaptiveInvitationCopy.notNow, cue: .menuBack, action: onNotNow)
                 .font(HomeStyle.button)
                 .foregroundStyle(ColorTokens.palette(for: .light).textSecondary)
                 .frame(maxWidth: .infinity, minHeight: 44)

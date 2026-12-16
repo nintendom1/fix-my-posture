@@ -11,7 +11,7 @@ struct HistoryScreen: View {
 
     var body: some View {
         List {
-            Button { dismiss() } label: {
+            TapButton(cue: .menuBack, action: { dismiss() }) {
                 HStack(spacing: 4) {
                     Image(material: "chevron_left")
                         .font(.system(size: 22, weight: .bold))
@@ -26,7 +26,7 @@ struct HistoryScreen: View {
                 .frame(minHeight: 36, alignment: .leading)
                 .contentShape(Rectangle())
             }
-            .buttonStyle(.plain)
+            .buttonStyle(.tap(.control))
             .designAnchor("history.back")
             .frame(minHeight: 44, alignment: .topLeading)
             .listRowInsets(EdgeInsets(top: 4, leading: 14, bottom: 0, trailing: 20))
@@ -60,18 +60,18 @@ struct HistoryScreen: View {
                         .listRowSeparator(.hidden)
 
                     ForEach(Array(group.records.enumerated()), id: \.element.id) { recordIndex, record in
-                        Button {
+                        TapButton(action: {
                             guard viewModel.openRecord(id: record.id) != nil else { return }
                             selectedRecordID = record.id
                             isDetailPresented = true
-                        } label: {
+                        }) {
                             HistoryWorkoutCard(
                                 record: record,
                                 badgeColor: badgeColor(for: record, index: recordIndex),
                                 anchor: designAnchor(for: record)
                             )
                         }
-                        .buttonStyle(.plain)
+                        .buttonStyle(.tap(.card))
                         .swipeActions(edge: .trailing, allowsFullSwipe: true) {
                             Button(role: .destructive) {
                                 viewModel.delete(recordID: record.id)

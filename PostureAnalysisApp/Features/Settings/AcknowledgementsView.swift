@@ -135,7 +135,7 @@ struct AcknowledgementsView: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("Done") { dismiss() }
+                    TapButton("Done", cue: .menuBack) { dismiss() }
                         .accessibilityIdentifier("acknowledgementsDoneButton")
                 }
             }

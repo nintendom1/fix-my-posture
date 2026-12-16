@@ -169,7 +169,7 @@ struct ExerciseGuideView: View {
                 .font(HomeStyle.body)
                 .foregroundStyle(palette.textPrimary)
             if let onShowVoiceCommands {
-                Button("Show Voice Commands", action: onShowVoiceCommands)
+                TapButton("Show Voice Commands", action: onShowVoiceCommands)
                     .font(HomeStyle.button)
                     .foregroundStyle(palette.tabActive)
                     .accessibilityIdentifier("exerciseGuideVoiceCommandsButton")

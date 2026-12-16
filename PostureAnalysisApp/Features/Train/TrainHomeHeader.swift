@@ -35,7 +35,7 @@ extension TrainHomeScreen {
     }
 
     func settingsButton(anchor: String) -> some View {
-        Button { send(.openSettings) } label: {
+        TapButton(action: { send(.openSettings) }) {
             Image(material: "settings")
                 .font(.system(size: 22, weight: .medium, design: .rounded))
                 .foregroundStyle(HomeStyle.ink)
@@ -45,7 +45,7 @@ extension TrainHomeScreen {
                 .contentShape(Circle())
                 .designAnchor(anchor)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.tap(.icon))
         .accessibilityLabel(HomeAccessibility.settings)
     }
 }

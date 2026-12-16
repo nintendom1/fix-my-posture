@@ -13,7 +13,6 @@ struct SettingsRow: View {
     var action: (() -> Void)? = nil
 
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
-    @Environment(\.playCue) private var playCue
 
     private var palette: ColorPalette { ColorTokens.palette(for: .light) }
 
@@ -26,13 +25,10 @@ struct SettingsRow: View {
                 .toggleStyle(.switch)
                 .tint(palette.brand)
             } else if let action, !isDisabled {
-                Button {
-                    playCue(.menuSelect)
-                    action()
-                } label: {
+                TapButton(action: action) {
                     rowContent
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(.tap(.card))
             } else {
                 rowContent
             }

@@ -7,7 +7,6 @@ struct ExerciseDetailScreen: View {
     @Environment(\.exerciseCatalog) private var exerciseCatalog
     @Environment(\.preferences) private var preferences
     @Environment(\.motionPolicy) private var motionPolicy
-    @Environment(\.playCue) private var playCue
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     private var palette: ColorPalette { ColorTokens.palette(for: .light) }
@@ -88,10 +87,7 @@ struct ExerciseDetailScreen: View {
 
     private var navigationHeader: some View {
         HStack {
-            Button {
-                playCue(.menuBack)
-                send(.back)
-            } label: {
+            TapButton(cue: .menuBack, action: { send(.back) }) {
                 HStack(spacing: 0) {
                     Image(material: "chevron_left")
                         .font(.system(size: 30, weight: .bold, design: .rounded))
@@ -103,7 +99,7 @@ struct ExerciseDetailScreen: View {
                 .contentShape(Rectangle())
                 .designAnchor("exercise.back")
             }
-            .buttonStyle(.plain)
+            .buttonStyle(.tap(.control))
             .padding(.leading, -6)
             Spacer(minLength: 0)
         }
@@ -129,10 +125,7 @@ struct ExerciseDetailScreen: View {
                 // Larger text widens "Watch guide", so the caption moves to the top out of its way.
                 .frame(maxHeight: .infinity, alignment: dynamicTypeSize > .large ? .top : .bottom)
 
-            Button {
-                playCue(.menuSelect)
-                send(.watchGuide)
-            } label: {
+            TapButton(action: { send(.watchGuide) }) {
                 HStack(spacing: 6) {
                     Image(material: "play_circle")
                         .font(.system(size: 20, weight: .bold, design: .rounded))
@@ -146,7 +139,7 @@ struct ExerciseDetailScreen: View {
                 .contentShape(RePhaseButtonShape())
                 .designAnchor("exercise.watchGuide")
             }
-            .buttonStyle(.plain)
+            .buttonStyle(.tap(.control))
             .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
             .padding(.trailing, 14)
             .padding(.bottom, 14)
@@ -317,10 +310,7 @@ struct ExerciseDetailScreen: View {
             }
             .designAnchor("exercise.sets")
 
-            Button {
-                playCue(.menuSelect)
-                send(.editReps)
-            } label: {
+            TapButton(action: { send(.editReps) }) {
                 HStack {
                     Text("Reps per set")
                         .font(HomeStyle.sans(.callout, weight: .medium))
@@ -333,7 +323,7 @@ struct ExerciseDetailScreen: View {
                 .frame(minHeight: 52)
                 .contentShape(Rectangle())
             }
-            .buttonStyle(.plain)
+            .buttonStyle(.tap(.card))
             .accessibilityLabel("Reps per set, \(state.repsLabel). Tap to adjust target.")
             .designAnchor("exercise.reps")
         }
@@ -343,7 +333,7 @@ struct ExerciseDetailScreen: View {
     }
 
     private func targetStepperButton(title: String, icon: String, intent: ExerciseDetailIntent) -> some View {
-        Button { send(intent) } label: {
+        TapButton(action: { send(intent) }) {
             Image(material: icon)
                 .font(.system(size: 18, weight: .bold, design: .rounded))
                 .foregroundStyle(palette.textPrimary)
@@ -351,7 +341,7 @@ struct ExerciseDetailScreen: View {
                 .background(RePhaseColors.memoryGlass, in: Circle())
                 .contentShape(Circle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.tap(.icon))
         .accessibilityLabel(title)
     }
 

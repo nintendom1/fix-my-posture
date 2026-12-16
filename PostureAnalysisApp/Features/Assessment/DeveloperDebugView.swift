@@ -80,7 +80,7 @@ public struct DeveloperDebugView: View {
                 }
 
                 Section {
-                    Button(action: copyDiagnosticReport) {
+                    TapButton(action: copyDiagnosticReport) {
                         HStack {
                             Image(systemName: copiedToClipboard ? "checkmark.circle.fill" : "doc.on.doc")
                             Text(copiedToClipboard ? "Copied Diagnostics to Clipboard!" : "Copy Diagnostics Summary")
@@ -94,7 +94,7 @@ public struct DeveloperDebugView: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("Close") {
+                    TapButton("Close", cue: .menuBack) {
                         dismiss()
                     }
                 }

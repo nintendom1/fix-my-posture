@@ -44,7 +44,7 @@ struct WorkoutRecordingsScreen: View {
                     row(recording)
                 }
                 if viewModel.unmarkedCount > 0 {
-                    Button("Delete recordings without markers") { confirmingDeleteUnmarked = true }
+                    TapButton("Delete recordings without markers") { confirmingDeleteUnmarked = true }
                         .font(HomeStyle.button)
                         .foregroundStyle(palette.danger)
                         .frame(maxWidth: .infinity, minHeight: 52)
@@ -79,12 +79,12 @@ struct WorkoutRecordingsScreen: View {
                 ShareLink(item: viewModel.shareURL(for: recording.id)) {
                     actionLabel("Share", icon: "ios_share")
                 }
-                Button { Task { await viewModel.copyReport(of: recording.id) } } label: {
+                TapButton(action: { Task { await viewModel.copyReport(of: recording.id) } }) {
                     actionLabel(copyTitle(recording.id), icon: viewModel.copiedID == recording.id ? "check" : "content_copy")
                 }
                 .disabled(viewModel.copyingID != nil)
                 Spacer(minLength: 0)
-                Button { deleting = recording } label: {
+                TapButton(action: { deleting = recording }) {
                     Image(material: "delete")
                         .font(.system(size: 16, weight: .bold))
                         .foregroundStyle(palette.danger)
@@ -92,7 +92,7 @@ struct WorkoutRecordingsScreen: View {
                 }
                 .accessibilityLabel("Delete recording")
             }
-            .buttonStyle(.plain)
+            .buttonStyle(.tap(.control))
         }
         .padding(14)
         .frame(maxWidth: .infinity, alignment: .leading)

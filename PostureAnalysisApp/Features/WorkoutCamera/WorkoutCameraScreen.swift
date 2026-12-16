@@ -100,6 +100,7 @@ struct WorkoutCameraScreen: View {
 
                 if state.visual.isRepFlashing {
                     repFlashOverlay
+                        // Opacity, not blur: the flash sits over the live preview for a fraction of a second.
                         .transition(.opacity)
                         .animation(reduceMotion ? nil : .easeOut(duration: 0.16), value: state.visual.isRepFlashing)
                 }
@@ -172,6 +173,7 @@ struct WorkoutCameraScreen: View {
                     .frame(maxWidth: .infinity, alignment: .trailing)
                     .padding(.horizontal, 16)
                     .padding(.top, 6)
+                    // Opacity, not blur: this sits over the live preview.
                     .transition(.opacity)
                     .accessibilityLabel("Heard \(heardPhrase)")
             }
@@ -201,7 +203,8 @@ struct WorkoutCameraScreen: View {
             HUDIconButton(icon: "close",
                           label: "End workout",
                           iconSize: 24,
-                          accessibilityIdentifier: "closeWorkoutButton") {
+                          accessibilityIdentifier: "closeWorkoutButton",
+                          cue: .menuBack) {
                 toolbarVisibility.interact()
                 confirmingEnd = true
             }
@@ -247,13 +250,13 @@ struct WorkoutCameraScreen: View {
     private var titleArea: some View {
         Group {
             if state.exercise?.hasViewChoice == true {
-                Button {
+                TapButton(action: {
                     toolbarVisibility.interact()
                     showingCameraViewPicker = true
-                } label: {
+                }) {
                     titleLabel
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(.tap(.control))
                 .accessibilityAction(named: Text("Change camera view")) {
                     showingCameraViewPicker = true
                 }
@@ -309,10 +312,10 @@ struct WorkoutCameraScreen: View {
 
     /// Large and labelled, for a user mid-set. Tapping it flags the item and opens the offer; the set keeps going.
     private var tooHardButton: some View {
-        Button {
+        TapButton(action: {
             toolbarVisibility.interact()
             onIntent(.tooHard)
-        } label: {
+        }) {
             Label("Too hard?", systemImage: "hand.raised.fill")
                 .font(.system(size: 17, weight: .black, design: .rounded))
                 .foregroundStyle(CameraGlass.ink)
@@ -322,7 +325,7 @@ struct WorkoutCameraScreen: View {
                 .overlay(Capsule().strokeBorder(CameraGlass.warning, lineWidth: 2))
                 .contentShape(Capsule())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.tap(.control))
         .accessibilityLabel("Too hard?")
         .accessibilityHint("Tells the coach this is too hard. The set keeps going unless you choose an option.")
         .accessibilityIdentifier("tooHardButton")
@@ -334,15 +337,15 @@ struct WorkoutCameraScreen: View {
 
     /// Developer builds only: shows that the session is being recorded; tapping it marks this moment.
     private func recordingChip(_ recording: WorkoutRecordingHUD) -> some View {
-        Button {
+        TapButton(action: {
             toolbarVisibility.interact()
             onIntent(.dropMarker)
-        } label: {
+        }) {
             cameraMicChip(title: recording.confirmation ?? (recording.markerCount > 0 ? "REC · \(recording.markerCount)" : "REC"),
                           icon: recording.confirmation == nil ? "record.circle" : "checkmark.circle.fill",
                           tint: recording.confirmation == nil ? CameraGlass.danger : CameraGlass.success)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.tap(.icon))
         .accessibilityLabel(recording.confirmation ?? "Recording. Mark this moment")
         .accessibilityIdentifier("workoutRecordingChip")
     }
@@ -441,7 +444,7 @@ struct WorkoutCameraScreen: View {
     }
 
     private var primaryButton: some View {
-        Button { sendControl(.primary) } label: {
+        TapButton(action: { sendControl(.primary) }) {
             Image(material: state.presentation.primaryActionIcon ?? "check_circle")
                 .font(.system(size: 30, weight: .heavy, design: .rounded))
                 .foregroundStyle(CameraGlass.ink)
@@ -451,7 +454,7 @@ struct WorkoutCameraScreen: View {
                 .shadow(color: colors.glow, radius: 14)
                 .contentShape(Circle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.tap(.icon))
         .disabled(state.presentation.primaryAction == nil)
         .accessibilityLabel(state.presentation.primaryActionLabel ?? "Workout complete")
         .accessibilityIdentifier("workoutPrimaryButton")
@@ -578,7 +581,7 @@ struct EndWorkoutConfirmationSheet: View {
             }
 
             VStack(spacing: 8) {
-                Button(action: onKeepGoing) {
+                TapButton(cue: .menuBack, action: onKeepGoing) {
                     Text("Keep Going")
                         .font(.system(size: 16, weight: .black, design: .rounded))
                         .foregroundStyle(palette.textPrimary)
@@ -587,11 +590,11 @@ struct EndWorkoutConfirmationSheet: View {
                         .overlay(RoundedRectangle(cornerRadius: 20, style: .continuous)
                             .strokeBorder(palette.borderCard, lineWidth: 1))
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(.tap(.control))
                 .accessibilityIdentifier("keepGoingButton")
                 .designAnchor("camera.end.keepGoing")
 
-                Button(action: onEndWorkout) {
+                TapButton(action: onEndWorkout) {
                     Label("End Workout", systemImage: "flag.checkered")
                         .font(.system(size: 16, weight: .black, design: .rounded))
                         .foregroundStyle(palette.danger)
@@ -600,7 +603,7 @@ struct EndWorkoutConfirmationSheet: View {
                         .overlay(RoundedRectangle(cornerRadius: 20, style: .continuous)
                             .strokeBorder(palette.danger.opacity(0.18), lineWidth: 1))
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(.tap(.control))
                 .accessibilityIdentifier("confirmEndWorkoutButton")
                 .designAnchor("camera.end.confirm")
             }

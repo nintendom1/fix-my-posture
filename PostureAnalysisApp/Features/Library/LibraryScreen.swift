@@ -6,8 +6,6 @@ struct LibraryScreen: View {
 
     private let horizontalMargin: CGFloat = Metrics.Spacing.screenMargin
 
-    @Environment(\.playCue) private var playCue
-
     private var palette: ColorPalette { ColorTokens.palette(for: .light) }
 
     var body: some View {
@@ -54,10 +52,7 @@ struct LibraryScreen: View {
 
     private var navigationHeader: some View {
         HStack {
-            Button {
-                playCue(.menuBack)
-                send(.back)
-            } label: {
+            TapButton(cue: .menuBack, action: { send(.back) }) {
                 HStack(spacing: 4) {
                     Image(material: "chevron_left")
                         .font(.system(size: 30, weight: .bold, design: .rounded))
@@ -69,7 +64,7 @@ struct LibraryScreen: View {
                 .contentShape(Rectangle())
                 .designAnchor("library.back")
             }
-            .buttonStyle(.plain)
+            .buttonStyle(.tap(.control))
             .padding(.leading, -6)
             Spacer(minLength: 0)
         }
@@ -101,10 +96,7 @@ struct LibraryScreen: View {
             HStack(spacing: 8) {
                 ForEach(ExerciseFilterChip.allCases) { filter in
                     let isSelected = filter == state.selectedFilter
-                    Button {
-                        playCue(.menuSelect)
-                        send(.filterSelected(filter))
-                    } label: {
+                    TapButton(action: { send(.filterSelected(filter)) }) {
                         Text(filter.title)
                             .font(HomeStyle.metadata)
                             .foregroundStyle(isSelected ? Color.white : palette.filterUnselectedText)
@@ -117,7 +109,7 @@ struct LibraryScreen: View {
                             .contentShape(Rectangle().inset(by: -4))
                             .designAnchor(filterAnchor(for: filter))
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(.tap(.icon))
                     .accessibilityAddTraits(isSelected ? .isSelected : [])
                 }
             }
@@ -136,13 +128,10 @@ struct LibraryScreen: View {
                 .padding(.top, 4)
 
             ForEach(group.exercises) { exercise in
-                Button {
-                    playCue(.menuSelect)
-                    send(.exerciseSelected(exercise.id))
-                } label: {
+                TapButton(action: { send(.exerciseSelected(exercise.id)) }) {
                     exerciseRow(exercise)
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(.tap(.card))
                 .contentShape(RePhasePanelShape())
                 .accessibilityLabel("\(exercise.name), \(exercise.target)")
                 .designAnchor(rowAnchor(for: exercise.id))

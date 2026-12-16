@@ -4,7 +4,6 @@ struct RoutineEditorScreen: View {
     let state: RoutineEditorState
     let send: (RoutineEditorIntent) -> Void
 
-    @Environment(\.playCue) private var playCue
 
     private var palette: ColorPalette { ColorTokens.palette(for: .light) }
 
@@ -78,17 +77,14 @@ struct RoutineEditorScreen: View {
 
     private var navigationHeader: some View {
         HStack(spacing: 0) {
-            Button {
-                playCue(.menuBack)
-                send(.cancel)
-            } label: {
+            TapButton(cue: .menuBack, action: { send(.cancel) }) {
                 Text("Cancel")
                     .font(HomeStyle.button)
                     .foregroundStyle(palette.tabActive)
                     .fixedSize()
                     .designAnchor("editor.cancel")
             }
-            .buttonStyle(.plain)
+            .buttonStyle(.tap(.control))
 
             Spacer(minLength: 0)
 
@@ -101,17 +97,14 @@ struct RoutineEditorScreen: View {
 
             Spacer(minLength: 0)
 
-            Button {
-                playCue(.menuSelect)
-                send(.save)
-            } label: {
+            TapButton(action: { send(.save) }) {
                 Text("Save")
                     .font(HomeStyle.button)
                     .foregroundStyle(state.isSaveEnabled ? palette.tabActive : palette.textMuted.opacity(0.5))
                     .fixedSize()
                     .designAnchor("editor.save")
             }
-            .buttonStyle(.plain)
+            .buttonStyle(.tap(.control))
             .disabled(!state.isSaveEnabled)
         }
         .frame(minHeight: 44)
@@ -226,10 +219,7 @@ struct RoutineEditorScreen: View {
     }
 
     private var addExerciseButton: some View {
-        Button {
-            playCue(.menuSelect)
-            send(.presentPicker)
-        } label: {
+        TapButton(action: { send(.presentPicker) }) {
             HStack(spacing: 6) {
                 Image(material: "add")
                     .font(.system(size: 22, weight: .bold))
@@ -242,7 +232,7 @@ struct RoutineEditorScreen: View {
             .contentShape(RePhaseButtonShape())
             .designAnchor("editor.addExercise")
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.tap(.card))
     }
 
     private var helperText: some View {
@@ -273,7 +263,7 @@ struct RoutineEditorScreen: View {
     }
 
     private func editorAction(title: String, icon: String, tint: Color, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
+        TapButton(action: action) {
             HStack(spacing: 6) {
                 Image(material: icon)
                     .font(.system(size: 20, weight: .bold))
@@ -286,7 +276,7 @@ struct RoutineEditorScreen: View {
             .homeGlass(opacity: 0.6)
             .contentShape(RePhasePanelShape())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.tap(.card))
     }
 
     private var nameBinding: Binding<String> {
@@ -342,7 +332,7 @@ private struct RoutineEditorItemRow: View {
                     .frame(width: 28, height: 28)
                     .background(RePhaseColors.buttonGradient, in: Circle())
 
-                Button { send(.toggleExpanded(item.id)) } label: {
+                TapButton(action: { send(.toggleExpanded(item.id)) }) {
                     VStack(alignment: .leading, spacing: 2) {
                         Text(item.name)
                             .font(HomeStyle.sans(.callout, weight: .medium))
@@ -354,11 +344,11 @@ private struct RoutineEditorItemRow: View {
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .contentShape(Rectangle())
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(.tap(.card))
                 .accessibilityLabel("\(item.name), \(item.targetLabel)")
                 .accessibilityHint("Edit \(editFieldsLabel)")
 
-                Button { send(.toggleExpanded(item.id)) } label: {
+                TapButton(action: { send(.toggleExpanded(item.id)) }) {
                     Image(material: item.isExpanded ? "expand_less" : "tune")
                         .font(.system(size: 22, weight: .bold))
                         .foregroundStyle(palette.textSecondary)
@@ -366,7 +356,7 @@ private struct RoutineEditorItemRow: View {
                         .background(RePhaseColors.memoryGlass.opacity(0.7), in: Circle())
                         .contentShape(Circle())
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(.tap(.icon))
                 .accessibilityLabel(item.isExpanded ? "Collapse \(item.name)" : "Edit \(editFieldsLabel) for \(item.name)")
             }
             .padding(.horizontal, 8)
@@ -419,7 +409,7 @@ private struct RoutineEditorItemRow: View {
                 moveButton(title: "Move down", icon: "arrow_downward", enabled: canMoveDown) {
                     send(.moveDown(item.id))
                 }
-                Button { send(.removeExercise(item.id)) } label: {
+                TapButton(action: { send(.removeExercise(item.id)) }) {
                     Image(material: "delete")
                         .font(.system(size: 20, weight: .bold))
                         .foregroundStyle(palette.danger)
@@ -427,7 +417,7 @@ private struct RoutineEditorItemRow: View {
                         .background(palette.danger.opacity(0.14), in: Circle())
                         .contentShape(Circle())
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(.tap(.icon))
                 .accessibilityLabel("Remove exercise")
             }
             .padding(.top, 8)
@@ -446,14 +436,14 @@ private struct RoutineEditorItemRow: View {
                 .font(HomeStyle.sans(.subheadline, weight: .medium))
                 .foregroundStyle(palette.textPrimary)
             Spacer(minLength: 8)
-            Button { change(-1) } label: {
+            TapButton(action: { change(-1) }) {
                 Image(material: "remove")
                     .font(.system(size: 20, weight: .bold))
                     .foregroundStyle(palette.textPrimary)
                     .frame(width: 36, height: 36)
                     .background(RePhaseColors.memoryGlass, in: Circle())
             }
-            .buttonStyle(.plain)
+            .buttonStyle(.tap(.icon))
             .disabled(value <= lowerBound)
             .opacity(value <= lowerBound ? 0.4 : 1)
             .accessibilityLabel("Decrease \(title)")
@@ -464,14 +454,14 @@ private struct RoutineEditorItemRow: View {
                 .frame(minWidth: 24)
                 .accessibilityLabel("\(title): \(value)")
 
-            Button { change(1) } label: {
+            TapButton(action: { change(1) }) {
                 Image(material: "add")
                     .font(.system(size: 20, weight: .bold))
                     .foregroundStyle(palette.textPrimary)
                     .frame(width: 36, height: 36)
                     .background(RePhaseColors.memoryGlass, in: Circle())
             }
-            .buttonStyle(.plain)
+            .buttonStyle(.tap(.icon))
             .disabled(value >= upperBound)
             .opacity(value >= upperBound ? 0.4 : 1)
             .accessibilityLabel("Increase \(title)")
@@ -483,7 +473,7 @@ private struct RoutineEditorItemRow: View {
     }
 
     private func moveButton(title: String, icon: String, enabled: Bool, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
+        TapButton(action: action) {
             HStack(spacing: 4) {
                 Image(material: icon)
                     .font(.system(size: 18, weight: .bold))
@@ -496,7 +486,7 @@ private struct RoutineEditorItemRow: View {
             .frame(maxWidth: .infinity, minHeight: 40)
             .background(RePhaseColors.memoryGlass, in: RePhaseButtonShape())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.tap(.control))
         .disabled(!enabled)
         .opacity(enabled ? 1 : 0.35)
         .accessibilityLabel(title)
