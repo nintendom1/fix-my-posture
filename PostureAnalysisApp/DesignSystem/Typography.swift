@@ -69,6 +69,11 @@ enum Typography {
     static var eyebrow: Font { font(for: .eyebrow) }
     static var repCounter: Font { font(for: .repCounter) }
 
+    /// Re:Phase display face: a serif large title that scales with Dynamic Type.
+    static var rePhaseDisplay: Font { .system(.largeTitle, design: .serif) }
+    /// Re:Phase body face: the body text style, scaling with Dynamic Type.
+    static var rePhaseBody: Font { .system(.body, design: .default) }
+
     static func font(for style: Style, dynamicTypeSize: DynamicTypeSize = .large) -> Font {
         Font(uiFont(for: style, contentSizeCategory: contentSizeCategory(for: dynamicTypeSize)))
     }

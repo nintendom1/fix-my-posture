@@ -102,6 +102,25 @@ struct AcknowledgementsView: View {
                         }
                         .frame(maxWidth: .infinity, alignment: .leading)
                     }
+                    Divider()
+                    Text("Backdrop Photography")
+                        .font(.title3.weight(.semibold))
+                    Text("The story scene backdrop is a cropped photograph.")
+                        .font(.body)
+                    ForEach(BackdropCredits.all) { credit in
+                        VStack(alignment: .leading, spacing: 6) {
+                            Text(credit.title)
+                                .font(.headline)
+                            Text("\(credit.photographer) / \(credit.source)")
+                                .font(.subheadline)
+                            Text(credit.license)
+                                .font(.footnote)
+                                .foregroundStyle(.secondary)
+                            Link("Original photograph — \(credit.title)", destination: credit.sourceURL)
+                                .font(.subheadline)
+                        }
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                    }
                     Text("The appearance of U.S. Department of War (DoW) visual information does not imply or constitute DoW endorsement.")
                         .font(.footnote)
                         .foregroundStyle(.secondary)
