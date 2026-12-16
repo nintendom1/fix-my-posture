@@ -77,7 +77,7 @@ enum AchievementDetector: PersonaDetecting {
             }
             guard priorSessionCount >= policy.prMinimumPriorSessions,
                   let priorBest = best(priorSets),
-                  currentBest.kilograms > priorBest.kilograms + 0.01 else {
+                  PersonalRecordRules.isHeavier(currentBest.kilograms, than: priorBest.kilograms) else {
                 continue
             }
 
@@ -144,11 +144,9 @@ enum AchievementDetector: PersonaDetecting {
                 for set in entry.sets {
                     guard let currentKilograms = repClassWeight(set.weight) else {
                         if set.weight != nil { continue }
-                        let priorReps = sessions.flatMap { $0.entries }
+                        let priorReps = PersonalRecordRules.bodyweightReps(in: sessions.flatMap { $0.entries }
                             .filter { $0.exerciseID == exerciseID }
-                            .flatMap(\.sets)
-                            .filter { $0.weight == nil }
-                            .map(\.reps)
+                            .flatMap(\.sets))
                         consider(
                             set,
                             priorReps: priorReps,
@@ -159,17 +157,11 @@ enum AchievementDetector: PersonaDetecting {
                         continue
                     }
 
-                    if let lightestPriorKilograms, currentKilograms + 0.01 < lightestPriorKilograms { continue }
-                    let priorReps = sessions.flatMap { $0.entries }
+                    if let lightestPriorKilograms,
+                       !PersonalRecordRules.isAtLeastAsHeavy(currentKilograms, as: lightestPriorKilograms) { continue }
+                    let priorReps = PersonalRecordRules.reps(atLeast: currentKilograms, in: sessions.flatMap { $0.entries }
                         .filter { $0.exerciseID == exerciseID }
-                        .flatMap(\.sets)
-                        .compactMap { priorSet -> Int? in
-                            guard let priorWeight = PersonaDetectorSupport.kilograms(priorSet.weight),
-                                  priorWeight + 0.01 >= currentKilograms else {
-                                return nil
-                            }
-                            return priorSet.reps
-                        }
+                        .flatMap(\.sets))
                     consider(
                         set,
                         priorReps: priorReps,

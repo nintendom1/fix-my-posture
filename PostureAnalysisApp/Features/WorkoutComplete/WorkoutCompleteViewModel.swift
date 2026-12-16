@@ -19,6 +19,9 @@ final class WorkoutCompleteViewModel {
         router.setPath([], for: .train)
     }
 
+    /// False for a workout the story started: opening history would close the story before its closing lines.
+    var offersHistory: Bool { router?.isStoryOpen != true }
+
     /// Ends the workout before opening workout history under the Progress tab.
     func viewHistory() {
         guard let router else { return }

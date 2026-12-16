@@ -14,7 +14,7 @@
   "fanfares": {
     "gradeReveal": {
       "plays": 2,
-      "then": "progress",
+      "then": "story",
       "track": "random-house-joint"
     },
     "workoutResults": {

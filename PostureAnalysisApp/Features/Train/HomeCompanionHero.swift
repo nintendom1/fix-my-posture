@@ -145,15 +145,21 @@ struct HomeCompanionHeroView<Header: View>: View {
 
     private var continueButton: some View {
         Button(action: onContinue) {
-            Text(HomeAccessibility.continueStory)
-                .lineLimit(dynamicTypeSize.isAccessibilitySize ? nil : 1)
-                .minimumScaleFactor(dynamicTypeSize.isAccessibilitySize ? 1 : 0.8)
-                .multilineTextAlignment(.center)
-                .frame(minHeight: HomeStyle.continueButtonHeight)
+            HStack(spacing: 8) {
+                Text(HomeAccessibility.continueStory)
+                    .lineLimit(dynamicTypeSize.isAccessibilitySize ? nil : 1)
+                    .minimumScaleFactor(dynamicTypeSize.isAccessibilitySize ? 1 : 0.8)
+                    .multilineTextAlignment(.center)
+                if story.isTodayDone {
+                    Image(systemName: "checkmark")
+                        .designAnchor("train.hero.continue.done")
+                }
+            }
+            .frame(minHeight: HomeStyle.continueButtonHeight)
         }
         .buttonStyle(.rePhasePrimary)
         .accessibilityIdentifier("home.continueStory")
-        .accessibilityLabel(HomeAccessibility.continueStory)
+        .accessibilityLabel(HomeAccessibility.continueStory(isTodayDone: story.isTodayDone))
         .designAnchor("train.hero.continue")
     }
 }

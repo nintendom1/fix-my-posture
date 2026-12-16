@@ -5,6 +5,8 @@ import Observation
 @Observable
 final class ProgressViewModel {
     private(set) var state: ProgressState
+    /// The story's past weeks and seen scenes; nil shows no story section.
+    @ObservationIgnored var storyArchive: (any StoryArchiveProviding)?
 
     private let workoutHistory: (any WorkoutHistoryRepository)?
     private let assessments: (any AssessmentRepository)?
@@ -44,6 +46,12 @@ final class ProgressViewModel {
             router?.open(.history)
         case .openPosture:
             router?.select(.posture)
+        case .replayScene(let id):
+            router?.openStory(request: .replay(id))
+        case .replayRating(let week):
+            router?.openStory(request: .rating(week))
+        case .storyChanged:
+            state.story = storyArchive?.storyArchive() ?? ProgressStoryState()
         }
     }
 
@@ -57,5 +65,6 @@ final class ProgressViewModel {
             latestAssessmentDate: postureRecords.max(by: { $0.date < $1.date })?.date,
             showsChartPlaceholders: showsChartPlaceholders
         )
+        state.story = storyArchive?.storyArchive() ?? ProgressStoryState()
     }
 }

@@ -88,6 +88,8 @@ enum TrainHomeIntent: Equatable {
     case findStartingPoint
     /// Opens the Continue Story overlay. Training itself never needs it.
     case continueStory
+    /// The saved story changed, or the day moved on.
+    case storyChanged
 }
 
 enum TrainHomeDateFormatter {

@@ -13,6 +13,7 @@ enum WorkoutCoachHistory {
     static func save(session: WorkoutSession, startedAt: Date, endedAt: Date, workoutID: UUID, savesHistory: Bool,
                      history: (any WorkoutHistoryRepository)?, preferences: any AppPreferencesStoring,
                      reminders: (any WorkoutReminderReconciliation)?,
+                     story: (any StoryWorkoutSink)? = nil, items: [FinishedWorkoutItem] = [],
                      onCommitted: (@MainActor (WorkoutRecord) -> Void)? = nil) -> WorkoutRecord? {
         guard let record = WorkoutRecord(session: session, startedAt: startedAt, endedAt: endedAt, id: workoutID) else {
             return nil
@@ -21,6 +22,7 @@ enum WorkoutCoachHistory {
         do {
             try WorkoutHistorySaver.save(record, using: history, preferences: preferences)
             reminders?.workoutSaved(record)
+            story?.workoutSaved(StoryWorkoutFacts(record: record, items: items))
             onCommitted?(record)
         } catch {
             // A failed history save is retried only through the existing workout flow.
@@ -32,10 +34,11 @@ enum WorkoutCoachHistory {
     @discardableResult
     static func save(session: WorkoutSession, startedAt: Date, endedAt: Date, workoutID: UUID, savesHistory: Bool,
                      history: (any WorkoutHistoryRepository)?, preferences: any AppPreferencesStoring,
-                     reminders: (any WorkoutReminderReconciliation)?, notifying model: any WorkoutCoachViewModeling)
-        -> WorkoutRecord? {
+                     reminders: (any WorkoutReminderReconciliation)?, story: (any StoryWorkoutSink)? = nil,
+                     notifying model: any WorkoutCoachViewModeling) -> WorkoutRecord? {
         save(session: session, startedAt: startedAt, endedAt: endedAt, workoutID: workoutID,
              savesHistory: savesHistory, history: history, preferences: preferences, reminders: reminders,
+             story: story, items: (model as? WorkoutCoachModel)?.storyWorkoutItems() ?? [],
              onCommitted: { record in (model as? WorkoutCoachModel)?.historyDidCommit(record) })
     }
 
@@ -44,11 +47,12 @@ enum WorkoutCoachHistory {
     static func save(session: WorkoutSession, startedAt: Date, endedAt: () -> Date, workoutID: UUID,
                      savesHistory: Bool, history: (any WorkoutHistoryRepository)?,
                      preferences: any AppPreferencesStoring, reminders: (any WorkoutReminderReconciliation)?,
+                     story: (any StoryWorkoutSink)? = nil,
                      notifying model: any WorkoutCoachViewModeling) -> WorkoutRecord? {
         (model as? WorkoutCoachModel)?.finalizeEvidenceBeforeSave()
         return save(session: session, startedAt: startedAt, endedAt: endedAt(), workoutID: workoutID,
                     savesHistory: savesHistory, history: history, preferences: preferences,
-                    reminders: reminders, notifying: model)
+                    reminders: reminders, story: story, notifying: model)
     }
 }
 
@@ -68,6 +72,7 @@ struct WorkoutCoachView: View {
     @Environment(\.preferences) private var preferences
     @Environment(\.workoutReminderReconciliation) private var workoutReminderReconciliation
     @Environment(\.appNow) private var appNow
+    @Environment(\.storyWorkoutSink) private var storyWorkoutSink
     @State private var model: any WorkoutCoachViewModeling
     /// Open the Voice Commands help once the guide finishes dismissing.
     @State private var showVoiceCommandsAfterGuide = false
@@ -323,7 +328,7 @@ struct WorkoutCoachView: View {
         finishedRecord = WorkoutCoachHistory.save(
             session: model.session, startedAt: startedAt, endedAt: appNow, workoutID: model.workoutID,
             savesHistory: savesHistory, history: appRepositories?.workoutHistory, preferences: preferences,
-            reminders: workoutReminderReconciliation, notifying: model)
+            reminders: workoutReminderReconciliation, story: storyWorkoutSink, notifying: model)
     }
 
     private func displayCompletionRecord() -> WorkoutRecord {

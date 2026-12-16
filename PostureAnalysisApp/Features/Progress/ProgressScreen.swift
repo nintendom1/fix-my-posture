@@ -22,6 +22,9 @@ struct ProgressScreen: View {
                         }
                         recentSection
                         postureCard
+                        if !viewModel.state.story.isEmpty {
+                            storySection
+                        }
                     }
                     .padding(.top, 14)
                 }
@@ -325,6 +328,48 @@ struct ProgressScreen: View {
             .contentShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
         }
         .buttonStyle(.plain)
+    }
+
+    /// Past weeks' grades and the scenes already seen. Each row opens a replay, which changes nothing.
+    private var storySection: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text("Story")
+                .font(.system(size: 21, weight: .black, design: .rounded))
+                .foregroundStyle(palette.textPrimary)
+                .accessibilityAddTraits(.isHeader)
+            ForEach(viewModel.state.story.weeks) { week in
+                storyRow(title: week.title, detail: week.detail, id: "progress.story.week\(week.id)") {
+                    viewModel.send(.replayRating(week.id))
+                }
+            }
+            ForEach(viewModel.state.story.scenes) { scene in
+                storyRow(title: scene.title, detail: "Replay", id: "progress.story.scene.\(scene.id)") {
+                    viewModel.send(.replayScene(scene.id))
+                }
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .designAnchor("progress.story")
+    }
+
+    private func storyRow(title: String, detail: String, id: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            HStack(spacing: 12) {
+                Text(title)
+                    .font(.system(size: 16, weight: .black, design: .rounded))
+                    .foregroundStyle(palette.textPrimary)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                Text(detail)
+                    .font(.system(size: 13, weight: .heavy, design: .rounded))
+                    .foregroundStyle(palette.textSecondary)
+            }
+            .padding(14)
+            .frame(minHeight: 44)
+            .background(Color.white.opacity(0.06), in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+            .contentShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
+        }
+        .buttonStyle(.plain)
+        .accessibilityIdentifier(id)
     }
 
     private func cardBackground(cornerRadius: CGFloat) -> some View {

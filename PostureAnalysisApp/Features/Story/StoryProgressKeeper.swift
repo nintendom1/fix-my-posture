@@ -1,0 +1,175 @@
+import Foundation
+import Observation
+import OSLog
+import StoryProgress
+
+/// The one owner of the story state: loads it at launch, changes it only through `StoryProgress`, saves it after
+/// every event, credits saved workouts, and tells Home when something changed.
+@MainActor
+@Observable
+final class StoryProgressKeeper: StoryWorkoutSink {
+    private(set) var state: StoryState
+    let config: StoryConfig
+    @ObservationIgnored let now: () -> Date
+    @ObservationIgnored let calendar: Calendar
+
+    @ObservationIgnored private let store: (any StoryStore)?
+    @ObservationIgnored private let assessor: any StoryWorkoutAssessing
+    @ObservationIgnored private let highlighter: any StoryHighlighting
+    /// Saved workouts, for reconciling and highlights. Set once persistence is up.
+    @ObservationIgnored var history: (() -> [WorkoutRecord])?
+    /// Called after the state changed (Home refreshes).
+    @ObservationIgnored var onChange: (() -> Void)?
+    /// Called after a workout was credited, so an open story visit can take it.
+    @ObservationIgnored var onWorkoutSaved: ((StoryWorkoutRecord, StoryWorkoutResult) -> Void)?
+    /// False after a load that failed outright. The story then takes no events and saves nothing, so nothing is shown
+    /// as progress only to be lost, and the unread file is never overwritten.
+    @ObservationIgnored private(set) var isAvailable = true
+
+    private static let log = Logger(subsystem: "PostureAnalysisApp", category: "Story")
+
+    init(store: (any StoryStore)? = nil, state: StoryState = StoryState(), config: StoryConfig = .placeholderDefault,
+         assessor: any StoryWorkoutAssessing = CoachStoryAssessor(),
+         highlighter: any StoryHighlighting = WeeklyStoryHighlighting(),
+         now: @escaping () -> Date = Date.init, calendar: Calendar = .current) {
+        self.store = store
+        self.config = config
+        self.assessor = assessor
+        self.highlighter = highlighter
+        self.now = now
+        self.calendar = calendar
+        var loaded = state
+        if let store {
+            do {
+                if let saved = try store.load().state { loaded = saved }
+            } catch {
+                isAvailable = false
+                Self.log.error("Story state could not be loaded: \(error.localizedDescription, privacy: .public)")
+            }
+        }
+        self.state = loaded
+    }
+
+    /// The store file inside an app storage folder; nil uses Application Support.
+    static func storeURL(in directory: URL?) -> URL {
+        let base = directory
+            ?? FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
+        return base.appendingPathComponent("Story", isDirectory: true).appendingPathComponent("story.json")
+    }
+
+    // MARK: Events
+
+    func apply(_ event: StoryEvent) {
+        commit(StoryProgress.apply(event, to: state, now: now(), calendar: calendar, config: config))
+    }
+
+    /// Credits anything in history the state does not know, then archives an expired week. Call at launch.
+    /// Reconciling first keeps a late workout in its own week.
+    func launch() {
+        let records = history?() ?? []
+        let story = records.map { record -> StoryWorkoutRecord in
+            let assessment = assessor.assess(StoryWorkoutFacts(record: record))
+            return StoryWorkoutRecord(id: record.id.uuidString, startedAt: record.startedAt,
+                                      finishedSets: assessment.finishedSets,
+                                      poorFinishedSets: assessment.poorFinishedSets)
+        }
+        commit(StoryProgress.reconcile(workouts: story, state: state, now: now(), calendar: calendar, config: config))
+        apply(.tick)
+    }
+
+    /// The app came to the front.
+    func tick() {
+        apply(.tick)
+        // Midnight may have passed with no change to the state, and Home still has to move on a day.
+        onChange?()
+    }
+
+    func workoutSaved(_ facts: StoryWorkoutFacts) {
+        let assessment = assessor.assess(facts)
+        let record = StoryWorkoutRecord(id: facts.record.id.uuidString, startedAt: facts.record.startedAt,
+                                        finishedSets: assessment.finishedSets,
+                                        poorFinishedSets: assessment.poorFinishedSets)
+        apply(.workoutSaved(record))
+        apply(.workoutAssessed(id: record.id, result: assessment.result))
+        onWorkoutSaved?(record, assessment.result)
+    }
+
+    // MARK: Reading
+
+    func homeSnapshot(asOf date: Date) -> StoryHomeSnapshot {
+        StoryProgress.homeSnapshot(state: state, now: date, calendar: calendar, config: config)
+    }
+
+    func plan(playedThisVisit: [String]) -> [StoryPlanItem] {
+        StoryProgress.plan(state: state, now: now(), calendar: calendar, config: config, playedThisVisit: playedThisVisit)
+    }
+
+    /// Today's workouts that no story visit has used, oldest first.
+    func unusedWorkoutsToday() -> [WorkoutRecord] {
+        let today = StoryProgress.dayKey(for: now(), calendar: calendar)
+        let ids = Set(StoryProgress.unusedWorkoutIDs(onDayKey: today, state: state))
+        return (history?() ?? []).filter { ids.contains($0.id.uuidString) }.sorted { $0.startedAt < $1.startedAt }
+    }
+
+    /// How a saved workout went: the judgement made when it was saved, else from the history record alone.
+    func result(for record: WorkoutRecord) -> StoryWorkoutResult {
+        state.workoutResults[record.id.uuidString] ?? assessor.assess(StoryWorkoutFacts(record: record)).result
+    }
+
+    /// A week's rating, with highlights. A week still in progress has none stored yet, so they are computed now.
+    func rating(cycleNumber: Int) -> StoryWeekRating? {
+        guard var rating = StoryProgress.weekRating(cycleNumber: cycleNumber, state: state, now: now(),
+                                                    calendar: calendar, config: config) else { return nil }
+        if rating.highlights.isEmpty, state.currentCycle?.number == cycleNumber {
+            rating.highlights = highlights(dayKeys: rating.dayKeys)
+        }
+        return rating
+    }
+
+    /// Past weeks that earned a rating, newest first.
+    var ratedWeeks: [ArchivedCycle] {
+        state.archivedCycles.filter { $0.score >= 1 }.reversed()
+    }
+
+    // MARK: Private
+
+    private func commit(_ next: StoryState) {
+        guard isAvailable else { return }
+        let previous = state
+        state = next
+        saveHighlights(since: previous)
+        if let store {
+            do {
+                try store.save(state)
+            } catch {
+                Self.log.error("Story state could not be saved: \(error.localizedDescription, privacy: .public)")
+            }
+        }
+        if state != previous { onChange?() }
+    }
+
+    /// Stores highlights with a week when it is archived, and again if a late workout adds sets to it, so a later
+    /// edit to history never changes an old rating.
+    private func saveHighlights(since previous: StoryState) {
+        for cycle in state.archivedCycles where cycle.score >= 1 {
+            let before = previous.archivedCycles.first { $0.number == cycle.number }
+            guard before?.finishedSets != cycle.finishedSets else { continue }
+            let found = highlights(dayKeys: cycle.dayKeys)
+            guard !found.isEmpty else { continue }
+            state = StoryProgress.apply(.highlightsComputed(cycleNumber: cycle.number, highlights: found), to: state,
+                                        now: now(), calendar: calendar, config: config)
+        }
+    }
+
+    private func highlights(dayKeys: [String]) -> [StoryHighlight] {
+        guard let first = dayKeys.first.flatMap(date(forDayKey:)), let last = dayKeys.last.flatMap(date(forDayKey:)),
+              let end = calendar.date(byAdding: .day, value: 1, to: last) else { return [] }
+        return highlighter.highlights(history: history?() ?? [], weekStart: first, weekEnd: end, calendar: calendar)
+    }
+
+    func date(forDayKey key: String) -> Date? {
+        let parts = key.split(separator: "-").compactMap { Int($0) }
+        guard parts.count == 3 else { return nil }
+        return calendar.date(from: DateComponents(year: parts[0], month: parts[1], day: parts[2]))
+    }
+}

@@ -108,6 +108,8 @@ final class TrainHomeViewModel: TrainHomeViewModeling {
         case .continueStory:
             // The transition runs on the real clock, whatever date the app believes it is.
             router.openStory()
+        case .storyChanged:
+            state.story = storyHome.homeState(asOf: now())
         }
     }
 

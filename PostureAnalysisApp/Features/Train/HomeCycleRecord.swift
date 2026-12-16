@@ -33,6 +33,13 @@ struct HomeCycleRecordView: View {
         // The dots are a picture of the cycle; this label reads it out in full.
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(HomeAccessibility.cycleRecord(story))
+        if story.isBetweenWeeks {
+            Text(StoryHomeState.betweenWeeksMessage)
+                .font(HomeStyle.metadata)
+                .foregroundStyle(HomeStyle.ink)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .designAnchor("train.betweenWeeks")
+        }
     }
 
     private var summary: some View {
@@ -55,8 +62,8 @@ struct HomeCycleRecordView: View {
     }
 
     private func dayDot(_ day: Int) -> some View {
-        let isFilled = day <= story.filledDays
-        let isToday = day == story.day
+        let isFilled = story.completedDays[day - 1]
+        let isToday = day == story.today
         return ZStack {
             Circle()
                 .fill(isFilled ? RePhaseColors.mint : Color.white.opacity(isToday ? 0.9 : 0.4))

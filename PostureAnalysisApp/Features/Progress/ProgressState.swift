@@ -5,6 +5,7 @@ struct ProgressState: Equatable {
     let postureAssessmentCount: Int
     let latestAssessmentDate: Date?
     let showsChartPlaceholders: Bool
+    var story = ProgressStoryState()
 
     var recentWorkouts: [WeeklyStats.RecentWorkout] { weeklyStats.recent }
 
@@ -24,4 +25,7 @@ enum ProgressIntent: Equatable {
     case appeared
     case openHistory
     case openPosture
+    case replayScene(String)
+    case replayRating(Int)
+    case storyChanged
 }

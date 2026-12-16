@@ -47,6 +47,8 @@ public enum StoryProgress {
             process([record], &s, now: now, calendar: calendar, config: config)
         case .tick:
             expireIfNeeded(&s, now: now, calendar: calendar, config: config)
+        case .workoutAssessed(let id, let result):
+            s.workoutResults[id] = result
         case .sceneCompleted(let id), .sceneSkipped(let id):
             finishScene(id, &s)
         case .ratingShown(let number):

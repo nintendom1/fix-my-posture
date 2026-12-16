@@ -54,8 +54,8 @@ private struct StoryDissolveModifier: ViewModifier {
 struct ContinueStoryOverlay: View {
     let openedAt: Date
     var host: StoryHost?
-    /// A scene a developer asked for by name; nil plays whatever the story plan says.
-    var requestedScene: String?
+    /// A scene, replay or rating asked for by name; nil plays whatever the story plan says.
+    var request: StoryRequest?
     let onClose: () -> Void
 
     @Environment(\.motionPolicy) private var motionPolicy
@@ -77,7 +77,14 @@ struct ContinueStoryOverlay: View {
             }
             .ignoresSafeArea()
         }
-        .task { host?.beginVisit(scene: requestedScene) }
+        .task {
+            switch request {
+            case .developer(let scene): host?.beginVisit(scene: scene)
+            case .replay(let scene): host?.beginReplay(scene: scene)
+            case .rating(let week): host?.beginRatingReplay(cycleNumber: week)
+            case nil: host?.beginVisit()
+            }
+        }
         .onChange(of: host?.isVisitOver) { _, isOver in
             if isOver == true { onClose() }
         }
@@ -100,9 +107,29 @@ private struct StoryOverlayScene: View {
     let onClose: () -> Void
 
     var body: some View {
-        if let host, let model = host.model {
+        if let host, let request = host.rating {
+            // Not built until the story is coming into view, so its reveal and sounds don't play unseen.
+            if entrance.dialogueOpacity > 0 {
+                StoryRatingView(rating: request.rating, highlights: request.rating.highlights, audio: host.audio,
+                                onContinue: host.continueAfterRating)
+                    .safeAreaPadding(.top, safeInsets.top)
+                    .safeAreaPadding(.bottom, safeInsets.bottom)
+                    .opacity(entrance.dialogueOpacity)
+                    .onAppear { host.ratingAppeared() }
+                    .id(request.rating.cycleNumber)
+            }
+        } else if let host, let model = host.model {
             StoryPlayerView(model: model, entrance: entrance, safeInsets: safeInsets, onClose: onClose) {
-                StoryWorkoutStandIn { host.chooseWorkout($0) }
+                StoryWorkoutChooser(
+                    today: host.launcher?.todaySessionEntry,
+                    routines: host.launcher?.routineEntries ?? [],
+                    exercises: host.launcher?.exerciseEntries ?? [],
+                    unused: host.unusedWorkouts,
+                    problem: host.launchProblem,
+                    onLaunch: host.launch,
+                    onUse: host.useTodaysWorkout,
+                    onNotToday: { host.chooseWorkout(.notToday) }
+                )
             }
             .id(ObjectIdentifier(model))
         } else {

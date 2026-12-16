@@ -32,6 +32,8 @@ public enum StoryEvent: Codable, Equatable, Sendable {
     case notToday
     /// Any saved workout, story or direct training. Credited once per id.
     case workoutSaved(StoryWorkoutRecord)
+    /// How a saved workout went, kept so "Use today's workout" plays the matching reaction.
+    case workoutAssessed(id: String, result: StoryWorkoutResult)
     /// A scene's closing was reached.
     case sceneCompleted(id: String)
     /// A scene's closing was skipped (only possible after the workout step).

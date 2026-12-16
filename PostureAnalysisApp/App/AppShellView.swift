@@ -17,7 +17,7 @@ struct AppShellView: View {
                 ContinueStoryOverlay(
                     openedAt: openedAt,
                     host: environment.story,
-                    requestedScene: router.storyScene,
+                    request: router.storyRequest,
                     onClose: { router.closeStory() }
                 )
                     .transition(.opacity)
@@ -85,6 +85,7 @@ struct AppShellView: View {
         .environment(\.workoutCoachFactory, environment.workoutCoachFactory)
         .environment(\.workoutReminderReconciliation, environment.workoutReminderCoordinator)
         .environment(\.appNow, environment.now)
+        .environment(\.storyWorkoutSink, environment.storyKeeper)
         .defaultAppStorage(environment.appStorageDefaults)
         .modelContainer(environment.modelContainer!)
         .task {
@@ -104,11 +105,14 @@ struct AppShellView: View {
         }
         .onChange(of: scenePhase) { _, phase in
             guard phase == .active else { return }
+            environment.storyKeeper.tick()
+            environment.story.refreshVisit()
             environment.workoutReminderCoordinator.reconcile()
             environment.adaptiveInvitation.evaluate(now: environment.now())
         }
         .onChange(of: router.presentedFullScreenRoute) { _, route in
             environment.adaptiveInvitation.fullScreenRouteDidChange(to: route)
+            if route == nil { environment.story.workoutFlowDidClose() }
         }
     }
 
