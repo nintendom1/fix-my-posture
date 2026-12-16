@@ -338,10 +338,9 @@ final class AudioDirector: AudioDirecting, WorkoutAudioHandover {
 
     private func releaseForWorkout() {
         backend.stop()
-        if sessionActive {
-            session.deactivate()
-            sessionActive = false
-        }
+        // Always: after lost playback `sessionActive` is false while the ambient session is still active.
+        session.deactivate()
+        sessionActive = false
     }
 
     private func readPreferences() {

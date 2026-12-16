@@ -21,12 +21,13 @@ final class AudioDirectorTests: XCTestCase {
         delays = []
     }
 
-    private func makeDirector(map: MusicMap? = nil) throws -> AudioDirector {
+    private func makeDirector(map: MusicMap? = nil,
+                              notificationCenter: NotificationCenter = NotificationCenter()) throws -> AudioDirector {
         AudioDirector(
             preferences: preferences, session: session, backend: backend,
             map: try map ?? AudioTestMap.load(),
             clock: { [unowned self] in self.now },
-            notificationCenter: NotificationCenter(),
+            notificationCenter: notificationCenter,
             usesTimer: false,
             afterDelay: { [unowned self] seconds, work in
                 self.delays.append(seconds)
@@ -557,8 +558,9 @@ final class AudioDirectorTests: XCTestCase {
 
     // MARK: - Playback lost after the hand-back
 
-    private func audibleDirector(_ area: MusicArea = .home) throws -> AudioDirector {
-        let director = try makeDirector()
+    private func audibleDirector(_ area: MusicArea = .home,
+                                 notificationCenter: NotificationCenter = NotificationCenter()) throws -> AudioDirector {
+        let director = try makeDirector(notificationCenter: notificationCenter)
         director.setArea(area)
         director.refreshExternalAudio()
         return director
@@ -643,7 +645,14 @@ final class AudioDirectorTests: XCTestCase {
     }
 
     func testARetryStartsNothingWhileMusicMustStaySilent() throws {
+        let center = NotificationCenter()
+        let interruption = Notification(
+            name: AVAudioSession.interruptionNotification, object: nil,
+            userInfo: [AVAudioSessionInterruptionTypeKey: AVAudioSession.InterruptionType.began.rawValue])
         let blockers: [(String, (AudioDirector) -> Void)] = [
+            ("inactive", { _ in center.post(name: UIApplication.willResignActiveNotification, object: nil) }),
+            ("background", { _ in center.post(name: UIApplication.didEnterBackgroundNotification, object: nil) }),
+            ("interruption", { $0.handleInterruption(interruption) }),
             ("music off", { [preferences] director in
                 preferences.musicEnabled = false
                 director.preferencesChanged()
@@ -658,13 +667,27 @@ final class AudioDirectorTests: XCTestCase {
             preferences.musicEnabled = true
             session.isOtherAudioPlaying = false
             delayed = []
-            let director = try audibleDirector()
+            let director = try audibleDirector(notificationCenter: center)
+            // Observes the notifications, and clears what the previous blocker left in the gate.
+            director.start()
+            center.post(name: UIApplication.didBecomeActiveNotification, object: nil)
             backend.losePlayback()
             block(director)
             let started = backend.startedKeys.count
             for _ in 0..<10 where !delayed.isEmpty { fireDelayed() }
             XCTAssertEqual(backend.startedKeys.count, started, name)
         }
+    }
+
+    /// Lost playback with no retry wanted: the ambient session is still active and must be released.
+    func testAWorkoutReleasesTheAmbientSessionAfterPlaybackWasLostWithMusicOff() throws {
+        preferences.musicEnabled = false
+        let director = try audibleDirector()
+        director.play(.toggle)
+        backend.losePlayback()
+        XCTAssertTrue(delays.isEmpty)
+        director.prepareForWorkout {}
+        XCTAssertEqual(session.deactivateCount, 1)
     }
 
     func testLossReportedDuringAWorkoutIsIgnored() throws {

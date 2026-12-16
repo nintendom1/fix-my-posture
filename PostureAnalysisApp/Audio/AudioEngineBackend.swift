@@ -435,7 +435,10 @@ final class AudioEngineBackend: AudioBackend {
                 player.play()
             } catch {
                 let message = "Could not stream \(url.lastPathComponent): \(error)"
-                Task { @MainActor in self?.onError?(message) }
+                Task { @MainActor in
+                    self?.onError?(message)
+                    self?.reportDropped(node, generation: generation)
+                }
             }
         }
     }

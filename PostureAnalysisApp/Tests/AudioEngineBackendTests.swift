@@ -278,6 +278,23 @@ final class AudioEngineBackendTests: XCTestCase {
         await fulfillment(of: [lost], timeout: 2)
     }
 
+    func testAStreamThatCannotBeOpenedIsReported() async throws {
+        let map = try AudioTestMap.load()
+        let track = try XCTUnwrap(map.tracks["sparkling-twilight"])
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        let music = root.appendingPathComponent("Music")
+        try FileManager.default.createDirectory(at: music, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: root) }
+        try Data("not audio".utf8).write(to: music.appendingPathComponent(track.file))
+        let backend = AudioEngineBackend(map: map, bundle: try XCTUnwrap(Bundle(url: root)))
+        try? backend.start()
+        try XCTSkipUnless(backend.isRunning, "no output device")
+        let lost = expectLoss(backend)
+        backend.startMusic(.start(key: "sparkling-twilight", node: .a, mode: .stream, offset: 0, fadeIn: 0,
+                                  gainDb: -6), userVolume: 0.6)
+        await fulfillment(of: [lost], timeout: 2)
+    }
+
     func testAnEffectDroppedOnAStoppedEngineIsReported() async throws {
         let backend = try makeBackend()
         try XCTSkipUnless(backend.isRunning, "no output device")
