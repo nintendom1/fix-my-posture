@@ -38,6 +38,10 @@ final class StoryHost {
     @ObservationIgnored var launcher: (any StoryWorkoutLaunching)?
     /// Saves a stand-in workout into history, so the bridge's runs look like real ones.
     @ObservationIgnored var saveSyntheticRecord: ((WorkoutRecord) -> Void)?
+    /// The planned days a scene's streak and perfect-week lines count.
+    @ObservationIgnored var reminderSettings: () -> WorkoutReminderSettings = {
+        UserDefaultsPreferences().workoutReminderSettings
+    }
 
     @ObservationIgnored let audio: (any AudioDirecting)?
     @ObservationIgnored private var playedThisVisit: [String] = []
@@ -53,7 +57,9 @@ final class StoryHost {
         self.content = content
         self.keeper = keeper
         self.audio = audio
-        keeper.onWorkoutSaved = { [weak self] record, result in self?.workoutWasSaved(record, result: result) }
+        keeper.onWorkoutSaved = { [weak self] saved, record, result in
+            self?.workoutWasSaved(saved, record: record, result: result)
+        }
     }
 
     /// An unsaved story, for previews and tests.
@@ -162,8 +168,9 @@ final class StoryHost {
 
     /// The state moved on under the chooser: a week that ended gives the visit its rough result.
     func refreshVisit() {
-        guard !isRunningWorkout, !isReadOnly, isAtWorkout, let result = keeper.state.activeVisit?.result else { return }
-        model?.completeWorkout(result)
+        guard !isRunningWorkout, !isReadOnly, isAtWorkout, let visit = keeper.state.activeVisit,
+              let result = visit.result else { return }
+        model?.completeWorkout(result, extraFacts: visit.extraFacts)
     }
 
     func useTodaysWorkout(_ record: WorkoutRecord) {
@@ -258,9 +265,18 @@ final class StoryHost {
         isVisitOver = true
     }
 
-    private func workoutWasSaved(_ record: StoryWorkoutRecord, result: StoryWorkoutResult) {
+    /// The scene's own workout was saved: the visit takes its result, and the facts its extra lines read. A workout
+    /// reused with "Use today's workout" gets none, so she adds nothing about it.
+    private func workoutWasSaved(_ saved: WorkoutRecord, record: StoryWorkoutRecord, result: StoryWorkoutResult) {
         guard isRunningWorkout, keeper.state.activeVisit != nil else { return }
         keeper.apply(.visitWorkoutFinished(workoutID: record.id, startedAt: record.startedAt, result: result))
+        keeper.apply(.visitExtraFacts(StoryExtraFacts.compute(
+            record: saved,
+            history: keeper.history?() ?? [],
+            settings: reminderSettings(),
+            storyWorkouts: keeper.state.storyWorkoutCount,
+            calendar: keeper.calendar
+        )))
     }
 
     private func startModel(sceneID: String, resuming visit: StoryVisit?, replayPicks: [String: Int]? = nil) {
@@ -293,7 +309,8 @@ final class StoryHost {
         player.onFinished = { [weak self] skipped in self?.sceneFinished(sceneID, skipped: skipped) }
         model = player
         if let visit {
-            player.resume(scene: sceneID, node: visit.node, picks: visit.randomPicks, result: visit.result)
+            player.resume(scene: sceneID, node: visit.node, picks: visit.randomPicks, result: visit.result,
+                          extraFacts: visit.extraFacts)
         } else if let replayPicks {
             player.resume(scene: sceneID, node: nil, picks: replayPicks, result: nil)
         } else {

@@ -345,6 +345,8 @@ final class AppEnvironment {
     /// Gives the story its history and workout launcher, credits anything saved since it last ran, and keeps Home
     /// and Progress in step with it.
     private func connectStory() {
+        let storyPreferences = preferences
+        story.reminderSettings = { storyPreferences.workoutReminderSettings }
         if let repositories {
             storyKeeper.history = { (try? repositories.workoutHistory.list()) ?? [] }
             story.launcher = StoryWorkoutLauncher(router: router, todaySession: adaptiveCoordinator,

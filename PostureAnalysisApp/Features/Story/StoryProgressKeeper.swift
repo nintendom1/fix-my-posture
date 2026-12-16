@@ -21,7 +21,7 @@ final class StoryProgressKeeper: StoryWorkoutSink, StoryVoiceProviding {
     /// Called after the state changed (Home refreshes).
     @ObservationIgnored var onChange: (() -> Void)?
     /// Called after a workout was credited, so an open story visit can take it.
-    @ObservationIgnored var onWorkoutSaved: ((StoryWorkoutRecord, StoryWorkoutResult) -> Void)?
+    @ObservationIgnored var onWorkoutSaved: ((WorkoutRecord, StoryWorkoutRecord, StoryWorkoutResult) -> Void)?
     /// Called when something her voice depends on changed, so scheduled messages can be replanned.
     @ObservationIgnored var onVoiceInputsChanged: (() -> Void)?
     /// Set by the story host while a scene's own workout is on screen.
@@ -100,7 +100,7 @@ final class StoryProgressKeeper: StoryWorkoutSink, StoryVoiceProviding {
                                         poorFinishedSets: assessment.poorFinishedSets)
         apply(.workoutSaved(record))
         apply(.workoutAssessed(id: record.id, result: assessment.result))
-        onWorkoutSaved?(record, assessment.result)
+        onWorkoutSaved?(facts.record, record, assessment.result)
     }
 
     // MARK: Reading

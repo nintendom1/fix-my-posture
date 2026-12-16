@@ -72,7 +72,7 @@ A `workout` node pauses the scene. The runtime emits `.workout` and leaves the s
 
 ### Conditions
 
-Conditions appear on scenes and branches: `flagIsSet`, `flagIsUnset`, and `flagEquals` (with `flag`, plus `value` for equals), `fact` (`fact`, `comparison`, integer `value`), and the combinators `all` / `any` (`conditions`) and `not` (`condition`). Absent flags are false. A fact is compared only when the host marks its ID as known and supplies an integer value; otherwise the condition is false. Scripts read fitness facts but cannot write them. The standard known facts are `workouts_this_week`, `story_workouts` (workouts saved since the story began), and `workout_rough` (0 or 1, set when the scene's workout ends).
+Conditions appear on scenes and branches: `flagIsSet`, `flagIsUnset`, and `flagEquals` (with `flag`, plus `value` for equals), `fact` (`fact`, `comparison`, integer `value`), and the combinators `all` / `any` (`conditions`) and `not` (`condition`). Absent flags are false. A fact is compared only when the host marks its ID as known and supplies an integer value; otherwise the condition is false. Scripts read fitness facts but cannot write them. The standard known facts are `workouts_this_week`, `story_workouts` (workouts saved since the story began), `workout_rough` (0 or 1, set when the scene's workout ends), and the facts for the extra lines (`NarrativeFacts.extraFactIDs`): `workout_milestone`, `milestone_is_story_count`, `streak_milestone`, `best_streak`, `pr_weight`, `pr_reps`, `perfect_week` and `first_workout_today` (see `docs/story.md`). A scene may mark a node `"extra": true` for the fidelity check; the loader and runtime ignore the key.
 
 ### story.json
 

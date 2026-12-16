@@ -31,6 +31,24 @@ The staging is a first pass from the owner's directions; the owner will revise i
 - Speakers: `me` for the player's lines, `companion` for hers (her lines keep their quotation marks), no speaker for narration. Labels come from `speakerNames` in `story.json` (`"me": "Me"`, `"companion": null`, so she has no label for now; set a name there to add one).
 - `{story_workouts}` in the count line reads "once" or "5 times".
 
+## Extra lines
+
+`daily`, `wipe-first` and `wipe-again` also hold the app's own lines about the workout just done. They are not the owner's words, and every node that adds them is marked `"extra": true` (lines, branches and jumps). `first-run` and `day-7` have none, and no owner node is changed: the extra nodes sit after the workout and any reaction, just before the goodbye. In `wipe-first` the rough path still jumps straight to the goodbye.
+
+At most one plays in a visit, the first row whose condition holds, and none after a rough workout.
+
+| Row (node) | Says | Plays when |
+| --- | --- | --- |
+| `x1a`, `x1b` | the workout count milestone | `workout_milestone` above 0. The wipe scenes use `x1a` when it equals the workouts since the story began and `x1b` when not; `daily` always uses `x1a` |
+| `x2` | a streak milestone (7, 14, 30, 50, each 100) | `streak_milestone` above 0, first workout today |
+| `x3` | a new best streak | `best_streak`, first workout today |
+| `x4` | a weight record | `pr_weight` |
+| `x5` | a rep record | `pr_reps` and not `pr_weight` |
+| `x6` | every planned day since Monday | `perfect_week`, first workout today |
+| `x7` (`daily` only) | today's workout is done | first workout today |
+
+`StoryExtraFacts` works the facts out when the scene's own workout is saved, with the notifications' rules (`AchievementDetector`, `PlannedDaysStreak`, the perfect-week rule). A streak milestone or new best is said only on a planned day, when the streak grew. `StoryHost` keeps them with the visit, so a resumed scene says the same thing. "Use today's workout" has no facts, so it gets no extra line; a replay shows none either.
+
 ## Changing the music
 
 Scenes name a **mood**, never a file.
@@ -55,7 +73,7 @@ The fidelity check compares every scene with the owner's script, word for word:
 python3 scripts/story/check_dialogue.py --source <path to the owner's script>
 ```
 
-It strips conditions, stage directions, `Me:`, double quotation marks and the placeholder note, maps the count marker to `{story_workouts}`, and compares the words of each scene in play order, once for a rough workout and once for a complete one. Any added, missing or changed word fails with a diff and a non-zero exit. Run it before a PR and before the final install. CI does not run it, because the script is not in the repository. Its tests (`python3 -m unittest scripts/story/test_check_dialogue.py`) use made-up text only.
+It strips conditions, stage directions, `Me:`, double quotation marks and the placeholder note, maps the count marker to `{story_workouts}`, and compares the words of each scene in play order, once for a rough workout and once for a complete one. Nodes marked `"extra": true` add no words; every way through the extra branches is walked, so no combination of extra lines may drop or add an owner word. Any added, missing or changed word fails with a diff and a non-zero exit. Run it before a PR and before the final install. CI does not run it, because the script is not in the repository. Its tests (`python3 -m unittest scripts/story/test_check_dialogue.py`) use made-up text only.
 
 ## Tests
 

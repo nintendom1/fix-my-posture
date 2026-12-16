@@ -36,7 +36,7 @@ Story scenes use only unsure or gentle faces (`normal`, `sad`, `shocked`, `sleep
 
 ### Workout step
 
-At a workout node the player stops and calls `onWorkoutReached`. The host shows `StoryWorkoutChooser` and resumes the player with the result, which sets the `workout_rough` fact. Skip before the workout jumps to it; Skip after it ends the scene as skipped.
+At a workout node the player stops and calls `onWorkoutReached`. The host shows `StoryWorkoutChooser` and resumes the player with the result, which sets the `workout_rough` fact, plus any extra facts saved with the visit (`docs/story.md`, Extra lines). Skip before the workout jumps to it; Skip after it ends the scene as skipped.
 
 ### Music
 

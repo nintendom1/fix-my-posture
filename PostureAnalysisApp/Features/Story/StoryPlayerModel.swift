@@ -222,9 +222,12 @@ final class StoryPlayerModel {
     }
 
     /// Continues a saved visit at `node` with the saved random picks. The lines before it are rebuilt silently, so
-    /// history, staging and music match what the player left. A saved `result` carries the workout step past.
-    func resume(scene sceneID: String, node: String?, picks: [String: Int], result: StoryWorkoutResult?) {
+    /// history, staging and music match what the player left. A saved `result` carries the workout step past, and
+    /// `extraFacts` bring back the same extra lines.
+    func resume(scene sceneID: String, node: String?, picks: [String: Int], result: StoryWorkoutResult?,
+                extraFacts: [String: Int] = [:]) {
         reset()
+        setExtraFacts(extraFacts)
         self.sceneID = sceneID
         guard let scene else { phase = .failed("Scene \"\(sceneID)\" is missing."); return }
         let pickMap = Dictionary(picks.map { (NodeID(rawValue: $0.key), $0.value) }, uniquingKeysWith: { _, new in new })
@@ -313,9 +316,11 @@ final class StoryPlayerModel {
         phase = .failed("The scene did not reach its workout.")
     }
 
-    /// The workout step is over: sets `workout_rough` and plays the reaction and the closing.
-    func completeWorkout(_ result: StoryWorkoutResult) {
+    /// The workout step is over: sets `workout_rough` and plays the reaction and the closing. `extraFacts` describe
+    /// the workout for the scene's extra lines; without them none of those play.
+    func completeWorkout(_ result: StoryWorkoutResult, extraFacts: [String: Int] = [:]) {
         guard phase == .awaitingWorkout, let state = currentState else { return }
+        setExtraFacts(extraFacts)
         applyWorkoutResult(result)
         drive(runtime.advance(from: state))
     }
@@ -349,6 +354,14 @@ final class StoryPlayerModel {
         lineExpression = nil
         lineCounter = 0
         factValues[NarrativeFacts.workoutRoughID] = nil
+        for id in NarrativeFacts.extraFactIDs { factValues[id] = nil }
+        runtime = runtime.with(facts: facts)
+    }
+
+    private func setExtraFacts(_ extraFacts: [String: Int]) {
+        for id in NarrativeFacts.extraFactIDs {
+            if let value = extraFacts[id.rawValue] { factValues[id] = value }
+        }
         runtime = runtime.with(facts: facts)
     }
 
