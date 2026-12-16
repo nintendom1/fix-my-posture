@@ -8,6 +8,7 @@ public struct LandmarkEditingView: View {
 
     @State private var originalPose: BodyPose
     @State private var selectedLandmark: LandmarkType? = nil
+    @State private var asksToDiscard = false
 
     public init(pose: Binding<BodyPose>, image: UIImage, onSave: @escaping (BodyPose) -> Void, onCancel: @escaping () -> Void) {
         self._pose = pose
@@ -97,8 +98,7 @@ public struct LandmarkEditingView: View {
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button("Cancel") {
-                        pose = originalPose
-                        onCancel()
+                        if pose == originalPose { onCancel() } else { asksToDiscard = true }
                     }
                 }
                 ToolbarItem(placement: .confirmationAction) {
@@ -111,5 +111,14 @@ public struct LandmarkEditingView: View {
             }
         }
         .tint(RePhaseColors.buttonStart)
+        .alert("Discard landmark changes?", isPresented: $asksToDiscard) {
+            Button("Keep Editing", role: .cancel) {}
+            Button("Discard", role: .destructive) {
+                pose = originalPose
+                onCancel()
+            }
+        } message: {
+            Text("The points you moved go back to where they were. The assessment itself stays open.")
+        }
     }
 }

@@ -64,8 +64,15 @@ struct RoutineEditorState: Equatable {
     var pickerSort: AddExerciseSortOption
     var pickerExercises: [AddExercisePresentation]
     var showsDeleteConfirmation: Bool
+    /// Cancel was tapped with unsaved changes; the screen asks before dropping them.
+    var showsDiscardConfirmation = false
     var isFinished: Bool
     var estimatedMinutes: Int?
+
+    var discardMessage: String {
+        isNew ? "This new routine isn’t saved, so it is discarded."
+            : "Your changes are discarded. The saved routine stays as it was."
+    }
 
     var title: String { isNew ? "New Routine" : "Edit Routine" }
     var isSaveEnabled: Bool {
@@ -127,6 +134,8 @@ enum RoutineEditorIntent: Equatable {
     case duplicate
     case save
     case cancel
+    case confirmDiscard
+    case cancelDiscard
     case requestDelete
     case confirmDelete
     case cancelDelete

@@ -64,6 +64,16 @@ struct RoutineEditorScreen: View {
         } message: {
             Text("This routine and its saved exercise order will be removed.")
         }
+        .alert("Discard changes?", isPresented: discardConfirmationBinding) {
+            Button("Keep Editing", role: .cancel) { send(.cancelDiscard) }
+            Button("Discard", role: .destructive) { send(.confirmDiscard) }
+        } message: {
+            Text(state.discardMessage)
+        }
+    }
+
+    private var discardConfirmationBinding: Binding<Bool> {
+        Binding(get: { state.showsDiscardConfirmation }, set: { if !$0 { send(.cancelDiscard) } })
     }
 
     private var navigationHeader: some View {

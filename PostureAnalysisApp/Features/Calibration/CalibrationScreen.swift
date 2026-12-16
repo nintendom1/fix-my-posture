@@ -35,7 +35,7 @@ struct CalibrationScreen: View {
             Button(CalibrationCopy.keepGoing, role: .cancel) { viewModel.keepGoing() }
                 .accessibilityIdentifier("calibrationKeepGoingButton")
         } message: {
-            Text(CalibrationCopy.leaveDetail)
+            Text(CalibrationCopy.leaveMessage)
         }
         .navigationBarBackButtonHidden(true)
         .toolbar(.hidden, for: .navigationBar)

@@ -28,6 +28,7 @@ struct PhotoAssessmentFlowScreen: View {
     @State private var showEditLandmarks = false
     @State private var showDebugView = false
     @State private var selectedView: PostureView
+    @State private var asksToDiscard = false
 
     init(
         initialView: PostureView = .uncertain,
@@ -78,11 +79,19 @@ struct PhotoAssessmentFlowScreen: View {
         .toolbar {
             if currentAssessment != nil {
                 ToolbarItem(placement: .topBarLeading) {
-                    Button("Close", action: closeCurrentAssessment)
+                    // An assessment on screen is never saved yet: saving closes it.
+                    Button("Close") { asksToDiscard = true }
                         .accessibilityIdentifier("closeAssessmentButton")
                         .accessibilityHint("Returns to Posture without saving the assessment")
                 }
             }
+        }
+        .alert("Close without saving?", isPresented: $asksToDiscard) {
+            Button("Keep Reviewing", role: .cancel) {}
+            Button("Discard", role: .destructive, action: closeCurrentAssessment)
+        } message: {
+            Text("This assessment isn’t saved: its measurements and landmark edits are discarded, and the app "
+                + "keeps no copy of the photo. Assessments you saved earlier stay.")
         }
         .sheet(isPresented: $showCamera) {
             CameraPickerView { capturedImage, isCamera, reading in

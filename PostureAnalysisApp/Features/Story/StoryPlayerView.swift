@@ -28,14 +28,67 @@ struct StoryEntrance: Equatable {
 
 /// The pure staging rules the player view draws from, so tests can check them without rendering.
 enum StoryStagingMath {
-    /// Where the face sits in the sprite, for zooming in on it (fractions of the sprite's frame).
-    static let faceAnchor = UnitPoint(x: 0.5, y: 0.3)
+    /// Where the face sits in the art, for zooming in on it (fractions of the sprite's frame).
+    static let faceAnchor = UnitPoint(x: 0.5, y: 0.43)
     /// The zoom a `zoomToFace` stage reaches when its sprite scale is too small to read as a zoom.
     static let zoomToFaceMinimumScale: CGFloat = 1.6
-    /// The sprite's height as a share of the screen.
+    /// The sprite's tallest height as a share of the screen.
     static let spriteHeightShare: CGFloat = 0.66
     /// How far across the stage `x = ±1` moves her, as a share of the screen width.
     static let horizontalTravelShare: CGFloat = 0.35
+    /// How far below the top of the text area her cut bottom edge sits, so it never shows.
+    static let cutOverlap: CGFloat = 32
+    /// The text box's height at the standard text size, and the most of the screen it ever takes.
+    static let dialogueBaseHeight: CGFloat = 170
+    static let dialogueMaximumShare: CGFloat = 0.4
+    /// The fade with a small slide whenever she appears or disappears.
+    static let presenceSeconds = 0.3
+    static let presenceSlide: CGFloat = 18
+
+    /// Space above and below the text box inside the floor it stands on.
+    static let floorTopPadding: CGFloat = 12
+    static func floorBottomPadding(safeBottom: CGFloat) -> CGFloat { max(safeBottom, 12) + 8 }
+
+    /// The text box's height: fixed for a screen and text size, so nothing moves while lines type or change.
+    static func dialogueHeight(scaled: CGFloat, screenHeight: CGFloat) -> CGFloat {
+        min(scaled, screenHeight * dialogueMaximumShare)
+    }
+
+    /// Where the floor under the text box begins.
+    static func floorTop(screenHeight: CGFloat, safeBottom: CGFloat, dialogueHeight: CGFloat) -> CGFloat {
+        screenHeight - floorBottomPadding(safeBottom: safeBottom) - dialogueHeight - floorTopPadding
+    }
+
+    /// Her frame: eyes halfway between the safe top and the floor, bottom edge hidden below the floor's top.
+    static func spriteFrame(in size: CGSize, safeTop: CGFloat, floorTop: CGFloat, aspect: CGFloat) -> CGRect {
+        // The eyes are `faceAnchor.y` down the art, so this much of its height is between them and the bottom.
+        let belowEyes = 1 - faceAnchor.y
+        let centered = ((floorTop - safeTop) / 2 + cutOverlap) / belowEyes
+        let height = max(0, min(size.height * spriteHeightShare, centered))
+        let width = height * aspect
+        return CGRect(x: (size.width - width) / 2, y: floorTop + cutOverlap - height, width: width, height: height)
+    }
+
+    /// Whether she is on screen at all: a stage that hides her, or slides her fully out, fades her away.
+    static func isPresent(_ sprite: NarrativeSprite) -> Bool { sprite.visible && sprite.y < 1 }
+
+    /// Where the stage puts her. With Reduce Motion a slide fully out is a fade where she stands.
+    static func placement(_ sprite: NarrativeSprite, reduceMotion: Bool, in size: CGSize) -> CGSize {
+        var offset = offset(sprite, in: size)
+        if reduceMotion, sprite.y >= 1 { offset.height = 0 }
+        return offset
+    }
+
+    /// How far low a hidden sprite waits, so it slides as it fades; with Reduce Motion it only fades.
+    static func presenceShift(isPresent: Bool, reduceMotion: Bool) -> CGFloat {
+        isPresent || reduceMotion ? 0 : presenceSlide
+    }
+
+    /// How long the fade in or out takes: about 0.3 s, longer when the stage itself dissolves or slides longer.
+    static func presenceDuration(for staging: StoryStaging, reduceMotion: Bool) -> Double {
+        guard !reduceMotion else { return presenceSeconds }
+        return max(presenceSeconds, staging.duration, staging.effect == .dissolve ? 0.6 : 0)
+    }
 
     /// How sharply the gym photo is drawn: the stage's focus, reduced by its blur (0...20, so 12 or more is fully
     /// blurred). Crossfading two photos does this without blurring live.
@@ -101,11 +154,6 @@ enum StoryStagingMath {
     }
 }
 
-private struct TextHeightKey: SwiftUI.PreferenceKey {
-    static let defaultValue: CGFloat = 0
-    static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) { value = max(value, nextValue()) }
-}
-
 /// What VoiceOver says for the player's controls. A line is read as its `StoryLine.spokenText`.
 enum StoryAccessibility {
     static let close = HomeAccessibility.closeStory
@@ -132,12 +180,16 @@ struct StoryPlayerView<WorkoutStep: View>: View {
     let onClose: () -> Void
     let workoutStep: () -> WorkoutStep
     var voiceOver = StoryVoiceOver()
+    /// The overlay is closing: she fades out with her slide before it goes.
+    var isLeaving = false
 
     init(model: StoryPlayerModel, entrance: StoryEntrance = .settled, safeInsets: EdgeInsets = EdgeInsets(),
-         onClose: @escaping () -> Void, @ViewBuilder workoutStep: @escaping () -> WorkoutStep) {
+         isLeaving: Bool = false, onClose: @escaping () -> Void,
+         @ViewBuilder workoutStep: @escaping () -> WorkoutStep) {
         self.model = model
         self.entrance = entrance
         self.safeInsets = safeInsets
+        self.isLeaving = isLeaving
         self.onClose = onClose
         self.workoutStep = workoutStep
     }
@@ -149,8 +201,9 @@ struct StoryPlayerView<WorkoutStep: View>: View {
     @State private var flare = 0.0
     @State private var joltTrigger = 0
     @State private var showsHistory = false
-    @State private var textHeight: CGFloat = 0
     @State private var announced: LineKey?
+    @State private var asksToClose = false
+    @ScaledMetric(relativeTo: .title3) private var scaledDialogueHeight = StoryStagingMath.dialogueBaseHeight
 
     var body: some View {
         GeometryReader { proxy in
@@ -162,6 +215,14 @@ struct StoryPlayerView<WorkoutStep: View>: View {
                 content(in: proxy.size)
             }
             .frame(width: proxy.size.width, height: proxy.size.height)
+        }
+        // Fading the player fades it as one picture, so her hidden bottom edge never shows through the floor.
+        .compositingGroup()
+        .alert(StoryCloseNotice.title, isPresented: $asksToClose) {
+            Button(StoryCloseNotice.stay, role: .cancel) {}
+            Button(StoryCloseNotice.leave, action: onClose)
+        } message: {
+            Text(model.closeNotice)
         }
         .onAppear {
             // The opening stage shows at once; any queued after it play once the entrance is ready.
@@ -182,7 +243,7 @@ struct StoryPlayerView<WorkoutStep: View>: View {
         .onChange(of: reduceMotion) { _, _ in model.revealsInstantly = revealsInstantly }
         .task(id: RevealKey(line: model.line?.id, isReady: entrance.isReady)) { await typeOut() }
         .task(id: AutoKey(line: model.line?.id, isFullyRevealed: model.isFullyRevealed, isAuto: model.isAutoOn,
-                          isReady: entrance.isReady, isPaused: showsHistory)) { await autoAdvance() }
+                          isReady: entrance.isReady, isPaused: showsHistory || asksToClose)) { await autoAdvance() }
         .task(id: model.phase) { await waitIfNeeded() }
         .sheet(isPresented: $showsHistory) {
             StoryHistoryView(lines: model.history) { showsHistory = false }
@@ -199,14 +260,18 @@ struct StoryPlayerView<WorkoutStep: View>: View {
         let zoom = StoryStagingMath.zoom(shown.sprite, effect: shown.effect, reduceMotion: reduceMotion)
         return ZStack {
             // The veil is the stage before the gym appears.
-            RePhaseColors.ambientGradient
-            GymBackdrop(focus: focus, scale: CGFloat(shown.backdrop.scale))
-                .opacity(shown.backdrop.visible ? 1 : 0)
+            Group {
+                RePhaseColors.ambientGradient
+                GymBackdrop(focus: focus, scale: CGFloat(shown.backdrop.scale))
+                    .opacity(shown.backdrop.visible ? 1 : 0)
+            }
+            .opacity(entrance.backdropOpacity)
+            // She rides the transition's own values, so she fades in with it rather than appearing at its end.
             sprite(in: size, zoom: zoom)
             RePhaseSheenView(flareOpacity: flare)
                 .allowsHitTesting(false)
+                .opacity(entrance.backdropOpacity)
         }
-        .opacity(entrance.backdropOpacity)
         .keyframeAnimator(initialValue: 0.0, trigger: joltTrigger) { content, value in
             content.offset(x: value)
         } keyframes: { _ in
@@ -220,70 +285,110 @@ struct StoryPlayerView<WorkoutStep: View>: View {
         }
     }
 
-    private func sprite(in size: CGSize, zoom: CGFloat) -> some View {
-        let height = size.height * StoryStagingMath.spriteHeightShare
-        let place = StoryStagingMath.offset(shown.sprite, in: size)
-        return VStack(spacing: 0) {
-            Spacer(minLength: 0)
-            // Bottom edge on the screen bottom: the art stops at the waist. Below 1 the sprite shrinks toward it.
-            CompanionSpriteView(
-                art: shown.sprite.art == .chibi ? .chibi : .full,
-                expression: model.faceExpression,
-                scale: CGFloat(min(shown.sprite.scale, 1)),
-                offset: CGSize(width: place.width + entrance.companionXOffset, height: place.height),
-                blur: CGFloat(shown.sprite.blur)
-            )
-            .frame(height: height)
-            .scaleEffect(zoom, anchor: StoryStagingMath.faceAnchor)
-            .designAnchor("story.sprite")
-            .opacity(shown.sprite.visible ? entrance.companionOpacity : 0)
-        }
+    private func dialogueHeight(_ screenHeight: CGFloat) -> CGFloat {
+        StoryStagingMath.dialogueHeight(scaled: scaledDialogueHeight, screenHeight: screenHeight)
     }
 
-    @ViewBuilder
+    private func sprite(in size: CGSize, zoom: CGFloat) -> some View {
+        let art: RePhaseArt.SpriteArt = shown.sprite.art == .chibi ? .chibi : .full
+        let base = RePhaseArt.image(at: RePhaseArt.spriteBaseURL(art))
+        let floorTop = StoryStagingMath.floorTop(screenHeight: size.height, safeBottom: safeInsets.bottom,
+                                                 dialogueHeight: dialogueHeight(size.height))
+        let frame = StoryStagingMath.spriteFrame(in: size, safeTop: max(safeInsets.top, 12), floorTop: floorTop,
+                                                 aspect: base.map { $0.size.width / $0.size.height } ?? 1)
+        let present = StoryStagingMath.isPresent(shown.sprite) && !isLeaving
+        let place = StoryStagingMath.placement(shown.sprite, reduceMotion: reduceMotion, in: size)
+        let shift = StoryStagingMath.presenceShift(isPresent: present, reduceMotion: reduceMotion)
+        let presence = Animation.easeOut(
+            duration: StoryStagingMath.presenceDuration(for: shown, reduceMotion: reduceMotion))
+        // An overlay, so a sprite wider than the screen never widens the stage.
+        return Color.clear
+            .overlay(alignment: .topLeading) {
+                CompanionSpriteView(
+                    art: art,
+                    expression: model.faceExpression,
+                    scale: CGFloat(min(shown.sprite.scale, 1)),
+                    offset: CGSize(width: place.width + entrance.companionXOffset, height: place.height),
+                    blur: CGFloat(shown.sprite.blur)
+                )
+                .frame(width: frame.width, height: frame.height)
+                .scaleEffect(zoom, anchor: StoryStagingMath.faceAnchor)
+                .designAnchor("story.sprite")
+                .animation(presence) { $0.opacity(present ? 1 : 0).offset(y: shift) }
+                .opacity(entrance.companionOpacity)
+                .padding(.leading, frame.minX)
+                .padding(.top, frame.minY)
+            }
+    }
+
     private func content(in size: CGSize) -> some View {
         VStack(spacing: 0) {
-            controls
-                .padding(.top, max(safeInsets.top, 12) + 4)
-                .padding(.horizontal, HomeStyle.margin)
             Spacer(minLength: 0)
-            Group {
-                switch model.phase {
-                case .awaitingWorkout:
-                    workoutStep()
-                case .failed(let message):
-                    problemPanel(message)
-                default:
-                    if let line = model.line { dialogue(line, maxHeight: size.height * 0.46) }
-                }
-            }
-            .padding(.horizontal, HomeStyle.margin)
-            .padding(.bottom, max(safeInsets.bottom, 12) + 16)
-            .opacity(entrance.dialogueOpacity)
-            .offset(y: entrance.dialogueYOffset)
+            controls
+                .padding(.horizontal, HomeStyle.margin)
+                .padding(.bottom, 8)
+            floor(in: size)
         }
     }
 
+    /// The opaque ground under the text box. It runs to the bottom of the screen and hides where her art is cut.
+    private func floor(in size: CGSize) -> some View {
+        let height = dialogueHeight(size.height)
+        return Group {
+            switch model.phase {
+            case .awaitingWorkout:
+                workoutStep()
+            case .failed(let message):
+                problemPanel(message)
+            default:
+                if let line = model.line { dialogue(line, height: height) } else { Color.clear.frame(height: height) }
+            }
+        }
+        .frame(maxWidth: .infinity, minHeight: height, alignment: .bottom)
+        .offset(y: entrance.dialogueYOffset)
+        .opacity(entrance.dialogueOpacity)
+        .padding(.horizontal, HomeStyle.margin)
+        .padding(.top, StoryStagingMath.floorTopPadding)
+        .padding(.bottom, StoryStagingMath.floorBottomPadding(safeBottom: safeInsets.bottom))
+        .background {
+            UnevenRoundedRectangle(topLeadingRadius: 22, topTrailingRadius: 22, style: .continuous)
+                .fill(RePhaseColors.porcelain)
+                .designAnchor("story.floor")
+                // In place as soon as she starts to fade in, ahead of the words.
+                .opacity(max(entrance.dialogueOpacity, min(1, entrance.companionOpacity * 4)))
+                .onTapGesture { model.tap() }
+                .accessibilityHidden(true)
+        }
+    }
+
+    /// Close, then the reading controls. At the workout step and on a broken scene only Close and History apply.
     private var controls: some View {
-        HStack(spacing: 10) {
-            controlButton("xmark", label: StoryAccessibility.close, id: "story.close", action: onClose)
+        let reads = model.phase != .awaitingWorkout && !isFailed
+        return HStack(spacing: 10) {
+            controlButton("xmark", label: StoryAccessibility.close, id: "story.close") { asksToClose = true }
             Spacer(minLength: 0)
-            controlButton(
-                model.isAutoOn ? "forward.circle.fill" : "forward.circle",
-                label: StoryAccessibility.auto(isOn: model.isAutoOn),
-                id: "story.auto"
-            ) { model.isAutoOn.toggle() }
-            controlButton(
-                "gauge.with.dots.needle.50percent",
-                label: StoryAccessibility.speed(model.textSpeed),
-                id: "story.speed"
-            ) { model.textSpeed = model.textSpeed.next }
+            if reads {
+                controlButton(
+                    model.isAutoOn ? "forward.circle.fill" : "forward.circle",
+                    label: StoryAccessibility.auto(isOn: model.isAutoOn),
+                    id: "story.auto"
+                ) { model.isAutoOn.toggle() }
+                controlButton(
+                    "gauge.with.dots.needle.50percent",
+                    label: StoryAccessibility.speed(model.textSpeed),
+                    id: "story.speed"
+                ) { model.textSpeed = model.textSpeed.next }
+            }
             controlButton("text.bubble", label: StoryAccessibility.history, id: "story.history") { showsHistory = true }
-            controlButton("forward.end", label: StoryAccessibility.skip, id: "story.skip") { model.skip() }
-                .disabled(!model.canSkip)
+            if reads {
+                controlButton("forward.end", label: StoryAccessibility.skip, id: "story.skip") { model.skip() }
+                    .disabled(!model.canSkip)
+            }
         }
         .opacity(entrance.dialogueOpacity)
     }
+
+    private var isFailed: Bool { if case .failed = model.phase { return true }; return false }
 
     private func controlButton(_ symbol: String, label: String, id: String, action: @escaping () -> Void) -> some View {
         Button(action: action) {
@@ -300,7 +405,7 @@ struct StoryPlayerView<WorkoutStep: View>: View {
         .designAnchor(id)
     }
 
-    private func dialogue(_ line: StoryLine, maxHeight: CGFloat) -> some View {
+    private func dialogue(_ line: StoryLine, height: CGFloat) -> some View {
         VStack(alignment: .leading, spacing: 6) {
             if let label = line.label {
                 Text(label)
@@ -309,19 +414,20 @@ struct StoryPlayerView<WorkoutStep: View>: View {
                     .foregroundStyle(HomeStyle.muted)
                     .accessibilityHidden(true)
             }
-            // The panel is as tall as its text, up to `maxHeight`, and scrolls only past that.
+            // The panel keeps one height; a line too long for it scrolls.
             ScrollView {
-                lineText(line)
-                    .background(GeometryReader { proxy in
-                        Color.clear.preference(key: TextHeightKey.self, value: proxy.size.height)
-                    })
+                StoryTypedText(text: line.text, revealedCount: model.revealedCount)
+                    .font(line.isNarration ? HomeStyle.serif(.body).italic() : HomeStyle.serif(.title3))
+                    .foregroundStyle(line.isNarration ? HomeStyle.muted : HomeStyle.ink)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .fixedSize(horizontal: false, vertical: true)
             }
             .scrollBounceBehavior(.basedOnSize)
-            .frame(height: min(textHeight, maxHeight))
-            .onPreferenceChange(TextHeightKey.self) { textHeight = $0 }
+            // Each line starts from its top.
+            .id(line.id)
         }
         .padding(16)
-        .frame(maxWidth: .infinity, alignment: .leading)
+        .frame(maxWidth: .infinity, minHeight: height, maxHeight: height, alignment: .topLeading)
         .modifier(DialoguePanelStyle(isNarration: line.isNarration))
         .contentShape(Rectangle())
         .onTapGesture { model.tap() }
@@ -331,18 +437,6 @@ struct StoryPlayerView<WorkoutStep: View>: View {
         .accessibilityHint(StoryAccessibility.continueHint)
         .accessibilityAddTraits(.isButton)
         .accessibilityIdentifier("story.dialogue")
-    }
-
-    /// The whole line is laid out invisibly first, so the panel keeps its size while the text types out.
-    private func lineText(_ line: StoryLine) -> some View {
-        ZStack(alignment: .topLeading) {
-            Text(line.text).hidden()
-            Text(model.visibleText)
-        }
-        .font(line.isNarration ? HomeStyle.serif(.body).italic() : HomeStyle.serif(.title3))
-        .foregroundStyle(line.isNarration ? HomeStyle.muted : HomeStyle.ink)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .fixedSize(horizontal: false, vertical: true)
     }
 
     private func problemPanel(_ message: String) -> some View {
@@ -441,6 +535,23 @@ extension StoryPlayerView where WorkoutStep == EmptyView {
     init(model: StoryPlayerModel, entrance: StoryEntrance = .settled, safeInsets: EdgeInsets = EdgeInsets(),
          onClose: @escaping () -> Void) {
         self.init(model: model, entrance: entrance, safeInsets: safeInsets, onClose: onClose) { EmptyView() }
+    }
+}
+
+/// A line that types out without moving: the whole line is laid out at once and the part not yet typed is drawn
+/// clear, so no word ever jumps to the next row.
+struct StoryTypedText: View {
+    let text: String
+    let revealedCount: Int
+
+    var body: some View { Text(Self.attributed(text, revealedCount: revealedCount)) }
+
+    static func attributed(_ text: String, revealedCount: Int) -> AttributedString {
+        var typed = AttributedString(String(text.prefix(revealedCount)))
+        var rest = AttributedString(String(text.dropFirst(revealedCount)))
+        rest.foregroundColor = .clear
+        typed.append(rest)
+        return typed
     }
 }
 

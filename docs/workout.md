@@ -127,7 +127,7 @@ Tracking reliability is a separate input. While exercising and unreliable, count
 | Next set | While exercising or paused, completes the set and rests. From resting, starts the next set. After the last set, the exercise is complete. |
 | Change exercise | The edge-toolbar chooser selects another exercise. It discards an in-progress set (finished sets are kept per exercise; returning picks up at the next set) and clears the analyzer, smoothing, threshold lines, readings, and feedback, including any tip and the coaching history. The first time an exercise is chosen, its guide opens. |
 | Another round | After the last set, does the same exercise again from set 1. Earlier rounds stay in the summary. Elsewhere it changes nothing and gives a short hint. |
-| End | Asks for confirmation when tapped mid-workout. Then stops the camera, restores other audio, and shows a summary with Done and View History actions. From a standalone exercise's completion card, End Workout returns to Train because the card already showed the results. |
+| End | Asks for confirmation when tapped mid-workout, with **Keep Going** first. The message (`WorkoutEndNotice`) says what is saved: finished sets, plus the reps or held seconds of the set under way. It also names what is not: a self-reported set not marked done, an unanswered "How was that?" question, and unfinished plan exercises. A calibration sample saves nothing. Then stops the camera, restores other audio, and shows a summary with Done and View History actions. From a standalone exercise's completion card, End Workout returns to Train because the card already showed the results. |
 
 Backgrounding the app or locking the phone pauses an active set with the matching reason and stops the camera and microphone. On return the set stays paused, and the coach says "Paused. Say resume when ready." (or "Tap Resume" without voice control). Camera and audio-session interruptions pause the same way.
 
@@ -812,7 +812,7 @@ Simulator tests cannot validate the camera, Vision detections, speech, or audio 
     - **Another Round** (or say "another round") starts set 1 again.
     - **Choose Exercise** (or "change exercise") opens the chooser; Cancel returns to the card.
     - **End Workout** (or "end workout") returns to Train without a duplicate summary. Finish a Saved Set and confirm its full workout summary appears, with Done returning to Train.
-    - Ending mid-set with the stop button still asks for confirmation and shows the summary.
+    - Ending mid-set with the stop button still asks for confirmation and shows the summary. Check that the message matches what History then shows: before any rep, mid-set with reps, and on a self-reported set not marked done.
 - [ ] **31.** Band triceps extension, side-on:
     - Stand side-on with the band under your feet. Framing asks you to stand side-on until one arm is in view.
     - The ghost figure appears on your nearer shoulder, facing your way, with no dumbbells.

@@ -10,7 +10,7 @@ final class ContinueStoryOverlayTests: XCTestCase {
         XCTAssertEqual(HomeAccessibility.closeStory, "Close")
     }
 
-    func testReadySceneKeepsTheSpriteOnTheBottomEdgeAndTheDialogueOnScreen() throws {
+    func testReadySceneHidesTheCutEdgeBehindTheFloorAndKeepsTheDialogueOnScreen() throws {
         let frame = StoryTransitionTimeline.frame(at: StoryTransitionTimeline.readyAt)
         let result = try render(frame, id: "continue-story-ready")
 
@@ -18,8 +18,10 @@ final class ContinueStoryOverlayTests: XCTestCase {
         let dialogue = try XCTUnwrap(result.snapshotMeasuredAnchors["story.dialogue"])
         let close = try XCTUnwrap(result.snapshotMeasuredAnchors["story.close"])
 
-        // The art stops at the waist: its bottom edge is on the screen bottom, never above it.
-        XCTAssertEqual(sprite.maxY, screen.height, accuracy: 0.5)
+        // The art stops at the waist: its bottom edge is inside the floor under the text box.
+        let floor = try XCTUnwrap(result.snapshotMeasuredAnchors["story.floor"])
+        XCTAssertGreaterThanOrEqual(sprite.maxY, floor.minY + 22)
+        XCTAssertGreaterThanOrEqual(floor.maxY, screen.height - 0.5)
         XCTAssertGreaterThanOrEqual(sprite.minY, 0)
         XCTAssertGreaterThanOrEqual(dialogue.minX, 0)
         XCTAssertLessThanOrEqual(dialogue.maxX, screen.width)

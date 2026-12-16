@@ -282,6 +282,11 @@ final class StoryHost {
                 self?.keeper.apply(.visitWorkoutReached)
             }
         }
+        player.closeContext = { [weak self] in
+            let visit = self?.keeper.state.activeVisit
+            return (saves: !readOnly, weekRunning: visit?.cycleNumber != nil && visit?.result == nil,
+                    savedWorkout: visit?.workoutID != nil)
+        }
         player.onMoodChanged = { [weak self] mood in self?.audio?.setStoryMood(mood) }
         player.onFinished = { [weak self] skipped in self?.sceneFinished(sceneID, skipped: skipped) }
         model = player

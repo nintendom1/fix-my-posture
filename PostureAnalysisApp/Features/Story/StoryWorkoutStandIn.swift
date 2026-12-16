@@ -1,7 +1,8 @@
 import SwiftUI
 
 /// The workout step's chooser, shown while the scene waits: Today's Session, a routine, Quick Start, today's unused
-/// workout, or "Not today".
+/// workout, or "Not today". Every list has Back at its top, and the first page has "Never mind", which leaves the
+/// step without recording anything; both stay put while the choices scroll.
 struct StoryWorkoutChooser: View {
     enum Page { case root, routines, quickStart }
 
@@ -13,23 +14,64 @@ struct StoryWorkoutChooser: View {
     let onLaunch: (StoryWorkoutOption) -> Void
     var onUse: (WorkoutRecord) -> Void = { _ in }
     let onNotToday: () -> Void
+    var onNeverMind: () -> Void = {}
 
     @State private var page = Page.root
 
-    /// The list scrolls past this height, so the panel stays on screen.
-    private static let listHeight: CGFloat = 320
+    init(today: StoryWorkoutEntry? = nil, routines: [StoryWorkoutEntry] = [], exercises: [StoryWorkoutEntry] = [],
+         unused: [WorkoutRecord] = [], problem: String? = nil, page: Page = .root,
+         onLaunch: @escaping (StoryWorkoutOption) -> Void, onUse: @escaping (WorkoutRecord) -> Void = { _ in },
+         onNotToday: @escaping () -> Void, onNeverMind: @escaping () -> Void = {}) {
+        self.today = today
+        self.routines = routines
+        self.exercises = exercises
+        self.unused = unused
+        self.problem = problem
+        _page = State(initialValue: page)
+        self.onLaunch = onLaunch
+        self.onUse = onUse
+        self.onNotToday = onNotToday
+        self.onNeverMind = onNeverMind
+    }
+
+    /// The choices scroll past these heights, so the panel leaves her face and the way out on screen. A list stops
+    /// part way through a row, so it reads as scrolling.
+    @ScaledMetric(relativeTo: .body) private var rootHeight: CGFloat = 270
+    @ScaledMetric(relativeTo: .body) private var listHeight: CGFloat = 190
+    private static let tallest: CGFloat = 320
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Text(title)
-                .font(HomeStyle.sectionHeading)
-                .foregroundStyle(HomeStyle.ink)
-                .accessibilityAddTraits(.isHeader)
-            ViewThatFits(in: .vertical) {
-                choices
-                ScrollView { choices }
+            HStack(spacing: 10) {
+                if page != .root {
+                    Button { page = .root } label: {
+                        Label("Back", systemImage: "chevron.left")
+                            .font(HomeStyle.body.weight(.semibold))
+                            .foregroundStyle(HomeStyle.ink)
+                            .frame(minWidth: HomeStyle.minimumTouchTarget, minHeight: HomeStyle.minimumTouchTarget)
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityIdentifier("story.workout.back")
+                    .designAnchor("story.workout.back")
+                }
+                Text(title)
+                    .font(HomeStyle.sectionHeading)
+                    .foregroundStyle(HomeStyle.ink)
+                    .accessibilityAddTraits(.isHeader)
             }
-            .frame(maxHeight: Self.listHeight)
+            CappedHeight(maximum: min(page == .root ? rootHeight : listHeight, Self.tallest)) {
+                ScrollView { choices }
+                    .scrollBounceBehavior(.basedOnSize)
+            }
+            // Each page starts from its top.
+            .id(page)
+            if page == .root {
+                ViewThatFits(in: .horizontal) {
+                    HStack(spacing: 10) { ways }
+                    VStack(spacing: 10) { ways }
+                }
+            }
             if let problem {
                 Text(problem)
                     .font(HomeStyle.body)
@@ -62,7 +104,6 @@ struct StoryWorkoutChooser: View {
                 if let today { button(today.title, id: "today") { onLaunch(today.option) } }
                 if !routines.isEmpty { button("A routine", id: "routines") { page = .routines } }
                 button("Quick Start", id: "quickStart") { page = .quickStart }
-                button("Not today", id: "notToday", action: onNotToday)
             case .routines:
                 entries(routines)
             case .quickStart:
@@ -76,7 +117,13 @@ struct StoryWorkoutChooser: View {
         ForEach(Array(list.enumerated()), id: \.offset) { index, entry in
             button(entry.title, id: "entry\(index)") { onLaunch(entry.option) }
         }
-        button("Back", id: "back") { page = .root }
+    }
+
+    /// The two ways out without a workout: "Not today" plays the closing; "Never mind" just goes Home.
+    @ViewBuilder
+    private var ways: some View {
+        button("Not today", id: "notToday", action: onNotToday)
+        button("Never mind", id: "neverMind", action: onNeverMind)
     }
 
     private func button(_ label: String, id: String, action: @escaping () -> Void) -> some View {
@@ -88,5 +135,22 @@ struct StoryWorkoutChooser: View {
         .buttonStyle(.rePhasePrimary)
         .accessibilityIdentifier("story.workout.\(id)")
         .designAnchor("story.workout.\(id)")
+    }
+}
+
+/// As tall as its content, up to `maximum`: a scroll view in it only scrolls when there is more than that.
+private struct CappedHeight: Layout {
+    let maximum: CGFloat
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        guard let subview = subviews.first else { return .zero }
+        let ideal = subview.sizeThatFits(ProposedViewSize(width: proposal.width, height: nil))
+        return CGSize(width: proposal.width ?? ideal.width,
+                      height: min(ideal.height, maximum, proposal.height ?? maximum))
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        subviews.first?.place(at: bounds.origin,
+                              proposal: ProposedViewSize(width: bounds.width, height: bounds.height))
     }
 }

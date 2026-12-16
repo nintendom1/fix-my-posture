@@ -40,6 +40,8 @@ The workout session code is unchanged by the app's music (see below): music hand
 
 **Effects** are synthesized by `SynthEffects`, rendered off the main thread on first use and played on six voices (the oldest is dropped). Use `AudioDirector.play(_:)`. There are no per-rep sounds, because they would compete with speech recognition.
 
+**Menu cues are soft**, because they play on nearly every tap. Tab change, menu select and menu back are a single rounded sine, 70 ms long, that swells in over 15 ms and peaks at 0.08 (about -22 dBFS, 9 dB under the other cues). Tab change holds 392 Hz; select glides from 440 to 554 Hz and back glides the other way. Change the recipe in `SynthEffects`, not the call sites.
+
 **Workouts are silent unless package 10 ships.** When the first workout audio call arrives, `DirectedWorkoutAudioSession` asks the director to fade music out over 0.4 s, stop the engine and release the session, and only then forwards the call to `WorkoutAudioSession`. Calls made in between are replayed in order. After `WorkoutAudioSession.deactivate(completion:)` finishes, the director restarts the ambient session and music. `AudioGate.workoutMusicShips` stays `false` until workout music exists.
 
 ## Prerecorded speech

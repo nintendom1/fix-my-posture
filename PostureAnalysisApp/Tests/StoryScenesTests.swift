@@ -66,6 +66,18 @@ final class StoryScenesTests: XCTestCase {
         }
     }
 
+    /// She is timid and unsure: no smug, teasing or confident face in any scene a player sees.
+    func testNoStorySceneGivesHerAConfidentOrTeasingFace() throws {
+        let confident: Set<String> = ["smug", "laugh", "delighted", "angry", "annoyed"]
+        for (id, scene) in try sceneFiles() where storySceneIDs.contains(id) {
+            for node in try XCTUnwrap(scene["nodes"] as? [[String: Any]]) {
+                let face = node["expression"] as? String ?? (node["sprite"] as? [String: Any])?["expression"] as? String
+                guard let face else { continue }
+                XCTAssertFalse(confident.contains(face), "\(id) \(node["id"] ?? "?"): \(face)")
+            }
+        }
+    }
+
     func testStoryAndMusicFoldersSitInTheBundleAndNothingIsNamedResourcesAtTheTop() throws {
         var isFolder: ObjCBool = false
         XCTAssertTrue(FileManager.default.fileExists(atPath: storyFolder.path, isDirectory: &isFolder) && isFolder.boolValue)

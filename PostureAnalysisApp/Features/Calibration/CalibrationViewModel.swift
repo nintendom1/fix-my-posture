@@ -49,6 +49,8 @@ enum CalibrationCopy {
 
     static let leaveTitle = "Leave without saving?"
     static let leaveDetail = "Nothing changes if you leave now."
+    static let leaveMessage = "Your starting points stay as they are. The samples you did aren’t used, "
+        + "and next time you begin again."
     static let leave = "Leave"
     static let keepGoing = "Keep going"
 
@@ -71,7 +73,7 @@ enum CalibrationCopy {
         areasNeedOne, closenessTitle, closenessNote, notSure, notSureDetail, skipArea, sampleTitle, sampleDetail,
         startSample, harderTitle, harderDetail, tryHarder, stayHere, noRating, sampleUnavailable, saveFailed,
         summaryTitle, summaryDetail, summaryEmpty, useThese, leaveWithoutSaving, doneTitle, doneDetail, done,
-        leaveTitle, leaveDetail, leave, keepGoing, couldNotStart, unavailable, recalibrationTitle,
+        leaveTitle, leaveDetail, leaveMessage, leave, keepGoing, couldNotStart, unavailable, recalibrationTitle,
         recalibrationIntro, recalibrationAreasTitle, recalibrationAreasDetail, addFamilyTitle, addFamilyIntro,
         addFamilyAreasTitle, addFamilyAreasDetail, continuedSummaryDetail
     ]

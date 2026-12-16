@@ -19,6 +19,7 @@ struct HomeCompanionHeroView<Header: View>: View {
     let onContinue: () -> Void
 
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    @Environment(\.effectiveReduceMotion) private var reduceMotion
 
     var body: some View {
         Group {
@@ -103,8 +104,13 @@ struct HomeCompanionHeroView<Header: View>: View {
                 // Her face sits in the right half, clear of the heading on the left.
                 CompanionSpriteView(art: .full, expression: "smile")
                     .frame(width: width * 0.6, height: Self.spriteHeight)
+                    // She never pops: a fade with a small slide, or only the fade with Reduce Motion.
+                    .transition(reduceMotion
+                        ? .opacity
+                        : .opacity.combined(with: .offset(y: StoryStagingMath.presenceSlide)))
             }
         }
+        .animation(.easeOut(duration: StoryStagingMath.presenceSeconds), value: story.isCompanionPresent)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 

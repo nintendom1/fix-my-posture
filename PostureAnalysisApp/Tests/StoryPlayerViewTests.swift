@@ -5,7 +5,7 @@ import XCTest
 @testable import PostureAnalysisApp
 
 /// Draws the player at the sizes the app meets: 393 x 852 at the standard text size and the largest, with Reduce
-/// Motion, and the iPhone SE. PNGs go to `build/agents/p13b/snapshots`.
+/// Motion, and the iPhone SE. PNGs go to `build/agents/p20/snapshots`.
 @MainActor
 final class StoryPlayerViewTests: XCTestCase {
     private let screen = DesignWindow.fixedSize
@@ -66,7 +66,26 @@ final class StoryPlayerViewTests: XCTestCase {
             XCTAssertGreaterThanOrEqual(control.minX, 0, "\(label) \(id)", file: file, line: line)
             XCTAssertLessThanOrEqual(control.maxX, size.width, "\(label) \(id)", file: file, line: line)
             XCTAssertLessThan(control.maxY, dialogue.minY, "\(label) \(id) stays above the dialogue", file: file, line: line)
+            XCTAssertLessThan(dialogue.minY - control.maxY, 40, "\(label) \(id) sits just above it", file: file, line: line)
         }
+        try assertSheStandsAboveTheTextBox(result, in: size, label: label, file: file, line: line)
+    }
+
+    /// Her chin is above the controls and the cut bottom edge of the art is behind the floor, which reaches the
+    /// bottom and both sides of the screen.
+    private func assertSheStandsAboveTheTextBox(_ result: SnapshotResult, in size: CGSize, label: String,
+                                                file: StaticString = #filePath, line: UInt = #line) throws {
+        let sprite = try XCTUnwrap(result.snapshotMeasuredAnchors["story.sprite"], label, file: file, line: line)
+        let floor = try XCTUnwrap(result.snapshotMeasuredAnchors["story.floor"], label, file: file, line: line)
+        let close = try XCTUnwrap(result.snapshotMeasuredAnchors["story.close"], label, file: file, line: line)
+        XCTAssertGreaterThanOrEqual(sprite.maxY, floor.minY + 22, "\(label): the cut edge shows", file: file, line: line)
+        XCTAssertLessThanOrEqual(floor.minX, 0.5, label, file: file, line: line)
+        XCTAssertGreaterThanOrEqual(floor.maxX, size.width - 0.5, label, file: file, line: line)
+        XCTAssertGreaterThanOrEqual(floor.maxY, size.height - 0.5, label, file: file, line: line)
+        // Fractions of the art: the hair starts at 0.11 and the chin is at 0.60.
+        XCTAssertGreaterThanOrEqual(sprite.minY + sprite.height * 0.11, 0, "\(label): hair off screen", file: file, line: line)
+        XCTAssertLessThan(sprite.minY + sprite.height * 0.60, close.minY, "\(label): controls cover her face",
+                          file: file, line: line)
     }
 
     // MARK: Layout
@@ -78,32 +97,63 @@ final class StoryPlayerViewTests: XCTestCase {
         XCTAssertNil(result.snapshotMeasuredAnchors["story.workout"])
     }
 
-    func testHerLineOverTheGymHasNoNameGapAndKeepsTheSpriteOnTheBottomEdge() throws {
+    func testTheTextBoxAndHerPlaceDoNotChangeFromLineToLine() throws {
         let model = try makeModel(at:"n06")
         XCTAssertNil(model.line?.label)
         let result = try render(model, id: "story-companion-gym")
         try assertLaidOut(result, in: screen, label: "companion")
 
-        let sprite = try XCTUnwrap(result.snapshotMeasuredAnchors["story.sprite"])
-        // The art stops at the waist: its bottom edge is on the screen bottom, never above it.
-        XCTAssertEqual(sprite.maxY, screen.height, accuracy: 0.5)
-        XCTAssertGreaterThanOrEqual(sprite.minY, 0)
-
-        // With no label the panel is just padding and the text: compare it with the labeled one.
         let labeled = try makeModel(at:"n11")
         XCTAssertEqual(labeled.line?.label, "Me")
         let labeledResult = try render(labeled, id: "story-me-label")
         let plain = try XCTUnwrap(result.snapshotMeasuredAnchors["story.dialogue"])
         let withLabel = try XCTUnwrap(labeledResult.snapshotMeasuredAnchors["story.dialogue"])
-        XCTAssertLessThan(plain.height, withLabel.height + 1, "no empty gap where a name would go")
+        XCTAssertEqual(plain, withLabel, "a name or a longer line never moves the box")
+
+        // The same line half typed keeps the box too.
+        let typing = try StoryTestFixtures.model(seed: 3)
+        typing.resume(scene: "fixture", node: "n06", picks: [:], result: nil)
+        typing.textSpeed = .normal
+        typing.advance()
+        XCTAssertFalse(typing.isFullyRevealed)
+    }
+
+    /// A made-up scene of the beats the shipped story uses: a zoom to her face, down out of view and back.
+    private func beatModel(at node: String) throws -> StoryPlayerModel {
+        func stage(_ id: String, _ sprite: String, effect: String = "none") -> String {
+            #"{"type": "stage", "id": "\#(id)", "backdrop": {"visible": true, "focus": 1}, "sprite": "#
+                + #"{"visible": true, "expression": "sad"\#(sprite)}, "effect": "\#(effect)"}"#
+        }
+        let lines = ["b2", "b4", "b6"].map { #"{"type": "line", "id": "\#($0)", "speaker": "companion", "text": "“\#($0)”"}"# }
+        let nodes = [stage("b1", #", "scale": 1.6"#, effect: "zoomToFace"), lines[0], stage("b3", #", "y": 1"#), lines[1],
+                     stage("b5", #", "y": 0"#), lines[2], #"{"type": "end", "id": "b7"}"#]
+        let scene = #"{"id": "beats", "kind": "intro", "order": 0, "title": "Beats", "entry": "b1", "nodes": [\#(nodes.joined(separator: ","))]}"#
+        let story = #"{"order": ["beats"], "grades": [{"letter": "S", "minimumScore": 7}], "placeholder": true}"#
+        let content = try XCTUnwrap(StoryContent.make(sceneData: ["beats.json": Data(scene.utf8)],
+                                                      storyData: Data(story.utf8)))
+        let model = StoryPlayerModel(script: content.script, speakerNames: content.speakerNames)
+        model.revealsInstantly = true
+        model.resume(scene: "beats", node: node, picks: [:], result: nil)
+        model.revealAll()
+        return model
+    }
+
+    func testAZoomAndASlideOutKeepTheCutEdgeHidden() throws {
+        for size in [screen, CGSize(width: 375, height: 667)] {
+            for (node, name) in [("b2", "zoom"), ("b4", "slid-out"), ("b6", "back")] {
+                let model = try beatModel(at: node)
+                let id = "story-beat-\(name)-\(Int(size.height))"
+                let result = try render(model, id: id, size: size)
+                try assertSheStandsAboveTheTextBox(result, in: size, label: id)
+            }
+        }
     }
 
     func testTheStageLowersHerAndBlursTheGym() throws {
         let model = try makeModel(at:"n11")
         XCTAssertEqual(model.staging.sprite.y, 0.5)
         let result = try render(model, id: "story-lowered-blurred")
-        let sprite = try XCTUnwrap(result.snapshotMeasuredAnchors["story.sprite"])
-        XCTAssertEqual(sprite.maxY, screen.height, accuracy: 0.5, "her frame stays put; the art inside it moves down")
+        try assertSheStandsAboveTheTextBox(result, in: screen, label: "lowered")
     }
 
     func testTheWorkoutStepReplacesTheDialogue() throws {
@@ -113,10 +163,15 @@ final class StoryPlayerViewTests: XCTestCase {
         let workout = try XCTUnwrap(result.snapshotMeasuredAnchors["story.workout"])
         XCTAssertNil(result.snapshotMeasuredAnchors["story.dialogue"])
         XCTAssertLessThanOrEqual(workout.maxY, screen.height)
-        for choice in ["today", "routines", "quickStart", "notToday"] {
+        for choice in ["today", "routines", "quickStart", "notToday", "neverMind"] {
             let button = try XCTUnwrap(result.snapshotMeasuredAnchors["story.workout.\(choice)"])
             XCTAssertGreaterThanOrEqual(button.height, 44)
         }
+        // Only Close and History apply here.
+        XCTAssertNotNil(result.snapshotMeasuredAnchors["story.history"])
+        XCTAssertNil(result.snapshotMeasuredAnchors["story.skip"])
+        let close = try XCTUnwrap(result.snapshotMeasuredAnchors["story.close"])
+        XCTAssertLessThan(close.maxY, workout.minY)
     }
 
     func testLargestTextKeepsEverythingOnScreen() throws {
@@ -137,14 +192,18 @@ final class StoryPlayerViewTests: XCTestCase {
         try assertLaidOut(result, in: small, label: "SE")
         let large = try render(try makeModel(at:"n11"), id: "story-se-ax5", size: small, type: .accessibility5)
         try assertLaidOut(large, in: small, label: "SE ax5")
+        // Unlowered, to look at her.
+        for (id, type) in [("story-se-her", DynamicTypeSize.large), ("story-se-her-ax5", .accessibility5)] {
+            try assertLaidOut(try render(try makeModel(at:"n06"), id: id, size: small, type: type), in: small, label: id)
+        }
+        try assertLaidOut(try render(try makeModel(at:"n06"), id: "story-ax5-her", type: .accessibility5),
+                          in: screen, label: "ax5 her")
     }
 
     func testReduceMotionDrawsTheSameSceneWithNoEffects() throws {
         let model = try makeModel(at:"n11")
         let result = try render(model, id: "story-reduce-motion", reduceMotion: true)
         try assertLaidOut(result, in: screen, label: "reduce motion")
-        let sprite = try XCTUnwrap(result.snapshotMeasuredAnchors["story.sprite"])
-        XCTAssertEqual(sprite.maxY, screen.height, accuracy: 0.5)
     }
 
     func testTheHistorySheetListsLinesInBothStyles() throws {

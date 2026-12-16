@@ -224,7 +224,10 @@ struct WorkoutCoachView: View {
                                       borderTint: model.hud.visual.primary == .tip ? CameraGlass.warning : nil)
                     .frame(width: geo.size.width, height: geo.size.height)
 
-                WorkoutCameraScreen(state: model.hud, onIntent: sendHUDIntent)
+                WorkoutCameraScreen(state: model.hud,
+                                    endNotice: WorkoutEndNotice.message(for: model.session, savesHistory: savesHistory,
+                                                                        hasOpenQuestion: model.effortCard != nil),
+                                    onIntent: sendHUDIntent)
 
                 // Over the camera but clear of the bottom controls, so the next set can start while it is open.
                 if let card = model.effortCard {
@@ -257,7 +260,7 @@ struct WorkoutCoachView: View {
                         WorkoutCompleteScreen(
                             viewModel: WorkoutCompleteViewModel(record: planCompletionRecord ?? completionRecord(),
                                                                router: appRouter),
-                            onDone: { routeIntent(.endWorkout) }
+                            onDone: endAndSave
                         )
                         .transition(.opacity)
                     } else {
@@ -291,6 +294,13 @@ struct WorkoutCoachView: View {
             WorkoutTipLayout.envelopeRect($0.motionEnvelope, overlay: overlay, metrics: model.guideMetrics, containerSize: size)
         }
         return WorkoutTipLayout.protectedRects(pose: overlay.pose, envelope: envelope, containerSize: size)
+    }
+
+    /// Done on the completion screen also dismisses the cover, so the record is saved now rather than on the phase
+    /// change: the story must have it before it hears that the workout screen closed.
+    private func endAndSave() {
+        routeIntent(.endWorkout)
+        if model.session.phase == .ended { saveHistory() }
     }
 
     private func close() {

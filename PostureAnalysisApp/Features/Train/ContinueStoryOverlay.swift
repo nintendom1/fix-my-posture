@@ -60,6 +60,7 @@ struct ContinueStoryOverlay: View {
 
     @Environment(\.motionPolicy) private var motionPolicy
     @State private var isReady = false
+    @State private var isLeaving = false
 
     var body: some View {
         let reduced = motionPolicy == .reduced
@@ -69,7 +70,8 @@ struct ContinueStoryOverlay: View {
                 let t = isReady ? StoryTransitionTimeline.readyAt : max(0, context.date.timeIntervalSince(openedAt))
                 let frame = StoryTransitionTimeline.frame(at: t, reduced: reduced)
                 ContinueStoryFrameView(frame: frame) { entrance in
-                    StoryOverlayScene(host: host, entrance: entrance, safeInsets: outer.safeAreaInsets, onClose: close)
+                    StoryOverlayScene(host: host, entrance: entrance, safeInsets: outer.safeAreaInsets,
+                                      isLeaving: isLeaving, onClose: close, onNeverMind: close)
                 }
                 .onChange(of: frame.isReady) { _, ready in
                     if ready { isReady = true }
@@ -86,15 +88,35 @@ struct ContinueStoryOverlay: View {
             }
         }
         .onChange(of: host?.isVisitOver) { _, isOver in
-            if isOver == true { onClose() }
+            // Her last stage (a slide out) plays first, then she fades, then the overlay goes.
+            if isOver == true { leave(after: exitSeconds(reduced: reduced), then: onClose) }
         }
         .accessibilityElement(children: .contain)
         .accessibilityAddTraits(.isModal)
     }
 
     private func close() {
-        host?.endVisit()
-        onClose()
+        leave(after: 0) {
+            host?.endVisit()
+            onClose()
+        }
+    }
+
+    /// How long the stages the scene queued on its way out take.
+    private func exitSeconds(reduced: Bool) -> Double {
+        (host?.model?.queuedStages ?? []).reduce(0) {
+            $0 + StoryStagingMath.playSeconds(for: $1, reduceMotion: reduced)
+        }
+    }
+
+    private func leave(after delay: Double, then finish: @escaping () -> Void) {
+        guard !isLeaving else { return }
+        Task { @MainActor in
+            try? await Task.sleep(for: .seconds(delay))
+            isLeaving = true
+            try? await Task.sleep(for: .seconds(StoryStagingMath.presenceSeconds))
+            finish()
+        }
     }
 }
 
@@ -104,9 +126,24 @@ private struct StoryOverlayScene: View {
     let host: StoryHost?
     let entrance: StoryEntrance
     let safeInsets: EdgeInsets
+    let isLeaving: Bool
     let onClose: () -> Void
+    /// Leaves the workout step: nothing is recorded and the visit stays open.
+    let onNeverMind: () -> Void
 
     var body: some View {
+        // A new scene or the rating screen fades over the last one, so she never cuts in or out.
+        ZStack { scene }
+            .animation(.easeInOut(duration: StoryStagingMath.presenceSeconds), value: sceneIdentity)
+    }
+
+    private var sceneIdentity: String {
+        if let request = host?.rating { return "rating \(request.rating.cycleNumber)" }
+        return host?.model.map { "\(ObjectIdentifier($0))" } ?? "none"
+    }
+
+    @ViewBuilder
+    private var scene: some View {
         if let host, let request = host.rating {
             // Not built until the story is coming into view, so its reveal and sounds don't play unseen.
             if entrance.dialogueOpacity > 0 {
@@ -114,12 +151,15 @@ private struct StoryOverlayScene: View {
                                 onContinue: host.continueAfterRating)
                     .safeAreaPadding(.top, safeInsets.top)
                     .safeAreaPadding(.bottom, safeInsets.bottom)
-                    .opacity(entrance.dialogueOpacity)
+                    .opacity(isLeaving ? 0 : entrance.dialogueOpacity)
+                    .animation(.easeOut(duration: StoryStagingMath.presenceSeconds), value: isLeaving)
                     .onAppear { host.ratingAppeared() }
                     .id(request.rating.cycleNumber)
+                    .transition(.opacity)
             }
         } else if let host, let model = host.model {
-            StoryPlayerView(model: model, entrance: entrance, safeInsets: safeInsets, onClose: onClose) {
+            StoryPlayerView(model: model, entrance: entrance, safeInsets: safeInsets, isLeaving: isLeaving,
+                            onClose: onClose) {
                 StoryWorkoutChooser(
                     today: host.launcher?.todaySessionEntry,
                     routines: host.launcher?.routineEntries ?? [],
@@ -128,10 +168,12 @@ private struct StoryOverlayScene: View {
                     problem: host.launchProblem,
                     onLaunch: host.launch,
                     onUse: host.useTodaysWorkout,
-                    onNotToday: { host.chooseWorkout(.notToday) }
+                    onNotToday: { host.chooseWorkout(.notToday) },
+                    onNeverMind: onNeverMind
                 )
             }
             .id(ObjectIdentifier(model))
+            .transition(.opacity)
         } else {
             VStack(spacing: 0) {
                 Spacer(minLength: 0)

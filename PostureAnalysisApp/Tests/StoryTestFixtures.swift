@@ -94,14 +94,14 @@ enum StoryTestFixtures {
     }
 }
 
-/// Writes review PNGs to `<worktree>/build/agents/p13b/snapshots`, found from this file's own path.
+/// Writes review PNGs to `<worktree>/build/agents/p20/snapshots`, found from this file's own path.
 enum StorySnapshotOutput {
     static func directory(file: String = #filePath) -> URL {
         URL(fileURLWithPath: file)
             .deletingLastPathComponent()
             .deletingLastPathComponent()
             .deletingLastPathComponent()
-            .appendingPathComponent("build/agents/p13b/snapshots", isDirectory: true)
+            .appendingPathComponent("build/agents/p20/snapshots", isDirectory: true)
     }
 
     @discardableResult

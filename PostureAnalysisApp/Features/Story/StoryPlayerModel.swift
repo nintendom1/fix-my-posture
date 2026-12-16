@@ -165,6 +165,24 @@ final class StoryPlayerModel {
     /// The node the scene is at, for saving and for the developer bridge.
     var currentNode: String? { currentState?.node.rawValue }
 
+    /// What the host knows about the visit, for the Close confirmation: whether it saves anything, whether its
+    /// week can end, and whether a workout was saved for it.
+    @ObservationIgnored var closeContext: () -> (saves: Bool, weekRunning: Bool, savedWorkout: Bool) = {
+        (true, false, false)
+    }
+
+    var closeState: StoryCloseNotice.State {
+        let context = closeContext()
+        guard context.saves else { return .replay }
+        if phase == .awaitingWorkout { return .choosingWorkout }
+        return hasPassedWorkout ? .afterWorkout(savedWorkout: context.savedWorkout) : .beforeWorkout
+    }
+
+    /// What Close keeps and loses right now.
+    var closeNotice: String {
+        StoryCloseNotice.message(closeState, weekRunning: closeContext().weekRunning)
+    }
+
     /// A short name for the phase, for the developer bridge.
     var phaseName: String {
         switch phase {
