@@ -240,7 +240,7 @@ struct SettingsDeveloperDiagnosticsPage: View {
             }
 
             if viewModel.canAdvanceDay {
-                Button("Next day", action: viewModel.requestNextDay)
+                TapButton("Next day", action: viewModel.requestNextDay)
                     .font(HomeStyle.sans(.body, weight: .medium))
                     .foregroundStyle(ColorTokens.palette(for: .light).tabActive)
                     .frame(maxWidth: .infinity, minHeight: 52)
