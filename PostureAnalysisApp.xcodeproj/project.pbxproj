@@ -620,6 +620,10 @@
 		A10000012B00000000013036 /* StoryPlayFeedbackTests.swift in TestSources */ = {isa = PBXBuildFile; fileRef = B10000012B00000000013036 /* StoryPlayFeedbackTests.swift */; };
 		A10000012B00000000013037 /* WorkoutEndNotice.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000012B00000000013037 /* WorkoutEndNotice.swift */; };
 		A10000012B00000000013038 /* WorkoutEndNoticeTests.swift in TestSources */ = {isa = PBXBuildFile; fileRef = B10000012B00000000013038 /* WorkoutEndNoticeTests.swift */; };
+		A10000012B00000000013039 /* Motion.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000012B00000000013039 /* Motion.swift */; };
+		A10000012B00000000013040 /* TapFeedback.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000012B00000000013040 /* TapFeedback.swift */; };
+		A10000012B00000000013041 /* WorkoutAudioHandover.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000012B00000000013041 /* WorkoutAudioHandover.swift */; };
+		A10000012B00000000013042 /* TapFeedbackTests.swift in TestSources */ = {isa = PBXBuildFile; fileRef = B10000012B00000000013042 /* TapFeedbackTests.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -1248,6 +1252,10 @@
 		B10000012B00000000013036 /* StoryPlayFeedbackTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StoryPlayFeedbackTests.swift; sourceTree = "<group>"; };
 		B10000012B00000000013037 /* WorkoutEndNotice.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WorkoutEndNotice.swift; sourceTree = "<group>"; };
 		B10000012B00000000013038 /* WorkoutEndNoticeTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WorkoutEndNoticeTests.swift; sourceTree = "<group>"; };
+		B10000012B00000000013039 /* Motion.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Motion.swift; sourceTree = "<group>"; };
+		B10000012B00000000013040 /* TapFeedback.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TapFeedback.swift; sourceTree = "<group>"; };
+		B10000012B00000000013041 /* WorkoutAudioHandover.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WorkoutAudioHandover.swift; sourceTree = "<group>"; };
+		B10000012B00000000013042 /* TapFeedbackTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TapFeedbackTests.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -1603,6 +1611,7 @@
 				B10000012B00000000013034 /* CameraGlassSnapshotTests.swift */,
 				B10000012B00000000013036 /* StoryPlayFeedbackTests.swift */,
 				B10000012B00000000013038 /* WorkoutEndNoticeTests.swift */,
+				B10000012B00000000013042 /* TapFeedbackTests.swift */,
 			);
 			path = Tests;
 			sourceTree = "<group>";
@@ -1944,6 +1953,7 @@
 				B10000012B00000000000191 /* GradientTokens.swift */,
 				B10000012B00000000000192 /* Metrics.swift */,
 				B10000012B00000000000539 /* RePhaseColors.swift */,
+				B10000012B00000000013039 /* Motion.swift */,
 			);
 			path = Tokens;
 			sourceTree = "<group>";
@@ -1970,6 +1980,7 @@
 				B10000012B00000000000544 /* RePhaseButtonStyles.swift */,
 				B10000012B00000000000546 /* CompanionSpriteView.swift */,
 				B10000012B00000000000547 /* GymBackdrop.swift */,
+				B10000012B00000000013040 /* TapFeedback.swift */,
 			);
 			path = Components;
 			sourceTree = "<group>";
@@ -2472,6 +2483,7 @@
 				B10000012B00000000000562 /* AudioDirector.swift */,
 				B10000012B00000000000563 /* AudioEngineBackend.swift */,
 				B10000012B00000000000564 /* DirectedWorkoutAudioSession.swift */,
+				B10000012B00000000013041 /* WorkoutAudioHandover.swift */,
 			);
 			path = Audio;
 			sourceTree = "<group>";
@@ -2998,6 +3010,9 @@
 				A10000012B00000000013032 /* CameraGlass.swift in Sources */,
 				A10000012B00000000013035 /* StoryCloseNotice.swift in Sources */,
 				A10000012B00000000013037 /* WorkoutEndNotice.swift in Sources */,
+				A10000012B00000000013039 /* Motion.swift in Sources */,
+				A10000012B00000000013040 /* TapFeedback.swift in Sources */,
+				A10000012B00000000013041 /* WorkoutAudioHandover.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -3228,6 +3243,7 @@
 				A10000012B00000000013034 /* CameraGlassSnapshotTests.swift in TestSources */,
 				A10000012B00000000013036 /* StoryPlayFeedbackTests.swift in TestSources */,
 				A10000012B00000000013038 /* WorkoutEndNoticeTests.swift in TestSources */,
+				A10000012B00000000013042 /* TapFeedbackTests.swift in TestSources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

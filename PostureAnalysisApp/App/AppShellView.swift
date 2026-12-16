@@ -37,7 +37,7 @@ struct AppShellView: View {
 
     /// Overlays fade in and out over a quarter second; Reduce Motion shortens that to 0.2 s.
     private var overlayFade: Animation {
-        .easeOut(duration: reduceMotion ? TimelineMath.reducedFadeDuration : 0.25)
+        .easeOut(duration: reduceMotion ? Motion.reducedDuration : Motion.overlayDuration)
     }
 
     private var tabShell: some View {

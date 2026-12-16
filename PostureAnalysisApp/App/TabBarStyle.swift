@@ -60,8 +60,8 @@ struct TabBarStyle: Equatable {
 /// slides `tabChangeOffset` points from the side of the chosen tab. It is interruptible: a new selection replaces the
 /// running change instead of waiting behind it. Reduce Motion fades only.
 enum ShellMotion {
-    static let tabChangeDuration = 0.1
-    static let tabChangeOffset: Double = 12
+    static let tabChangeDuration = Motion.tabChangeDuration
+    static let tabChangeOffset = Motion.tabChangeOffset
 
     /// The horizontal start offset of the incoming tab: it slides in from the side the chosen tab sits on, so
     /// choosing a tab to the right brings the screen in from the right. Zero with Reduce Motion, or when nothing changes.
