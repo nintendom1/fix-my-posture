@@ -15,17 +15,20 @@ struct AdaptiveInvitationSheet: View {
     let onAccept: () -> Void
     let onNotNow: () -> Void
 
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    @Environment(\.playCue) private var playCue
+
     var body: some View {
         VStack(alignment: .leading, spacing: 18) {
             VStack(alignment: .leading, spacing: 10) {
                 Text(AdaptiveInvitationCopy.title)
-                    .font(Typography.title)
-                    .foregroundStyle(ColorTokens.palette().textPrimary)
+                    .font(HomeStyle.storyHeading)
+                    .foregroundStyle(ColorTokens.palette(for: .light).textPrimary)
                     .accessibilityIdentifier("adaptiveInvitationTitle")
 
                 Text(AdaptiveInvitationCopy.body)
-                    .font(Typography.body)
-                    .foregroundStyle(ColorTokens.palette().textSecondary)
+                    .font(HomeStyle.sans(.callout))
+                    .foregroundStyle(ColorTokens.palette(for: .light).textSecondary)
                     .fixedSize(horizontal: false, vertical: true)
                     .accessibilityIdentifier("adaptiveInvitationBody")
             }
@@ -36,27 +39,33 @@ struct AdaptiveInvitationSheet: View {
                 title: AdaptiveInvitationCopy.findStartingPoint,
                 icon: "arrow.right",
                 iconFontSize: 22,
-                contentSpacing: 6
+                contentSpacing: 6,
+                variant: .rePhase
             ) {
+                playCue(.menuSelect)
                 onAccept()
             }
             .frame(maxWidth: .infinity)
             .accessibilityIdentifier("adaptiveInvitationFindStartingPoint")
 
-            Button(AdaptiveInvitationCopy.notNow, action: onNotNow)
-                .font(.system(size: 16, weight: .heavy, design: .rounded))
-                .foregroundStyle(ColorTokens.palette().textSecondary)
+            Button(AdaptiveInvitationCopy.notNow) {
+                playCue(.menuBack)
+                onNotNow()
+            }
+                .font(HomeStyle.button)
+                .foregroundStyle(ColorTokens.palette(for: .light).textSecondary)
                 .frame(maxWidth: .infinity, minHeight: 44)
                 .contentShape(Rectangle())
                 .accessibilityIdentifier("adaptiveInvitationNotNow")
         }
         .padding(24)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-        .background(Color(hex: 0x1A1526))
+        .rePhaseMenuScreen()
         .accessibilityIdentifier("adaptiveInvitationSheet")
-        .presentationDetents([.height(330)])
+        // The text scales, so larger sizes need the whole screen.
+        .presentationDetents(dynamicTypeSize > .large ? [.large] : [.height(330)])
         .presentationCornerRadius(28)
-        .presentationBackground(Color(hex: 0x1A1526))
+        .presentationBackground(RePhaseColors.ambientGradient)
         .presentationDragIndicator(.visible)
     }
 }

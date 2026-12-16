@@ -14,8 +14,8 @@ struct NotificationPreviewScreen: View {
                 controlsCard
                 if viewModel.hasDiagnostics { diagnosticsCard }
                 Text(explanation)
-                    .font(.system(size: 12, weight: .semibold, design: .rounded))
-                    .foregroundStyle(ColorTokens.palette().textSubtle)
+                    .font(HomeStyle.caption)
+                    .foregroundStyle(ColorTokens.palette(for: .light).textSubtle)
                     .padding(.horizontal, 4)
                 scenarioGroup(title: "Reminders", kind: .nudge)
                 scenarioGroup(title: "After a workout", kind: .acknowledgment)
@@ -52,12 +52,12 @@ struct NotificationPreviewScreen: View {
                     HStack(alignment: .top, spacing: 12) {
                         VStack(alignment: .leading, spacing: 4) {
                             Text(preview.title)
-                                .font(.system(size: 16, weight: .heavy, design: .rounded))
-                                .foregroundStyle(ColorTokens.palette().textPrimary)
+                                .font(HomeStyle.sans(.body, weight: .medium))
+                                .foregroundStyle(ColorTokens.palette(for: .light).textPrimary)
                                 .accessibilityIdentifier("notificationPreviewTitle")
                             Text(preview.body)
-                                .font(.system(size: 15, weight: .semibold, design: .rounded))
-                                .foregroundStyle(ColorTokens.palette().textSecondary)
+                                .font(HomeStyle.body)
+                                .foregroundStyle(ColorTokens.palette(for: .light).textSecondary)
                                 .fixedSize(horizontal: false, vertical: true)
                                 .accessibilityIdentifier("notificationPreviewBody")
                         }
@@ -70,12 +70,12 @@ struct NotificationPreviewScreen: View {
                             .accessibilityHidden(true)
                     }
                     Text("\(preview.artLabel) · \(preview.kind.rawValue)")
-                        .font(.system(size: 12, weight: .bold, design: .rounded))
-                        .foregroundStyle(ColorTokens.palette().textSubtle)
+                        .font(HomeStyle.caption)
+                        .foregroundStyle(ColorTokens.palette(for: .light).textSubtle)
                     if !viewModel.previewActionTitles.isEmpty {
                         Text("Button: \(viewModel.previewActionTitles.joined(separator: ", "))")
-                            .font(.system(size: 12, weight: .bold, design: .rounded))
-                            .foregroundStyle(ColorTokens.palette().textSubtle)
+                            .font(HomeStyle.caption)
+                            .foregroundStyle(ColorTokens.palette(for: .light).textSubtle)
                             .accessibilityIdentifier("notificationPreviewAction")
                     }
                 }
@@ -88,8 +88,8 @@ struct NotificationPreviewScreen: View {
         HStack(spacing: 12) {
             stepButton(systemName: "chevron.left", label: "Previous variant") { viewModel.stepVariant(by: -1) }
             Text("Variant \(viewModel.variantIndex + 1) of \(max(viewModel.variantCount, 1))")
-                .font(.system(size: 14, weight: .heavy, design: .rounded))
-                .foregroundStyle(ColorTokens.palette().textMuted)
+                .font(HomeStyle.metadata)
+                .foregroundStyle(ColorTokens.palette(for: .light).textMuted)
                 .frame(maxWidth: .infinity)
                 .accessibilityIdentifier("notificationPreviewVariant")
             stepButton(systemName: "chevron.right", label: "Next variant") { viewModel.stepVariant(by: 1) }
@@ -100,9 +100,9 @@ struct NotificationPreviewScreen: View {
         Button(action: action) {
             Image(systemName: systemName)
                 .font(.system(size: 15, weight: .heavy))
-                .foregroundStyle(ColorTokens.palette().tabActive)
+                .foregroundStyle(ColorTokens.palette(for: .light).tabActive)
                 .frame(width: 44, height: 36)
-                .background(Color.white.opacity(0.08), in: Capsule())
+                .background(RePhaseColors.controlFill, in: Capsule())
         }
         .buttonStyle(.plain)
         .accessibilityLabel(label)
@@ -115,12 +115,12 @@ struct NotificationPreviewScreen: View {
             Stepper(value: $viewModel.delaySeconds, in: NotificationPreviewDelay.range) {
                 HStack {
                     Text("Delay")
-                        .font(.system(size: 16, weight: .heavy, design: .rounded))
-                        .foregroundStyle(ColorTokens.palette().textPrimary)
+                        .font(HomeStyle.sans(.body, weight: .medium))
+                        .foregroundStyle(ColorTokens.palette(for: .light).textPrimary)
                     Spacer(minLength: 8)
                     Text("\(viewModel.delaySeconds) s")
-                        .font(.system(size: 16, weight: .bold, design: .rounded))
-                        .foregroundStyle(ColorTokens.palette().textMuted)
+                        .font(HomeStyle.sans(.callout))
+                        .foregroundStyle(ColorTokens.palette(for: .light).textMuted)
                         .accessibilityIdentifier("notificationPreviewDelayValue")
                 }
             }
@@ -135,12 +135,12 @@ struct NotificationPreviewScreen: View {
             VStack(alignment: .leading, spacing: 10) {
                 HStack {
                     Text("On this iPhone")
-                        .font(.system(size: 16, weight: .heavy, design: .rounded))
-                        .foregroundStyle(ColorTokens.palette().textPrimary)
+                        .font(HomeStyle.sans(.body, weight: .medium))
+                        .foregroundStyle(ColorTokens.palette(for: .light).textPrimary)
                     Spacer(minLength: 8)
                     Button("Refresh") { Task { await viewModel.refreshDiagnostics() } }
-                        .font(.system(size: 14, weight: .heavy, design: .rounded))
-                        .foregroundStyle(ColorTokens.palette().tabActive)
+                        .font(HomeStyle.metadata)
+                        .foregroundStyle(ColorTokens.palette(for: .light).tabActive)
                         .accessibilityIdentifier("notificationDiagnosticsRefreshButton")
                 }
                 if let diagnostics = viewModel.diagnostics {
@@ -172,8 +172,8 @@ struct NotificationPreviewScreen: View {
                     }
                     ForEach(Array(diagnostics.recentEvents.suffix(6).enumerated()), id: \.offset) { _, event in
                         Text(event)
-                            .font(.system(size: 11, weight: .regular, design: .monospaced))
-                            .foregroundStyle(ColorTokens.palette().textSubtle)
+                            .font(.system(.caption2, design: .monospaced))
+                            .foregroundStyle(ColorTokens.palette(for: .light).textSubtle)
                             .fixedSize(horizontal: false, vertical: true)
                     }
                 } else {
@@ -186,8 +186,8 @@ struct NotificationPreviewScreen: View {
 
     private func diagnosticsLine(_ text: String, muted: Bool = false) -> some View {
         Text(text)
-            .font(.system(size: 13, weight: .semibold, design: .rounded))
-            .foregroundStyle(muted ? ColorTokens.palette().textMuted : ColorTokens.palette().textPrimary)
+            .font(HomeStyle.sans(.footnote))
+            .foregroundStyle(muted ? ColorTokens.palette(for: .light).textMuted : ColorTokens.palette(for: .light).textPrimary)
             .fixedSize(horizontal: false, vertical: true)
     }
 
@@ -200,8 +200,8 @@ struct NotificationPreviewScreen: View {
             diagnosticsLine(heading, muted: true)
             diagnosticsLine(body, muted: true)
             Text(category.summary)
-                .font(.system(size: 11, weight: .regular, design: .monospaced))
-                .foregroundStyle(ColorTokens.palette().textSubtle)
+                .font(.system(.caption2, design: .monospaced))
+                .foregroundStyle(ColorTokens.palette(for: .light).textSubtle)
                 .fixedSize(horizontal: false, vertical: true)
         }
     }
@@ -244,14 +244,13 @@ struct NotificationPreviewScreen: View {
     private func group<Rows: View>(title: String, @ViewBuilder rows: () -> Rows) -> some View {
         VStack(alignment: .leading, spacing: 6) {
             Text(title)
-                .font(.system(size: 13, weight: .black, design: .rounded))
-                .tracking(0.85)
+                .font(HomeStyle.metadata)
+                .tracking(1)
                 .textCase(.uppercase)
-                .foregroundStyle(ColorTokens.palette().textMuted)
+                .foregroundStyle(ColorTokens.palette(for: .light).textMuted)
                 .padding(.horizontal, 4)
             VStack(spacing: 0, content: rows)
-            .background(ColorTokens.palette().backgroundCard)
-            .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
+            .menuCard()
         }
         .padding(.top, 8)
     }
@@ -276,26 +275,26 @@ struct NotificationPreviewScreen: View {
                     .accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(name)
-                        .font(.system(size: 15, weight: .heavy, design: .rounded))
-                        .foregroundStyle(ColorTokens.palette().textPrimary)
+                        .font(HomeStyle.sans(.subheadline, weight: .medium))
+                        .foregroundStyle(ColorTokens.palette(for: .light).textPrimary)
                         .multilineTextAlignment(.leading)
                     Text(artLabel)
-                        .font(.system(size: 12, weight: .semibold, design: .rounded))
-                        .foregroundStyle(ColorTokens.palette().textSubtle)
+                        .font(HomeStyle.caption)
+                        .foregroundStyle(ColorTokens.palette(for: .light).textSubtle)
                 }
                 Spacer(minLength: 8)
                 if isSelected {
                     Image(systemName: "checkmark")
                         .font(.system(size: 14, weight: .heavy))
-                        .foregroundStyle(ColorTokens.palette().tabActive)
+                        .foregroundStyle(ColorTokens.palette(for: .light).tabActive)
                 }
             }
             .padding(.horizontal, 14)
             .padding(.vertical, 8)
             .frame(maxWidth: .infinity, minHeight: 60, alignment: .leading)
-            .background(isSelected ? Color.white.opacity(0.06) : Color.clear)
+            .background(isSelected ? RePhaseColors.controlFill : Color.clear)
             .overlay(alignment: .top) {
-                if showsSeparator { Rectangle().fill(Color.white.opacity(0.07)).frame(height: 1) }
+                if showsSeparator { Rectangle().fill(RePhaseColors.separator).frame(height: 1) }
             }
         }
         .buttonStyle(.plain)
@@ -309,19 +308,19 @@ struct NotificationPreviewScreen: View {
         VStack(spacing: 8) {
             if viewModel.authorization == .denied {
                 Button("Open Notification Settings", action: viewModel.openNotificationSettings)
-                    .font(.system(size: 14, weight: .heavy, design: .rounded))
-                    .foregroundStyle(ColorTokens.palette().tabActive)
+                    .font(HomeStyle.metadata)
+                    .foregroundStyle(ColorTokens.palette(for: .light).tabActive)
             }
             Button {
                 Task { await viewModel.send() }
             } label: {
                 Text(sendTitle)
-                    .font(.system(size: 17, weight: .heavy, design: .rounded))
+                    .font(HomeStyle.button)
                     .foregroundStyle(Color.white)
                     .frame(maxWidth: .infinity, minHeight: 52)
                     .background(
-                        ColorTokens.palette().brand.opacity(viewModel.isBusy ? 0.5 : 1),
-                        in: RoundedRectangle(cornerRadius: 18, style: .continuous)
+                        ColorTokens.palette(for: .light).brand.opacity(viewModel.isBusy ? 0.5 : 1),
+                        in: RePhaseButtonShape()
                     )
             }
             .buttonStyle(.plain)
@@ -329,14 +328,14 @@ struct NotificationPreviewScreen: View {
             .accessibilityIdentifier("notificationPreviewSendButton")
             if case .failed(let message) = viewModel.sendState {
                 Text(message)
-                    .font(.system(size: 12, weight: .semibold, design: .rounded))
-                    .foregroundStyle(ColorTokens.palette().danger)
+                    .font(HomeStyle.caption)
+                    .foregroundStyle(ColorTokens.palette(for: .light).danger)
             }
         }
         .padding(.horizontal, 20)
         .padding(.top, 10)
         .padding(.bottom, 8)
-        .background(ColorTokens.palette().backgroundPrimary.opacity(0.94))
+        .background(ColorTokens.palette(for: .light).backgroundPrimary.opacity(0.94))
     }
 
     private var sendTitle: String {
@@ -356,13 +355,13 @@ struct NotificationPreviewScreen: View {
         content()
             .padding(16)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(ColorTokens.palette().backgroundCard, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+            .homeGlass(opacity: 0.6)
     }
 
     private func bodyText(_ text: String) -> some View {
         Text(text)
-            .font(.system(size: 16, weight: .bold, design: .rounded))
-            .foregroundStyle(ColorTokens.palette().textPrimary)
+            .font(HomeStyle.sans(.callout))
+            .foregroundStyle(ColorTokens.palette(for: .light).textPrimary)
             .frame(maxWidth: .infinity, alignment: .leading)
     }
 }

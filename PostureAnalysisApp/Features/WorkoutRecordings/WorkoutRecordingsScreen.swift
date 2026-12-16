@@ -6,13 +6,12 @@ struct WorkoutRecordingsScreen: View {
     @State private var deleting: WorkoutRecordingSummary?
     @State private var confirmingDeleteUnmarked = false
 
-    private let recordRed = Color(hex: 0xFF9AA6)
-    private var palette: ColorPalette { ColorTokens.palette() }
+    private var palette: ColorPalette { ColorTokens.palette(for: .light) }
 
     var body: some View {
         SettingsSubpage(title: "Workout recordings") {
             card {
-                SettingsRow(icon: "videocam", title: "Record workouts", iconColor: recordRed,
+                SettingsRow(icon: "videocam", title: "Record workouts", iconColor: palette.danger,
                             toggle: $viewModel.isRecordingEnabled)
             }
             Text("Saves each workout's joint positions, rep counting, and coach events on this iPhone, never camera "
@@ -20,23 +19,23 @@ struct WorkoutRecordingsScreen: View {
                 + "during a workout to mark a moment. Copy report copies a short text report of tracking losses and "
                 + "markers to paste into a chat. The newest 20 recordings are kept; older ones without markers are "
                 + "removed first. Pull them to a Mac with `make diagnostics`.")
-                .font(.system(size: 12, weight: .semibold, design: .rounded))
+                .font(HomeStyle.caption)
                 .lineSpacing(2)
                 .foregroundStyle(palette.textSubtle)
                 .padding(.horizontal, 4)
 
             if viewModel.recordings.isEmpty {
                 Text("No recordings yet.")
-                    .font(.system(size: 16, weight: .bold, design: .rounded))
+                    .font(HomeStyle.sans(.callout))
                     .foregroundStyle(palette.textMuted)
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .padding(16)
-                    .background(palette.backgroundCard, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+                    .homeGlass(opacity: 0.6)
             } else {
                 Text("\(viewModel.recordings.count) recordings · "
                     + WorkoutRecordingsViewModel.byteLabel(viewModel.totalBytes))
-                    .font(.system(size: 13, weight: .black, design: .rounded))
-                    .tracking(0.85)
+                    .font(HomeStyle.metadata)
+                    .tracking(1)
                     .textCase(.uppercase)
                     .foregroundStyle(palette.textMuted)
                     .padding(.horizontal, 4)
@@ -46,10 +45,10 @@ struct WorkoutRecordingsScreen: View {
                 }
                 if viewModel.unmarkedCount > 0 {
                     Button("Delete recordings without markers") { confirmingDeleteUnmarked = true }
-                        .font(.system(size: 16, weight: .heavy, design: .rounded))
+                        .font(HomeStyle.button)
                         .foregroundStyle(palette.danger)
                         .frame(maxWidth: .infinity, minHeight: 52)
-                        .background(palette.backgroundCard, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+                        .homeGlass(opacity: 0.6)
                 }
             }
         }
@@ -69,11 +68,11 @@ struct WorkoutRecordingsScreen: View {
         VStack(alignment: .leading, spacing: 10) {
             VStack(alignment: .leading, spacing: 3) {
                 Text(recording.title)
-                    .font(.system(size: 16, weight: .heavy, design: .rounded))
+                    .font(HomeStyle.sans(.body, weight: .medium))
                     .foregroundStyle(palette.textPrimary)
                     .lineLimit(2)
                 Text(details(recording))
-                    .font(.system(size: 13, weight: .semibold, design: .rounded))
+                    .font(HomeStyle.sans(.footnote))
                     .foregroundStyle(palette.textMuted)
             }
             HStack(spacing: 8) {
@@ -97,7 +96,7 @@ struct WorkoutRecordingsScreen: View {
         }
         .padding(14)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(palette.backgroundCard, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+        .homeGlass(opacity: 0.6)
         .accessibilityElement(children: .contain)
     }
 
@@ -124,17 +123,16 @@ struct WorkoutRecordingsScreen: View {
             Image(material: icon)
                 .font(.system(size: 13, weight: .bold))
             Text(title)
-                .font(.system(size: 14, weight: .heavy, design: .rounded))
+                .font(HomeStyle.metadata)
         }
         .foregroundStyle(palette.tabActive)
         .padding(.horizontal, 12)
         .frame(height: 36)
-        .background(Color.white.opacity(0.08), in: Capsule())
+        .background(RePhaseColors.controlFill, in: Capsule())
     }
 
     private func card<Content: View>(@ViewBuilder _ content: () -> Content) -> some View {
         VStack(spacing: 0, content: content)
-            .background(palette.backgroundCard)
-            .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
+            .menuCard()
     }
 }

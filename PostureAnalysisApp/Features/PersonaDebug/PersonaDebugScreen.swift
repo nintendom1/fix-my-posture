@@ -34,8 +34,8 @@ struct PersonaDebugScreen: View {
         debugCard {
             VStack(alignment: .leading, spacing: 10) {
                 Text("Persona status")
-                    .font(.system(size: 17, weight: .heavy, design: .rounded))
-                    .foregroundStyle(ColorTokens.palette().textPrimary)
+                    .font(HomeStyle.serif(.headline, weight: .medium))
+                    .foregroundStyle(ColorTokens.palette(for: .light).textPrimary)
 
                 statusLine(
                     "Extra Personable",
@@ -62,8 +62,8 @@ struct PersonaDebugScreen: View {
                     Button("Run detectors now") {
                         Task { await viewModel.runDetectorsNow() }
                     }
-                    .font(.system(size: 14, weight: .heavy, design: .rounded))
-                    .foregroundStyle(ColorTokens.palette().tabActive)
+                    .font(HomeStyle.metadata)
+                    .foregroundStyle(ColorTokens.palette(for: .light).tabActive)
                     .accessibilityIdentifier("personaDebugRunDetectors")
 
                     Spacer(minLength: 4)
@@ -71,8 +71,8 @@ struct PersonaDebugScreen: View {
                     Button("Reset Persona…") {
                         isResetConfirmationPresented = true
                     }
-                    .font(.system(size: 14, weight: .heavy, design: .rounded))
-                    .foregroundStyle(ColorTokens.palette().danger)
+                    .font(HomeStyle.metadata)
+                    .foregroundStyle(ColorTokens.palette(for: .light).danger)
                     .accessibilityIdentifier("personaDebugReset")
                 }
                 .padding(.top, 4)
@@ -140,8 +140,8 @@ struct PersonaDebugScreen: View {
                     tonePicker
                     familiarityPicker
                     Toggle("Intro", isOn: $viewModel.intro)
-                        .tint(ColorTokens.palette().brand)
-                        .font(.system(size: 14, weight: .bold, design: .rounded))
+                        .tint(ColorTokens.palette(for: .light).brand)
+                        .font(HomeStyle.sans(.footnote))
                         .accessibilityIdentifier("personaDebugIntroToggle")
                     variantStepper
                 }
@@ -156,12 +156,12 @@ struct PersonaDebugScreen: View {
                     Task { await viewModel.send() }
                 } label: {
                     Text(viewModel.isSending ? "Scheduling…" : "Send")
-                        .font(.system(size: 16, weight: .heavy, design: .rounded))
+                        .font(HomeStyle.button)
                         .foregroundStyle(.white)
                         .frame(maxWidth: .infinity, minHeight: 48)
                         .background(
-                            ColorTokens.palette().brand.opacity(viewModel.isSending ? 0.55 : 1),
-                            in: RoundedRectangle(cornerRadius: 16, style: .continuous)
+                            ColorTokens.palette(for: .light).brand.opacity(viewModel.isSending ? 0.55 : 1),
+                            in: RePhaseButtonShape()
                         )
                 }
                 .buttonStyle(.plain)
@@ -184,7 +184,7 @@ struct PersonaDebugScreen: View {
             }
         }
         .pickerStyle(.menu)
-        .tint(ColorTokens.palette().tabActive)
+        .tint(ColorTokens.palette(for: .light).tabActive)
         .accessibilityIdentifier("personaDebugContentKeyPicker")
     }
 
@@ -195,7 +195,7 @@ struct PersonaDebugScreen: View {
             }
         }
         .pickerStyle(.menu)
-        .tint(ColorTokens.palette().tabActive)
+        .tint(ColorTokens.palette(for: .light).tabActive)
         .accessibilityIdentifier("personaDebugTonePicker")
     }
 
@@ -206,7 +206,7 @@ struct PersonaDebugScreen: View {
             }
         }
         .pickerStyle(.menu)
-        .tint(ColorTokens.palette().tabActive)
+        .tint(ColorTokens.palette(for: .light).tabActive)
         .accessibilityIdentifier("personaDebugFamiliarityPicker")
     }
 
@@ -216,16 +216,16 @@ struct PersonaDebugScreen: View {
                 viewModel.stepVariant(by: -1)
             } label: {
                 Image(systemName: "chevron.left")
-                    .foregroundStyle(ColorTokens.palette().tabActive)
+                    .foregroundStyle(ColorTokens.palette(for: .light).tabActive)
                     .frame(width: 42, height: 36)
-                    .background(Color.white.opacity(0.08), in: Capsule())
+                    .background(RePhaseColors.controlFill, in: Capsule())
             }
             .buttonStyle(.plain)
             .accessibilityLabel("Previous variant")
 
             Text("Variant \(viewModel.variantIndex + 1) of \(viewModel.variantCount)")
-                .font(.system(size: 14, weight: .heavy, design: .rounded))
-                .foregroundStyle(ColorTokens.palette().textMuted)
+                .font(HomeStyle.metadata)
+                .foregroundStyle(ColorTokens.palette(for: .light).textMuted)
                 .frame(maxWidth: .infinity)
                 .accessibilityIdentifier("personaDebugVariant")
 
@@ -233,9 +233,9 @@ struct PersonaDebugScreen: View {
                 viewModel.stepVariant(by: 1)
             } label: {
                 Image(systemName: "chevron.right")
-                    .foregroundStyle(ColorTokens.palette().tabActive)
+                    .foregroundStyle(ColorTokens.palette(for: .light).tabActive)
                     .frame(width: 42, height: 36)
-                    .background(Color.white.opacity(0.08), in: Capsule())
+                    .background(RePhaseColors.controlFill, in: Capsule())
             }
             .buttonStyle(.plain)
             .accessibilityLabel("Next variant")
@@ -246,29 +246,29 @@ struct PersonaDebugScreen: View {
         HStack(alignment: .top, spacing: 12) {
             VStack(alignment: .leading, spacing: 5) {
                 Text(preview.content.title)
-                    .font(.system(size: 16, weight: .heavy, design: .rounded))
-                    .foregroundStyle(ColorTokens.palette().textPrimary)
+                    .font(HomeStyle.button)
+                    .foregroundStyle(ColorTokens.palette(for: .light).textPrimary)
                 Text(preview.content.body)
-                    .font(.system(size: 14, weight: .semibold, design: .rounded))
-                    .foregroundStyle(ColorTokens.palette().textSecondary)
+                    .font(HomeStyle.sans(.footnote))
+                    .foregroundStyle(ColorTokens.palette(for: .light).textSecondary)
                     .fixedSize(horizontal: false, vertical: true)
                 Text("Art: \(preview.content.artLabel)")
-                    .font(.system(size: 12, weight: .bold, design: .rounded))
-                    .foregroundStyle(ColorTokens.palette().textSubtle)
+                    .font(HomeStyle.caption)
+                    .foregroundStyle(ColorTokens.palette(for: .light).textSubtle)
                 Text("Template ID: \(preview.templateID)")
-                    .font(.system(size: 11, weight: .regular, design: .monospaced))
-                    .foregroundStyle(ColorTokens.palette().textSubtle)
+                    .font(.system(.caption2, design: .monospaced))
+                    .foregroundStyle(ColorTokens.palette(for: .light).textSubtle)
                     .textSelection(.enabled)
                 if let category = viewModel.previewCategoryIdentifier {
                     Text("Category: \(category)")
-                        .font(.system(size: 11, weight: .regular, design: .monospaced))
-                        .foregroundStyle(ColorTokens.palette().textSubtle)
+                        .font(.system(.caption2, design: .monospaced))
+                        .foregroundStyle(ColorTokens.palette(for: .light).textSubtle)
                         .textSelection(.enabled)
                 }
                 if !viewModel.previewActionTitles.isEmpty {
                     Text("Button: \(viewModel.previewActionTitles.joined(separator: ", "))")
-                        .font(.system(size: 12, weight: .bold, design: .rounded))
-                        .foregroundStyle(ColorTokens.palette().textSubtle)
+                        .font(HomeStyle.caption)
+                        .foregroundStyle(ColorTokens.palette(for: .light).textSubtle)
                         .accessibilityIdentifier("personaDebugPreviewAction")
                 }
             }
@@ -282,7 +282,7 @@ struct PersonaDebugScreen: View {
                 .accessibilityHidden(true)
         }
         .padding(14)
-        .background(Color.white.opacity(0.05), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+        .background(RePhaseColors.controlFill, in: RePhasePanelShape())
     }
 
     @ViewBuilder
@@ -305,21 +305,21 @@ struct PersonaDebugScreen: View {
                     Spacer(minLength: 8)
                     Text(viewModel.sentRowLabel(trace))
                 }
-                .font(.system(size: 11, weight: .bold, design: .rounded))
-                .foregroundStyle(ColorTokens.palette().textSubtle)
+                .font(HomeStyle.sans(.caption2, weight: .medium))
+                .foregroundStyle(ColorTokens.palette(for: .light).textSubtle)
 
                 Text(trace.title ?? trace.observation.contentKey)
-                    .font(.system(size: 15, weight: .heavy, design: .rounded))
-                    .foregroundStyle(ColorTokens.palette().textPrimary)
+                    .font(HomeStyle.sans(.subheadline, weight: .medium))
+                    .foregroundStyle(ColorTokens.palette(for: .light).textPrimary)
                     .multilineTextAlignment(.leading)
                 Text("\(trace.family.rawValue.capitalized) · \(trace.salience.rawValue.uppercased())")
-                    .font(.system(size: 12, weight: .semibold, design: .rounded))
-                    .foregroundStyle(ColorTokens.palette().textMuted)
+                    .font(HomeStyle.sans(.caption))
+                    .foregroundStyle(ColorTokens.palette(for: .light).textMuted)
             }
             Spacer(minLength: 0)
             Image(systemName: "chevron.right")
                 .font(.system(size: 12, weight: .bold))
-                .foregroundStyle(ColorTokens.palette().textSubtle)
+                .foregroundStyle(ColorTokens.palette(for: .light).textSubtle)
                 .padding(.top, 4)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -331,16 +331,16 @@ struct PersonaDebugScreen: View {
         VStack(alignment: .leading, spacing: 4) {
             HStack {
                 Text("\(trace.family.rawValue).\(trace.observation.key.kind)")
-                    .font(.system(size: 14, weight: .heavy, design: .rounded))
-                    .foregroundStyle(ColorTokens.palette().textPrimary)
+                    .font(HomeStyle.metadata)
+                    .foregroundStyle(ColorTokens.palette(for: .light).textPrimary)
                 Spacer(minLength: 8)
                 Text(viewModel.shortTime(for: trace.decidedAt))
-                    .font(.system(size: 11, weight: .bold, design: .rounded))
-                    .foregroundStyle(ColorTokens.palette().textSubtle)
+                    .font(HomeStyle.sans(.caption2, weight: .medium))
+                    .foregroundStyle(ColorTokens.palette(for: .light).textSubtle)
             }
             Text(trace.suppressionReason.map(PersonaDebugViewModel.suppressionDescription) ?? "No suppression reason")
-                .font(.system(size: 12, weight: .semibold, design: .rounded))
-                .foregroundStyle(ColorTokens.palette().textMuted)
+                .font(HomeStyle.sans(.caption))
+                .foregroundStyle(ColorTokens.palette(for: .light).textMuted)
                 .multilineTextAlignment(.leading)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -354,9 +354,9 @@ struct PersonaDebugScreen: View {
     ) -> some View {
         VStack(alignment: .leading, spacing: 8) {
             Text(title.uppercased())
-                .font(.system(size: 13, weight: .black, design: .rounded))
-                .tracking(0.85)
-                .foregroundStyle(ColorTokens.palette().textMuted)
+                .font(HomeStyle.metadata)
+                .tracking(1)
+                .foregroundStyle(ColorTokens.palette(for: .light).textMuted)
                 .padding(.horizontal, 4)
             debugCard(content: content)
         }
@@ -369,37 +369,37 @@ struct PersonaDebugScreen: View {
         VStack(alignment: .leading, spacing: 0, content: content)
             .padding(16)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(ColorTokens.palette().backgroundCard, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+            .homeGlass(opacity: 0.6)
     }
 
     private func statusLine(_ title: String, value: String) -> some View {
         HStack(alignment: .firstTextBaseline, spacing: 12) {
             Text(title)
-                .foregroundStyle(ColorTokens.palette().textMuted)
+                .foregroundStyle(ColorTokens.palette(for: .light).textMuted)
             Spacer(minLength: 8)
             Text(value)
-                .foregroundStyle(ColorTokens.palette().textPrimary)
+                .foregroundStyle(ColorTokens.palette(for: .light).textPrimary)
                 .multilineTextAlignment(.trailing)
         }
-        .font(.system(size: 13, weight: .semibold, design: .rounded))
+        .font(HomeStyle.sans(.footnote))
     }
 
     private var rowDivider: some View {
-        Rectangle().fill(Color.white.opacity(0.07)).frame(height: 1)
+        Rectangle().fill(RePhaseColors.separator).frame(height: 1)
     }
 
     private func emptyMessage(_ message: String) -> some View {
         Text(message)
-            .font(.system(size: 13, weight: .semibold, design: .rounded))
-            .foregroundStyle(ColorTokens.palette().textMuted)
+            .font(HomeStyle.sans(.footnote))
+            .foregroundStyle(ColorTokens.palette(for: .light).textMuted)
             .fixedSize(horizontal: false, vertical: true)
             .frame(maxWidth: .infinity, alignment: .leading)
     }
 
     private func statusMessage(_ message: String) -> some View {
         Text(message)
-            .font(.system(size: 12, weight: .semibold, design: .rounded))
-            .foregroundStyle(ColorTokens.palette().textMuted)
+            .font(HomeStyle.sans(.caption))
+            .foregroundStyle(ColorTokens.palette(for: .light).textMuted)
             .fixedSize(horizontal: false, vertical: true)
     }
 
@@ -435,17 +435,16 @@ private struct PersonaDecisionTraceDetailView: View {
     var body: some View {
         NavigationStack {
             ZStack {
-                AuraBackground(tab: .train)
                 ScrollView {
                     VStack(alignment: .leading, spacing: 12) {
                         detailCard {
                             VStack(alignment: .leading, spacing: 8) {
                                 Text(trace.title ?? trace.observation.contentKey)
-                                    .font(.system(size: 20, weight: .black, design: .rounded))
-                                    .foregroundStyle(ColorTokens.palette().textPrimary)
+                                    .font(HomeStyle.serif(.title3, weight: .medium))
+                                    .foregroundStyle(ColorTokens.palette(for: .light).textPrimary)
                                 Text(trace.body ?? "No body copy recorded.")
-                                    .font(.system(size: 15, weight: .semibold, design: .rounded))
-                                    .foregroundStyle(ColorTokens.palette().textSecondary)
+                                    .font(HomeStyle.body)
+                                    .foregroundStyle(ColorTokens.palette(for: .light).textSecondary)
                                     .fixedSize(horizontal: false, vertical: true)
                             }
                         }
@@ -477,12 +476,12 @@ private struct PersonaDecisionTraceDetailView: View {
                         detailCard {
                             VStack(alignment: .leading, spacing: 8) {
                                 Text("Evidence")
-                                    .font(.system(size: 14, weight: .heavy, design: .rounded))
-                                    .foregroundStyle(ColorTokens.palette().textPrimary)
+                                    .font(HomeStyle.metadata)
+                                    .foregroundStyle(ColorTokens.palette(for: .light).textPrimary)
                                 ForEach(Array(trace.observation.evidence.lines.enumerated()), id: \.offset) { _, line in
                                     Text("• \(line)")
-                                        .font(.system(size: 13, weight: .semibold, design: .rounded))
-                                        .foregroundStyle(ColorTokens.palette().textMuted)
+                                        .font(HomeStyle.sans(.footnote))
+                                        .foregroundStyle(ColorTokens.palette(for: .light).textMuted)
                                         .fixedSize(horizontal: false, vertical: true)
                                 }
                             }
@@ -516,8 +515,8 @@ private struct PersonaDecisionTraceDetailView: View {
                                     value: trace.cooling.rawValue.capitalized
                                 )
                                 Text("Salience \(trace.salience.rawValue.uppercased())")
-                                    .font(.system(size: 13, weight: .heavy, design: .rounded))
-                                    .foregroundStyle(ColorTokens.palette().textPrimary)
+                                    .font(HomeStyle.metadata)
+                                    .foregroundStyle(ColorTokens.palette(for: .light).textPrimary)
                                     .frame(maxWidth: .infinity, alignment: .leading)
                                     .padding(.top, 2)
                             }
@@ -526,8 +525,8 @@ private struct PersonaDecisionTraceDetailView: View {
                         detailCard {
                             VStack(alignment: .leading, spacing: 8) {
                                 Text("Other candidates considered")
-                                    .font(.system(size: 14, weight: .heavy, design: .rounded))
-                                    .foregroundStyle(ColorTokens.palette().textPrimary)
+                                    .font(HomeStyle.metadata)
+                                    .foregroundStyle(ColorTokens.palette(for: .light).textPrimary)
                                 if otherCandidates.isEmpty {
                                     detailLine("Candidates", value: "None")
                                 } else {
@@ -539,8 +538,8 @@ private struct PersonaDecisionTraceDetailView: View {
                                     }
                                 }
                                 Text("Why: \(trace.whyThisWon)")
-                                    .font(.system(size: 13, weight: .semibold, design: .rounded))
-                                    .foregroundStyle(ColorTokens.palette().textMuted)
+                                    .font(HomeStyle.sans(.footnote))
+                                    .foregroundStyle(ColorTokens.palette(for: .light).textMuted)
                                     .fixedSize(horizontal: false, vertical: true)
                                     .padding(.top, 4)
                             }
@@ -550,12 +549,13 @@ private struct PersonaDecisionTraceDetailView: View {
                 }
                 .scrollIndicators(.hidden)
             }
+            .lightMenuScreen()
             .navigationTitle("Persona decision")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
                     Button("Done") { dismiss() }
-                        .font(.system(size: 15, weight: .heavy, design: .rounded))
+                        .font(HomeStyle.sans(.subheadline, weight: .medium))
                 }
             }
         }
@@ -567,35 +567,35 @@ private struct PersonaDecisionTraceDetailView: View {
         VStack(alignment: .leading, spacing: 0, content: content)
             .padding(16)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(ColorTokens.palette().backgroundCard, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+            .homeGlass(opacity: 0.6)
     }
 
     private func detailLine(_ title: String, value: String) -> some View {
         HStack(alignment: .firstTextBaseline, spacing: 12) {
             Text(title)
-                .foregroundStyle(ColorTokens.palette().textMuted)
+                .foregroundStyle(ColorTokens.palette(for: .light).textMuted)
             Spacer(minLength: 8)
             Text(value)
-                .foregroundStyle(ColorTokens.palette().textPrimary)
+                .foregroundStyle(ColorTokens.palette(for: .light).textPrimary)
                 .multilineTextAlignment(.trailing)
                 .textSelection(.enabled)
         }
-        .font(.system(size: 12, weight: .semibold, design: .rounded))
+        .font(HomeStyle.sans(.caption))
     }
 
     private func meterRow(_ title: String, dots: Int, value: String) -> some View {
         HStack(spacing: 8) {
             Text(title)
-                .font(.system(size: 12, weight: .semibold, design: .rounded))
-                .foregroundStyle(ColorTokens.palette().textMuted)
+                .font(HomeStyle.sans(.caption))
+                .foregroundStyle(ColorTokens.palette(for: .light).textMuted)
                 .frame(maxWidth: .infinity, alignment: .leading)
             Text(meterText(dots))
-                .font(.system(size: 13, weight: .bold, design: .rounded))
-                .foregroundStyle(ColorTokens.palette().tabActive)
+                .font(HomeStyle.metadata)
+                .foregroundStyle(ColorTokens.palette(for: .light).tabActive)
                 .accessibilityLabel("\(dots) of 4")
             Text(value)
-                .font(.system(size: 12, weight: .heavy, design: .rounded))
-                .foregroundStyle(ColorTokens.palette().textPrimary)
+                .font(HomeStyle.caption)
+                .foregroundStyle(ColorTokens.palette(for: .light).textPrimary)
                 .frame(minWidth: 68, alignment: .trailing)
         }
     }

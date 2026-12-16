@@ -34,18 +34,18 @@ struct MusicCreditsView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             Text("Music")
-                .font(.title3.weight(.semibold))
+                .font(HomeStyle.serif(.title3, weight: .medium))
             ForEach(credits) { credit in
                 VStack(alignment: .leading, spacing: 4) {
                     Text("\(credit.work) by \(credit.artist)")
                         .font(.subheadline.weight(.semibold))
                     Text(credit.terms)
                         .font(.footnote)
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(RePhaseColors.mutedInk)
                     if let note = credit.note {
                         Text(note)
                             .font(.footnote)
-                            .foregroundStyle(.secondary)
+                            .foregroundStyle(RePhaseColors.mutedInk)
                     }
                     if let url = credit.url {
                         Link(url.absoluteString, destination: url)

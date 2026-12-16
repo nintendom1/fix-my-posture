@@ -12,16 +12,16 @@ struct SettingsVolumeRow: View {
         VStack(alignment: .leading, spacing: 4) {
             HStack {
                 Text(title)
-                    .font(.system(size: 16, weight: .heavy, design: .rounded))
-                    .foregroundStyle(ColorTokens.palette().textPrimary)
+                    .font(HomeStyle.sans(.body, weight: .medium))
+                    .foregroundStyle(ColorTokens.palette(for: .light).textPrimary)
                 Spacer(minLength: 8)
                 Text("\(Int((value * 100).rounded()))%")
-                    .font(.system(size: 14, weight: .bold, design: .rounded))
+                    .font(HomeStyle.metadata)
                     .monospacedDigit()
-                    .foregroundStyle(ColorTokens.palette().textMuted)
+                    .foregroundStyle(ColorTokens.palette(for: .light).textMuted)
             }
             Slider(value: $value, in: 0...1)
-                .tint(ColorTokens.palette().tabActive)
+                .tint(ColorTokens.palette(for: .light).tabActive)
                 .accessibilityLabel(title)
                 .accessibilityValue("\(Int((value * 100).rounded())) percent")
                 .accessibilityIdentifier(identifier)
@@ -33,7 +33,7 @@ struct SettingsVolumeRow: View {
         .disabled(isDisabled)
         .overlay(alignment: .top) {
             if showsSeparator {
-                Rectangle().fill(Color.white.opacity(0.07)).frame(height: 1)
+                Rectangle().fill(RePhaseColors.separator).frame(height: 1)
             }
         }
     }

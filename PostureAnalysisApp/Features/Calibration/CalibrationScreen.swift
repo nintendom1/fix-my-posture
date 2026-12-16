@@ -6,12 +6,12 @@ import SwiftUI
 struct CalibrationScreen: View {
     @Bindable var viewModel: CalibrationViewModel
     @Environment(\.workoutCoachFactory) private var coachFactory
+    @Environment(\.playCue) private var playCue
 
-    private var palette: ColorPalette { ColorTokens.palette() }
+    private var palette: ColorPalette { ColorTokens.palette(for: .light) }
 
     var body: some View {
         ZStack {
-            AuraBackground(tab: .train)
             VStack(spacing: 0) {
                 topBar
                 ScrollView {
@@ -24,9 +24,12 @@ struct CalibrationScreen: View {
                 .scrollIndicators(.hidden)
             }
         }
+        .lightMenuScreen()
         .task { viewModel.begin() }
         .fullScreenCover(item: sampleBinding) { launch in
+            // The sample is the workout camera, which stays dark.
             sampleCover(launch)
+                .environment(\.colorScheme, .dark)
         }
         .confirmationDialog(CalibrationCopy.leaveTitle, isPresented: confirmingBinding, titleVisibility: .visible) {
             Button(CalibrationCopy.leave, role: .destructive) { viewModel.confirmLeave() }
@@ -55,13 +58,14 @@ struct CalibrationScreen: View {
     private var topBar: some View {
         HStack(spacing: 12) {
             Button {
+                playCue(.menuBack)
                 viewModel.requestExit()
             } label: {
                 Image(systemName: "xmark")
                     .font(.system(size: 16, weight: .heavy, design: .rounded))
                     .foregroundStyle(palette.textPrimary)
                     .frame(width: 44, height: 44)
-                    .background(palette.backgroundCard, in: Circle())
+                    .background(RePhaseColors.controlFill, in: Circle())
                     .frame(minWidth: Metrics.Size.tapTarget, minHeight: Metrics.Size.tapTarget)
                     .contentShape(Rectangle())
             }
@@ -70,7 +74,7 @@ struct CalibrationScreen: View {
             .accessibilityIdentifier("calibrationCloseButton")
 
             Text(viewModel.title)
-                .font(.system(size: 17, weight: .heavy, design: .rounded))
+                .font(HomeStyle.serif(.headline, weight: .medium))
                 .foregroundStyle(palette.textPrimary)
                 .accessibilityAddTraits(.isHeader)
             Spacer(minLength: 0)
@@ -156,7 +160,7 @@ struct CalibrationScreen: View {
         VStack(alignment: .leading, spacing: 16) {
             if let family = viewModel.closenessArea {
                 Text(CalibrationCopy.areaName(family))
-                    .font(.system(size: 13, weight: .heavy, design: .rounded))
+                    .font(HomeStyle.metadata)
                     .foregroundStyle(palette.textMuted)
                     .accessibilityIdentifier("calibrationArea")
             }
@@ -184,17 +188,17 @@ struct CalibrationScreen: View {
         if let sample = viewModel.sample {
             VStack(alignment: .leading, spacing: 16) {
                 Text(sample.area)
-                    .font(.system(size: 13, weight: .heavy, design: .rounded))
+                    .font(HomeStyle.metadata)
                     .foregroundStyle(palette.textMuted)
                     .accessibilityIdentifier("calibrationArea")
                 heading(sample.isHarderOffer ? CalibrationCopy.harderTitle : CalibrationCopy.sampleTitle)
                 card {
                     VStack(alignment: .leading, spacing: 4) {
                         Text(sample.exercise)
-                            .font(.system(size: 20, weight: .heavy, design: .rounded))
+                            .font(HomeStyle.serif(.title3, weight: .medium))
                             .foregroundStyle(palette.textPrimary)
                         Text(sample.amount)
-                            .font(.system(size: 15, weight: .bold, design: .rounded))
+                            .font(HomeStyle.body)
                             .foregroundStyle(palette.textSecondary)
                     }
                     .padding(16)
@@ -205,7 +209,7 @@ struct CalibrationScreen: View {
                 detail(sample.isHarderOffer ? CalibrationCopy.harderDetail : CalibrationCopy.sampleDetail)
                 if let notice = viewModel.notice {
                     Text(notice)
-                        .font(.system(size: 14, weight: .semibold, design: .rounded))
+                        .font(HomeStyle.sans(.footnote))
                         .foregroundStyle(palette.warning)
                         .fixedSize(horizontal: false, vertical: true)
                         .accessibilityIdentifier("calibrationNotice")
@@ -263,7 +267,7 @@ struct CalibrationScreen: View {
                     ForEach(Array(viewModel.summaryLines.enumerated()), id: \.element.id) { index, line in
                         VStack(spacing: 0) {
                             Text(line.text)
-                                .font(.system(size: 17, weight: .heavy, design: .rounded))
+                                .font(HomeStyle.sans(.body, weight: .medium))
                                 .foregroundStyle(palette.textPrimary)
                                 .frame(maxWidth: .infinity, alignment: .leading)
                                 .padding(16)
@@ -275,7 +279,7 @@ struct CalibrationScreen: View {
             }
             if let notice = viewModel.notice {
                 Text(notice)
-                    .font(.system(size: 14, weight: .semibold, design: .rounded))
+                    .font(HomeStyle.sans(.footnote))
                     .foregroundStyle(palette.danger)
                     .fixedSize(horizontal: false, vertical: true)
                     .accessibilityIdentifier("calibrationNotice")
@@ -296,7 +300,7 @@ struct CalibrationScreen: View {
             card {
                 ForEach(Array(viewModel.summaryLines.enumerated()), id: \.element.id) { _, line in
                     Text(line.text)
-                        .font(.system(size: 17, weight: .heavy, design: .rounded))
+                        .font(HomeStyle.sans(.body, weight: .medium))
                         .foregroundStyle(palette.textPrimary)
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .padding(16)
@@ -310,7 +314,7 @@ struct CalibrationScreen: View {
 
     private var intro: some View {
         Text(viewModel.intro)
-            .font(.system(size: 16, weight: .bold, design: .rounded))
+            .font(HomeStyle.sans(.callout))
             .foregroundStyle(palette.textSecondary)
             .fixedSize(horizontal: false, vertical: true)
             .accessibilityIdentifier("calibrationIntro")
@@ -318,7 +322,7 @@ struct CalibrationScreen: View {
 
     private func heading(_ text: String) -> some View {
         Text(text)
-            .font(.system(size: 24, weight: .heavy, design: .rounded))
+            .font(HomeStyle.sectionHeading)
             .foregroundStyle(palette.textPrimary)
             .fixedSize(horizontal: false, vertical: true)
             .accessibilityAddTraits(.isHeader)
@@ -326,7 +330,7 @@ struct CalibrationScreen: View {
 
     private func detail(_ text: String) -> some View {
         Text(text)
-            .font(.system(size: 14, weight: .semibold, design: .rounded))
+            .font(HomeStyle.sans(.footnote))
             .foregroundStyle(palette.textMuted)
             .fixedSize(horizontal: false, vertical: true)
     }
@@ -334,7 +338,7 @@ struct CalibrationScreen: View {
     private func messageCard(_ text: String, identifier: String) -> some View {
         card {
             Text(text)
-                .font(.system(size: 15, weight: .bold, design: .rounded))
+                .font(HomeStyle.body)
                 .foregroundStyle(palette.textSecondary)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(16)
@@ -344,19 +348,21 @@ struct CalibrationScreen: View {
 
     private func card<Content: View>(@ViewBuilder content: () -> Content) -> some View {
         VStack(spacing: 0) { content() }
-            .background(palette.backgroundCard)
-            .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
+            .menuCard()
     }
 
     private var separator: some View {
-        Rectangle().fill(palette.borderCard).frame(height: 1).padding(.leading, 16)
+        Rectangle().fill(RePhaseColors.separator).frame(height: 1).padding(.leading, 16)
     }
 
     /// A row that can be turned on and off.
     private func choiceRow(title: String, detail: String = "", isSelected: Bool, showsSeparator: Bool,
                            identifier: String, action: @escaping () -> Void) -> some View {
         VStack(spacing: 0) {
-            Button(action: action) {
+            Button {
+                playCue(.menuSelect)
+                action()
+            } label: {
                 HStack(spacing: 12) {
                     rowText(title: title, detail: detail)
                     Spacer(minLength: 8)
@@ -380,7 +386,10 @@ struct CalibrationScreen: View {
     private func answerRow(title: String, detail: String = "", showsSeparator: Bool = true, identifier: String,
                            action: @escaping () -> Void) -> some View {
         VStack(spacing: 0) {
-            Button(action: action) {
+            Button {
+                playCue(.menuSelect)
+                action()
+            } label: {
                 HStack(spacing: 12) {
                     rowText(title: title, detail: detail)
                     Spacer(minLength: 8)
@@ -402,12 +411,12 @@ struct CalibrationScreen: View {
     private func rowText(title: String, detail: String) -> some View {
         VStack(alignment: .leading, spacing: 3) {
             Text(title)
-                .font(.system(size: 16, weight: .heavy, design: .rounded))
+                .font(HomeStyle.sans(.body, weight: .medium))
                 .foregroundStyle(palette.textPrimary)
                 .multilineTextAlignment(.leading)
             if !detail.isEmpty {
                 Text(detail)
-                    .font(.system(size: 13, weight: .semibold, design: .rounded))
+                    .font(HomeStyle.sans(.footnote))
                     .foregroundStyle(palette.textMuted)
                     .multilineTextAlignment(.leading)
             }
@@ -417,16 +426,22 @@ struct CalibrationScreen: View {
 
     private func primaryButton(_ title: String, isEnabled: Bool = true, identifier: String,
                                action: @escaping () -> Void) -> some View {
-        PrimaryButton(title: title, action: action)
+        PrimaryButton(title: title, variant: .rePhase) {
+            playCue(.menuSelect)
+            action()
+        }
             .disabled(!isEnabled)
             .opacity(isEnabled ? 1 : 0.45)
             .accessibilityIdentifier(identifier)
     }
 
     private func secondaryButton(_ title: String, identifier: String, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
+        Button {
+            playCue(.menuSelect)
+            action()
+        } label: {
             Text(title)
-                .font(.system(size: 15, weight: .heavy, design: .rounded))
+                .font(HomeStyle.button)
                 .foregroundStyle(palette.textSecondary)
                 .frame(maxWidth: .infinity, minHeight: 48)
                 .contentShape(Rectangle())
@@ -440,24 +455,25 @@ struct CalibrationScreen: View {
 struct CalibrationUnavailableView: View {
     @Environment(\.dismiss) private var dismiss
 
-    private var palette: ColorPalette { ColorTokens.palette() }
+    private var palette: ColorPalette { ColorTokens.palette(for: .light) }
 
     var body: some View {
         ZStack {
-            AuraBackground(tab: .train)
             VStack(spacing: 16) {
                 Text(CalibrationCopy.unavailable)
-                    .font(.system(size: 17, weight: .bold, design: .rounded))
+                    .font(HomeStyle.sans(.body))
                     .foregroundStyle(palette.textSecondary)
                     .multilineTextAlignment(.center)
                     .accessibilityIdentifier("calibrationUnavailable")
                 Button(CalibrationCopy.close) { dismiss() }
-                    .font(.system(size: 15, weight: .heavy, design: .rounded))
+                    .font(HomeStyle.button)
                     .foregroundStyle(palette.tabActive)
                     .frame(minHeight: 48)
                     .accessibilityIdentifier("calibrationUnavailableCloseButton")
             }
             .padding(24)
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
+        .lightMenuScreen()
     }
 }

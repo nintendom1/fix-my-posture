@@ -2,12 +2,13 @@ import SwiftUI
 
 struct SettingsScreen: View {
     @State private var viewModel: SettingsViewModel
+    @Environment(\.playCue) private var playCue
 
-    private let coachPurple = Color(hex: 0x7C4DFF, alpha: 0.9)
-    private let workoutOrange = Color(hex: 0xFF8C5A, alpha: 0.9)
-    private let cameraBlue = Color(hex: 0x5078FF, alpha: 0.9)
-    private let aboutGreen = Color(hex: 0x22C38E, alpha: 0.9)
-    private let aboutNeutral = Color.white.opacity(0.14)
+    private let coachPurple = RePhaseColors.buttonStart
+    private let workoutOrange = RePhaseColors.navSelected
+    private let cameraBlue = RePhaseColors.buttonEnd
+    private let aboutGreen = RePhaseColors.panelAccent
+    private let aboutNeutral = RePhaseColors.mutedInk
 
     init(viewModel: SettingsViewModel) {
         _viewModel = State(initialValue: viewModel)
@@ -18,35 +19,37 @@ struct SettingsScreen: View {
             settingsHome
                 .navigationDestination(for: SettingsDestination.self, destination: destination(for:))
         }
-        .tint(ColorTokens.palette().tabActive)
-        .environment(\.colorScheme, .dark)
+        .tint(ColorTokens.palette(for: .light).tabActive)
+        .environment(\.colorScheme, .light)
+        .preferredColorScheme(.light)
         .task { await viewModel.refreshReminderAuthorization() }
     }
 
     private var settingsHome: some View {
         ZStack {
-            AuraBackground(tab: .train)
             ScrollView {
                 VStack(alignment: .leading, spacing: 0) {
                     HStack {
                         Spacer()
-                        Button(action: viewModel.done) {
+                        Button {
+                            playCue(.menuBack)
+                            viewModel.done()
+                        } label: {
                             Text("Done")
-                                .font(.system(size: 17, weight: .black, design: .rounded))
-                                .foregroundStyle(ColorTokens.palette().tabActive)
+                                .font(HomeStyle.button)
+                                .foregroundStyle(ColorTokens.palette(for: .light).tabActive)
                                 .lineLimit(1)
-                                .minimumScaleFactor(0.75)
-                                .frame(width: 44, height: 20)
+                                .fixedSize()
+                                .frame(minWidth: 44, minHeight: 20)
                                 .designAnchor("settings.done")
                         }
-                        .frame(width: 44, height: 44)
+                        .frame(minWidth: 44, minHeight: 44)
                         .accessibilityIdentifier("settingsDoneButton")
                     }
 
                     Text("Settings")
-                        .font(.system(size: 32, weight: .black, design: .rounded))
-                        .tracking(-0.5)
-                        .foregroundStyle(ColorTokens.palette().textPrimary)
+                        .font(HomeStyle.homeTitle)
+                        .foregroundStyle(ColorTokens.palette(for: .light).textPrimary)
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .designAnchor("settings.title")
                         .padding(.top, 8)
@@ -67,7 +70,7 @@ struct SettingsScreen: View {
             }
             .scrollIndicators(.hidden)
         }
-        .background(ColorTokens.palette().backgroundPrimary)
+        .lightMenuScreen()
         .toolbar(.hidden, for: .navigationBar)
         .onAppear { viewModel.adaptiveTraining?.refresh() }
     }
@@ -299,22 +302,21 @@ struct SettingsScreen: View {
     ) -> some View {
         VStack(alignment: .leading, spacing: 6) {
             Text(title)
-                .font(.system(size: 13, weight: .black, design: .rounded))
-                .tracking(0.85)
+                .font(HomeStyle.metadata)
+                .tracking(1)
                 .textCase(.uppercase)
-                .foregroundStyle(ColorTokens.palette().textMuted)
+                .foregroundStyle(ColorTokens.palette(for: .light).textMuted)
                 .modifier(SettingsAnchor(name: titleAnchor))
                 .padding(.horizontal, 4)
 
             VStack(spacing: 0, content: content)
-                .background(Color.white.opacity(0.06))
-                .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
+                .menuCard()
 
             if let footer {
                 Text(footer)
-                    .font(.system(size: 12, weight: .semibold, design: .rounded))
+                    .font(HomeStyle.caption)
                     .lineSpacing(2)
-                    .foregroundStyle(ColorTokens.palette().textSubtle)
+                    .foregroundStyle(ColorTokens.palette(for: .light).textSubtle)
                     .padding(.horizontal, 4)
             }
         }
@@ -394,12 +396,18 @@ struct SettingsScreen: View {
 private struct WorkoutRemindersSettingsPage: View {
     @Bindable var viewModel: SettingsViewModel
     @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
-    private let reminderOrange = Color(hex: 0xFF8C5A, alpha: 0.9)
+    /// A label beside its picker, stacked at accessibility sizes.
+    private var pickerRowLayout: AnyLayout {
+        dynamicTypeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4)) : AnyLayout(HStackLayout())
+    }
+
+    private let reminderOrange = RePhaseColors.navSelected
 
     var body: some View {
         ZStack {
-            AuraBackground(tab: .train)
             ScrollView {
                 VStack(alignment: .leading, spacing: 14) {
                     VStack(spacing: 0) {
@@ -429,13 +437,12 @@ private struct WorkoutRemindersSettingsPage: View {
                             stylePicker
                         }
                     }
-                    .background(ColorTokens.palette().backgroundCard)
-                    .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
+                    .menuCard()
 
                     if viewModel.workoutRemindersEnabled {
                         Text(styleFooter)
-                            .font(.system(size: 12, weight: .semibold, design: .rounded))
-                            .foregroundStyle(ColorTokens.palette().textSubtle)
+                            .font(HomeStyle.caption)
+                            .foregroundStyle(ColorTokens.palette(for: .light).textSubtle)
                             .padding(.horizontal, 4)
 
                         if viewModel.workoutReminderSettings.style == .character {
@@ -445,17 +452,17 @@ private struct WorkoutRemindersSettingsPage: View {
                         if viewModel.reminderAuthorization == .denied {
                             VStack(alignment: .leading, spacing: 8) {
                                 Text("Notifications are turned off for Fix My Posture.")
-                                    .font(.system(size: 14, weight: .semibold, design: .rounded))
-                                    .foregroundStyle(ColorTokens.palette().textMuted)
+                                    .font(HomeStyle.metadata)
+                                    .foregroundStyle(ColorTokens.palette(for: .light).textMuted)
                                 Button("Open Notification Settings", action: viewModel.openNotificationSettings)
-                                    .font(.system(size: 15, weight: .heavy, design: .rounded))
-                                    .foregroundStyle(ColorTokens.palette().tabActive)
+                                    .font(HomeStyle.button)
+                                    .foregroundStyle(ColorTokens.palette(for: .light).tabActive)
                             }
                             .padding(.horizontal, 4)
                         } else {
                             Text("Reminders are scheduled on this iPhone and can be changed at any time.")
-                                .font(.system(size: 12, weight: .semibold, design: .rounded))
-                                .foregroundStyle(ColorTokens.palette().textSubtle)
+                                .font(HomeStyle.caption)
+                                .foregroundStyle(ColorTokens.palette(for: .light).textSubtle)
                                 .padding(.horizontal, 4)
                         }
                     }
@@ -467,8 +474,7 @@ private struct WorkoutRemindersSettingsPage: View {
         .navigationTitle("Workout Reminders")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar(.visible, for: .navigationBar)
-        .toolbarBackground(Color(hex: 0x0E0B16), for: .navigationBar)
-        .toolbarColorScheme(.dark, for: .navigationBar)
+        .lightMenuScreen()
         .task { await viewModel.refreshReminderAuthorization() }
         .alert("Reset Persona?", isPresented: personaResetConfirmationBinding) {
             Button("Reset", role: .destructive) {
@@ -487,10 +493,10 @@ private struct WorkoutRemindersSettingsPage: View {
     }
 
     private var repeatPicker: some View {
-        HStack {
+        pickerRowLayout {
             Text("Repeat")
-                .font(.system(size: 16, weight: .heavy, design: .rounded))
-                .foregroundStyle(ColorTokens.palette().textPrimary)
+                .font(HomeStyle.sans(.body, weight: .medium))
+                .foregroundStyle(ColorTokens.palette(for: .light).textPrimary)
             Spacer(minLength: 8)
             Picker("Repeat", selection: Binding(
                 get: { viewModel.workoutReminderSettings.recurrence },
@@ -501,10 +507,10 @@ private struct WorkoutRemindersSettingsPage: View {
                 }
             }
             .pickerStyle(.menu)
-            .tint(ColorTokens.palette().textMuted)
+            .tint(ColorTokens.palette(for: .light).textMuted)
             .accessibilityIdentifier("workoutReminderRecurrencePicker")
         }
-        .frame(minHeight: 52)
+        .frame(maxWidth: .infinity, minHeight: 52, alignment: .leading)
         .padding(.horizontal, 16)
     }
 
@@ -520,8 +526,8 @@ private struct WorkoutRemindersSettingsPage: View {
                 )
             )
             Text("She may occasionally notice progress, habits, and patterns from your workout and posture history.")
-                .font(.system(size: 12, weight: .semibold, design: .rounded))
-                .foregroundStyle(ColorTokens.palette().textSubtle)
+                .font(HomeStyle.caption)
+                .foregroundStyle(ColorTokens.palette(for: .light).textSubtle)
                 .fixedSize(horizontal: false, vertical: true)
                 .padding(.horizontal, 16)
                 .padding(.bottom, 14)
@@ -535,8 +541,7 @@ private struct WorkoutRemindersSettingsPage: View {
             )
             .accessibilityIdentifier("settingsResetPersona")
         }
-        .background(ColorTokens.palette().backgroundCard)
-        .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
+        .menuCard()
         .accessibilityIdentifier("settingsExtraPersonableCard")
     }
 
@@ -550,10 +555,10 @@ private struct WorkoutRemindersSettingsPage: View {
     }
 
     private var stylePicker: some View {
-        HStack {
+        pickerRowLayout {
             Text("Style")
-                .font(.system(size: 16, weight: .heavy, design: .rounded))
-                .foregroundStyle(ColorTokens.palette().textPrimary)
+                .font(HomeStyle.sans(.body, weight: .medium))
+                .foregroundStyle(ColorTokens.palette(for: .light).textPrimary)
             Spacer(minLength: 8)
             Picker("Style", selection: Binding(
                 get: { viewModel.workoutReminderSettings.style },
@@ -564,10 +569,10 @@ private struct WorkoutRemindersSettingsPage: View {
                 }
             }
             .pickerStyle(.menu)
-            .tint(ColorTokens.palette().textMuted)
+            .tint(ColorTokens.palette(for: .light).textMuted)
             .accessibilityIdentifier("workoutReminderStylePicker")
         }
-        .frame(minHeight: 52)
+        .frame(maxWidth: .infinity, minHeight: 52, alignment: .leading)
         .padding(.horizontal, 16)
     }
 
@@ -583,8 +588,8 @@ private struct WorkoutRemindersSettingsPage: View {
     private var weekdayPicker: some View {
         VStack(alignment: .leading, spacing: 10) {
             Text("Days")
-                .font(.system(size: 16, weight: .heavy, design: .rounded))
-                .foregroundStyle(ColorTokens.palette().textPrimary)
+                .font(HomeStyle.sans(.body, weight: .medium))
+                .foregroundStyle(ColorTokens.palette(for: .light).textPrimary)
             HStack(spacing: 6) {
                 ForEach(1...7, id: \.self) { weekday in
                     let selected = viewModel.workoutReminderSettings.weekdays.contains(weekday)
@@ -600,11 +605,11 @@ private struct WorkoutRemindersSettingsPage: View {
                         }
                     } label: {
                         Text(label)
-                            .font(.system(size: 15, weight: .heavy, design: .rounded))
-                            .foregroundStyle(selected ? Color.white : ColorTokens.palette().textMuted)
+                            .font(HomeStyle.sans(.subheadline, weight: .medium))
+                            .foregroundStyle(selected ? Color.white : ColorTokens.palette(for: .light).textMuted)
                             .frame(maxWidth: .infinity, minHeight: 44)
                             .background(
-                                selected ? ColorTokens.palette().tabActive : Color.white.opacity(0.08),
+                                selected ? ColorTokens.palette(for: .light).tabActive : RePhaseColors.controlFill,
                                 in: Circle()
                             )
                     }
@@ -622,13 +627,13 @@ private struct WorkoutRemindersSettingsPage: View {
     private func dateRow(title: String, selection: Binding<Date>, components: DatePickerComponents) -> some View {
         HStack {
             Text(title)
-                .font(.system(size: 16, weight: .heavy, design: .rounded))
-                .foregroundStyle(ColorTokens.palette().textPrimary)
+                .font(HomeStyle.sans(.body, weight: .medium))
+                .foregroundStyle(ColorTokens.palette(for: .light).textPrimary)
             Spacer(minLength: 8)
             DatePicker(title, selection: selection, displayedComponents: components)
                 .labelsHidden()
                 .datePickerStyle(.compact)
-                .tint(ColorTokens.palette().tabActive)
+                .tint(ColorTokens.palette(for: .light).tabActive)
                 .accessibilityIdentifier(title == "Time" ? "workoutReminderTimePicker" : "workoutReminderStartDatePicker")
         }
         .frame(minHeight: 52)
@@ -661,7 +666,7 @@ private struct WorkoutRemindersSettingsPage: View {
     }
 
     private var settingDivider: some View {
-        Rectangle().fill(Color.white.opacity(0.07)).frame(height: 1)
+        Rectangle().fill(RePhaseColors.separator).frame(height: 1)
     }
 
     private var shortWeekdayLabels: [String] {

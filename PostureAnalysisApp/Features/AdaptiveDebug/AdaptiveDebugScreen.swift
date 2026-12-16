@@ -15,7 +15,7 @@ struct AdaptiveDebugScreen: View {
 
     @Bindable var viewModel: AdaptiveDebugViewModel
 
-    private var palette: ColorPalette { ColorTokens.palette() }
+    private var palette: ColorPalette { ColorTokens.palette(for: .light) }
 
     var body: some View {
         SettingsSubpage(title: "Adaptive training") {
@@ -49,7 +49,7 @@ struct AdaptiveDebugScreen: View {
         debugCard {
             VStack(alignment: .leading, spacing: 9) {
                 Text("Developer data")
-                    .font(.system(size: 17, weight: .heavy, design: .rounded))
+                    .font(HomeStyle.serif(.headline, weight: .medium))
                     .foregroundStyle(palette.textPrimary)
                 detailLine("Policy", value: snapshot.policyVersion.rawValue)
                 detailLine("Ladders", value: snapshot.catalog.version)
@@ -66,7 +66,7 @@ struct AdaptiveDebugScreen: View {
                 viewModel.startCalibration()
             } label: {
                 Text("Find my starting point")
-                    .font(.system(size: 15, weight: .heavy, design: .rounded))
+                    .font(HomeStyle.button)
                     .frame(maxWidth: .infinity, minHeight: 48)
                     .contentShape(Rectangle())
             }
@@ -85,7 +85,7 @@ struct AdaptiveDebugScreen: View {
                     viewModel.startTodaySession()
                 } label: {
                     Text("Start Today's Session")
-                        .font(.system(size: 15, weight: .heavy, design: .rounded))
+                        .font(HomeStyle.button)
                         .frame(maxWidth: .infinity, minHeight: 48)
                         .contentShape(Rectangle())
                 }
@@ -96,7 +96,7 @@ struct AdaptiveDebugScreen: View {
 
                 if let message = viewModel.startMessage {
                     Text(message)
-                        .font(.system(size: 13, weight: .semibold, design: .rounded))
+                        .font(HomeStyle.sans(.footnote))
                         .foregroundStyle(palette.danger)
                         .fixedSize(horizontal: false, vertical: true)
                 }
@@ -109,11 +109,11 @@ struct AdaptiveDebugScreen: View {
             VStack(alignment: .leading, spacing: 11) {
                 HStack(alignment: .firstTextBaseline) {
                     Text(family.debugName)
-                        .font(.system(size: 18, weight: .heavy, design: .rounded))
+                        .font(HomeStyle.serif(.headline, weight: .medium))
                         .foregroundStyle(palette.textPrimary)
                     Spacer(minLength: 8)
                     Text(family.isActive ? "Active" : "Inactive")
-                        .font(.system(size: 12, weight: .heavy, design: .rounded))
+                        .font(HomeStyle.caption)
                         .foregroundStyle(family.isActive ? palette.success : palette.textMuted)
                 }
                 detailLine("Current", value: family.current?.description ?? "Not set")
@@ -126,7 +126,7 @@ struct AdaptiveDebugScreen: View {
                 }
 
                 Text("Counts")
-                    .font(.system(size: 14, weight: .heavy, design: .rounded))
+                    .font(HomeStyle.metadata)
                     .foregroundStyle(palette.textPrimary)
                     .padding(.top, 2)
                 detailLine("Too Hard / Okay / Easy",
@@ -138,7 +138,7 @@ struct AdaptiveDebugScreen: View {
 
                 if !family.recentEvidence.isEmpty {
                     Text("Recent evidence")
-                        .font(.system(size: 14, weight: .heavy, design: .rounded))
+                        .font(HomeStyle.metadata)
                         .foregroundStyle(palette.textPrimary)
                         .padding(.top, 4)
                     VStack(alignment: .leading, spacing: 10) {
@@ -146,7 +146,7 @@ struct AdaptiveDebugScreen: View {
                             evidenceRow(row)
                             if index < family.recentEvidence.count - 1 {
                                 Rectangle()
-                                    .fill(palette.borderCard)
+                                    .fill(RePhaseColors.separator)
                                     .frame(height: 1)
                             }
                         }
@@ -161,26 +161,26 @@ struct AdaptiveDebugScreen: View {
         let trackingIssue = row.isTrackingIssue
         return VStack(alignment: .leading, spacing: 5) {
             Text("\(timeLabel(row.recordedAt)) · \(row.source.rawValue) · \(row.variant.rawValue)")
-                .font(.system(size: 12, weight: .heavy, design: .rounded))
+                .font(HomeStyle.caption)
                 .foregroundStyle(palette.textPrimary)
             Text("asked \(row.prescribed?.description ?? "—") · confirmed \(row.confirmed.map(workLabel) ?? "—") (\(confirmationLabel(row.confirmation)))")
-                .font(.system(size: 12, weight: .medium, design: .rounded))
+                .font(HomeStyle.sans(.caption))
                 .foregroundStyle(palette.textSecondary)
             Text("tracker \(trackerLabel(row.trackerStatus)) · observed \(row.trackerObserved.map(workLabel) ?? "—")")
-                .font(.system(size: 12, weight: .medium, design: .rounded))
+                .font(HomeStyle.sans(.caption))
                 .foregroundStyle(trackingIssue ? palette.warning : palette.textSecondary)
             Text("Effort: \(Self.effortLabel(row.effort)) · Mid-set Too Hard: \(row.midSetTooHard ? "Yes" : "No")")
-                .font(.system(size: 12, weight: .medium, design: .rounded))
+                .font(HomeStyle.sans(.caption))
                 .foregroundStyle(palette.textSecondary)
             Text("Bonus: \(bonusLabel(row.bonus)) · Completion: \(completionLabel(row.completion))")
-                .font(.system(size: 12, weight: .medium, design: .rounded))
+                .font(HomeStyle.sans(.caption))
                 .foregroundStyle(palette.textSecondary)
             Text("Decision: \(row.decision?.rawValue ?? "none") · Codes: \(row.codes.map(\.rawValue).joined(separator: ", ").ifEmpty("none"))")
-                .font(.system(size: 12, weight: .medium, design: .rounded))
+                .font(HomeStyle.sans(.caption))
                 .foregroundStyle(palette.textSecondary)
             if let summary = row.summary {
                 Text(summary)
-                    .font(.system(size: 12, weight: .medium, design: .rounded))
+                    .font(HomeStyle.sans(.caption))
                     .foregroundStyle(palette.textMuted)
             }
         }
@@ -193,11 +193,11 @@ struct AdaptiveDebugScreen: View {
             if let exportURL = viewModel.exportURL {
                 ShareLink(item: exportURL) {
                     Label("Share JSON", systemImage: "square.and.arrow.up")
-                        .font(.system(size: 14, weight: .heavy, design: .rounded))
+                        .font(HomeStyle.metadata)
                         .frame(maxWidth: .infinity, minHeight: 48)
                 }
                 .foregroundStyle(palette.tabActive)
-                .background(palette.backgroundCard, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+                .homeGlass(opacity: 0.6)
                 .accessibilityIdentifier("adaptiveDebugShareButton")
             }
 
@@ -205,10 +205,10 @@ struct AdaptiveDebugScreen: View {
                 Button(viewModel.didCopy ? "Copied" : "Copy JSON") {
                     viewModel.copyJSON()
                 }
-                .font(.system(size: 14, weight: .heavy, design: .rounded))
+                .font(HomeStyle.metadata)
                 .foregroundStyle(palette.tabActive)
                 .frame(maxWidth: .infinity, minHeight: 48)
-                .background(palette.backgroundCard, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+                .homeGlass(opacity: 0.6)
                 .accessibilityIdentifier("adaptiveDebugCopyButton")
             }
         }
@@ -217,7 +217,7 @@ struct AdaptiveDebugScreen: View {
     private func messageCard(_ message: String, color: Color? = nil) -> some View {
         debugCard {
             Text(message)
-                .font(.system(size: 14, weight: .bold, design: .rounded))
+                .font(HomeStyle.sans(.footnote))
                 .foregroundStyle(color ?? palette.textSecondary)
                 .frame(maxWidth: .infinity, alignment: .leading)
         }
@@ -227,16 +227,16 @@ struct AdaptiveDebugScreen: View {
         content()
             .padding(16)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(palette.backgroundCard, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+            .homeGlass(opacity: 0.6)
     }
 
     private func detailLine(_ title: String, value: String) -> some View {
         VStack(alignment: .leading, spacing: 2) {
             Text(title)
-                .font(.system(size: 11, weight: .heavy, design: .rounded))
+                .font(HomeStyle.sans(.caption2, weight: .medium))
                 .foregroundStyle(palette.textMuted)
             Text(value)
-                .font(.system(size: 13, weight: .semibold, design: .rounded))
+                .font(HomeStyle.sans(.footnote))
                 .foregroundStyle(palette.textSecondary)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .fixedSize(horizontal: false, vertical: true)

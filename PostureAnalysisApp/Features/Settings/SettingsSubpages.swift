@@ -49,9 +49,13 @@ struct SettingsWeightUnitPage: View {
 struct SettingsCameraFramingPage: View {
     @Bindable var viewModel: SettingsViewModel
 
-    private let cameraBlue = Color(hex: 0x5078FF, alpha: 0.9)
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+
+    private let cameraBlue = RePhaseColors.buttonEnd
 
     var body: some View {
+        let refreshRateLayout = dynamicTypeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 2)) : AnyLayout(HStackLayout(spacing: 12))
         SettingsSubpage(title: "Camera & framing") {
             SettingsChoiceCard {
                 SettingsRow(
@@ -76,28 +80,30 @@ struct SettingsCameraFramingPage: View {
                 )
                 HStack(spacing: 12) {
                     SettingsIconTile(icon: "graphic_eq", color: cameraBlue)
-                    Text("Feedback refresh rate")
-                        .font(.system(size: 16, weight: .heavy, design: .rounded))
-                        .foregroundStyle(ColorTokens.palette().textPrimary)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                    Picker("Feedback refresh rate", selection: binding(\.feedbackRefreshRate)) {
-                        Text("2 / sec").tag(2)
-                        Text("5 / sec").tag(5)
-                        Text("10 / sec").tag(10)
+                    refreshRateLayout {
+                        Text("Feedback refresh rate")
+                            .font(HomeStyle.sans(.body, weight: .medium))
+                            .foregroundStyle(ColorTokens.palette(for: .light).textPrimary)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                        Picker("Feedback refresh rate", selection: binding(\.feedbackRefreshRate)) {
+                            Text("2 / sec").tag(2)
+                            Text("5 / sec").tag(5)
+                            Text("10 / sec").tag(10)
+                        }
+                        .pickerStyle(.menu)
+                        .tint(ColorTokens.palette(for: .light).textMuted)
                     }
-                    .pickerStyle(.menu)
-                    .tint(ColorTokens.palette().textMuted)
                 }
                 .frame(minHeight: 53)
                 .padding(.horizontal, 14)
                 .padding(.top, 1)
                 .overlay(alignment: .top) {
-                    Rectangle().fill(Color.white.opacity(0.07)).frame(height: 1)
+                    Rectangle().fill(RePhaseColors.separator).frame(height: 1)
                 }
             }
             Text("These controls apply to live camera feedback and saved photo reports.")
-                .font(.system(size: 12, weight: .semibold, design: .rounded))
-                .foregroundStyle(ColorTokens.palette().textSubtle)
+                .font(HomeStyle.caption)
+                .foregroundStyle(ColorTokens.palette(for: .light).textSubtle)
                 .padding(.horizontal, 4)
         }
     }
@@ -110,7 +116,7 @@ struct SettingsCameraFramingPage: View {
 struct SettingsPostureDisplayPage: View {
     @Bindable var viewModel: SettingsViewModel
 
-    private let cameraBlue = Color(hex: 0x5078FF, alpha: 0.9)
+    private let cameraBlue = RePhaseColors.buttonEnd
 
     var body: some View {
         SettingsSubpage(title: "Posture display") {
@@ -123,8 +129,8 @@ struct SettingsPostureDisplayPage: View {
                 )
             }
             Text("Report overlays")
-                .font(.system(size: 13, weight: .heavy, design: .rounded))
-                .foregroundStyle(ColorTokens.palette().textMuted)
+                .font(HomeStyle.metadata)
+                .foregroundStyle(ColorTokens.palette(for: .light).textMuted)
                 .textCase(.uppercase)
                 .tracking(1)
                 .padding(.horizontal, 4)
@@ -174,53 +180,53 @@ struct SettingsDeveloperDiagnosticsPage: View {
     var body: some View {
         SettingsSubpage(title: "Developer diagnostics") {
             Text("Diagnostics are available from an assessment report. Open a saved report and tap Developer Diagnostics. Notification preview sends any character notification to this iPhone.")
-                .font(.system(size: 16, weight: .bold, design: .rounded))
-                .foregroundStyle(ColorTokens.palette().textPrimary)
+                .font(HomeStyle.sans(.callout))
+                .foregroundStyle(ColorTokens.palette(for: .light).textPrimary)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(16)
-                .background(ColorTokens.palette().backgroundCard, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+                .homeGlass(opacity: 0.6)
 
             if viewModel.latestAssessmentID != nil {
                 Button("Open latest assessment", action: viewModel.openLatestAssessment)
-                    .font(.system(size: 16, weight: .heavy, design: .rounded))
-                    .foregroundStyle(ColorTokens.palette().tabActive)
+                    .font(HomeStyle.sans(.body, weight: .medium))
+                    .foregroundStyle(ColorTokens.palette(for: .light).tabActive)
                     .frame(maxWidth: .infinity, minHeight: 52)
-                    .background(ColorTokens.palette().backgroundCard, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+                    .homeGlass(opacity: 0.6)
             }
 
             if viewModel.notificationPreview != nil {
                 Button("Notification preview") { viewModel.navigate(to: .notificationPreview) }
-                    .font(.system(size: 16, weight: .heavy, design: .rounded))
-                    .foregroundStyle(ColorTokens.palette().tabActive)
+                    .font(HomeStyle.sans(.body, weight: .medium))
+                    .foregroundStyle(ColorTokens.palette(for: .light).tabActive)
                     .frame(maxWidth: .infinity, minHeight: 52)
-                    .background(ColorTokens.palette().backgroundCard, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+                    .homeGlass(opacity: 0.6)
                     .accessibilityIdentifier("settingsNotificationPreviewButton")
             }
 
             if viewModel.personaDebug != nil {
                 Button("Persona debug") { viewModel.navigate(to: .personaDebug) }
-                    .font(.system(size: 16, weight: .heavy, design: .rounded))
-                    .foregroundStyle(ColorTokens.palette().tabActive)
+                    .font(HomeStyle.sans(.body, weight: .medium))
+                    .foregroundStyle(ColorTokens.palette(for: .light).tabActive)
                     .frame(maxWidth: .infinity, minHeight: 52)
-                    .background(ColorTokens.palette().backgroundCard, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+                    .homeGlass(opacity: 0.6)
                     .accessibilityIdentifier("settingsPersonaDebugButton")
             }
 
             if viewModel.adaptiveDebug != nil {
                 Button("Adaptive training") { viewModel.navigate(to: .adaptiveDebug) }
-                    .font(.system(size: 16, weight: .heavy, design: .rounded))
-                    .foregroundStyle(ColorTokens.palette().tabActive)
+                    .font(HomeStyle.sans(.body, weight: .medium))
+                    .foregroundStyle(ColorTokens.palette(for: .light).tabActive)
                     .frame(maxWidth: .infinity, minHeight: 52)
-                    .background(ColorTokens.palette().backgroundCard, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+                    .homeGlass(opacity: 0.6)
                     .accessibilityIdentifier("settingsAdaptiveDebugButton")
             }
 
             if viewModel.workoutRecordings != nil {
                 Button("Workout recordings") { viewModel.navigate(to: .workoutRecordings) }
-                    .font(.system(size: 16, weight: .heavy, design: .rounded))
-                    .foregroundStyle(ColorTokens.palette().tabActive)
+                    .font(HomeStyle.sans(.body, weight: .medium))
+                    .foregroundStyle(ColorTokens.palette(for: .light).tabActive)
                     .frame(maxWidth: .infinity, minHeight: 52)
-                    .background(ColorTokens.palette().backgroundCard, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+                    .homeGlass(opacity: 0.6)
                     .accessibilityIdentifier("settingsWorkoutRecordingsButton")
             }
         }
@@ -236,13 +242,13 @@ struct SettingsTextPage: View {
             VStack(alignment: .leading, spacing: 14) {
                 ForEach(Array(paragraphs.enumerated()), id: \.offset) { _, paragraph in
                     Text(paragraph)
-                        .font(.system(size: 16, weight: .bold, design: .rounded))
-                        .foregroundStyle(ColorTokens.palette().textPrimary)
+                        .font(HomeStyle.sans(.callout))
+                        .foregroundStyle(ColorTokens.palette(for: .light).textPrimary)
                         .frame(maxWidth: .infinity, alignment: .leading)
                 }
             }
             .padding(16)
-            .background(ColorTokens.palette().backgroundCard, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+            .homeGlass(opacity: 0.6)
         }
     }
 }
@@ -253,7 +259,6 @@ struct SettingsSubpage<Content: View>: View {
 
     var body: some View {
         ZStack {
-            AuraBackground(tab: .train)
             ScrollView {
                 VStack(alignment: .leading, spacing: 14) {
                     content
@@ -265,8 +270,7 @@ struct SettingsSubpage<Content: View>: View {
         .navigationTitle(title)
         .navigationBarTitleDisplayMode(.inline)
         .toolbar(.visible, for: .navigationBar)
-        .toolbarBackground(Color(hex: 0x0E0B16), for: .navigationBar)
-        .toolbarColorScheme(.dark, for: .navigationBar)
+        .lightMenuScreen()
     }
 }
 
@@ -275,8 +279,7 @@ private struct SettingsChoiceCard<Content: View>: View {
 
     var body: some View {
         VStack(spacing: 0) { content }
-            .background(ColorTokens.palette().backgroundCard)
-            .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
+            .menuCard()
     }
 }
 
@@ -287,31 +290,36 @@ private struct SettingsChoiceRow: View {
     var showsSeparator = false
     let action: () -> Void
 
+    @Environment(\.playCue) private var playCue
+
     var body: some View {
-        Button(action: action) {
+        Button {
+            playCue(.menuSelect)
+            action()
+        } label: {
             HStack(spacing: 12) {
                 VStack(alignment: .leading, spacing: 3) {
                     Text(title)
-                        .font(.system(size: 16, weight: .heavy, design: .rounded))
-                        .foregroundStyle(ColorTokens.palette().textPrimary)
+                        .font(HomeStyle.sans(.body, weight: .medium))
+                        .foregroundStyle(ColorTokens.palette(for: .light).textPrimary)
                     if !detail.isEmpty {
                         Text(detail)
-                            .font(.system(size: 13, weight: .semibold, design: .rounded))
-                            .foregroundStyle(ColorTokens.palette().textMuted)
+                            .font(HomeStyle.sans(.footnote))
+                            .foregroundStyle(ColorTokens.palette(for: .light).textMuted)
                     }
                 }
                 Spacer(minLength: 8)
                 if isSelected {
                     Image(material: "check")
                         .font(.system(size: 18, weight: .bold, design: .rounded))
-                        .foregroundStyle(ColorTokens.palette().tabActive)
+                        .foregroundStyle(ColorTokens.palette(for: .light).tabActive)
                 }
             }
             .frame(minHeight: detail.isEmpty ? 52 : 64)
             .padding(.horizontal, 16)
             .padding(.top, showsSeparator ? 1 : 0)
             .overlay(alignment: .top) {
-                if showsSeparator { Rectangle().fill(Color.white.opacity(0.07)).frame(height: 1) }
+                if showsSeparator { Rectangle().fill(RePhaseColors.separator).frame(height: 1) }
             }
             .contentShape(Rectangle())
         }
@@ -327,17 +335,17 @@ private struct SettingsInfoRow: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 3) {
             Text(title)
-                .font(.system(size: 15, weight: .heavy, design: .rounded))
-                .foregroundStyle(ColorTokens.palette().textPrimary)
+                .font(HomeStyle.sans(.subheadline, weight: .medium))
+                .foregroundStyle(ColorTokens.palette(for: .light).textPrimary)
             Text(detail)
-                .font(.system(size: 12, weight: .semibold, design: .rounded))
-                .foregroundStyle(ColorTokens.palette().textMuted)
+                .font(HomeStyle.caption)
+                .foregroundStyle(ColorTokens.palette(for: .light).textMuted)
         }
         .frame(maxWidth: .infinity, minHeight: 52, alignment: .leading)
         .padding(.horizontal, 16)
         .padding(.top, showsSeparator ? 1 : 0)
         .overlay(alignment: .top) {
-            if showsSeparator { Rectangle().fill(Color.white.opacity(0.07)).frame(height: 1) }
+            if showsSeparator { Rectangle().fill(RePhaseColors.separator).frame(height: 1) }
         }
     }
 }
