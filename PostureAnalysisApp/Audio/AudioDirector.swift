@@ -60,6 +60,8 @@ protocol AudioBackend: AnyObject {
     /// Drops the whole graph and starts it again.
     func rebuild() throws
     func stop()
+    /// Decodes these looping tracks in the background, one at a time, so their first play does not wait.
+    func preload(keys: [String])
     func startMusic(_ action: MusicScheduler.Action, userVolume: Float)
     func fadeOutMusic(node: MusicNode, duration: Double)
     func setMusicVolume(_ volume: Float)
@@ -117,6 +119,7 @@ final class AudioDirector: AudioDirecting, WorkoutAudioHandover {
     private var wasAudible = false
     private var area: MusicArea?
     private var started = false
+    private var hasPreloaded = false
     private var wakeTask: Task<Void, Never>?
     private var observers: [NSObjectProtocol] = []
     private var lastError: String?
@@ -353,9 +356,19 @@ final class AudioDirector: AudioDirecting, WorkoutAudioHandover {
         if gate.isMusicAudible { _ = ensureEngine() }
     }
 
-    /// Activates the ambient session and starts the engine. False in a workout or when either fails.
+    /// Activates the ambient session and starts the engine. False in a workout or when either fails. The first time
+    /// this succeeds with music audible, the menu loops start decoding.
     @discardableResult
     private func ensureEngine() -> Bool {
+        guard startEngineIfNeeded() else { return false }
+        if !hasPreloaded, gate.isMusicAudible, let map = scheduler?.map {
+            hasPreloaded = true
+            backend.preload(keys: map.preloadKeys)
+        }
+        return true
+    }
+
+    private func startEngineIfNeeded() -> Bool {
         guard !gate.isInWorkout else { return false }
         if backend.isRunning, sessionActive, !graphNeedsRebuild, !gate.engineFailed { return true }
         do {

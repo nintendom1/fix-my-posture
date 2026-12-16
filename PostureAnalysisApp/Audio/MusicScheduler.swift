@@ -11,9 +11,9 @@ enum MusicNode: Int, Equatable, CaseIterable {
 /// Fixed timings from #204 section 7.4.
 enum MusicTiming {
     /// Crossfade between areas.
-    static let crossfade = 0.8
+    static let crossfade = 0.5
     /// A new area must hold this long before its track takes over.
-    static let dwell = 1.5
+    static let dwell = 0.3
     /// Music fades out this long before a workout takes the audio session.
     static let workoutFade = 0.4
     /// A streamed track's last seconds are near silent, so its second playback starts this long before the end.

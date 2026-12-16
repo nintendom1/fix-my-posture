@@ -40,7 +40,7 @@ At a workout node the player stops and calls `onWorkoutReached`. The host shows 
 
 ### Music
 
-Scene moods go to `AudioDirector.setStoryMood`. `MusicMap.storyMoods` maps a mood to the file name of a track. `silence` or a null entry fades out over 0.8 s, no mood keeps the track, and a changed mood crossfades over 0.8 s with no dwell. Resuming a scene restores the mood.
+Scene moods go to `AudioDirector.setStoryMood`. `MusicMap.storyMoods` maps a mood to the file name of a track. `silence` or a null entry fades out over 0.5 s, no mood keeps the track, and a changed mood crossfades over 0.5 s (equal power) with no dwell. Resuming a scene restores the mood.
 
 ## Rating and workout result
 

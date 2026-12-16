@@ -24,20 +24,20 @@ final class AudioMusicSchedulerTests: XCTestCase {
         var scheduler = try makeScheduler()
         let actions = scheduler.setArea(.home, now: 0)
         XCTAssertEqual(actions, [.start(key: "sparkling-twilight", node: .a, mode: .stream, offset: 0,
-                                        fadeIn: 0.8, gainDb: -5.6)])
+                                        fadeIn: 0.5, gainDb: -5.6)])
         XCTAssertEqual(scheduler.currentTrackKey, "sparkling-twilight")
     }
 
-    func testANewAreaTakesOverOnlyAfterItHeldForOnePointFiveSeconds() throws {
+    func testANewAreaTakesOverOnlyAfterItHeldForThreeTenthsOfASecond() throws {
         var scheduler = try makeScheduler()
         _ = scheduler.setArea(.home, now: 0)
         XCTAssertEqual(scheduler.setArea(.routines, now: 10), [])
-        XCTAssertEqual(scheduler.nextWakeup(now: 10), 11.5)
-        XCTAssertEqual(scheduler.tick(now: 11.4), [])
-        let actions = scheduler.tick(now: 11.5)
+        XCTAssertEqual(try XCTUnwrap(scheduler.nextWakeup(now: 10)), 10.3, accuracy: 1e-9)
+        XCTAssertEqual(scheduler.tick(now: 10.29), [])
+        let actions = scheduler.tick(now: 10.31)
         XCTAssertEqual(actions, [
-            .fadeOut(node: .a, duration: 0.8),
-            .start(key: "loading", node: .b, mode: .loop, offset: 0, fadeIn: 0.8, gainDb: -11.2)
+            .fadeOut(node: .a, duration: 0.5),
+            .start(key: "loading", node: .b, mode: .loop, offset: 0, fadeIn: 0.5, gainDb: -11.2)
         ])
         XCTAssertEqual(scheduler.committedArea, .routines)
     }
@@ -70,8 +70,8 @@ final class AudioMusicSchedulerTests: XCTestCase {
         _ = scheduler.setArea(.home, now: 110)
         let actions = scheduler.tick(now: 111.5)
         XCTAssertEqual(actions, [
-            .fadeOut(node: .b, duration: 0.8),
-            .start(key: "sparkling-twilight", node: .a, mode: .stream, offset: 101.5, fadeIn: 0.8, gainDb: -5.6)
+            .fadeOut(node: .b, duration: 0.5),
+            .start(key: "sparkling-twilight", node: .a, mode: .stream, offset: 101.5, fadeIn: 0.5, gainDb: -5.6)
         ])
     }
 
@@ -123,7 +123,7 @@ final class AudioMusicSchedulerTests: XCTestCase {
         _ = scheduler.tick(now: 178.81)               // second playback on node B, tail on node A
         _ = scheduler.setArea(.routines, now: 179)
         let actions = scheduler.tick(now: 180.5)
-        XCTAssertTrue(actions.contains(.fadeOut(node: .b, duration: 0.8)))
+        XCTAssertTrue(actions.contains(.fadeOut(node: .b, duration: 0.5)))
         XCTAssertEqual(startKeys(actions), ["loading"])
         XCTAssertTrue(scheduler.tails.isEmpty)
     }
@@ -133,8 +133,8 @@ final class AudioMusicSchedulerTests: XCTestCase {
         _ = scheduler.setArea(.home, now: 0)
         let actions = scheduler.playFanfare("workoutResults", now: 50)
         XCTAssertEqual(actions, [
-            .fadeOut(node: .a, duration: 0.8),
-            .start(key: "castle-grounds", node: .b, mode: .fanfare(plays: 2), offset: 0, fadeIn: 0.8, gainDb: -6.9)
+            .fadeOut(node: .a, duration: 0.5),
+            .start(key: "castle-grounds", node: .b, mode: .fanfare(plays: 2), offset: 0, fadeIn: 0.5, gainDb: -6.9)
         ])
         // Until the engine confirms playback, only the start timeout is scheduled.
         XCTAssertEqual(try XCTUnwrap(scheduler.nextWakeup(now: 50)), 50 + MusicTiming.fanfareStartTimeout)
@@ -146,7 +146,7 @@ final class AudioMusicSchedulerTests: XCTestCase {
         let after = scheduler.tick(now: ends + MusicTiming.fanfareGrace)
         XCTAssertEqual(after, [
             .fadeOut(node: .b, duration: 0),
-            .start(key: "sparkling-twilight", node: .a, mode: .stream, offset: 50, fadeIn: 0.8, gainDb: -5.6)
+            .start(key: "sparkling-twilight", node: .a, mode: .stream, offset: 50, fadeIn: 0.5, gainDb: -5.6)
         ])
         XCTAssertNil(scheduler.fanfare)
     }
@@ -297,7 +297,7 @@ final class AudioMusicSchedulerTests: XCTestCase {
         XCTAssertEqual(scheduler.setArea(.settings, now: 31), [])
         XCTAssertEqual(scheduler.tick(now: 40), [])
         XCTAssertEqual(scheduler.resume(now: 40), [
-            .start(key: "sparkling-twilight", node: .a, mode: .stream, offset: 30, fadeIn: 0.8, gainDb: -5.6)
+            .start(key: "sparkling-twilight", node: .a, mode: .stream, offset: 30, fadeIn: 0.5, gainDb: -5.6)
         ])
     }
 
