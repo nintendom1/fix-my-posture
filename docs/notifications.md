@@ -121,8 +121,9 @@ pass 110 characters.
 ### Story workouts
 
 A workout saved from a story scene is answered in the scene: `workoutSaved(_:fromStory:)` schedules no acknowledgment
-and no immediate persona message. Reminders are replanned as usual. An adaptive message with a button still goes out,
-in Neutral wording without art.
+and no immediate persona message. Reminders are replanned as usual. Only the next-step adaptive prompts
+(`adaptive.progressed`, `adaptive.regressed` and `adaptive.bonusOffered`) still go out, in Neutral wording without
+art. The message-frequency limits do not drop them.
 
 ## Projection and taper
 

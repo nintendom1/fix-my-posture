@@ -63,7 +63,8 @@ time only from the context, so the same inputs always produce the same decision.
   this button. A tap or the button opens the Train hero; the **Start** button there issues the current prescription. See
   [Adaptive notifications](notifications.md#adaptive-notifications).
 - **Daily cap**: at most 2 standalone persona notifications per calendar day, Active and Passive together. Folded content
-  does not count. The cap is absolute; extra candidates are suppressed and rediscovered later from history.
+  does not count. Only a next-step adaptive prompt after a story workout may exceed the cap; other extra candidates
+  are suppressed and rediscovered later from history.
 - **Quiet hours**: 22:00–08:00 behind `QuietHoursProviding`. An immediate notification during quiet hours is deferred to
   the end of quiet hours unless the app is active. Projected slots never land in quiet hours. Nothing uses Time Sensitive.
 
