@@ -17,7 +17,7 @@ struct HUDPill: View {
 
             Text(message)
                 .font(.system(size: 15.2, weight: .bold, design: .rounded))
-                .foregroundStyle(ColorTokens.palette().textPrimary)
+                .foregroundStyle(CameraGlass.ink)
                 .multilineTextAlignment(.leading)
                 .fixedSize(horizontal: false, vertical: true)
         }
@@ -25,7 +25,7 @@ struct HUDPill: View {
         .padding(.vertical, isTall ? 11 : 8)
         .frame(maxWidth: 350, alignment: .leading)
         .frame(minHeight: 46.5)
-        .background(Color(hex: 0x14101E, alpha: 0.75), in: Capsule())
+        .background(CameraGlass.fill, in: Capsule())
         .overlay(Capsule().strokeBorder(tint.opacity(0.9), lineWidth: 1.5))
         .shadow(color: tint.opacity(0.16), radius: 18)
         .accessibilityElement(children: .combine)

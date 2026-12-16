@@ -22,27 +22,27 @@ struct ExerciseCompleteCard: View {
                     .accessibilityHidden(true)
                 Text("\(exercise.displayName) complete")
                     .textStyle(.title2)
-                    .foregroundStyle(ColorTokens.palette(for: .dark).textPrimary)
+                    .foregroundStyle(CameraGlass.ink)
                     .multilineTextAlignment(.center)
                 VStack(spacing: 4) {
                     if record.round > 1 {
                         Text("Round \(record.round)")
                             .textStyle(.body)
-                            .foregroundStyle(ColorTokens.palette(for: .dark).textMuted)
+                            .foregroundStyle(CameraGlass.muted)
                     }
                     Text(sets.enumerated().map { "\(exercise.setLabel(entry: $0.offset)): \($0.element)\(exercise.doseUnit == .seconds ? " s" : "")" }.joined(separator: " · "))
                         .textStyle(.headline)
                         .monospacedDigit()
-                        .foregroundStyle(ColorTokens.palette(for: .dark).textPrimary)
+                        .foregroundStyle(CameraGlass.ink)
                     // A timed hold's amounts are seconds.
                     Text(exercise.doseUnit == .seconds ? "\(sets.reduce(0, +)) s" : "\(sets.reduce(0, +)) reps")
                         .textStyle(.body)
                         .monospacedDigit()
-                        .foregroundStyle(ColorTokens.palette(for: .dark).textSecondary)
+                        .foregroundStyle(CameraGlass.secondary)
                     if let workoutLine {
                         Text(workoutLine)
                             .textStyle(.caption1)
-                            .foregroundStyle(ColorTokens.palette(for: .dark).textMuted)
+                            .foregroundStyle(CameraGlass.muted)
                             .multilineTextAlignment(.center)
                     }
                 }
@@ -65,7 +65,7 @@ struct ExerciseCompleteCard: View {
                 .accessibilityHidden(true)
             Text("\(plan.name) complete")
                 .textStyle(.title2)
-                .foregroundStyle(ColorTokens.palette(for: .dark).textPrimary)
+                .foregroundStyle(CameraGlass.ink)
                 .multilineTextAlignment(.center)
             VStack(alignment: .leading, spacing: 6) {
                 ForEach(summaryRows(of: plan), id: \.item.id) { row in
@@ -95,13 +95,13 @@ struct ExerciseCompleteCard: View {
 
     private var buttons: some View {
         VStack(spacing: 8) {
-            PrimaryButton(title: "Another Round", icon: "arrow.clockwise", action: onAnotherRound)
+            PrimaryButton(title: "Another Round", icon: "arrow.clockwise", variant: .rePhase, action: onAnotherRound)
                 .accessibilityIdentifier("anotherRoundButton")
             if session.exercises.count > 1 {
                 secondaryButton("Choose Exercise", systemImage: "list.bullet", action: onChooseExercise)
                     .accessibilityIdentifier("chooseExerciseButton")
             }
-            secondaryButton("End Workout", systemImage: "flag.checkered", tint: ColorTokens.palette(for: .dark).danger,
+            secondaryButton("End Workout", systemImage: "flag.checkered", tint: CameraGlass.danger,
                             action: onEndWorkout)
                 .accessibilityIdentifier("completeEndWorkoutButton")
         }
@@ -121,15 +121,14 @@ struct ExerciseCompleteCard: View {
     }
 
     private func secondaryButton(_ title: String, systemImage: String,
-                                 tint: Color = ColorTokens.palette(for: .dark).textPrimary,
+                                 tint: Color = CameraGlass.ink,
                                  action: @escaping () -> Void) -> some View {
         Button(action: action) {
             Label(title, systemImage: systemImage)
                 .font(.system(size: 15, weight: .heavy, design: .rounded))
                 .foregroundStyle(tint)
                 .frame(maxWidth: .infinity, minHeight: 44)
-                .background(Color.white.opacity(0.06), in: Capsule())
-                .overlay(Capsule().strokeBorder(ColorTokens.palette(for: .dark).borderCard, lineWidth: 1))
+                .background(CameraGlass.rowFill, in: Capsule())
         }
         .buttonStyle(.plain)
     }
@@ -140,11 +139,9 @@ private struct CardStyle: ViewModifier {
         content
             .padding(20)
             .frame(maxWidth: 360)
-            .background(Color(hex: 0x1A1526), in: RoundedRectangle(cornerRadius: 28, style: .continuous))
-            .overlay(RoundedRectangle(cornerRadius: 28, style: .continuous)
-                .strokeBorder(ColorTokens.palette(for: .dark).borderCard, lineWidth: 1))
+            .cameraCard(in: RoundedRectangle(cornerRadius: 28, style: .continuous))
             .padding(24)
-            .environment(\.colorScheme, .dark)
+            .environment(\.colorScheme, .light)
     }
 }
 
@@ -160,17 +157,17 @@ struct PlanItemSummaryRow: View {
         VStack(alignment: .leading, spacing: 1) {
             Text("\(index.map { "\($0 + 1). " } ?? "")\(item.label(for: exercise))")
                 .textStyle(.body)
-                .foregroundStyle(ColorTokens.palette(for: .dark).textPrimary)
+                .foregroundStyle(CameraGlass.ink)
             Text(detail)
                 .textStyle(.caption2)
                 .monospacedDigit()
                 .foregroundStyle(record?.outcome == .skipped && !item.isInserted
-                                 ? ColorTokens.palette(for: .dark).warning : ColorTokens.palette(for: .dark).textSecondary)
+                                 ? CameraGlass.warning : CameraGlass.secondary)
         }
         .padding(.horizontal, 12)
         .padding(.vertical, 10)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(ColorTokens.palette(for: .dark).backgroundCard, in: RoundedRectangle(cornerRadius: Metrics.Radius.row, style: .continuous))
+        .background(CameraGlass.rowFill, in: RoundedRectangle(cornerRadius: Metrics.Radius.row, style: .continuous))
     }
 
     private var detail: String {

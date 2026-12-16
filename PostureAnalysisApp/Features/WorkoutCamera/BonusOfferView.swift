@@ -22,7 +22,7 @@ struct BonusOfferView: View {
     let onAccept: () -> Void
     let onDecline: () -> Void
 
-    private let palette = ColorTokens.palette(for: .dark)
+    private let palette = ColorTokens.palette(for: .light)
 
     var body: some View {
         VStack(spacing: 0) {
@@ -70,10 +70,9 @@ struct BonusOfferView: View {
         }
         .padding(20)
         .frame(maxWidth: 360)
-        .background(Color(hex: 0x1A1526), in: RoundedRectangle(cornerRadius: 28, style: .continuous))
-        .overlay(RoundedRectangle(cornerRadius: 28, style: .continuous).strokeBorder(palette.borderCard, lineWidth: 1))
+        .cameraCard(in: RoundedRectangle(cornerRadius: 28, style: .continuous))
         .padding(.horizontal, 24)
-        .environment(\.colorScheme, .dark)
+        .environment(\.colorScheme, .light)
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("bonusOfferCard")
     }
@@ -87,7 +86,7 @@ struct BonusOfferView: View {
                 .lineLimit(1)
                 .minimumScaleFactor(0.8)
                 .frame(maxWidth: .infinity, minHeight: 68)
-                .background(tint.opacity(0.22), in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+                .background(tint.opacity(CameraGlass.choiceFillOpacity), in: RoundedRectangle(cornerRadius: 20, style: .continuous))
                 .overlay(RoundedRectangle(cornerRadius: 20, style: .continuous).strokeBorder(tint, lineWidth: 2))
                 .contentShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
         }

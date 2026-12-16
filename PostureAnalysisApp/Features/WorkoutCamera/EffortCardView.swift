@@ -53,7 +53,7 @@ struct EffortCardView: View {
     let onRate: (EffortFeedback) -> Void
     let onSkip: () -> Void
 
-    private let palette = ColorTokens.palette(for: .dark)
+    private let palette = ColorTokens.palette(for: .light)
 
     var body: some View {
         VStack(spacing: 0) {
@@ -109,10 +109,9 @@ struct EffortCardView: View {
         }
         .padding(20)
         .frame(maxWidth: 360)
-        .background(Color(hex: 0x1A1526), in: RoundedRectangle(cornerRadius: 28, style: .continuous))
-        .overlay(RoundedRectangle(cornerRadius: 28, style: .continuous).strokeBorder(palette.borderCard, lineWidth: 1))
+        .cameraCard(in: RoundedRectangle(cornerRadius: 28, style: .continuous))
         .padding(.horizontal, 24)
-        .environment(\.colorScheme, .dark)
+        .environment(\.colorScheme, .light)
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier(state.isBonus ? "bonusRatingCard" : "effortCard")
     }
@@ -148,7 +147,7 @@ struct EffortCardView: View {
                 .font(.system(size: 20, weight: .black, design: .rounded))
                 .foregroundStyle(palette.textPrimary)
                 .frame(width: 52, height: 52)
-                .background(Color.white.opacity(0.1), in: Circle())
+                .background(CameraGlass.rowFill, in: Circle())
                 .contentShape(Circle())
         }
         .buttonStyle(.plain)
@@ -167,7 +166,8 @@ struct EffortCardView: View {
                 .lineLimit(1)
                 .minimumScaleFactor(0.8)
                 .frame(maxWidth: .infinity, minHeight: 68)
-                .background(tint.opacity(isPreselected ? 0.55 : 0.22),
+                .background(tint.opacity(isPreselected ? CameraGlass.selectedChoiceFillOpacity
+                                                       : CameraGlass.choiceFillOpacity),
                             in: RoundedRectangle(cornerRadius: 20, style: .continuous))
                 .overlay(RoundedRectangle(cornerRadius: 20, style: .continuous)
                     .strokeBorder(tint, lineWidth: isPreselected ? 4 : 2))

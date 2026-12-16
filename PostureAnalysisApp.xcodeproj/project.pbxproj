@@ -613,6 +613,9 @@
 		A10000012B00000000013029 /* RePhaseMenu.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000012B00000000013029 /* RePhaseMenu.swift */; };
 		A10000012B00000000013030 /* MenuReskinSnapshotTests.swift in TestSources */ = {isa = PBXBuildFile; fileRef = B10000012B00000000013030 /* MenuReskinSnapshotTests.swift */; };
 		A10000012B00000000013031 /* SettingsResultsSnapshotTests.swift in TestSources */ = {isa = PBXBuildFile; fileRef = B10000012B00000000013031 /* SettingsResultsSnapshotTests.swift */; };
+		A10000012B00000000013032 /* CameraGlass.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000012B00000000013032 /* CameraGlass.swift */; };
+		A10000012B00000000013033 /* CameraGlassContrastTests.swift in TestSources */ = {isa = PBXBuildFile; fileRef = B10000012B00000000013033 /* CameraGlassContrastTests.swift */; };
+		A10000012B00000000013034 /* CameraGlassSnapshotTests.swift in TestSources */ = {isa = PBXBuildFile; fileRef = B10000012B00000000013034 /* CameraGlassSnapshotTests.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -1234,6 +1237,9 @@
 		B10000012B00000000013029 /* RePhaseMenu.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RePhaseMenu.swift; sourceTree = "<group>"; };
 		B10000012B00000000013030 /* MenuReskinSnapshotTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MenuReskinSnapshotTests.swift; sourceTree = "<group>"; };
 		B10000012B00000000013031 /* SettingsResultsSnapshotTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsResultsSnapshotTests.swift; sourceTree = "<group>"; };
+		B10000012B00000000013032 /* CameraGlass.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CameraGlass.swift; sourceTree = "<group>"; };
+		B10000012B00000000013033 /* CameraGlassContrastTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CameraGlassContrastTests.swift; sourceTree = "<group>"; };
+		B10000012B00000000013034 /* CameraGlassSnapshotTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CameraGlassSnapshotTests.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -1586,6 +1592,7 @@
 				B10000012B00000000013028 /* LightMenuSnapshotTests.swift */,
 				B10000012B00000000013030 /* MenuReskinSnapshotTests.swift */,
 				B10000012B00000000013031 /* SettingsResultsSnapshotTests.swift */,
+				B10000012B00000000013034 /* CameraGlassSnapshotTests.swift */,
 			);
 			path = Tests;
 			sourceTree = "<group>";
@@ -1800,6 +1807,7 @@
 				B10000012B00000000000550 /* RePhaseContrastTests.swift */,
 				B10000012B00000000000551 /* RePhaseTimelineTests.swift */,
 				B10000012B00000000000552 /* RePhaseDesignTests.swift */,
+				B10000012B00000000013033 /* CameraGlassContrastTests.swift */,
 			);
 			path = Design;
 			sourceTree = "<group>";
@@ -1822,6 +1830,7 @@
 				B10000012B00000000000549 /* RePhaseGallerySection.swift */,
 				B10000012B00000000013027 /* LightMenuScreen.swift */,
 				B10000012B00000000013029 /* RePhaseMenu.swift */,
+				B10000012B00000000013032 /* CameraGlass.swift */,
 			);
 			path = DesignSystem;
 			sourceTree = "<group>";
@@ -2974,6 +2983,7 @@
 				A10000012B00000000013023 /* PersonalRecordRules.swift in Sources */,
 				A10000012B00000000013027 /* LightMenuScreen.swift in Sources */,
 				A10000012B00000000013029 /* RePhaseMenu.swift in Sources */,
+				A10000012B00000000013032 /* CameraGlass.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -3200,6 +3210,8 @@
 				A10000012B00000000013028 /* LightMenuSnapshotTests.swift in TestSources */,
 				A10000012B00000000013030 /* MenuReskinSnapshotTests.swift in TestSources */,
 				A10000012B00000000013031 /* SettingsResultsSnapshotTests.swift in TestSources */,
+				A10000012B00000000013033 /* CameraGlassContrastTests.swift in TestSources */,
+				A10000012B00000000013034 /* CameraGlassSnapshotTests.swift in TestSources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

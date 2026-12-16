@@ -80,10 +80,10 @@ public struct HorizonOverlayView: View {
                 // Centered angle badge label
                 Text("Horizon \(formattedAngle)")
                     .font(.caption2.bold())
-                    .foregroundColor(.white)
+                    .foregroundColor(CameraGlass.ink)
                     .padding(.horizontal, 8)
                     .padding(.vertical, 4)
-                    .background(Color.black.opacity(0.72))
+                    .background(CameraGlass.fill)
                     .clipShape(Capsule())
                     .overlay(
                         Capsule().stroke(Color.cyan.opacity(0.6), lineWidth: 1)

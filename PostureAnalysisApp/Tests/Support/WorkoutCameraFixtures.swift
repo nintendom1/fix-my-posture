@@ -172,7 +172,7 @@ private struct WorkoutCameraDesignFixture: View {
                                                                                containerSize: geometry.size),
                                         containerSize: geometry.size),
                                       hudRects: hudRects,
-                                      borderTint: coachingTip == nil ? nil : ColorTokens.palette().warning)
+                                      borderTint: coachingTip == nil ? nil : CameraGlass.warning)
                     .frame(width: geometry.size.width, height: geometry.size.height)
 
                 WorkoutCameraScreen(state: state,
