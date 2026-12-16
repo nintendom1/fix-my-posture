@@ -1476,6 +1476,17 @@ class OrchestrateAgentTests(unittest.TestCase):
             "explicit": "model_reasoning_effort=medium",
         })
 
+    def test_claude_receives_effort_only_when_given(self) -> None:
+        plain = self.start("noeffort", kind="claude", model="claude-sonnet-5-5", purpose="Implement")
+        medium = self.start("witheffort", kind="claude", model="claude-sonnet-5-5", purpose="Implement more",
+                            extra=("--effort", "medium"))
+        self.assertEqual(plain.returncode, 0, plain.stderr)
+        self.assertEqual(medium.returncode, 0, medium.stderr)
+        starts = {call[2]: call for call in self.calls() if call[:2] == ["agent", "start"]}
+        self.assertNotIn("--effort", starts["noeffort"])
+        given = starts["witheffort"]
+        self.assertEqual(given[given.index("--effort") + 1], "medium")
+
     def test_layout_equalizes_stationary_overflow_tabs(self) -> None:
         overflow = self.add_tab("Agent")
         self.add_pane(name="mainone", tab="w1:t1", width=40)

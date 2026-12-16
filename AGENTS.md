@@ -69,6 +69,7 @@ gitleaks git . --pre-commit --staged --redact --exit-code=1
 ```
 
 Do not commit unless Gitleaks completes successfully. Install it if unavailable; never skip the scan.
+Run `scripts/install-hooks.sh` once: it installs `pre-commit` (this scan, plus no new `.psd` files) and `pre-push` (no push to `main`, no deletions, no non-fast-forward) for every worktree.
 
 ## On-Demand Agent Workflows
 

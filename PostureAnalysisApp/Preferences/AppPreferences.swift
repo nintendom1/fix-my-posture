@@ -124,6 +124,11 @@ final class UserDefaultsPreferences: AppPreferencesStoring {
         self.defaults = defaults
     }
 
+    /// Reads and writes the named defaults suite; a nil or unavailable suite uses the standard defaults.
+    convenience init(suiteName: String?) {
+        self.init(defaults: suiteName.flatMap { UserDefaults(suiteName: $0) } ?? .standard)
+    }
+
     var cameraTiltCompensationEnabled: Bool {
         get { defaults.object(forKey: PreferenceKey.cameraTiltCompensationEnabled) as? Bool ?? true }
         set { defaults.set(newValue, forKey: PreferenceKey.cameraTiltCompensationEnabled) }

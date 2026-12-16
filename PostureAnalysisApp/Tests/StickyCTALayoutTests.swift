@@ -13,7 +13,7 @@ final class StickyCTALayoutTests: XCTestCase {
 
         XCTAssertEqual(cta.height, 58, accuracy: 0.5)
         XCTAssertEqual(cta.minX, 16, accuracy: 0.5)
-        XCTAssertEqual(cta.width, 390 - 32, accuracy: 0.5)
+        XCTAssertEqual(cta.width, DesignWindow.fixedSize.width - 32, accuracy: 0.5)
         XCTAssertEqual(tabBarFrame.minY - cta.maxY, 12, accuracy: 0.5)
     }
 

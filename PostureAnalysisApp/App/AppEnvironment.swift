@@ -3,6 +3,23 @@ import Observation
 import SwiftData
 import SwiftUI
 
+/// Where the app keeps its files and settings, and which clock it reads. `.live` is the shipping behavior.
+struct AppEnvironmentConfiguration {
+    /// Folder for the SwiftData store, persona traces and workout recordings; nil uses the default locations.
+    var storeDirectory: URL?
+    /// UserDefaults suite for preferences; nil uses `UserDefaults.standard`.
+    var preferencesSuiteName: String?
+    var clock: () -> Date
+
+    init(storeDirectory: URL? = nil, preferencesSuiteName: String? = nil, clock: @escaping () -> Date = Date.init) {
+        self.storeDirectory = storeDirectory
+        self.preferencesSuiteName = preferencesSuiteName
+        self.clock = clock
+    }
+
+    static var live: AppEnvironmentConfiguration { AppEnvironmentConfiguration() }
+}
+
 /// Owns the long-lived app services and constructs them once for the SwiftUI scene.
 @MainActor
 @Observable
@@ -38,9 +55,15 @@ final class AppEnvironment {
     /// Developer workout session recordings. Nil for in-memory environments, so previews and tests never record.
     let workoutRecordings: (any WorkoutRecordingStoring)?
 
-    init(inMemory: Bool = false) {
+    /// The clock the app reads the current time from.
+    let now: () -> Date
+
+    init(inMemory: Bool = false, configuration: AppEnvironmentConfiguration = .live) {
         router = AppRouter()
-        preferences = inMemory ? InMemoryPreferences() : UserDefaultsPreferences()
+        now = configuration.clock
+        preferences = inMemory
+            ? InMemoryPreferences()
+            : UserDefaultsPreferences(suiteName: configuration.preferencesSuiteName)
         exerciseCatalog = LiveExerciseCatalog()
         do {
             notificationScenarioCatalog = try NotificationScenarioCatalog.bundled()
@@ -56,13 +79,29 @@ final class AppEnvironment {
             personaContentCatalog = nil
             personaContentError = String(describing: error)
         }
-        personaTraceStore = inMemory ? nil : FilePersonaTraceStore()
-        let workoutRecordings: (any WorkoutRecordingStoring)? = inMemory ? nil : FileWorkoutRecordingStore()
+        if inMemory {
+            personaTraceStore = nil
+        } else if let directory = configuration.storeDirectory {
+            personaTraceStore = FilePersonaTraceStore(url: directory.appendingPathComponent("persona-traces.json"))
+        } else {
+            personaTraceStore = FilePersonaTraceStore()
+        }
+        let workoutRecordings: (any WorkoutRecordingStoring)?
+        if inMemory {
+            workoutRecordings = nil
+        } else if let directory = configuration.storeDirectory {
+            workoutRecordings = FileWorkoutRecordingStore(
+                directory: directory.appendingPathComponent("Diagnostics", isDirectory: true)
+                    .appendingPathComponent("Workouts", isDirectory: true)
+            )
+        } else {
+            workoutRecordings = FileWorkoutRecordingStore()
+        }
         self.workoutRecordings = workoutRecordings
         let isAppActive: () -> Bool = { UIApplication.shared.applicationState == .active }
 
         do {
-            let container = try AppModelContainer.make(inMemory: inMemory)
+            let container = try AppModelContainer.make(inMemory: inMemory, storeDirectory: configuration.storeDirectory)
             let repositories = AppRepositories(context: container.mainContext)
             let reminderCoordinator = WorkoutReminderCoordinator(
                 preferences: preferences,
@@ -107,7 +146,8 @@ final class AppEnvironment {
                 preferences: preferences,
                 router: router,
                 todaySession: coordinator,
-                reminderReconciliation: reminderCoordinator
+                reminderReconciliation: reminderCoordinator,
+                now: configuration.clock
             )
             routinesViewModel = RoutinesViewModel(
                 routines: repositories.routines,
@@ -115,7 +155,8 @@ final class AppEnvironment {
                 exerciseCatalog: exerciseCatalog,
                 preferences: preferences,
                 router: router,
-                reminderReconciliation: reminderCoordinator
+                reminderReconciliation: reminderCoordinator,
+                now: configuration.clock
             )
             libraryViewModel = LibraryViewModel(
                 workoutHistory: repositories.workoutHistory,
@@ -126,7 +167,8 @@ final class AppEnvironment {
             progressViewModel = ProgressViewModel(
                 workoutHistory: repositories.workoutHistory,
                 assessments: repositories.assessments,
-                router: router
+                router: router,
+                now: configuration.clock
             )
             postureHomeViewModel = PostureHomeViewModel(
                 assessments: repositories.assessments,
@@ -170,7 +212,8 @@ final class AppEnvironment {
                 exerciseCatalog: exerciseCatalog,
                 preferences: preferences,
                 router: router,
-                reminderReconciliation: reminderCoordinator
+                reminderReconciliation: reminderCoordinator,
+                now: configuration.clock
             )
             routinesViewModel = RoutinesViewModel(
                 routines: nil,
@@ -178,7 +221,8 @@ final class AppEnvironment {
                 exerciseCatalog: exerciseCatalog,
                 preferences: preferences,
                 router: router,
-                reminderReconciliation: reminderCoordinator
+                reminderReconciliation: reminderCoordinator,
+                now: configuration.clock
             )
             libraryViewModel = LibraryViewModel(
                 workoutHistory: nil,
@@ -189,7 +233,8 @@ final class AppEnvironment {
             progressViewModel = ProgressViewModel(
                 workoutHistory: nil,
                 assessments: nil,
-                router: router
+                router: router,
+                now: configuration.clock
             )
             postureHomeViewModel = PostureHomeViewModel(
                 assessments: nil,

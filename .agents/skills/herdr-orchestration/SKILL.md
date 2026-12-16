@@ -20,7 +20,7 @@ scripts/orchestrate/agent.py status
 
 Keep names valid and purposes unique, at most 20 characters; `Orchestrator` is reserved. Every orchestrator message starts with `Orchestrator:`. `agent.py prompt` adds the prefix and avoids doubling it. Use `--text` for direct instructions.
 
-Use these model roles: Opus orchestrator; Codex Luna at max effort implementer; Codex Sol at high effort copy writer; Codex Sol or Claude Opus reviewer. Never start Fable or Codex Astra. `agent.py` also refuses Terra unless `--allow-terra` is explicitly set; reviewers are only Sol or Opus.
+Use these model roles: Opus or Sonnet orchestrator; Codex Luna or Sonnet implementer; Codex Sol at high effort copy writer; Codex Sol or Claude Opus reviewer. Never start Fable or Codex Astra. `agent.py` also refuses Terra unless `--allow-terra` is explicitly set; reviewers are only Sol or Opus.
 
 ## Pane layout
 
