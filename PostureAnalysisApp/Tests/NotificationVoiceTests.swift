@@ -314,4 +314,12 @@ final class NotificationVoiceTests: XCTestCase {
     private func record(_ day: Int) -> WorkoutRecord {
         PersonaFixtures.record(endingAt: date(day))
     }
+
+    func testAnAppendedLineWithAButtonIsNeverDropped() {
+        let long = String(repeating: "a", count: 100)
+        XCTAssertNil(WorkoutReminderCoordinator.appending("One more thing.", to: long))
+        XCTAssertNil(WorkoutReminderCoordinator.appending("One more thing.", to: "Your log says so."))
+        XCTAssertEqual(WorkoutReminderCoordinator.appending("One more thing.", to: long, keepingButton: true),
+                       long + "\nOne more thing.")
+    }
 }

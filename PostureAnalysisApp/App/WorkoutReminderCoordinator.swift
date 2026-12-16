@@ -463,10 +463,9 @@ final class WorkoutReminderCoordinator: WorkoutReminderManaging, WorkoutObservin
             )
             eventLog.record("persona: replaced the acknowledgment with \(persona.scenarioID)")
         case .fold(.append(let line))?:
-            guard let body = Self.appending(line, to: content.body) else {
+            guard let body = Self.appending(line, to: content.body, keepingButton: adaptiveFold != nil) else {
                 eventLog.record("persona: dropped the extra line, the acknowledgment is full")
                 forgetAppendedLine(of: personaPlan)
-                adaptiveFold = nil
                 break
             }
             content = CharacterNotificationContent(
@@ -502,9 +501,11 @@ final class WorkoutReminderCoordinator: WorkoutReminderManaging, WorkoutObservin
     }
 
     /// A low-salience line under the acknowledgment, or nil when it would crowd it: the body already reads from the
-    /// log, or the two together pass the length of one line of copy.
-    nonisolated static func appending(_ line: String, to body: String) -> String? {
+    /// log, or the two together pass the length of one line of copy. A line that carries a button is never dropped,
+    /// since the button would go with it.
+    nonisolated static func appending(_ line: String, to body: String, keepingButton: Bool = false) -> String? {
         let joined = body + "\n" + line
+        if keepingButton { return joined }
         guard !body.hasPrefix("Your log"), joined.count <= PersonaCopyComposer.maximumBodyLength else { return nil }
         return joined
     }
