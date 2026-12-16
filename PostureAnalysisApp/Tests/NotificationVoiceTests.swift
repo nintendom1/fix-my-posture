@@ -264,7 +264,7 @@ final class NotificationVoiceTests: XCTestCase {
     }
 
     func testAnAppendedLineIsDroppedWhenItWouldCrowdTheAcknowledgment() {
-        let append = WorkoutReminderCoordinator.appending
+        let append = { (line: String, body: String) in WorkoutReminderCoordinator.appending(line, to: body) }
         XCTAssertEqual(append("Extra.", "Done."), "Done.\nExtra.")
         XCTAssertNil(append("Extra.", "Your log says that’s seven in a row!"))
         XCTAssertNil(append(String(repeating: "x", count: 100), String(repeating: "y", count: 10)))
