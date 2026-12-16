@@ -587,9 +587,10 @@ final class WorkoutCoachModel: WorkoutCoachViewModeling {
         }
     }
 
-    /// The introduction waits out a permission prompt, which would otherwise swallow it.
+    /// The introduction waits out permission prompts, which would otherwise swallow it. The microphone and speech
+    /// prompts come one after the other, with the app active in between, so a pending voice request also holds it.
     private func openIfNeeded() {
-        guard !hasOpened, activity != .inactive else { return }
+        guard !hasOpened, activity != .inactive, micStatus != .requestingPermission else { return }
         hasOpened = true
         dispatch(.opened)
         speakVoiceTipIfNeeded()
@@ -1291,6 +1292,7 @@ final class WorkoutCoachModel: WorkoutCoachViewModeling {
         } else {
             recordState()
         }
+        if cameraStatus == .running { openIfNeeded() }
         speakVoiceTipIfNeeded()
     }
 

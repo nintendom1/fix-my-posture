@@ -83,6 +83,21 @@ final class WorkoutCoachModelTests: XCTestCase {
         XCTAssertTrue(harness.speech.utterances.contains { $0.text.hasPrefix("Workout coach ready.") })
     }
 
+    func testTheIntroductionWaitsOutBothVoicePrompts() {
+        let harness = WorkoutCoachHarness.make(preferences: InMemoryPreferences())
+        harness.model.onAppear(isApplicationActive: true)
+        harness.voice.status = .requestingPermission
+        harness.model.setApplicationActivity(.inactive)
+        harness.camera.emit(.running)
+        harness.model.setApplicationActivity(.active)   // microphone answered, speech prompt not yet shown
+        XCTAssertFalse(harness.model.hasOpened)
+        harness.model.setApplicationActivity(.inactive)
+        harness.model.setApplicationActivity(.active)
+        harness.voice.status = .listening
+        XCTAssertTrue(harness.model.hasOpened)
+        XCTAssertEqual(harness.speech.utterances.filter { $0.text.hasPrefix("Workout coach ready.") }.count, 1)
+    }
+
     func testMidSetCameraViewSelectionDoesNotSpeakAConfirmation() {
         let harness = WorkoutCoachHarness.make(
             preferences: InMemoryPreferences(),
