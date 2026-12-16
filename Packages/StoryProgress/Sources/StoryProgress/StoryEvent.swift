@@ -28,6 +28,8 @@ public enum StoryEvent: Codable, Equatable, Sendable {
     case visitWorkoutReached
     /// The visit's workout is over (run or used). `workoutID` and `startedAt` must match the `workoutSaved` event.
     case visitWorkoutFinished(workoutID: String, startedAt: Date, result: StoryWorkoutResult)
+    /// The facts for the scene's extra lines, saved with the active visit so a resume shows them again.
+    case visitExtraFacts([String: Int])
     /// "Not today": plays the closing with the rough reaction and gives no credit.
     case notToday
     /// Any saved workout, story or direct training. Credited once per id.
