@@ -344,7 +344,8 @@ struct ProgressScreen: View {
     }
 
     private func storyRow(title: String, detail: String, id: String, action: @escaping () -> Void) -> some View {
-        TapButton(action: action) {
+        // No cue of its own: a row opens the story, and the shell plays .storyContinue.
+        TapButton(cue: nil, action: action) {
             HStack(spacing: 12) {
                 Text(title)
                     .font(HomeStyle.sans(.body, weight: .medium))

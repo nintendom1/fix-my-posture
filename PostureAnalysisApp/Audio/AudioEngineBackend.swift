@@ -269,8 +269,8 @@ final class AudioEngineBackend: AudioBackend {
                 guard let self else { return }
                 guard self.loopBuffers[key] == nil, !self.decoding.contains(key) else { continue }
                 self.decoding.insert(key)
-                // Same priority as a play request, which may join this decode and wait for it.
-                let decoded = await Task.detached(priority: .userInitiated) { Self.decodeTrimmed(url: url) }.value
+                // Below a play request's priority, so a workout started meanwhile keeps the processor.
+                let decoded = await Task.detached(priority: .utility) { Self.decodeTrimmed(url: url) }.value
                 self.finishDecode(key: key, url: url, buffer: decoded)
             }
         }

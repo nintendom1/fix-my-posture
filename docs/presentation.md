@@ -53,7 +53,7 @@ No code may read the music position to drive an animation, or the reverse (owner
 
 A router-driven overlay above the tab view (`AppRouter.isStoryOpen`, `storyOpenedAt`); it and the opening blur in and out (`AnyTransition.blurFade`). The scene is a placeholder: sprite over the gym, the line "[A moment of recognition.]" and a Close button. Opening a route or a full-screen cover closes it. Direct training (Quick Start, Today's Session, routines) never needs a scene.
 
-Sound: Home uses the home music area; Continue Story uses the story area. `SynthCue.tabSwitch` plays on tab changes and `.storyContinue` on Continue Story, through `AudioDirector.play`.
+Sound: Home uses the home music area; Continue Story uses the story area. `SynthCue.tabSwitch` plays on a tap on the tab bar and `.storyContinue` on Continue Story, through `AudioDirector.play`.
 
 ## Reduce Motion
 

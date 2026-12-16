@@ -93,7 +93,8 @@ enum TabBarBounce {
             .filter { $0 is UIControl }
             .sorted { $0.frame.minX < $1.frame.minX }
         if tabBar.effectiveUserInterfaceLayoutDirection == .rightToLeft { buttons.reverse() }
-        guard buttons.indices.contains(index) else { return nil }
+        // Any other set of controls means an unfamiliar bar: better no bounce than the wrong item.
+        guard buttons.count == AppTab.allCases.count, buttons.indices.contains(index) else { return nil }
         return firstSymbolView(in: buttons[index])
     }
 

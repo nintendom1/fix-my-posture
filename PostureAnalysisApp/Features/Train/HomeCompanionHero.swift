@@ -150,7 +150,8 @@ struct HomeCompanionHeroView<Header: View>: View {
     }
 
     private var continueButton: some View {
-        TapButton(action: onContinue) {
+        // No cue of its own: the shell plays .storyContinue when the story opens.
+        TapButton(cue: nil, action: onContinue) {
             HStack(spacing: 8) {
                 Text(HomeAccessibility.continueStory)
                     .lineLimit(dynamicTypeSize.isAccessibilitySize ? nil : 1)

@@ -102,7 +102,6 @@ struct AppShellView: View {
             environment.audioDirector.setArea(area)
         }
         .onChange(of: router.selectedTab) { _, tab in
-            environment.audioDirector.play(.tabSwitch)
             guard !reduceMotion, let index = AppTab.allCases.firstIndex(of: tab) else { return }
             // After this update, so the bar already shows the filled symbol.
             Task { @MainActor in TabBarBounce.bounceItem(at: index) }
@@ -260,7 +259,11 @@ struct AppShellView: View {
     private var selectionBinding: Binding<AppTab> {
         Binding(
             get: { router.selectedTab },
-            set: { router.select($0) }
+            // Only a tap on the dock sounds. A button that changes the tab has already played its own cue.
+            set: { tab in
+                if tab != router.selectedTab { environment.audioDirector.play(.tabSwitch) }
+                router.select(tab)
+            }
         )
     }
 

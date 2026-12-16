@@ -1,14 +1,16 @@
+import AudioToolbox
 import AVFoundation
 
-/// Plays button taps during a workout, where the app's cue player is silent. It plays on the workout's own audio
-/// session and never changes it, so it neither ducks other audio nor interrupts voice commands.
+/// Plays button taps during a workout, where the app's cue player is silent. It uses System Sound Services, which
+/// never activates or configures the shared audio session, so it cannot disturb the coach's ducking. The system
+/// leaves these sounds out while the microphone is recording and while the silent switch is on.
 @MainActor
 final class WorkoutTapCuePlayer {
-    /// Shared, so a cue started by a Close button outlives the screen it closes.
+    /// Shared, so each sound is registered once.
     static let shared = WorkoutTapCuePlayer()
 
     private static let sampleRate = 44_100
-    private var players: [SynthCue: AVAudioPlayer] = [:]
+    private var sounds: [String: SystemSoundID] = [:]
 
     /// Effects volume, quieter over other audio, and silent while the coach is speaking.
     nonisolated static func gain(isCoachSpeaking: Bool, effectsEnabled: Bool, effectsVolume: Float,
@@ -23,18 +25,22 @@ final class WorkoutTapCuePlayer {
                              effectsEnabled: preferences.effectsEnabled,
                              effectsVolume: Float(preferences.effectsVolume),
                              otherAudioPlaying: AVAudioSession.sharedInstance().isOtherAudioPlaying)
-        guard gain > 0, let player = player(for: cue) else { return }
-        player.volume = gain
-        player.currentTime = 0
-        player.play()
+        guard gain > 0, let sound = sound(for: cue, gain: gain) else { return }
+        AudioServicesPlaySystemSound(sound)
     }
 
-    private func player(for cue: SynthCue) -> AVAudioPlayer? {
-        if let player = players[cue] { return player }
-        let samples = SynthEffects.render(cue: cue, sampleRate: Double(Self.sampleRate))
-        let player = try? AVAudioPlayer(data: Self.wav(samples, sampleRate: Self.sampleRate))
-        players[cue] = player
-        return player
+    /// A system sound has no volume of its own, so the gain is written into its samples, in steps of 5%.
+    private func sound(for cue: SynthCue, gain: Float) -> SystemSoundID? {
+        let level = max(1, Int((gain * 20).rounded()))
+        let name = "tap-\(cue)-\(level).wav"
+        if let sound = sounds[name] { return sound }
+        let samples = SynthEffects.render(cue: cue, sampleRate: Double(Self.sampleRate)).map { $0 * Float(level) / 20 }
+        let url = FileManager.default.temporaryDirectory.appendingPathComponent(name)
+        var sound: SystemSoundID = 0
+        guard (try? Self.wav(samples, sampleRate: Self.sampleRate).write(to: url, options: .atomic)) != nil,
+              AudioServicesCreateSystemSoundID(url as CFURL, &sound) == kAudioServicesNoError else { return nil }
+        sounds[name] = sound
+        return sound
     }
 
     /// Mono 16-bit PCM in a WAV container.
