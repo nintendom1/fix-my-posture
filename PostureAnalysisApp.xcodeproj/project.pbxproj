@@ -631,6 +631,8 @@
 		A10000012B00000000013047 /* NotificationVoiceTests.swift in TestSources */ = {isa = PBXBuildFile; fileRef = B10000012B00000000013047 /* NotificationVoiceTests.swift */; };
 		A10000012B00000000013048 /* StoryExtraFacts.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000012B00000000013048 /* StoryExtraFacts.swift */; };
 		A10000012B00000000013049 /* StoryExtraLinesTests.swift in TestSources */ = {isa = PBXBuildFile; fileRef = B10000012B00000000013049 /* StoryExtraLinesTests.swift */; };
+		A10000012B00000000013050 /* ActiveSleep.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000012B00000000013050 /* ActiveSleep.swift */; };
+		A10000012B00000000013051 /* ActiveSleepTests.swift in TestSources */ = {isa = PBXBuildFile; fileRef = B10000012B00000000013051 /* ActiveSleepTests.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -1270,6 +1272,8 @@
 		B10000012B00000000013047 /* NotificationVoiceTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NotificationVoiceTests.swift; sourceTree = "<group>"; };
 		B10000012B00000000013048 /* StoryExtraFacts.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StoryExtraFacts.swift; sourceTree = "<group>"; };
 		B10000012B00000000013049 /* StoryExtraLinesTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StoryExtraLinesTests.swift; sourceTree = "<group>"; };
+		B10000012B00000000013050 /* ActiveSleep.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ActiveSleep.swift; sourceTree = "<group>"; };
+		B10000012B00000000013051 /* ActiveSleepTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ActiveSleepTests.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -1628,6 +1632,7 @@
 				B10000012B00000000013042 /* TapFeedbackTests.swift */,
 				B10000012B00000000013047 /* NotificationVoiceTests.swift */,
 				B10000012B00000000013049 /* StoryExtraLinesTests.swift */,
+				B10000012B00000000013051 /* ActiveSleepTests.swift */,
 			);
 			path = Tests;
 			sourceTree = "<group>";
@@ -2487,6 +2492,7 @@
 			children = (
 				B10000012B00000000000541 /* OpeningTimeline.swift */,
 				B10000012B00000000000542 /* StoryTransitionTimeline.swift */,
+				B10000012B00000000013050 /* ActiveSleep.swift */,
 			);
 			path = Motion;
 			sourceTree = "<group>";
@@ -3038,6 +3044,7 @@
 				A10000012B00000000013044 /* NotificationVoice.swift in Sources */,
 				A10000012B00000000013045 /* DeliveredReminderReading.swift in Sources */,
 				A10000012B00000000013048 /* StoryExtraFacts.swift in Sources */,
+				A10000012B00000000013050 /* ActiveSleep.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -3272,6 +3279,7 @@
 				A10000012B00000000013046 /* FakeStoryVoice.swift in TestSources */,
 				A10000012B00000000013047 /* NotificationVoiceTests.swift in TestSources */,
 				A10000012B00000000013049 /* StoryExtraLinesTests.swift in TestSources */,
+				A10000012B00000000013051 /* ActiveSleepTests.swift in TestSources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
