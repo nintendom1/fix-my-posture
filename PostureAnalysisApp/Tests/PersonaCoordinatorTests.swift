@@ -644,7 +644,7 @@ final class PersonaCoordinatorTests: XCTestCase {
         )
 
         coordinator.adaptiveEventsDidOccur([
-            adaptiveEvent(.sessionCompleted, at: saved.endedAt.addingTimeInterval(-60), factID: 212),
+            adaptiveEvent(.progressed, at: saved.endedAt.addingTimeInterval(-60), factID: 212),
         ])
         coordinator.workoutSaved(saved, fromStory: true)
         await coordinator.runPersonaDetectorsNow()
@@ -653,8 +653,92 @@ final class PersonaCoordinatorTests: XCTestCase {
         let request = try XCTUnwrap(scheduler.immediatePersonaRequests.first)
         XCTAssertEqual(scheduler.immediatePersonaRequests.count, 1)
         XCTAssertNil(request.imageAssetName)
-        let trace = try XCTUnwrap(traces.state.sent.first { $0.observation.contentKey == "adaptive.sessionCompleted" })
+        let trace = try XCTUnwrap(traces.state.sent.first { $0.observation.contentKey == "adaptive.progressed" })
         XCTAssertEqual(trace.stage, .neutral)
+    }
+
+    func testAStoryWorkoutPromptOutlastsSimilarMessagesAndCooling() async throws {
+        let saved = PersonaFixtures.record(endingAt: date(day: 17, hour: 12), minutes: 20)
+        // Three dismissed prompts of the same kind: enough for the similar rule and for strong cooling.
+        let prior = (1...3).map { index in
+            sentTrace(
+                observation: PersonaFixtures.observation(
+                    .adaptive, "progressed", subject: "prior-\(index)", period: "2026-W42", salience: .medium
+                ),
+                at: saved.endedAt.addingTimeInterval(TimeInterval(-index) * 86_400)
+            )
+        }
+        let engagement = prior.map { trace in
+            PersonaEngagementEvent(
+                traceID: trace.id, observationKey: trace.observation.key.string, kind: .dismissed,
+                date: saved.endedAt.addingTimeInterval(-3_600)
+            )
+        }
+        let scheduler = MemoryWorkoutReminderScheduler()
+        let traces = MemoryPersonaTraceStore(state: PersonaTraceState(sent: prior, engagement: engagement))
+        let coordinator = makeCoordinator(
+            history: PersonaHistoryRepository(records: [saved]), scheduler: scheduler, traces: traces,
+            now: { saved.endedAt }, personaCatalog: adaptiveCatalog()
+        )
+
+        coordinator.adaptiveEventsDidOccur([
+            adaptiveEvent(.progressed, at: saved.endedAt.addingTimeInterval(-60), factID: 214),
+        ])
+        coordinator.workoutSaved(saved, fromStory: true)
+        await coordinator.runPersonaDetectorsNow()
+
+        XCTAssertEqual(scheduler.immediatePersonaRequests.count, 1)
+        let trace = try XCTUnwrap(traces.state.sent.first { $0.decidedAt == saved.endedAt })
+        XCTAssertEqual(trace.observation.contentKey, "adaptive.progressed")
+        XCTAssertEqual(trace.salience, .medium)
+        XCTAssertEqual(trace.delivery, .passive)
+    }
+
+    func testAStoryWorkoutSendsEveryNextStepPromptWithTheDailyCapReached() async {
+        let saved = PersonaFixtures.record(endingAt: date(day: 17, hour: 12), minutes: 20)
+        for (index, kind) in [AdaptiveEventKind.progressed, .regressed, .bonusOffered].enumerated() {
+            let prior = (1...2).map { hours in
+                sentTrace(observation: patternObservation("cap-\(hours)"),
+                          at: saved.endedAt.addingTimeInterval(TimeInterval(-hours) * 3_600))
+            }
+            let scheduler = MemoryWorkoutReminderScheduler()
+            let coordinator = makeCoordinator(
+                history: PersonaHistoryRepository(records: [saved]), scheduler: scheduler,
+                traces: MemoryPersonaTraceStore(state: PersonaTraceState(sent: prior)),
+                now: { saved.endedAt }, personaCatalog: adaptiveCatalog()
+            )
+
+            coordinator.adaptiveEventsDidOccur([
+                adaptiveEvent(kind, at: saved.endedAt.addingTimeInterval(-60), factID: 220 + index),
+            ])
+            coordinator.workoutSaved(saved, fromStory: true)
+            await coordinator.runPersonaDetectorsNow()
+
+            XCTAssertEqual(scheduler.immediatePersonaRequests.map(\.title), ["Title adaptive.\(kind.rawValue)"])
+        }
+    }
+
+    func testAStoryWorkoutSkipsTheAdaptiveMessagesThatRepeatTheScene() async throws {
+        let saved = PersonaFixtures.record(endingAt: date(day: 17, hour: 12), minutes: 20)
+        let scheduler = MemoryWorkoutReminderScheduler()
+        let traces = MemoryPersonaTraceStore()
+        let coordinator = makeCoordinator(
+            history: PersonaHistoryRepository(records: [saved]), scheduler: scheduler, traces: traces,
+            now: { saved.endedAt }, personaCatalog: adaptiveCatalog()
+        )
+
+        coordinator.adaptiveEventsDidOccur([
+            adaptiveEvent(.sessionCompleted, at: saved.endedAt.addingTimeInterval(-60), factID: 215),
+        ])
+        coordinator.workoutSaved(saved, fromStory: true)
+        await coordinator.runPersonaDetectorsNow()
+
+        XCTAssertTrue(scheduler.immediatePersonaRequests.isEmpty)
+        XCTAssertFalse(traces.state.sent.contains { $0.observation.contentKey == "adaptive.sessionCompleted" })
+        let skipped = try XCTUnwrap(traces.state.suppressed.first {
+            $0.observation.contentKey == "adaptive.sessionCompleted"
+        })
+        XCTAssertEqual(skipped.storySkip, .storyWorkout)
     }
 
     func testAnOutsideWorkoutIsAcknowledgedInTheStageTheStoryReachesAfterTheSave() async throws {

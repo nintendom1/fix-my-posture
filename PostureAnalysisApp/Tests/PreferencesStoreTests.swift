@@ -265,6 +265,21 @@ final class PreferencesStoreTests: XCTestCase {
         XCTAssertNil(preferences.characterNotificationIntroDate)
     }
 
+    func testNeutralNotificationIntroDateIsStoredApartFromHers() throws {
+        let suiteName = "PreferencesStoreTests.NeutralIntroDate.\(UUID().uuidString)"
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suiteName))
+        defer { defaults.removePersistentDomain(forName: suiteName) }
+        let preferences = UserDefaultsPreferences(defaults: defaults)
+        let introDate = Date(timeIntervalSince1970: 1_800_000_000)
+
+        preferences.neutralNotificationIntroDate = introDate
+        XCTAssertEqual(UserDefaultsPreferences(defaults: defaults).neutralNotificationIntroDate, introDate)
+        XCTAssertNil(preferences.characterNotificationIntroDate)
+
+        preferences.neutralNotificationIntroDate = nil
+        XCTAssertNil(preferences.neutralNotificationIntroDate)
+    }
+
     func testNotificationPreviewDelayDefaultsToFiveClampsAndKeepsItsKey() throws {
         let suiteName = "PreferencesStoreTests.PreviewDelay.\(UUID().uuidString)"
         let defaults = try XCTUnwrap(UserDefaults(suiteName: suiteName))

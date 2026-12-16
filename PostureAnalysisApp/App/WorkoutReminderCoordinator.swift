@@ -161,7 +161,7 @@ final class WorkoutReminderCoordinator: WorkoutReminderManaging, WorkoutObservin
     }
 
     /// The scene answers a story workout, so there is no acknowledgment and no immediate persona message. Reminders
-    /// are replanned as usual, and an adaptive prompt keeps its button.
+    /// are replanned as usual, and a next-step adaptive prompt still goes out.
     private func followUpStoryWorkout(_ record: WorkoutRecord, adaptiveEvents: [AdaptiveEvent]) async {
         skipAcknowledgment("story workout: said in the scene")
         await reconcileNow(evaluatesPersona: adaptiveEvents.isEmpty)
@@ -274,6 +274,8 @@ final class WorkoutReminderCoordinator: WorkoutReminderManaging, WorkoutObservin
             let records = (try? workoutHistory?.list()) ?? []
             let introDate = preferences.characterNotificationIntroDate
             let isFirstEverNotification = introDate.map { $0 > currentTime } ?? true
+            let isFirstNeutralNotification = preferences.neutralNotificationIntroDate
+                .map { $0 > currentTime } ?? true
             let planned = NotificationPlanner.plan(
                 records: records,
                 settings: settings,
@@ -282,7 +284,8 @@ final class WorkoutReminderCoordinator: WorkoutReminderManaging, WorkoutObservin
                 suggestion: notificationSuggestion(for: recommendation),
                 isFirstEverNotification: isFirstEverNotification,
                 catalog: scenarioCatalog,
-                voice: { self.voice(on: $0) }
+                voice: { self.voice(on: $0) },
+                isFirstNeutralNotification: isFirstNeutralNotification
             )
             requests = planned.map { notification in
                 WorkoutReminderNotificationRequest(
@@ -305,6 +308,12 @@ final class WorkoutReminderCoordinator: WorkoutReminderManaging, WorkoutObservin
                earliest.stage != .neutral,
                let date = calendar.date(from: earliest.fireDate) {
                 preferences.characterNotificationIntroDate = date
+            }
+            // The plain first-ever line is said once: after its delivery time, Neutral moves on.
+            if let neutral = planned.first(where: {
+                $0.stage == .neutral && $0.scenarioID == "first-ever-notification"
+            }), let date = calendar.date(from: neutral.fireDate) {
+                preferences.neutralNotificationIntroDate = date
             }
         } else {
             requests = plainRequests(for: recommendation, settings: settings, now: currentTime)

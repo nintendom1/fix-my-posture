@@ -612,13 +612,25 @@ final class PersonaPlannerTests: XCTestCase {
         XCTAssertEqual(plan.scheduled.first?.trigger, .at(DateComponents(year: 2026, month: 10, day: 16, hour: 13, minute: 30)))
     }
 
+    func testAStoryWorkoutSendsALowSalienceNextStepPromptAsPassive() {
+        let context = makeContext(trigger: .adaptiveEvents([adaptiveEvent(.progressed, factID: 701)]))
+        let prompt = observation(.adaptive, "progressed", salience: .low)
+
+        XCTAssertNil(makePlan(context: context, immediate: [prompt]).traces.first?.identifier)
+        let story = makePlan(context: context, immediate: [prompt], storyWorkout: true)
+
+        XCTAssertEqual(story.traces.first?.delivery, .passive)
+        XCTAssertNotNil(story.traces.first?.identifier)
+    }
+
     private func makePlan(
         context: PersonaContext,
         quietHours: any QuietHoursProviding = FixedQuietHours(startHour: 22, endHour: 8),
         policy: PersonaPolicy = PersonaPolicy.standard,
         immediate: [PersonaObservation] = [],
         projected: @escaping (Date) -> [PersonaObservation] = { _ in [] },
-        compose: PersonaPlanner.Compose? = nil
+        compose: PersonaPlanner.Compose? = nil,
+        storyWorkout: Bool = false
     ) -> PersonaPlan {
         let detect: PersonaPlanner.Detect = { _, asOf, isProjected in
             isProjected ? projected(asOf) : immediate
@@ -632,7 +644,8 @@ final class PersonaPlannerTests: XCTestCase {
             catalog: PersonaFixtures.catalog(),
             policy: policy,
             detect: detect,
-            compose: composer
+            compose: composer,
+            storyWorkout: storyWorkout
         )
     }
 

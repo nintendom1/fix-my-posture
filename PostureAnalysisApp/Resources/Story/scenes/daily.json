@@ -22,7 +22,7 @@
     {"type": "line", "id": "dy-x1a-line", "speaker": "companion", "expression": "shocked", "text": "\"Your log says that makes {workout_milestone} workouts. That’s… a lot.\"", "extra": true},
     {"type": "jump", "id": "dy-x1a-done", "target": {"scene": "daily", "node": "dy-006"}, "extra": true},
     {"type": "branch", "id": "dy-x2", "condition": {"type": "all", "conditions": [{"type": "fact", "fact": "streak_milestone", "comparison": "greaterThan", "value": 0}, {"type": "fact", "fact": "first_workout_today", "comparison": "equal", "value": 1}, {"type": "fact", "fact": "workout_rough", "comparison": "equal", "value": 0}]}, "thenTarget": "dy-x2-line", "elseTarget": "dy-x3", "extra": true},
-    {"type": "line", "id": "dy-x2-line", "speaker": "companion", "expression": "smile", "text": "\"Your log says that’s {streak_milestone} days in a row. Wow…\"", "extra": true},
+    {"type": "line", "id": "dy-x2-line", "speaker": "companion", "expression": "smile", "text": "\"Your log says that’s {streak_milestone} in a row. Wow…\"", "extra": true},
     {"type": "jump", "id": "dy-x2-done", "target": {"scene": "daily", "node": "dy-006"}, "extra": true},
     {"type": "branch", "id": "dy-x3", "condition": {"type": "all", "conditions": [{"type": "fact", "fact": "best_streak", "comparison": "equal", "value": 1}, {"type": "fact", "fact": "first_workout_today", "comparison": "equal", "value": 1}, {"type": "fact", "fact": "workout_rough", "comparison": "equal", "value": 0}]}, "thenTarget": "dy-x3-line", "elseTarget": "dy-x4", "extra": true},
     {"type": "line", "id": "dy-x3-line", "speaker": "companion", "expression": "smile", "text": "\"Your log says that’s a new best streak for you.\"", "extra": true},

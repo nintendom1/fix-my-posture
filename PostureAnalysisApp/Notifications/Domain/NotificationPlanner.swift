@@ -15,11 +15,13 @@ struct PlannedNotification: Equatable {
 /// Projects reminder decisions over a bounded range of planned calendar days.
 enum NotificationPlanner {
     /// Plans local character notifications from saved records and current reminder settings. `voice` is asked for
-    /// each delivery time, so a reminder that fires after a week ends is written for that day.
+    /// each delivery time, so a reminder that fires after a week ends is written for that day. Neutral has its own
+    /// first-ever flag, because it is not her introduction.
     static func plan(
         records: [WorkoutRecord], settings: WorkoutReminderSettings, now: Date, calendar: Calendar,
         suggestion: String?, isFirstEverNotification: Bool, catalog: NotificationScenarioCatalog,
-        policy: NotificationPolicy = .standard, voice: NotificationVoiceProvider? = nil
+        policy: NotificationPolicy = .standard, voice: NotificationVoiceProvider? = nil,
+        isFirstNeutralNotification: Bool = true
     ) -> [PlannedNotification] {
         guard settings.enabled else { return [] }
         let today = calendar.startOfDay(for: now)
@@ -41,7 +43,8 @@ enum NotificationPlanner {
                     appendNotifications(
                         for: day, records: records, settings: settings, now: now,
                         calendar: calendar, suggestion: suggestion,
-                        firstEver: isFirstEverNotification, firstReminderSeen: &firstReminderSeen,
+                        firstEver: isFirstEverNotification, firstNeutral: isFirstNeutralNotification,
+                        firstReminderSeen: &firstReminderSeen,
                         catalog: catalog, policy: policy, voice: voice, to: &result
                     )
                 }
@@ -55,7 +58,7 @@ enum NotificationPlanner {
     /// Adds eligible slot requests for one planned day.
     private static func appendNotifications(
         for day: Date, records: [WorkoutRecord], settings: WorkoutReminderSettings,
-        now: Date, calendar: Calendar, suggestion: String?, firstEver: Bool,
+        now: Date, calendar: Calendar, suggestion: String?, firstEver: Bool, firstNeutral: Bool,
         firstReminderSeen: inout Bool, catalog: NotificationScenarioCatalog,
         policy: NotificationPolicy, voice: NotificationVoiceProvider?, to result: inout [PlannedNotification]
     ) {
@@ -75,7 +78,7 @@ enum NotificationPlanner {
             // The player said "Not today": nothing more from her that day.
             if snapshot?.isNotTodayDay == true { continue }
             // The app's "first session" wording would be false for someone with history.
-            let introducible = snapshot?.stage != .neutral || summary.totalWorkoutDays == 0
+            let introducible = snapshot?.stage != .neutral || (firstNeutral && summary.totalWorkoutDays == 0)
             let isFirstReminder = scheduledSlot.slot == .reminder && !firstReminderSeen
             if scheduledSlot.slot == .reminder { firstReminderSeen = true }
             let facts = NotificationScenarioSelector.nudgeFacts(

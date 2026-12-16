@@ -1030,14 +1030,14 @@ A *week* wording is used only when the oldest workout behind the message started
 - **Art:** `smile2-hoodie-portrait`
 - **Title:**
   - Neutral: `Planned days back on track`
-  - Stranger, week: `Week back on track`
+  - Stranger, week: `Back on track since Monday`
   - Stranger, reported: `Log: back on track`
   - Forgotten, reported: `Log: back on track`
-  - This week, week: `Week back on track`
+  - This week, week: `Back on track since Monday`
   - This week, reported: `Log: back on track`
 - **Copy:**
   1. By stage:
-     - Neutral: You pulled the week back.
+     - Neutral: You caught up on the plan since Monday.
      - Stranger, week: You caught up on this week’s plan.
      - Stranger, reported: Your log says you caught up on the plan since Monday.
      - Forgotten, reported: Your log says you caught up since Monday. Nice…

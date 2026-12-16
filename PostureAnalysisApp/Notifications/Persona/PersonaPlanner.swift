@@ -4,6 +4,12 @@ import StoryProgress
 /// The single pure decision function for Extra Personable. Given a context it returns what to do now and
 /// which persona notifications to schedule for the coming days, plus a trace for every candidate considered.
 enum PersonaPlanner {
+    /// After a story workout only the adaptive prompts that point to a next step still speak; the rest would repeat
+    /// the scene.
+    private static let storyWorkoutContentKeys: Set<String> = [
+        "adaptive.progressed", "adaptive.regressed", "adaptive.bonusOffered",
+    ]
+
     typealias Detect = (_ context: PersonaContext, _ asOf: Date, _ projected: Bool) -> [PersonaObservation]
     typealias Compose = (_ catalog: PersonaContentCatalog, _ contentKey: String, _ tone: PersonaTone,
                          _ familiarity: PersonaFamiliarity, _ values: [String: String], _ variant: Int,
@@ -234,14 +240,16 @@ enum PersonaPlanner {
         let calendar = context.calendar
         let slotDay = calendar.startOfDay(for: slot)
         let standaloneCountToday = state.standaloneByDay[slotDay, default: 0]
-        // A story workout is answered in the scene; only an adaptive prompt with its button still goes out, in the
-        // app's plain voice. Silent observations are dropped here so they never outrank one that can speak.
+        // A story workout is answered in the scene; only a next-step adaptive prompt still goes out, in the app's plain
+        // voice. It stands in for a line folded into the acknowledgment, so the standalone limits (similar messages,
+        // cooling, low salience, daily cap) do not drop it. Silent observations are dropped here so they never outrank
+        // one that can speak.
         let plainOnly = storyWorkout && isImmediate
         let slotStage = plainOnly ? .neutral : voice?(slot).stage
         var speakable: [PersonaObservation] = []
         for candidate in candidates {
             let skip: PersonaStorySkip?
-            if plainOnly && candidate.family != .adaptive {
+            if plainOnly && !storyWorkoutContentKeys.contains(candidate.contentKey) {
                 skip = .storyWorkout
             } else if let slotStage, catalog.isSilent(candidate.contentKey, in: slotStage) {
                 skip = .silentBeforeMeeting
@@ -296,11 +304,12 @@ enum PersonaPlanner {
                 continue
             }
 
-            let similarLowered = similarCount >= policy.similarDowngradeCount
+            let similarLowered = !plainOnly && similarCount >= policy.similarDowngradeCount
             let wasLoweredBySimilarRule = similarLowered && salience > .low
             if similarLowered { salience = salience.lowered }
 
-            guard let adjusted = PersonaCooling.adjusted(salience, for: candidate, level: state.cooling) else {
+            let cooling = plainOnly ? .none : state.cooling
+            guard let adjusted = PersonaCooling.adjusted(salience, for: candidate, level: cooling) else {
                 appendSuppressed(
                     candidate, salience: salience, reason: .cooling, delivery: .none,
                     tone: nil, recentSimilarCount: similarCount, standaloneCountToday: standaloneCountToday,
@@ -318,6 +327,7 @@ enum PersonaPlanner {
                 switch salience {
                 case .high: delivery = .active
                 case .medium: delivery = .passive
+                case .low where plainOnly: delivery = .passive
                 case .low:
                     let reason: PersonaSuppressionReason = wasLoweredBySimilarRule ? .similarDowngrade : .lowSalience
                     appendSuppressed(
@@ -341,7 +351,7 @@ enum PersonaPlanner {
             )
             let fireDate = fireDateAndTrigger.fireDate
             let quietDeferred = fireDateAndTrigger.quietDeferred
-            if delivery.isStandalone {
+            if delivery.isStandalone && !plainOnly {
                 let fireDay = calendar.startOfDay(for: fireDate)
                 let alreadyPlanned = state.standaloneByDay[fireDay, default: 0]
                 if alreadyPlanned >= policy.dailyStandaloneCap {

@@ -209,6 +209,38 @@ final class CharacterReminderCoordinatorTests: XCTestCase {
         XCTAssertFalse(scheduler.requests.contains { $0.body == nextDayFirstEverBody })
     }
 
+    func testNeutralSaysTheFirstEverLineOnlyUntilItsDeliveryTimePasses() async throws {
+        let scenarioCatalog = try NotificationScenarioCatalog.bundled()
+        let preferences = InMemoryPreferences()
+        preferences.workoutReminderSettings = settings(style: .character)
+        let scheduler = MemoryWorkoutReminderScheduler()
+        var now = date(2026, 10, 17, hour: 10)
+        let coordinator = makeCoordinator(
+            preferences: preferences, scheduler: scheduler, scenarioCatalog: scenarioCatalog,
+            now: { now }, storyVoice: FakeStoryVoice(.neutral)
+        )
+        func neutralBodies(_ id: String) throws -> Set<String> {
+            let scenario = try XCTUnwrap(scenarioCatalog.scenario(id: id))
+            return Set(scenario.copy.compactMap { $0.text(in: .neutral, remembered: false)?.text })
+        }
+        let firstEver = try neutralBodies("first-ever-notification")
+        let neverEstablished = try neutralBodies("never-established-history")
+        let firstFire = date(2026, 10, 17, hour: 18)
+
+        await coordinator.reconcileNow()
+        await coordinator.reconcileNow()
+        XCTAssertTrue(firstEver.contains(try XCTUnwrap(scheduler.requests.first).body))
+        XCTAssertEqual(preferences.neutralNotificationIntroDate, firstFire)
+
+        now = firstFire.addingTimeInterval(1)
+        await coordinator.reconcileNow()
+
+        XCTAssertFalse(scheduler.requests.contains { firstEver.contains($0.body) })
+        XCTAssertTrue(neverEstablished.contains(try XCTUnwrap(scheduler.requests.first).body))
+        XCTAssertEqual(preferences.neutralNotificationIntroDate, firstFire)
+        XCTAssertNil(preferences.characterNotificationIntroDate, "Neutral never uses up her introduction")
+    }
+
     func testIntroductionWaitsForAReminderWhenTheEarliestPlannedSlotIsAFollowUp() async throws {
         let scenarioCatalog = try NotificationScenarioCatalog.bundled()
         let preferences = InMemoryPreferences()

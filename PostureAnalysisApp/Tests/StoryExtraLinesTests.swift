@@ -103,6 +103,23 @@ final class StoryExtraLinesTests: XCTestCase {
                    "perfect_week": 1, "first_workout_today": 1], daily: nil, wipe: nil, result: .rough)
     }
 
+    func testTheMilestoneAndStreakWording() throws {
+        func text(_ scene: String, _ set: [String: Int]) throws -> String {
+            try XCTUnwrap(played(scene, facts: facts(set)).first(where: isExtra)?.text)
+        }
+        // Only `wipe-first` has a spoken count for "even before here?" to follow.
+        XCTAssertTrue(try text("wipe-first", ["workout_milestone": 10]).contains("even before here?"))
+        XCTAssertEqual(
+            try text("wipe-again", ["workout_milestone": 10]),
+            try text("wipe-again", ["workout_milestone": 10, "milestone_is_story_count": 1])
+        )
+        // Seven planned days are not seven calendar days.
+        for scene in scenes {
+            let streak = try text(scene, ["streak_milestone": 7, "first_workout_today": 1])
+            XCTAssertTrue(streak.contains("7 in a row"), streak)
+        }
+    }
+
     func testTheNumbersAreFilledIn() throws {
         let lines = try played("daily", facts: facts(["workout_milestone": 25]))
         XCTAssertEqual(lines.first(where: isExtra)?.text.contains("25"), true)

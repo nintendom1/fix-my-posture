@@ -530,9 +530,9 @@
       "trigger": "The user had misses earlier in the week but completed the remaining planned sessions.",
       "tone": "Recognize the recovery.",
       "art": [{ "expression": "smile2", "outfit": "hoodie", "crop": "portrait" }],
-      "title": {"neutral": "Planned days back on track", "stranger": {"week": "Week back on track", "reported": "Log: back on track"}, "forgotten": {"reported": "Log: back on track"}, "thisWeek": {"week": "Week back on track", "reported": "Log: back on track"}},
+      "title": {"neutral": "Planned days back on track", "stranger": {"week": "Back on track since Monday", "reported": "Log: back on track"}, "forgotten": {"reported": "Log: back on track"}, "thisWeek": {"week": "Back on track since Monday", "reported": "Log: back on track"}},
       "copy": [
-        {"neutral": "You pulled the week back.", "stranger": {"week": "You caught up on this week’s plan.", "reported": "Your log says you caught up on the plan since Monday."}, "forgotten": {"reported": "Your log says you caught up since Monday. Nice…"}, "thisWeek": {"week": "You caught up on this week’s plan.", "reported": "Your log says you caught up since Monday!"}},
+        {"neutral": "You caught up on the plan since Monday.", "stranger": {"week": "You caught up on this week’s plan.", "reported": "Your log says you caught up on the plan since Monday."}, "forgotten": {"reported": "Your log says you caught up since Monday. Nice…"}, "thisWeek": {"week": "You caught up on this week’s plan.", "reported": "Your log says you caught up since Monday!"}},
         {"neutral": "Rough start, strong finish. Nicely done.", "stranger": {"week": "Rough start, strong finish. Nicely done.", "reported": "Your log: rough start, strong finish. Nice!"}, "forgotten": {"reported": "Your log shows a strong finish. Nicely done."}, "thisWeek": {"week": "Rough start, strong finish. Nicely done.", "reported": "Your log: rough start, strong finish. Nice!"}},
         {"neutral": "Missed days, then a strong finish.", "stranger": {"week": "You missed some, then caught up. Heh… nice."}, "thisWeek": {"week": "You missed some, then caught up. Heh… nice."}}
       ],

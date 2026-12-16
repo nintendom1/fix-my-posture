@@ -58,7 +58,7 @@
     {"type": "line", "id": "wf-x1b-line", "speaker": "companion", "expression": "shocked", "text": "\"Your log says {workout_milestone} in all… even before here? That’s… a lot.\"", "extra": true},
     {"type": "jump", "id": "wf-x1b-done", "target": {"scene": "wipe-first", "node": "wf-046"}, "extra": true},
     {"type": "branch", "id": "wf-x2", "condition": {"type": "all", "conditions": [{"type": "fact", "fact": "streak_milestone", "comparison": "greaterThan", "value": 0}, {"type": "fact", "fact": "first_workout_today", "comparison": "equal", "value": 1}, {"type": "fact", "fact": "workout_rough", "comparison": "equal", "value": 0}]}, "thenTarget": "wf-x2-line", "elseTarget": "wf-x3", "extra": true},
-    {"type": "line", "id": "wf-x2-line", "speaker": "companion", "expression": "smile", "text": "\"Your log says that’s {streak_milestone} days in a row. Wow…\"", "extra": true},
+    {"type": "line", "id": "wf-x2-line", "speaker": "companion", "expression": "smile", "text": "\"Your log says that’s {streak_milestone} in a row. Wow…\"", "extra": true},
     {"type": "jump", "id": "wf-x2-done", "target": {"scene": "wipe-first", "node": "wf-046"}, "extra": true},
     {"type": "branch", "id": "wf-x3", "condition": {"type": "all", "conditions": [{"type": "fact", "fact": "best_streak", "comparison": "equal", "value": 1}, {"type": "fact", "fact": "first_workout_today", "comparison": "equal", "value": 1}, {"type": "fact", "fact": "workout_rough", "comparison": "equal", "value": 0}]}, "thenTarget": "wf-x3-line", "elseTarget": "wf-x4", "extra": true},
     {"type": "line", "id": "wf-x3-line", "speaker": "companion", "expression": "smile", "text": "\"Your log says that’s a new best streak for you.\"", "extra": true},
