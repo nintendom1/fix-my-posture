@@ -1,0 +1,31 @@
+{
+  "id": "daily",
+  "kind": "repeatable",
+  "order": 0,
+  "title": "Daily visit",
+  "placeholder": true,
+  "placeholderNote": "Owner draft, 2026-12-15",
+  "entry": "dy-001",
+  "nodes": [
+    {"type": "music", "id": "dy-001", "mood": "meeting"},
+    {"type": "stage", "id": "dy-002", "backdrop": {"visible": true, "focus": 1, "blur": 0, "scale": 1}, "sprite": {"visible": true, "expression": "normal"}},
+    {"type": "random", "id": "dy-003", "speaker": "companion", "expression": "smile", "texts": [
+      "\"You're here! Go ahead and take the lead.\"",
+      "\"Hello. Ready to get started?\"",
+      "\"Hello. You're back\"",
+      "\"Hello. I see you're ready to go.\"",
+      "\"Hello. Welcome back\""
+    ]},
+    {"type": "workout", "id": "dy-004"},
+    {"type": "music", "id": "dy-005", "mood": "meeting"},
+    {"type": "random", "id": "dy-006", "speaker": "companion", "expression": "smile2", "texts": [
+      "\"Okay, that's all for now.\"",
+      "\"Okay, time to go.\"",
+      "\"Nice, time to go.\"",
+      "\"It's a time to a go!\"",
+      "\"Yeah…time to go.\""
+    ]},
+    {"type": "stage", "id": "dy-007", "backdrop": {"visible": true, "focus": 1, "blur": 0, "scale": 1}, "sprite": {"visible": true, "expression": "smile2", "y": 1}, "duration": 0.8},
+    {"type": "end", "id": "dy-008"}
+  ]
+}

@@ -1,0 +1,14 @@
+{
+  "order": ["first-run", "wipe-first", "wipe-again", "daily", "day-7", "camera-demo"],
+  "grades": [
+    {"letter": "S", "minimumScore": 7},
+    {"letter": "A", "minimumScore": 4},
+    {"letter": "B", "minimumScore": 2},
+    {"letter": "C", "minimumScore": 1}
+  ],
+  "singlePoorSetGrade": "D",
+  "familiarityWeights": {},
+  "speakerNames": {"me": "Me", "companion": null},
+  "placeholder": true,
+  "flags": []
+}
