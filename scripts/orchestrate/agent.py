@@ -412,9 +412,15 @@ def _path_globs_overlap(first: str, second: str) -> bool:
     return False
 
 
-def _assert_ownership_available(ctx: Context, patterns: list[str], *, except_name: str | None = None) -> None:
+def _assert_ownership_available(
+    ctx: Context, patterns: list[str], *, except_name: str | None = None, cwd: str | None = None
+) -> None:
     for existing_name, metadata in ctx.state["agents"].items():
         if existing_name == except_name or not isinstance(metadata, dict):
+            continue
+        # Agents in different worktrees edit different copies of a path, so they cannot conflict.
+        existing_cwd = metadata.get("cwd")
+        if cwd and existing_cwd and cwd != existing_cwd:
             continue
         existing = metadata.get("owns", [])
         if not isinstance(existing, list):
@@ -1660,7 +1666,6 @@ def _start(args: argparse.Namespace, ctx: Context) -> None:
     if name in ctx.state["agents"]:
         raise OrchestrationError(f"agent {name} is already managed")
     _assert_unique_purpose(ctx, snapshot, purpose)
-    _assert_ownership_available(ctx, owns)
     if any(agent.get("name") == name for agent in snapshot["agents"]):
         raise OrchestrationError(f"agent {name} is already running")
     touched: set[str] = set()
@@ -1671,6 +1676,7 @@ def _start(args: argparse.Namespace, ctx: Context) -> None:
         cwd = cwd.resolve()
         if not cwd.is_dir():
             raise OrchestrationError(f"working directory does not exist: {cwd}")
+    _assert_ownership_available(ctx, owns, cwd=str(cwd) if cwd else None)
     notes_dir = _workspace_notes_directory(ctx.state_path.parent, ctx.workspace)
     try:
         notes_dir.mkdir(parents=True, exist_ok=True)
@@ -1687,6 +1693,7 @@ def _start(args: argparse.Namespace, ctx: Context) -> None:
             "purpose": purpose,
             "pane_id": pane_id,
             "owns": owns,
+            "cwd": str(cwd) if cwd else None,
             "started_at": _now(),
             "start_order": _next_start_order(ctx.state),
         }
@@ -1705,7 +1712,7 @@ def _start(args: argparse.Namespace, ctx: Context) -> None:
             tool_list = IMPLEMENTER_TOOLS if args.role == "implementer" else REVIEWER_TOOLS
             herdr_args = [
                 "agent", "start", name, "--kind", "claude", "--pane", pane_id,
-                "--", "--model", args.model, "--permission-mode", "acceptEdits",
+                "--", "--model", args.model, "--permission-mode", args.permission_mode,
                 "--add-dir", str(notes_dir),
                 "--allowedTools", tool_list
             ]
@@ -2036,6 +2043,7 @@ def _parser() -> argparse.ArgumentParser:
     start.add_argument("--kind", choices=("codex", "claude"), required=True)
     start.add_argument("--model", required=True)
     start.add_argument("--effort")
+    start.add_argument("--permission-mode", choices=["acceptEdits", "auto"], default="acceptEdits")
     start.add_argument("--purpose", required=True)
     start.add_argument("--cwd")
     start.add_argument("--owns", action="append", default=[], metavar="GLOB[,GLOB]")

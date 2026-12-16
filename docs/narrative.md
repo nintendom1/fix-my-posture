@@ -34,36 +34,53 @@ Every node has `type` and `id`. Node IDs are unique across the whole script.
 
 | `type` | Fields | Notes |
 | --- | --- | --- |
-| `line` | `speaker`, `expression`, `text`, optional `audio` | Blocking, tap-to-dismiss presentation. |
+| `line` | optional `speaker`, optional `expression`, `text`, optional `audio` | Blocking, tap-to-dismiss presentation. No `speaker` is narration. No `expression` leaves her face as it was. `text` may hold `{fact}` placeholders. |
+| `random` | optional `speaker`, optional `expression`, `texts` | One of `texts`, picked once per visit and saved in `NarrativeState.picks`. At least one text (`emptyRandomTexts`). Placeholders work in each text. |
+| `workout` | optional `next` | Pauses the scene for the workout. At most one per scene (`multipleWorkoutNodes`), never inside a branch (`workoutInBranch`). |
 | `branch` | `condition`, `thenTarget`, `elseTarget` | Targets are node IDs in this scene; both are required (`missingBranchTarget`). |
 | `setFlag` | `flag`, `value` (bool) | The flag must be declared (`undeclaredFlag`). |
 | `checkpoint` | `checkpointID` | Checkpoint IDs are unique. |
 | `jump` | `target: {scene, node}` | Moves to a node in any scene. |
 | `end` | none | Ends the scene. |
 | `stage` | `backdrop`, `sprite`, optional `effect`, optional `duration`, optional `next` | See ranges below. |
-| `music` | optional `track`, optional `next` | No `track` keeps whatever is playing. |
+| `music` | optional `mood`, optional `next` | Names a mood (`arrival`, `silence`, `meeting`, `unease`, `warmth`), never a file; the host maps moods to tracks. No `mood` keeps whatever is playing; `silence` fades the music out. `mood` replaces the old `track`, which is no longer read. |
 | `sound` | `cue`, optional `next` | |
 | `wait` | `seconds`, optional `next` | `seconds` is 0...5. |
 
 Stage fields and ranges (out of range or non-finite is `valueOutOfRange`):
 
-- `backdrop`: `focus` 0...1 (default 0), `blur` 0...20 (default 0), `scale` greater than 0 (default 1).
-- `sprite`: `art` `full` or `chibi` (default `full`), `visible` (default `true`), `expression` (required, opaque string the app owns), optional `outfit`, `x` -1...1 (default 0), `scale` 0.5...3 (default 1), `blur` 0...20 (default 0).
-- `effect`: `none`, `flare`, `dissolve`, or `zoomToFace` (default `none`).
+- `backdrop`: `visible` (default `true`; `false` shows a plain veil, for lines before the gym appears), `focus` 0...1 (default 0), `blur` 0...20 (default 0), `scale` greater than 0 (default 1).
+- `sprite`: `art` `full` or `chibi` (default `full`), `visible` (default `true`), `expression` (required, opaque string the app owns), optional `outfit`, `x` -1...1 (default 0), `y` 0...1 (default 0), `scale` 0.5...3 (default 1), `blur` 0...20 (default 0). `y` only lowers her (0 in place, 1 out of view); the art ends at the waist, so she is never raised, and a negative or larger-than-1 `y` is `valueOutOfRange`.
+- `effect`: `none`, `flare`, `dissolve`, `zoomToFace`, or `jolt` (default `none`). `jolt` is a quick small shake for "Eek!"; the host shows nothing for it with Reduce Motion.
 - `duration`: seconds, 0...5 (default 0).
 
 An unknown `type` decodes as unsupported and is reported as `unknownNodeKind`; the runtime never executes it.
 
+### Placeholders
+
+`{name}` in a line's `text` (or a `random` text) is filled from the fact with that name. A name that is not a known fact is an `unknownPlaceholder` error, so the player never sees raw braces. `{story_workouts}` reads "once" for 1 and "N times" otherwise, never below 1 ("I came here {story_workouts}" becomes "I came here once"). A placeholder whose fact has no value is left as written.
+
+### The workout step
+
+A `workout` node pauses the scene. The runtime emits `.workout` and leaves the state on that node. The host runs the workout, builds `NarrativeFacts` that include `workout_rough` (0 or 1), calls `runtime.with(facts:)`, and calls `advance(from:)` to resume. A `branch` on the `workout_rough` fact picks the reaction; lines after the reaction can play for both results. A saved state at the workout node resumes with `resume(_:)`, which emits `.workout` again.
+
+"Inside a branch" means the node is reached from only one side of some `branch` before the two sides join again. A workout before a branch, or after its sides rejoin, is fine. A `jump` into another scene that runs a workout (directly or through further jumps) counts the same: it is an error (`workoutInBranch`) when only one side of a branch reaches it.
+
+### Random picks
+
+`random` picks with `NarrativeRuntime(randomSeed:)`, a stable hash of the seed and the node id (no system randomness). The pick is stored in `NarrativeState.picks`, so a resumed visit, history and replay show the same line. A pick already in the state always wins over the seed.
+
 ### Conditions
 
-Conditions appear on scenes and branches: `flagIsSet`, `flagIsUnset`, and `flagEquals` (with `flag`, plus `value` for equals), `fact` (`fact`, `comparison`, integer `value`), and the combinators `all` / `any` (`conditions`) and `not` (`condition`). Absent flags are false. A fact is compared only when the host marks its ID as known and supplies an integer value; otherwise the condition is false. Scripts read fitness facts but cannot write them. The standard known fact is `workouts_this_week`.
+Conditions appear on scenes and branches: `flagIsSet`, `flagIsUnset`, and `flagEquals` (with `flag`, plus `value` for equals), `fact` (`fact`, `comparison`, integer `value`), and the combinators `all` / `any` (`conditions`) and `not` (`condition`). Absent flags are false. A fact is compared only when the host marks its ID as known and supplies an integer value; otherwise the condition is false. Scripts read fitness facts but cannot write them. The standard known facts are `workouts_this_week`, `story_workouts` (workouts saved since the story began), and `workout_rough` (0 or 1, set when the scene's workout ends).
 
 ### story.json
 
 | Field | Notes |
 | --- | --- |
 | `order` | Scene IDs in story order. A listed ID with no scene is `missingScene`; a duplicate is `duplicateID`; a loaded scene not listed is a `sceneNotInOrder` warning. |
-| `grades` | Letter and `minimumScore`, strictly descending (`gradesNotSorted`), ending with a minimum of 0 (`gradesMissingZero`). |
+| `grades` | Letter and `minimumScore`, strictly descending (`gradesNotSorted`). They need not reach 0: a week with no finished set earns no letter, so `gradesMissingZero` is no longer reported. |
+| `singlePoorSetGrade` | Optional letter for a week whose only finished set was a poor one (D). |
 | `familiarityWeights` | Map of name to weight; each must be finite and not negative (`invalidWeight`). |
 | `flags` | Optional list of `{id, scope}` declarations, scope `player` or `loop`. |
 | `placeholder` | Optional bool, default `false`. |
@@ -83,7 +100,7 @@ Conditions appear on scenes and branches: `flagIsSet`, `flagIsUnset`, and `flagE
 
 `NarrativeScriptLoader` decodes a full script JSON and returns every problem as a typed issue with a code, path, message, and severity. Malformed JSON yields a `decoding` issue at `$`. A runtime accepts only a `NarrativeValidatedScript`, which exists only when there are no errors.
 
-Error codes: `decoding`, `unsupportedVersion`, `invalidIDSyntax`, `duplicateID`, `unknownSpeaker`, `disallowedExpression`, `missingScene`, `missingNode`, `missingBranchTarget`, `undeclaredFlag`, `choicesNotSupported`, `unknownNodeKind`, `unknownSceneKind`, `duplicateSceneOrder`, `valueOutOfRange`, `gradesNotSorted`, `gradesMissingZero`, `invalidWeight`, plus `blockingCallout` and `invalidDismissal` for callout presentations.
+Error codes: `decoding`, `unsupportedVersion`, `invalidIDSyntax`, `duplicateID`, `unknownSpeaker`, `disallowedExpression`, `missingScene`, `missingNode`, `missingBranchTarget`, `undeclaredFlag`, `choicesNotSupported`, `unknownNodeKind`, `unknownSceneKind`, `duplicateSceneOrder`, `valueOutOfRange`, `gradesNotSorted`, `invalidWeight`, `unknownPlaceholder`, `emptyRandomTexts`, `multipleWorkoutNodes`, `workoutInBranch` (the `gradesMissingZero` code remains in the enum but nothing reports it), plus `blockingCallout` and `invalidDismissal` for callout presentations.
 
 Warnings: `unknownFact`, `unreachableNode`, `sceneNotInOrder`, and, when a manifest is provided, `missingPortraitAsset`, `missingExpressionAsset`, and `missingAudioAsset`. Unknown facts evaluate false. Unreachable nodes and missing assets do not prevent runtime construction; asset fallbacks apply when needed.
 
@@ -97,15 +114,16 @@ Emitted steps:
 
 - `line(presentation:fallbacks:)`
 - `stage(NarrativeStage)`
-- `music(track:)`
+- `music(mood:)`
 - `sound(cue:)`
 - `wait(seconds:)`
+- `workout`, which pauses the scene until the host resumes it
 - `end`
 - `failed(NarrativeIssue)`, which preserves the input state
 
 The host performs each step, then calls `advance(from:)` to move on. `setFlag`, `checkpoint`, `branch`, and `jump` resolve silently and never surface as steps.
 
-Crossing a checkpoint node returns an in-memory `NarrativeCheckpoint` with its ID, scene, node, and current flags. `restore(_:)` checks that the scene and node exist, that the node declares the same checkpoint ID, and that all flags are declared. The restored state points at the checkpoint node; call `advance(from:)` to resume after it.
+Crossing a checkpoint node returns an in-memory `NarrativeCheckpoint` with its ID, scene, node, current flags, and `random` picks (older saved checkpoints decode with no picks). `restore(_:)` checks that the scene and node exist, that the node declares the same checkpoint ID, and that all flags are declared. The restored state points at the checkpoint node; call `advance(from:)` to resume after it.
 
 ## Asset fallbacks
 
@@ -118,6 +136,20 @@ When a line's expression asset is unavailable, the runtime returns the character
 ## Memory scopes
 
 `.player` flags are reserved for host-managed player/meta-history, and `.loop` flags represent loop-local companion memory that a host may clear on a weekly reset. The package itself persists neither scope. `NarrativeState.resettingLoopMemory(in:)` is an in-memory helper that preserves player flags and removes loop flags. A future story reset must not touch workout history, adaptive training data, or notifications.
+
+## Story progress rules (`Packages/StoryProgress`)
+
+Also Foundation-only and dormant. It decides which scene plays and keeps the weekly score; the screens only call it.
+
+- **Scene order** (`StoryProgress.plan`): an unfinished scene resumes; intro not done is `first-run`; Day 7 unlocked and unseen is `day-7`; a pending wipe with Day 7 not unlocked is `wipe-first` (never seen) or `wipe-again`; otherwise `daily`, also for a second visit on one day. The plan is a list of `StoryPlanItem`s (`resume`, `scene`, `rating`); call it again after each item with the scene ids already played this visit.
+- **A day scores** with at least one finished set, from story or direct training. The day key is the local date the workout started and is stored once. Grades: S 7 days, A 4–6, B 2–3, C 1, D when the only finished set all week was poor, none for 0 days (`StoryConfig`).
+- **A week** is seven calendar days. It archives when it ends (a 0-day week without a grade), but the next week starts only at the first workout or story visit. A workout that started inside the old week credits it first. One archive per absence, backward-clock safe, credited once per workout.
+- **Week one** starts when `first-run` reaches its workout or is skipped to it.
+- **Day 7** unlocks when a week's score reaches 7 and is never removed. A wipe pending after it is cleared silently by the next visit.
+- **Rating** shows once per week (`ratedCycleNumbers`): after `day-7` for a week that reached 7/7 (after the visit's closing if `day-7` was seen earlier), before the day's scene for a finished week of 1–6 days, `day-7` then rating then the ordinary scene for a 7/7 week not opened in time, never for 0 days. Highlights are stored with the archived week as plain values.
+- **"Not today"** plays the closing with the rough reaction and gives no credit; so does a visit left open when its week ends. Replay sends no events.
+- **Home**: `isCompanionPresent` (away on Day 1 of any week, between weeks and before the story, until Day 7 is unlocked; present from Day 2 by calendar), `isTodayDone` (a closing reached or skipped after a workout that started today; "Not today" never earns it), and `homeSnapshot`.
+- Decoding tolerates missing keys, so no migration is needed.
 
 ## Tests and activation
 

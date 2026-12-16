@@ -1,8 +1,8 @@
 import Foundation
 
-/// Tunable story numbers. Loaded from story.json later; the placeholder values ship until then.
+/// Tunable story numbers. Loaded from story.json later; the owner's grades ship until then.
 public struct StoryConfig: Codable, Equatable, Sendable {
-    public static let currentSchemaVersion = 1
+    public static let currentSchemaVersion = 2
 
     public struct Grade: Codable, Equatable, Sendable {
         public var letter: String
@@ -28,7 +28,10 @@ public struct StoryConfig: Codable, Equatable, Sendable {
 
     public var schemaVersion: Int
     public var cycleLength: Int
+    /// Letters by minimum days. They need not reach 0: a week with no finished set earns no letter.
     public var grades: [Grade]
+    /// The letter for a week whose only finished set was a poor one.
+    public var singlePoorSetGrade: String
     public var familiarityWeights: FamiliarityWeights
     /// True while the numbers are placeholders rather than tuned story values.
     public var placeholder: Bool
@@ -37,33 +40,49 @@ public struct StoryConfig: Codable, Equatable, Sendable {
         schemaVersion: Int = StoryConfig.currentSchemaVersion,
         cycleLength: Int = 7,
         grades: [Grade],
+        singlePoorSetGrade: String = "D",
         familiarityWeights: FamiliarityWeights = FamiliarityWeights(),
         placeholder: Bool
     ) {
         self.schemaVersion = schemaVersion
         self.cycleLength = cycleLength
         self.grades = grades
+        self.singlePoorSetGrade = singlePoorSetGrade
         self.familiarityWeights = familiarityWeights
         self.placeholder = placeholder
     }
 
-    public static let placeholderDefault = StoryConfig(
-        grades: [
-            Grade(letter: "S", minimumScore: 7),
-            Grade(letter: "A", minimumScore: 5),
-            Grade(letter: "B", minimumScore: 3),
-            Grade(letter: "C", minimumScore: 0)
-        ],
-        placeholder: true
-    )
+    private enum CodingKeys: String, CodingKey {
+        case schemaVersion, cycleLength, grades, singlePoorSetGrade, familiarityWeights, placeholder
+    }
 
-    /// The letter with the highest minimum score that `score` still meets. Falls back to the lowest grade
-    /// (or an empty string with no grades) when no minimum is met.
-    public func grade(forScore score: Int) -> String {
-        let met = grades.filter { score >= $0.minimumScore }
-        if let best = met.max(by: { $0.minimumScore < $1.minimumScore }) {
-            return best.letter
-        }
-        return grades.min(by: { $0.minimumScore < $1.minimumScore })?.letter ?? ""
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        schemaVersion = try c.decodeIfPresent(Int.self, forKey: .schemaVersion) ?? Self.currentSchemaVersion
+        cycleLength = try c.decodeIfPresent(Int.self, forKey: .cycleLength) ?? 7
+        grades = try c.decodeIfPresent([Grade].self, forKey: .grades) ?? Self.ownerGradeTable
+        singlePoorSetGrade = try c.decodeIfPresent(String.self, forKey: .singlePoorSetGrade) ?? "D"
+        familiarityWeights = try c.decodeIfPresent(FamiliarityWeights.self, forKey: .familiarityWeights) ?? FamiliarityWeights()
+        placeholder = try c.decodeIfPresent(Bool.self, forKey: .placeholder) ?? true
+    }
+
+    /// The owner's grades (2026-12-15): S 7 days, A 4–6, B 2–3, C 1.
+    public static let ownerGradeTable: [Grade] = [
+        Grade(letter: "S", minimumScore: 7),
+        Grade(letter: "A", minimumScore: 4),
+        Grade(letter: "B", minimumScore: 2),
+        Grade(letter: "C", minimumScore: 1)
+    ]
+
+    public static let placeholderDefault = StoryConfig(grades: ownerGradeTable, singlePoorSetGrade: "D", placeholder: true)
+
+    /// The week's letter, or nil for a week with no finished set.
+    ///
+    /// D beats the day table: it is the week whose only finished set was a poor one. Otherwise the letter with
+    /// the highest minimum that `score` still meets; none when no minimum is met (0 days).
+    public func grade(forScore score: Int, finishedSets: Int = 0, poorFinishedSets: Int = 0) -> String? {
+        guard score > 0 else { return nil }
+        if finishedSets == 1, poorFinishedSets == 1 { return singlePoorSetGrade }
+        return grades.filter { score >= $0.minimumScore }.max(by: { $0.minimumScore < $1.minimumScore })?.letter
     }
 }

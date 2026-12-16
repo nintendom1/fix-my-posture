@@ -31,6 +31,14 @@ public enum NarrativeIssueCode: String, Codable, Equatable, Sendable {
     case gradesMissingZero
     case invalidWeight
     case sceneNotInOrder
+    /// A `{name}` in text that is not a known fact.
+    case unknownPlaceholder
+    /// A `random` node with no texts.
+    case emptyRandomTexts
+    /// More than one `workout` node in a scene.
+    case multipleWorkoutNodes
+    /// A `workout` node that only one side of a `branch` reaches.
+    case workoutInBranch
 }
 
 public enum NarrativeIssueSeverity: String, Codable, Equatable, Sendable { case error, warning }
@@ -182,6 +190,7 @@ public enum NarrativeScriptValidator {
         var scenesByID: [SceneID: NarrativeScene] = [:]
         var nodesByScene: [SceneID: [NodeID: NarrativeNode]] = [:]
         var ordersByKind: [NarrativeSceneKind: Set<Int>] = [:]
+        let workoutScenes = scenesWithWorkout(scenes)
 
         for (sceneIndex, scene) in scenes.enumerated() {
             let scenePath = "scenes[\(sceneIndex)]"
@@ -210,18 +219,19 @@ public enum NarrativeScriptValidator {
                 }
                 if sceneNodes[node.id] == nil { sceneNodes[node.id] = node }
                 switch node {
-                case let .line(_, speaker, expression, _, audio):
-                    checkID(speaker, path: "\(nodePath).speaker", into: &issues)
-                    checkID(expression, path: "\(nodePath).expression", into: &issues)
-                    if let charactersByID {
-                        if let character = charactersByID[speaker] {
-                            if !character.allowedExpressions.contains(expression) {
-                                issues.append(NarrativeIssue(code: .disallowedExpression, path: "\(nodePath).expression", message: "Expression is not allowed for this speaker."))
-                            }
-                        } else {
-                            issues.append(NarrativeIssue(code: .unknownSpeaker, path: "\(nodePath).speaker", message: "Speaker is not declared."))
-                        }
+                case let .random(_, speaker, expression, texts):
+                    validateSpeech(speaker: speaker, expression: expression, path: nodePath, charactersByID: charactersByID, into: &issues)
+                    if texts.isEmpty {
+                        issues.append(NarrativeIssue(code: .emptyRandomTexts, path: "\(nodePath).texts", message: "A random node needs at least one text to pick from."))
                     }
+                    for (textIndex, text) in texts.enumerated() {
+                        validatePlaceholders(in: text, path: "\(nodePath).texts[\(textIndex)]", knownFacts: knownFactIDs, into: &issues)
+                    }
+                case let .workout(_, next):
+                    if let next { checkID(next, path: "\(nodePath).next", into: &issues) }
+                case let .line(_, speaker, expression, text, audio):
+                    validateSpeech(speaker: speaker, expression: expression, path: nodePath, charactersByID: charactersByID, into: &issues)
+                    validatePlaceholders(in: text, path: "\(nodePath).text", knownFacts: knownFactIDs, into: &issues)
                     if let audio {
                         checkID(audio, path: "\(nodePath).audio", into: &issues)
                         if let assetManifest, !assetManifest.contains(audio) {
@@ -256,12 +266,15 @@ public enum NarrativeScriptValidator {
                     checkRange(stage.backdrop.blur, 0...20, path: "\(nodePath).backdrop.blur", into: &issues)
                     checkRange(stage.backdrop.scale, Double.leastNonzeroMagnitude...Double.greatestFiniteMagnitude, path: "\(nodePath).backdrop.scale", into: &issues)
                     checkRange(stage.sprite.x, -1...1, path: "\(nodePath).sprite.x", into: &issues)
+                    if !(stage.sprite.y.isFinite && (0...1).contains(stage.sprite.y)) {
+                        issues.append(NarrativeIssue(code: .valueOutOfRange, path: "\(nodePath).sprite.y", message: "Sprite y must be 0 to 1. It only lowers her (1 is out of view); the art ends at the waist, so she is never raised."))
+                    }
                     checkRange(stage.sprite.scale, 0.5...3, path: "\(nodePath).sprite.scale", into: &issues)
                     checkRange(stage.sprite.blur, 0...20, path: "\(nodePath).sprite.blur", into: &issues)
                     checkRange(stage.duration, 0...5, path: "\(nodePath).duration", into: &issues)
                     if let next { checkID(next, path: "\(nodePath).next", into: &issues) }
-                case let .music(_, track, next):
-                    if let track { checkID(track, path: "\(nodePath).track", into: &issues) }
+                case let .music(_, mood, next):
+                    if let mood { checkID(mood, path: "\(nodePath).mood", into: &issues) }
                     if let next { checkID(next, path: "\(nodePath).next", into: &issues) }
                 case let .sound(_, cue, next):
                     checkID(cue, path: "\(nodePath).cue", into: &issues)
@@ -278,6 +291,7 @@ public enum NarrativeScriptValidator {
                 }
             }
             nodesByScene[scene.id] = sceneNodes
+            validateWorkoutNodes(scene, scenePath: scenePath, workoutScenes: workoutScenes, into: &issues)
             if sceneNodes[scene.entry] == nil {
                 issues.append(NarrativeIssue(code: .missingNode, path: "\(scenePath).entry", message: "Scene entry node does not exist."))
             }
@@ -287,11 +301,113 @@ public enum NarrativeScriptValidator {
         validateReachability(scenes, nodesByScene: nodesByScene, issues: &issues)
     }
 
+    /// Speaker and expression are both optional (no speaker is narration). A named speaker must be declared when
+    /// the script has a character list, and an expression is checked against that speaker's allowed set.
+    private static func validateSpeech(
+        speaker: CharacterID?,
+        expression: ExpressionID?,
+        path: String,
+        charactersByID: [CharacterID: NarrativeCharacter]?,
+        into issues: inout [NarrativeIssue]
+    ) {
+        if let speaker { checkID(speaker, path: "\(path).speaker", into: &issues) }
+        if let expression { checkID(expression, path: "\(path).expression", into: &issues) }
+        guard let charactersByID, let speaker else { return }
+        if let character = charactersByID[speaker] {
+            if let expression, !character.allowedExpressions.contains(expression) {
+                issues.append(NarrativeIssue(code: .disallowedExpression, path: "\(path).expression", message: "Expression is not allowed for this speaker."))
+            }
+        } else {
+            issues.append(NarrativeIssue(code: .unknownSpeaker, path: "\(path).speaker", message: "Speaker is not declared."))
+        }
+    }
+
+    /// Every `{name}` in text must be a fact the host knows. An unknown name is an error, because the player
+    /// would otherwise see the raw braces.
+    private static func validatePlaceholders(in text: String, path: String, knownFacts: Set<FactID>, into issues: inout [NarrativeIssue]) {
+        for name in NarrativeFacts.placeholders(in: text) where !knownFacts.contains(FactID(rawValue: name)) {
+            issues.append(NarrativeIssue(code: .unknownPlaceholder, path: path, message: "Placeholder {\(name)} is not a fact the host knows."))
+        }
+    }
+
+    /// Nodes a scene can step to from `node`, within the scene.
+    private static func successors(of node: NarrativeNode, at index: Int, in scene: NarrativeScene) -> [NodeID] {
+        let fallthroughNext = scene.nodes.dropFirst(index + 1).first?.id
+        switch node {
+        case let .stage(_, _, next), let .music(_, _, next), let .sound(_, _, next), let .wait(_, _, next), let .workout(_, next):
+            return (next ?? fallthroughNext).map { [$0] } ?? []
+        case .line, .random, .setFlag, .checkpoint:
+            return fallthroughNext.map { [$0] } ?? []
+        case let .branch(_, _, thenTarget, elseTarget):
+            return [thenTarget, elseTarget].compactMap { $0 }
+        case let .jump(_, target):
+            if let target, target.scene == scene.id { return [target.node] }
+            return []
+        case .end, .unsupported:
+            return []
+        }
+    }
+
+    /// A scene has at most one workout node, and it never sits inside a branch: reachable from only one side
+    /// of some `branch` (the part before the two sides join again).
+    private static func validateWorkoutNodes(_ scene: NarrativeScene, scenePath: String, workoutScenes: Set<SceneID>, into issues: inout [NarrativeIssue]) {
+        let workoutIndexes = scene.nodes.indices.filter { if case .workout = scene.nodes[$0] { true } else { false } }
+        for index in workoutIndexes.dropFirst() {
+            issues.append(NarrativeIssue(code: .multipleWorkoutNodes, path: "\(scenePath).nodes[\(index)]", message: "A scene can have only one workout node."))
+        }
+        let indexByID = Dictionary(scene.nodes.enumerated().map { ($1.id, $0) }, uniquingKeysWith: { first, _ in first })
+        func reach(from start: NodeID?) -> Set<NodeID> {
+            var seen = Set<NodeID>()
+            var pending = start.map { [$0] } ?? []
+            while let id = pending.popLast() {
+                guard seen.insert(id).inserted, let index = indexByID[id] else { continue }
+                pending.append(contentsOf: successors(of: scene.nodes[index], at: index, in: scene))
+            }
+            return seen
+        }
+        var inside = Set<NodeID>()
+        for node in scene.nodes {
+            guard case let .branch(_, _, thenTarget, elseTarget) = node else { continue }
+            let thenSide = reach(from: thenTarget)
+            let elseSide = reach(from: elseTarget)
+            inside.formUnion(thenSide.symmetricDifference(elseSide))
+        }
+        for index in workoutIndexes where inside.contains(scene.nodes[index].id) {
+            issues.append(NarrativeIssue(code: .workoutInBranch, path: "\(scenePath).nodes[\(index)]", message: "The workout node must not sit inside a branch; put it before the branch, or after the branch's sides rejoin."))
+        }
+        // A jump into another scene's workout path, on only one side of a branch, makes the workout optional too.
+        for (index, node) in scene.nodes.enumerated() {
+            guard case let .jump(_, target) = node, let target, target.scene != scene.id,
+                  workoutScenes.contains(target.scene), inside.contains(node.id) else { continue }
+            issues.append(NarrativeIssue(code: .workoutInBranch, path: "\(scenePath).nodes[\(index)]", message: "This jump leads to a scene with a workout from only one side of a branch; the workout must not be optional."))
+        }
+    }
+
+    /// Scenes that run a workout: they hold a workout node or jump (in any chain) into a scene that does.
+    private static func scenesWithWorkout(_ scenes: [NarrativeScene]) -> Set<SceneID> {
+        var result = Set<SceneID>()
+        for scene in scenes where scene.nodes.contains(where: { if case .workout = $0 { true } else { false } }) {
+            result.insert(scene.id)
+        }
+        var changed = true
+        while changed {
+            changed = false
+            for scene in scenes where !result.contains(scene.id) {
+                for case let .jump(_, target?) in scene.nodes where result.contains(target.scene) {
+                    result.insert(scene.id)
+                    changed = true
+                    break
+                }
+            }
+        }
+        return result
+    }
+
     /// Validates the shared presentation contract used by scene lines and future callouts.
     public static func validate(presentation: CompanionPresentation, path: String = "presentation") -> [NarrativeIssue] {
         var issues: [NarrativeIssue] = []
-        checkID(presentation.character, path: "\(path).character", into: &issues)
-        checkID(presentation.expression, path: "\(path).expression", into: &issues)
+        if let character = presentation.character { checkID(character, path: "\(path).character", into: &issues) }
+        if let expression = presentation.expression { checkID(expression, path: "\(path).expression", into: &issues) }
         if let asset = presentation.expressionAsset { checkID(asset, path: "\(path).expressionAsset", into: &issues) }
         if let audio = presentation.audio { checkID(audio, path: "\(path).audio", into: &issues) }
         if let cueID = presentation.cueID { checkID(cueID, path: "\(path).cueID", into: &issues) }
@@ -347,7 +463,7 @@ public enum NarrativeScriptValidator {
                     }
                 }
                 switch node {
-                case let .stage(_, _, next), let .music(_, _, next), let .sound(_, _, next), let .wait(_, _, next):
+                case let .stage(_, _, next), let .music(_, _, next), let .sound(_, _, next), let .wait(_, _, next), let .workout(_, next):
                     checkNext(next)
                 case let .branch(_, _, thenTarget, elseTarget):
                     if let thenTarget, nodesByScene[scene.id]?[thenTarget] == nil {
@@ -391,9 +507,9 @@ public enum NarrativeScriptValidator {
                 add(cursor.scene, next ?? scene.nodes.dropFirst(index + 1).first?.id)
             }
             switch node {
-            case .line, .setFlag, .checkpoint:
+            case .line, .random, .setFlag, .checkpoint:
                 addSuccessor()
-            case let .stage(_, _, next), let .music(_, _, next), let .sound(_, _, next), let .wait(_, _, next):
+            case let .stage(_, _, next), let .music(_, _, next), let .sound(_, _, next), let .wait(_, _, next), let .workout(_, next):
                 addSuccessor(explicit: next)
             case let .branch(_, _, thenTarget, elseTarget):
                 add(cursor.scene, thenTarget)

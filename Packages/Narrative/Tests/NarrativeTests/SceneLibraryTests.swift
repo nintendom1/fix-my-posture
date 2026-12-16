@@ -49,7 +49,7 @@ final class SceneLibraryTests: XCTestCase {
         let codes = Set(result.problems.map(\.code))
         let expected: Set<NarrativeIssueCode> = [
             .decoding, .unknownSceneKind, .missingNode, .choicesNotSupported, .valueOutOfRange,
-            .duplicateID, .missingScene, .gradesNotSorted, .gradesMissingZero, .invalidWeight
+            .duplicateID, .missingScene, .gradesNotSorted, .invalidWeight
         ]
         XCTAssertTrue(expected.isSubset(of: codes), "Missing: \(expected.subtracting(codes)) in \(result.problems)")
         XCTAssertTrue(result.hasErrors)
@@ -92,8 +92,9 @@ final class SceneLibraryTests: XCTestCase {
         XCTAssertEqual(try problems(grades: #"[{"letter":"A","minimumScore":90},{"letter":"F","minimumScore":0}]"#), [])
         XCTAssertEqual(try problems(grades: #"[{"letter":"A","minimumScore":90},{"letter":"B","minimumScore":95},{"letter":"F","minimumScore":0}]"#), [.gradesNotSorted])
         XCTAssertEqual(try problems(grades: #"[{"letter":"A","minimumScore":90},{"letter":"B","minimumScore":90},{"letter":"F","minimumScore":0}]"#), [.gradesNotSorted])
-        XCTAssertEqual(try problems(grades: #"[{"letter":"A","minimumScore":90},{"letter":"B","minimumScore":50}]"#), [.gradesMissingZero])
-        XCTAssertEqual(try problems(grades: "[]"), [.gradesMissingZero])
+        // Grades no longer need to reach down to 0: a week with no finished set earns no letter.
+        XCTAssertEqual(try problems(grades: #"[{"letter":"A","minimumScore":90},{"letter":"B","minimumScore":50}]"#), [])
+        XCTAssertEqual(try problems(grades: "[]"), [])
     }
 
     func testChoiceSceneFileFailsWithChoicesNotSupportedNotDecoding() throws {

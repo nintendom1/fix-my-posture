@@ -80,6 +80,12 @@ public struct FactID: NarrativeIdentifier {
     public init(rawValue: String) { self.rawValue = rawValue }
 }
 
+/// A music mood such as `warmth` or `silence`. Scenes name moods, never files; the host maps a mood to a track.
+public struct MoodID: NarrativeIdentifier {
+    public let rawValue: String
+    public init(rawValue: String) { self.rawValue = rawValue }
+}
+
 public struct CueID: NarrativeIdentifier {
     public let rawValue: String
     public init(rawValue: String) { self.rawValue = rawValue }

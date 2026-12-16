@@ -14,28 +14,33 @@ public struct NarrativeGrade: Codable, Equatable, Sendable {
 public struct NarrativeStory: Codable, Equatable, Sendable {
     /// Scene ids in story order.
     public let order: [SceneID]
-    /// Strictly descending by `minimumScore` (best grade first); the last entry must have a minimum of 0.
+    /// Strictly descending by `minimumScore` (best grade first). They need not reach down to 0: a week with no
+    /// finished set earns no letter.
     public let grades: [NarrativeGrade]
+    /// The letter for a week whose only finished set was a poor one. Optional in JSON.
+    public let singlePoorSetGrade: String?
     public let familiarityWeights: [String: Double]
     public let placeholder: Bool
     /// Flags the scenes may set or read. Optional in JSON.
     public let flags: [NarrativeFlag]
 
-    public init(order: [SceneID], grades: [NarrativeGrade], familiarityWeights: [String: Double] = [:], placeholder: Bool = false, flags: [NarrativeFlag] = []) {
+    public init(order: [SceneID], grades: [NarrativeGrade], singlePoorSetGrade: String? = nil, familiarityWeights: [String: Double] = [:], placeholder: Bool = false, flags: [NarrativeFlag] = []) {
         self.order = order
         self.grades = grades
+        self.singlePoorSetGrade = singlePoorSetGrade
         self.familiarityWeights = familiarityWeights
         self.placeholder = placeholder
         self.flags = flags
     }
 
-    private enum CodingKeys: String, CodingKey { case order, grades, familiarityWeights, placeholder, flags }
+    private enum CodingKeys: String, CodingKey { case order, grades, singlePoorSetGrade, familiarityWeights, placeholder, flags }
 
     public init(from decoder: Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
         order = try container.decode([SceneID].self, forKey: .order)
         grades = try container.decode([NarrativeGrade].self, forKey: .grades)
-        familiarityWeights = try container.decode([String: Double].self, forKey: .familiarityWeights)
+        singlePoorSetGrade = try container.decodeIfPresent(String.self, forKey: .singlePoorSetGrade)
+        familiarityWeights = try container.decodeIfPresent([String: Double].self, forKey: .familiarityWeights) ?? [:]
         placeholder = try container.decodeIfPresent(Bool.self, forKey: .placeholder) ?? false
         flags = try container.decodeIfPresent([NarrativeFlag].self, forKey: .flags) ?? []
     }
@@ -157,9 +162,6 @@ public struct SceneLibrary: Equatable, Sendable {
             if index > 0, !(grade.minimumScore < story.grades[index - 1].minimumScore) {
                 issues.append(NarrativeIssue(code: .gradesNotSorted, path: "story.grades[\(index)].minimumScore", message: "Grades must be sorted strictly descending by minimum score."))
             }
-        }
-        if !story.grades.contains(where: { $0.minimumScore == 0 }) {
-            issues.append(NarrativeIssue(code: .gradesMissingZero, path: "story.grades", message: "Grades must include one with a minimum score of 0."))
         }
 
         for key in story.familiarityWeights.keys.sorted() {

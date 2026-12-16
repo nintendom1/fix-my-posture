@@ -122,7 +122,59 @@ public struct NarrativeFacts: Codable, Equatable, Sendable {
     }
 
     public static let empty = NarrativeFacts(values: [:])
-    public static let standardFactIDs: Set<FactID> = [FactID(rawValue: "workouts_this_week")]
+    public static let workoutsThisWeekID = FactID(rawValue: "workouts_this_week")
+    /// Workouts saved since the story began. Shown as "once" or "5 times" in text.
+    public static let storyWorkoutsID = FactID(rawValue: "story_workouts")
+    /// 0 or 1, set when the scene's workout ends. A `branch` reads it to pick the reaction.
+    public static let workoutRoughID = FactID(rawValue: "workout_rough")
+    public static let standardFactIDs: Set<FactID> = [workoutsThisWeekID, storyWorkoutsID, workoutRoughID]
 
     public func value(for id: FactID) -> Int? { values[id] }
+
+    /// The text a `{fact}` placeholder shows. `story_workouts` reads "once" for 1 and "N times" otherwise
+    /// (never below 1). Any other fact is its integer. Nil for an unknown or valueless fact.
+    public func displayText(for id: FactID) -> String? {
+        guard knownFactIDs.contains(id), let value = values[id] else { return nil }
+        if id == Self.storyWorkoutsID {
+            let count = max(1, value)
+            return count == 1 ? "once" : "\(count) times"
+        }
+        return String(value)
+    }
+
+    /// Replaces each `{fact}` with its display text. A placeholder with no value is left as written.
+    public func fill(_ text: String) -> String {
+        var result = ""
+        var rest = text[...]
+        while let open = rest.firstIndex(of: "{") {
+            result += rest[..<open]
+            let afterOpen = rest.index(after: open)
+            guard let close = rest[afterOpen...].firstIndex(of: "}") else {
+                result += rest[open...]
+                return result
+            }
+            let name = String(rest[afterOpen..<close])
+            if let shown = displayText(for: FactID(rawValue: name)) {
+                result += shown
+            } else {
+                result += rest[open...close]
+            }
+            rest = rest[rest.index(after: close)...]
+        }
+        result += rest
+        return result
+    }
+
+    /// The `{name}` placeholders in `text`, in order.
+    public static func placeholders(in text: String) -> [String] {
+        var names: [String] = []
+        var rest = text[...]
+        while let open = rest.firstIndex(of: "{") {
+            let afterOpen = rest.index(after: open)
+            guard let close = rest[afterOpen...].firstIndex(of: "}") else { break }
+            names.append(String(rest[afterOpen..<close]))
+            rest = rest[rest.index(after: close)...]
+        }
+        return names
+    }
 }
