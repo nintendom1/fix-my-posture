@@ -260,7 +260,7 @@ public struct NarrativeRuntime: Equatable, Sendable {
             case let .branch(_, condition, thenTarget, elseTarget):
                 steps += 1
                 guard steps <= stepLimit else { return stepLimitFailure(original) }
-                guard let target = (evaluate(condition, flags: state.flags) ? thenTarget : elseTarget) else {
+                guard let target = (condition.holds(facts: facts, flags: state.flags) ? thenTarget : elseTarget) else {
                     return failed(.missingBranchTarget, state: original, message: "Branch target is missing.")
                 }
                 state = state.moved(to: target)
@@ -319,20 +319,6 @@ public struct NarrativeRuntime: Equatable, Sendable {
         z = (z ^ (z >> 27)) &* 0x94d049bb133111eb
         z ^= z >> 31
         return Int(z % UInt64(count))
-    }
-
-    private func evaluate(_ condition: NarrativeCondition, flags: [FlagID: Bool]) -> Bool {
-        switch condition {
-        case let .flagIsSet(flag): return flags[flag] == true
-        case let .flagIsUnset(flag): return flags[flag] != true
-        case let .flagEquals(flag, value): return (flags[flag] ?? false) == value
-        case let .fact(comparison):
-            guard facts.knownFactIDs.contains(comparison.fact), let value = facts.value(for: comparison.fact) else { return false }
-            return comparison.comparison.evaluate(value, comparison.value)
-        case let .all(conditions): return conditions.allSatisfy { evaluate($0, flags: flags) }
-        case let .any(conditions): return conditions.contains { evaluate($0, flags: flags) }
-        case let .not(nested): return !evaluate(nested, flags: flags)
-        }
     }
 
     private func isAvailable(_ asset: AssetRef?) -> Bool {

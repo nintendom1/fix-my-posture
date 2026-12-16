@@ -7,10 +7,12 @@ let package = Package(
     name: "Narrative",
     platforms: [.iOS(.v17), .macOS(.v14)],
     products: [
-        .library(name: "Narrative", targets: ["Narrative"])
+        .library(name: "Narrative", targets: ["Narrative"]),
+        .executable(name: "narrative-tool", targets: ["narrative-tool"])
     ],
     targets: [
         .target(name: "Narrative"),
+        .executableTarget(name: "narrative-tool", dependencies: ["Narrative"]),
         .testTarget(name: "NarrativeTests", dependencies: ["Narrative"], exclude: ["Fixtures"])
     ]
 )

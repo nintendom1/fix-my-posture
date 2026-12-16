@@ -78,7 +78,8 @@ public struct SceneLibrary: Equatable, Sendable {
         NarrativeScript(id: id, characters: characters, flags: story.flags, scenes: scenes)
     }
 
-    /// Decodes one JSON file per scene plus `story.json`, validating all of it and collecting every problem.
+    /// Reads one file per scene plus `story.json`, validating all of it and collecting every problem. A name
+    /// ending `.scene` is screenplay text; any other is JSON.
     public static func load(
         sceneDataByName: [String: Data],
         storyData: Data,
@@ -95,6 +96,14 @@ public struct SceneLibrary: Equatable, Sendable {
 
         var decoded: [NarrativeScene] = []
         for name in sceneDataByName.keys.sorted() {
+            if name.hasSuffix(".scene") {
+                let parsed = ScreenplayParser.parse(String(decoding: sceneDataByName[name] ?? Data(), as: UTF8.self))
+                problems += parsed.problems.map {
+                    NarrativeIssue(code: .decoding, path: "scenes.\(name):\($0.line):\($0.column)", message: $0.message, severity: $0.severity)
+                }
+                if !parsed.hasErrors, let scene = parsed.scene { decoded.append(scene) }
+                continue
+            }
             do {
                 decoded.append(try JSONDecoder().decode(NarrativeScene.self, from: sceneDataByName[name] ?? Data()))
             } catch {

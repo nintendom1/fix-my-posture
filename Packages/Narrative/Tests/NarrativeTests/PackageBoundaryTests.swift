@@ -11,13 +11,13 @@ final class PackageBoundaryTests: XCTestCase {
         let targets = try FileManager.default.contentsOfDirectory(atPath: sourcesRoot.path)
             .filter { !$0.hasPrefix(".") }
             .sorted()
-        XCTAssertEqual(targets, ["Narrative"], "A new source target needs an explicit Foundation import rule here.")
+        XCTAssertEqual(targets, ["Narrative", "narrative-tool"], "A new source target needs an explicit Foundation import rule here.")
 
-        let sources = sourcesRoot.appendingPathComponent("Narrative")
-        let files = try XCTUnwrap(FileManager.default.enumerator(at: sources, includingPropertiesForKeys: nil))
+        // The command-line tool may also import the library it wraps.
+        let files = try XCTUnwrap(FileManager.default.enumerator(at: sourcesRoot, includingPropertiesForKeys: nil))
             .compactMap { $0 as? URL }
             .filter { $0.pathExtension == "swift" }
-        XCTAssertFalse(files.isEmpty, "No sources found under \(sources.path)")
+        XCTAssertFalse(files.isEmpty, "No sources found under \(sourcesRoot.path)")
         for file in files {
             let imports = try String(contentsOf: file, encoding: .utf8)
                 .split(separator: "\n")
@@ -25,6 +25,7 @@ final class PackageBoundaryTests: XCTestCase {
                 .filter { $0.hasPrefix("import ") || ($0.hasPrefix("@") && $0.contains(" import ")) }
                 .compactMap { $0.components(separatedBy: "import ").last?.trimmingCharacters(in: .whitespaces) }
             for module in imports {
+                if module == "Narrative", file.path.contains("/narrative-tool/") { continue }
                 XCTAssertEqual(module, "Foundation", "\(file.lastPathComponent): import \(module)")
             }
         }
