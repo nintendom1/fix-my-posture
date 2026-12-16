@@ -151,11 +151,25 @@ can still produce a longer line; iOS truncates it in the banner.
 
 ## Debug page
 
-Settings → Developer diagnostics → Persona debug shows the live status (familiarity, trajectory, cooling, standalone count
-today, quiet hours, pending requests), the last 10 sent and the recent suppressed decisions, a detail view of each stored
-`PersonaDecisionTrace` with categorical dot meters and a "why this won" sentence, and a content preview that can send any
-configured variant without waiting for a detector. An `adaptive.*` preview is sent with the adaptive category and its
-button, and shows both under the copy. Traces live in `persona-traces.json` in Application Support.
+Settings → Developer diagnostics → Persona debug shows:
+
+- **Status**: familiarity, trajectory, cooling, standalone count today, quiet hours and pending requests, plus the story
+  voice stage and why it applies, the days her memory covers (window start to week end), and the date and stage of the
+  next change that needs no scene. Neutral and Forgotten only change after a story scene.
+- **Traces**: the last 10 sent and the recent suppressed decisions, with a detail view of each stored
+  `PersonaDecisionTrace` (categorical dot meters and a "why this won" sentence). Each shows the stage the message was
+  written for, when it has one, and a story skip shows its own reason. Traces live in `persona-traces.json` in
+  Application Support.
+- **Content preview**: any persona line, or any reminder or acknowledgment scenario with sample values, in a picked voice
+  stage (default: the real one) about facts a picked number of days old. It shows the memory tag (`none`, `week`,
+  `reported`) and whether there is art, and Send fires that version without waiting for a detector or a new week. The
+  stage picker and days back affect only the preview. An `adaptive.*` preview is sent with the adaptive category and its
+  button, and shows both under the copy.
+
+A preview fact counts as inside her memory when the picked stage is Stranger or This week and the fact day is between the
+real window start and today; when the real stage has no window, the last seven days are used.
+
+Reset Persona clears the notification memory and the tones. Workouts, assessments and settings stay.
 
 ## Known limits (v1)
 

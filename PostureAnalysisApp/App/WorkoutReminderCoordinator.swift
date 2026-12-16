@@ -778,7 +778,25 @@ extension WorkoutReminderCoordinator: PersonaDebugProviding {
             values: entry.sample, variant: variant, intro: intro, stage: stage,
             remembered: previewRemembers(in: stage, daysBack: daysBack)
         )
-        return composition.map { NotificationVoicePreview(content: $0.content, tag: $0.tag) }
+        return composition.map {
+            NotificationVoicePreview(content: $0.content, tag: $0.tag, templateID: $0.templateID)
+        }
+    }
+
+    func personaPreviewVariantCount(
+        contentKey: String, tone: PersonaTone, familiarity: PersonaFamiliarity, stage: StoryVoiceStage, daysBack: Int
+    ) -> Int {
+        guard let personaCatalog else { return 1 }
+        return max(1, PersonaCopyComposer.variantCount(
+            catalog: personaCatalog, contentKey: contentKey, tone: tone, familiarity: familiarity, stage: stage,
+            remembered: previewRemembers(in: stage, daysBack: daysBack)
+        ))
+    }
+
+    func previewScenarios() -> [NotificationScenarioOption] {
+        (scenarioCatalog?.scenarios ?? []).map {
+            NotificationScenarioOption(id: $0.id, copyCount: $0.copy.count, artCount: $0.art.count)
+        }
     }
 
     /// Whether a preview fact `daysBack` days old is inside her memory: the real window, or a full week when the

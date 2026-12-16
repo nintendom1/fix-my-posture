@@ -1,6 +1,30 @@
 import XCTest
 @testable import PostureAnalysisApp
 
+/// The app's real debug provider over fakes, so previews are composed as they are on a device.
+@MainActor
+func makeDebugCoordinator(
+    catalog: PersonaContentCatalog = PersonaFixtures.catalog(),
+    preferences: any AppPreferencesStoring = InMemoryPreferences(),
+    scheduler: MemoryWorkoutReminderScheduler? = nil,
+    traces: MemoryPersonaTraceStore? = nil,
+    storyVoice: FakeStoryVoice? = nil
+) -> WorkoutReminderCoordinator {
+    WorkoutReminderCoordinator(
+        preferences: preferences,
+        routines: nil,
+        workoutHistory: nil,
+        exerciseCatalog: LiveExerciseCatalog(),
+        router: AppRouter(),
+        scheduler: scheduler ?? MemoryWorkoutReminderScheduler(),
+        now: { FixedClock.date },
+        calendar: FixedClock.calendar,
+        personaCatalog: catalog,
+        personaTraces: traces ?? MemoryPersonaTraceStore(),
+        storyVoice: storyVoice
+    )
+}
+
 final class PersonaDebugViewModelTests: XCTestCase {
     @MainActor
     func testRefreshSortsAndLimitsSentAndSuppressedTraces() {
@@ -75,6 +99,7 @@ final class PersonaDebugViewModelTests: XCTestCase {
         let scheduler = FakePreviewScheduler(status: .notDetermined)
         let viewModel = makeViewModel(preferences: preferences, scheduler: scheduler)
 
+        XCTAssertNotNil(viewModel.preview)
         await viewModel.send()
 
         XCTAssertEqual(scheduler.authorizationRequestCount, 1)
@@ -93,7 +118,7 @@ final class PersonaDebugViewModelTests: XCTestCase {
         let viewModel = PersonaDebugViewModel(
             catalog: catalog,
             loadError: nil,
-            provider: nil,
+            provider: makeDebugCoordinator(catalog: catalog),
             scheduler: scheduler,
             preferences: InMemoryPreferences(),
             now: { FixedClock.date },
@@ -136,6 +161,28 @@ final class PersonaDebugViewModelTests: XCTestCase {
         XCTAssertTrue(viewModel.suppressed.isEmpty)
     }
 
+    @MainActor
+    func testAStorySkipShowsItsOwnReasonAndASentTraceShowsNone() {
+        var skipped = makeTrace(outcome: .suppressed(.noContent))
+        XCTAssertEqual(PersonaDebugViewModel.skipDescription(skipped), "No matching copy")
+
+        skipped.storySkip = .silentBeforeMeeting
+        XCTAssertEqual(PersonaDebugViewModel.skipDescription(skipped), "Silent before you meet her")
+        skipped.storySkip = .storyWorkout
+        XCTAssertEqual(PersonaDebugViewModel.skipDescription(skipped), "Story workout: said in the scene")
+        XCTAssertNil(PersonaDebugViewModel.skipDescription(makeTrace()))
+    }
+
+    @MainActor
+    func testDaysBackStaysInRange() {
+        let viewModel = makeViewModel()
+
+        viewModel.stepDaysBack(by: -1)
+        XCTAssertEqual(viewModel.daysBack, 0)
+        viewModel.stepDaysBack(by: 500)
+        XCTAssertEqual(viewModel.daysBack, PersonaDebugViewModel.daysBackRange.upperBound)
+    }
+
     func testMeterHelpersMapCategoriesAndClampInputs() {
         XCTAssertEqual(PersonaDebugMeters.familiarityDots(.new), 1)
         XCTAssertEqual(PersonaDebugMeters.familiarityDots(.familiar), 2)
@@ -172,7 +219,7 @@ final class PersonaDebugViewModelTests: XCTestCase {
         PersonaDebugViewModel(
             catalog: PersonaFixtures.catalog(),
             loadError: nil,
-            provider: provider,
+            provider: provider ?? makeDebugCoordinator(),
             scheduler: scheduler ?? FakePreviewScheduler(),
             preferences: preferences,
             now: { FixedClock.date },
