@@ -1,8 +1,24 @@
 # Story scenes
 
-The story the player reads lives in `PostureAnalysisApp/Resources/Story/`: `story.json` (scene order, grades, speaker names) and one file per scene in `scenes/`. The format is Narrative format v3 (see `docs/narrative.md`). Every scene is marked `placeholder: true` with the note "Owner draft, 2026-12-15" until the owner signs the text off.
+The story the player reads lives in `PostureAnalysisApp/Resources/Story/`: `story.json` (scene order, grades, speaker names) and one screenplay file per scene, `scenes/<id>.scene` (the format is at the end of this page; the model it parses into is in `docs/narrative.md`). Every scene is marked `placeholder: true` with the note "Owner draft, 2026-12-15" until the owner signs the text off.
 
-The owner's script is kept outside the repository and is never committed, copied into a tracked folder or quoted in PRs, issues or commits. The scene files carry its words (the app ships them); the words match it exactly, including unusual phrasing. Lines may be split into boxes but never merged, reworded, dropped or reordered.
+**The scene files are the only source of the story.** Write them in the [story editor](#editing-the-story) or in any text editor. A script kept elsewhere (`dialogue.txt` in the repository root is ignored by Git) is not checked against them.
+
+## Editing the story
+
+```bash
+make story
+```
+
+opens the editor at `http://127.0.0.1:4318` (it binds to this Mac only; Node 20+ and Swift are needed). Pick a scene, type, and press Cmd-S.
+
+- The phone on the right renders the line under the cursor: **live** as the cursor moves, or on **Render** / Cmd-Enter, and either **played into** (the staging move, then the typewriter) or as a **still frame** (Settings).
+- The switches under the phone set the facts `if` blocks read, such as a rough workout or a streak. When the cursor is inside a branch the switches don't reach, the editor shows it anyway and says what it assumed.
+- **Syntax** opens every statement with an example to copy or insert.
+- Each box keeps a hidden id, so a visit left mid-scene resumes at the right line. The editor adds and keeps them; a line typed in another editor without one gets it on the next save from the story editor.
+- **New scene…** creates a file, but no scene plays until the app's plan picks its id: it is badged "not played yet".
+
+Problems are listed under the script and never block a save. The tests below catch a scene left broken.
 
 ## Scenes
 
@@ -23,21 +39,21 @@ Every scene with a workout has exactly one `workout` node. In `first-run` and `w
 
 The staging is a first pass from the owner's directions; the owner will revise it. Highlights:
 
-- `first-run`: no backdrop for the first two paragraphs (`backdrop.visible: false`), then the blurred gym sharpens with a slow push-in. "Oof" has no sprite on screen. She fades in from blur, a small side-to-side move on "Machine's aren't my style", the push-up is `sprite.y` down to 1 and back (twice), a zoom to her face for the glance up, and she slides out at the end with the last line over the slightly blurred empty gym.
-- `wipe-first`: both "Eek!" lines have a `jolt`. A slow push-in on "What's going on?", the backdrop blurs when she reads the phone and refocuses at "In any case…". She is hidden one line after the script's `[hide woman]`, at the player's "Wait huh?", because she is still speaking.
+- `first-run`: no backdrop for the first two paragraphs (`[gym hidden]`), then the blurred gym sharpens with a slow push-in. "Oof" has no sprite on screen. She fades in from blur, a small side-to-side move on "Machine's aren't my style", the push-up is `her y 1` and back (twice), a zoom to her face for the glance up, and she slides out at the end with the last line over the slightly blurred empty gym.
+- `wipe-first`: both "Eek!" lines have a `jolt`. A slow push-in on "What's going on?", the backdrop blurs when she reads the phone and refocuses at "In any case…". She is hidden at the player's "Wait huh?", after her last line.
 - `wipe-again`: she moves aside on the look-away, slides out after "Gotta go!", and the last line plays over the empty gym.
-- `daily`: two `random` nodes (greeting `smile`, closing `smile2`). The pick is saved with the visit.
-- Expressions: `angry`, `annoyed`, `delighted`, `laugh`, `normal`, `sad`, `shocked`, `sleepy`, `smile`, `smile2`, `smug`.
+- `daily`: two `random` blocks (greeting `smile`, closing `smile2`). The pick is saved with the visit.
+- Expressions: `angry`, `annoyed`, `delighted`, `laugh`, `normal`, `sad`, `shocked`, `sleepy`, `smile`, `smile2`, `smug`. The app's tests refuse `angry`, `annoyed`, `delighted`, `laugh` and `smug` in the scenes a player sees, because she is timid.
 - Speakers: `me` for the player's lines, `companion` for hers (her lines keep their quotation marks), no speaker for narration. Labels come from `speakerNames` in `story.json` (`"me": "Me"`, `"companion": null`, so she has no label for now; set a name there to add one).
 - `{story_workouts}` in the count line reads "once" or "5 times".
 
 ## Extra lines
 
-`daily`, `wipe-first` and `wipe-again` also hold the app's own lines about the workout just done. They are not the owner's words, and every node that adds them is marked `"extra": true` (lines, branches and jumps). `first-run` and `day-7` have none, and no owner node is changed: the extra nodes sit after the workout and any reaction, just before the goodbye. In `wipe-first` the rough path still jumps straight to the goodbye.
+`daily`, `wipe-first` and `wipe-again` also hold lines about the workout just done: an `if` / `elif` block after the workout and any reaction, just before the goodbye. `first-run` and `day-7` have none.
 
 At most one plays in a visit, the first row whose condition holds, and none after a rough workout.
 
-| Row (node) | Says | Plays when |
+| Row | Says | Plays when |
 | --- | --- | --- |
 | `x1a`, `x1b` | the workout count milestone | `workout_milestone` above 0. The wipe scenes use `x1a` when it equals the workouts since the story began and `x1b` when not; `daily` always uses `x1a` |
 | `x2` | a streak milestone (7, 14, 30, 50, each 100) | `streak_milestone` above 0, first workout today |
@@ -62,22 +78,13 @@ Scenes name a **mood**, never a file.
 | `warmth` | hopeful flute eventually | `first-run` closing; `wipe-first` from "In any case…"; `wipe-again` from "nice to see you again!"; both wipe closings |
 
 - To change which track a mood uses, edit `storyMoods` in `PostureAnalysisApp/Resources/Music/music-map.json`. Each entry is the mood id and a shipped music file name (or `null` for silence). One edit changes every scene that uses the mood.
-- To change where a mood starts, edit that scene's `music` node (`{"type": "music", "id": "...", "mood": "warmth"}`). A `music` node with no `mood` keeps the current track. The mood `silence` fades the music out.
+- To change where a mood starts, move that scene's `[music warmth]` line. `[music keep]` keeps the current track. The mood `silence` fades the music out.
 - Keep the table and the scenes in step: `StoryScenesTests` (app) and `ShippedStoryTests` (Narrative package) fail when a scene plays a mood that is not in `storyMoods`, or a mood names a file that is not shipped.
-
-## Checking the words
-
-The fidelity check compares every scene with the owner's script, word for word:
-
-```bash
-python3 scripts/story/check_dialogue.py --source <path to the owner's script>
-```
-
-It strips conditions, stage directions, `Me:`, double quotation marks and the placeholder note, maps the count marker to `{story_workouts}`, and compares the words of each scene in play order, once for a rough workout and once for a complete one. Nodes marked `"extra": true` add no words; every way through the extra branches is walked, so no combination of extra lines may drop or add an owner word. Any added, missing or changed word fails with a diff and a non-zero exit. Run it before a PR and before the final install. CI does not run it, because the script is not in the repository. Its tests (`python3 -m unittest scripts/story/test_check_dialogue.py`) use made-up text only.
 
 ## Tests
 
-- `swift test --package-path Packages/Narrative`: `ShippedStoryTests` loads the shipped story through `SceneLibrary` with zero problems and checks moods and speakers.
+- `swift test --package-path Packages/Narrative`: `ShippedStoryTests` loads the shipped story through `SceneLibrary` with zero problems and checks moods and speakers; `ScreenplayTests` checks the parser, the preview walker and that the syntax section below matches the code.
+- `node --test tools/story-editor/test/*.test.mjs`: the editor's server, hidden ids, colouring and layout.
 - `swift test --package-path Packages/StoryProgress`: `ShippedSceneIDTests` checks that each scene file is named for a `StorySceneID` (except `camera-demo`).
 - App test `StoryScenesTests`: the files and the mood table are in the bundle, with no top-level `Resources` folder.
 

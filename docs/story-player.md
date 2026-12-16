@@ -6,7 +6,7 @@ The story player shows a scene from `Packages/Narrative` inside Continue Story. 
 
 - **Model** (`Features/Story/StoryPlayerModel.swift`): an `@Observable` wrapper around `NarrativeRuntime`. It owns the current line, the typewriter reveal, the stage (backdrop and sprite), the history, auto-advance, text speed and the skip rules. It reports progress, the music mood and the workout step through closures.
 - **View** (`StoryPlayerView.swift`): the backdrop, the sprite, the stage effects, the dialogue panel and the controls. It uses existing tokens (`RePhaseColors`, `rePhasePanel`, `GymBackdrop`, `CompanionSpriteView`).
-- **Host** (`StoryHost.swift`): asks `StoryProgress.plan` what to play, saves progress through `StoryProgressKeeper`, runs the workout step and chains the next scene (see `docs/story-mode.md`). `StoryContent.swift` loads and validates the scene files from the bundle (`Story/story.json`, `Story/scenes/*.json`).
+- **Host** (`StoryHost.swift`): asks `StoryProgress.plan` what to play, saves progress through `StoryProgressKeeper`, runs the workout step and chains the next scene (see `docs/story-mode.md`). `StoryContent.swift` loads and validates the scene files from the bundle (`Story/story.json`, `Story/scenes/*.scene`).
 
 ### Controls
 
