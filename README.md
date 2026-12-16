@@ -49,6 +49,10 @@ make viewer
 
 `presets` accepts `--exercise ID` and `--sim ID`; `run` accepts `--sim ID` and `--mode pipeline|coach` (default `pipeline`). Both CLI commands run XCTest on an iOS simulator, using the default ID in `tools/session-replay/lib/lab/runner.mjs`; pass `--sim ID` to select an installed simulator on your machine. `make viewer` starts the local Runs and Scenario coverage dashboards; it requires Node 20 or later and no Node packages, but no simulator. See [Workout Session Recordings and Movement Lab](docs/diagnostics.md) for details.
 
+## Story editor
+
+`make story` opens a local editor for the story scenes (`PostureAnalysisApp/Resources/Story/scenes/`): the screenplay with a phone preview beside it. It needs Node 20 or later and a Swift toolchain (to build `narrative-tool`), and listens on 127.0.0.1 only. See [Story scenes](docs/story.md) and [the protocol](tools/story-editor/PROTOCOL.md).
+
 ## Gitleaks
 
 Install Gitleaks with `brew install gitleaks`. Before every commit, scan the staged snapshot:

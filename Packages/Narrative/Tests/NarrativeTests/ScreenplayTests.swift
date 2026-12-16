@@ -268,66 +268,8 @@ enum RepositoryFiles {
     static var scenes: URL { root.appendingPathComponent("PostureAnalysisApp/Resources/Story/scenes") }
 }
 
-final class ScreenplayConversionTests: XCTestCase {
+final class ScreenplayLibraryTests: XCTestCase {
     private let ids = ["first-run", "wipe-first", "wipe-again", "daily", "day-7", "camera-demo"]
-
-    private func facts(in condition: NarrativeCondition, into result: inout Set<FactID>) {
-        switch condition {
-        case let .fact(comparison): result.insert(comparison.fact)
-        case let .all(items), let .any(items): items.forEach { facts(in: $0, into: &result) }
-        case let .not(item): facts(in: item, into: &result)
-        default: XCTFail("The shipped scenes use facts only")
-        }
-    }
-
-    func testEveryScreenplaySceneStepsLikeItsJSON() throws {
-        for id in ids {
-            let json = try JSONDecoder().decode(NarrativeScene.self, from: Data(contentsOf: RepositoryFiles.scenes.appendingPathComponent("\(id).json")))
-            let parsed = ScreenplayParser.parse(try String(contentsOf: RepositoryFiles.scenes.appendingPathComponent("\(id).scene"), encoding: .utf8))
-            XCTAssertEqual(parsed.problems, [], id)
-            let text = try XCTUnwrap(parsed.scene, id)
-            XCTAssertEqual([text.id.rawValue, text.kind.rawValue, text.title, "\(text.order)", text.placeholderNote ?? ""],
-                           [json.id.rawValue, json.kind.rawValue, json.title, "\(json.order)", json.placeholderNote ?? ""])
-            XCTAssertEqual(text.placeholder, json.placeholder)
-            XCTAssertEqual(text.condition, json.condition)
-
-            var read = Set<FactID>()
-            var randoms: [(NodeID, Int)] = []
-            for node in json.nodes {
-                if case let .branch(_, condition, _, _) = node { facts(in: condition, into: &read) }
-                if case let .random(node, _, _, texts) = node { randoms.append((node, texts.count)) }
-            }
-            let names = read.sorted { $0.rawValue < $1.rawValue }
-            var picks: [[NodeID: Int]] = [[:]]
-            for (node, count) in randoms {
-                picks = picks.flatMap { chosen in (0..<count).map { index in chosen.merging([node: index]) { $1 } } }
-            }
-            // Each fact off and on (7 counts as "above 0" for the counted ones), plus no facts at all.
-            var sets: [[FactID: Int]] = [[:]]
-            for mask in 0..<(1 << names.count) {
-                var values: [FactID: Int] = [NarrativeFacts.storyWorkoutsID: 3]
-                for (bit, name) in names.enumerated() {
-                    let counted = name == NarrativeFacts.workoutMilestoneID || name == NarrativeFacts.streakMilestoneID
-                    values[name] = mask & (1 << bit) == 0 ? 0 : (counted ? 7 : 1)
-                }
-                sets.append(values)
-            }
-            for values in sets {
-                for pick in picks {
-                    let expected = try Playthrough.run(json, facts: values, picks: pick)
-                    let actual = try Playthrough.run(text, facts: values, picks: pick)
-                    guard expected == actual else {
-                        XCTFail("\(id) differs for \(values) \(pick): \(expected.difference(from: actual))")
-                        return
-                    }
-                }
-            }
-            let kept = { (scene: NarrativeScene) in
-                scene.nodes.filter { switch $0 { case .line, .random, .workout: true; default: false } }.map(\.id)
-            }
-            XCTAssertEqual(kept(text), kept(json), id)
-        }
-    }
 
     func testTheLibraryLoadsScreenplayScenesWithNoProblems() throws {
         var data: [String: Data] = [:]

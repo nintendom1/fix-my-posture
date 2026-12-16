@@ -98,7 +98,7 @@ Reads a scene's text on stdin; writes one JSON object to stdout; exit 0 even whe
 
 ## `Resources/Story/presentation.json`
 
-The presentation numbers the app and the preview share. The preview reads it; so does `StoryPlayerView`.
+The presentation numbers the app and the preview share. The preview reads it (and hard-codes none of them); the app reads it through `StoryPresentation`. `screen` and `soundCues` are for the editor only. `music.crossfadeSeconds` and `stage.reducedFadeSeconds` are shared with other screens, so the app keeps them in code and a test fails when the two differ.
 
 ## Editor server (`make story`, 127.0.0.1 only)
 

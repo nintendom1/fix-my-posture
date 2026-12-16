@@ -1,16 +1,22 @@
-Linked into the app by the story player (`Features/Story`). Scenes are bundled in `Resources/Story`.
+Linked into the app by the story player (`Features/Story`). Scenes are bundled in `Resources/Story` as `.scene` screenplay files.
 
 # Narrative package
 
 ## Purpose
 
-`Packages/Narrative/` is a Foundation-only package for authored story scenes and future companion callouts. It has no app routes, UI, persistence, bundled assets, or audio playback. The package is not yet linked into the app target; a later package links it through the app composition root. Until then, loading or running a script does not change installed app behavior.
+`Packages/Narrative/` is a Foundation-only package for authored story scenes and future companion callouts. It has no app routes, UI, persistence, bundled assets, or audio playback.
 
 There are no dialogue choices. A node with `"type": "choice"` still decodes, but validation rejects it with `choicesNotSupported`.
 
-## Scene format
+## Screenplay files
 
-One JSON file per scene, plus `story.json` for the story-wide tables.
+The story ships as one screenplay file per scene, `Resources/Story/scenes/<id>.scene`, plus `story.json` for the story-wide tables. The statements are listed in [story.md](story.md#screenplay-syntax) and the full format, with `narrative-tool`, in [the editor protocol](../tools/story-editor/PROTOCOL.md).
+
+The parser lives in `Packages/Narrative/Sources/Narrative/Screenplay/`: `ScreenplayParser` turns text into a `NarrativeScene` with line-numbered problems, `ScreenplayStage` reads the stage directions, `ScreenplayCondition` the conditions, `ScreenplayPrinter` writes a scene back out, `ScreenplaySyntax` lists the constructs for the docs and the editor, and `NarrativePreview` walks a scene for the editor's preview. `Sources/narrative-tool` is the command line the editor calls.
+
+## Scene model
+
+A screenplay parses into the scene model below. The runtime and validator work on the model, which also decodes from JSON (tests and script fixtures use that).
 
 Scene metadata:
 
@@ -72,7 +78,7 @@ A `workout` node pauses the scene. The runtime emits `.workout` and leaves the s
 
 ### Conditions
 
-Conditions appear on scenes and branches: `flagIsSet`, `flagIsUnset`, and `flagEquals` (with `flag`, plus `value` for equals), `fact` (`fact`, `comparison`, integer `value`), and the combinators `all` / `any` (`conditions`) and `not` (`condition`). Absent flags are false. A fact is compared only when the host marks its ID as known and supplies an integer value; otherwise the condition is false. Scripts read fitness facts but cannot write them. The standard known facts are `workouts_this_week`, `story_workouts` (workouts saved since the story began), `workout_rough` (0 or 1, set when the scene's workout ends), and the facts for the extra lines (`NarrativeFacts.extraFactIDs`): `workout_milestone`, `milestone_is_story_count`, `streak_milestone`, `best_streak`, `pr_weight`, `pr_reps`, `perfect_week` and `first_workout_today` (see `docs/story.md`). A scene may mark a node `"extra": true` for the fidelity check; the loader and runtime ignore the key.
+Conditions appear on scenes and branches: `flagIsSet`, `flagIsUnset`, and `flagEquals` (with `flag`, plus `value` for equals), `fact` (`fact`, `comparison`, integer `value`), and the combinators `all` / `any` (`conditions`) and `not` (`condition`). Absent flags are false. A fact is compared only when the host marks its ID as known and supplies an integer value; otherwise the condition is false. Scripts read fitness facts but cannot write them. The standard known facts are `workouts_this_week`, `story_workouts` (workouts saved since the story began), `workout_rough` (0 or 1, set when the scene's workout ends), and the facts for the extra lines (`NarrativeFacts.extraFactIDs`): `workout_milestone`, `milestone_is_story_count`, `streak_milestone`, `best_streak`, `pr_weight`, `pr_reps`, `perfect_week` and `first_workout_today` (see `docs/story.md`).
 
 ### story.json
 
@@ -87,9 +93,9 @@ Conditions appear on scenes and branches: `flagIsSet`, `flagIsUnset`, and `flagE
 
 ## SceneLibrary
 
-`SceneLibrary.load(sceneDataByName:storyData:knownFactIDs:)` decodes every scene file and `story.json`, validates all of it, and returns a `SceneLibraryLoadResult`: the `library` plus `problems`, every error and warning found (not just the first). `hasErrors` is true when any problem has error severity.
+`SceneLibrary.load(sceneDataByName:storyData:knownFactIDs:)` reads every scene file (a name ending `.scene` is screenplay text, any other is JSON) and `story.json`, validates all of it, and returns a `SceneLibraryLoadResult`: the `library` plus `problems`, every error and warning found (not just the first). `hasErrors` is true when any problem has error severity.
 
-- A file that cannot be decoded is a `decoding` problem at `scenes.<name>` (or `story`); the other files still load.
+- A file that cannot be read is a `decoding` problem at `scenes.<name>` (with `:line:column` for a screenplay) or `story`; the other files still load.
 - Scenes are ordered by `story.order`; scenes missing from the order follow, sorted by ID. Scene problem paths index into `library.scenes`.
 - Story flag declarations get the same checks as a script's flags: identifier syntax (`invalidIDSyntax`) and duplicates across both scopes (`duplicateID`), reported at `story.flags[i].id`.
 - Speaker and expression checks are skipped because the library has no character list; the app owns art and expression names.
@@ -153,6 +159,6 @@ Also Foundation-only. It decides which scene plays and keeps the weekly score; t
 
 ## Tests and activation
 
-Run the Mac package tests with `swift test --package-path Packages/Narrative`. `PackageBoundaryTests` also verifies Foundation-only source imports and that the app project does not reference this package.
+Run the Mac package tests with `swift test --package-path Packages/Narrative`. `PackageBoundaryTests` also verifies Foundation-only source imports and that the app project links both story packages.
 
 The app links both packages through `Features/Story` and the app composition root; the story player (see `docs/story-player.md`) owns asset and audio mapping.

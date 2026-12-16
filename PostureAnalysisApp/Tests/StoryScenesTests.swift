@@ -1,10 +1,9 @@
+import Narrative
 import XCTest
 @testable import PostureAnalysisApp
 
-/// The story files the app bundle ships: `Story/story.json`, `Story/scenes/*.json` and the mood table in
-/// `Music/music-map.json`. The app does not link the Narrative and StoryProgress packages yet, so the checks that need
-/// `SceneLibrary` (zero validation problems) and `StorySceneID` run in `ShippedStoryTests` and `ShippedSceneIDTests`
-/// inside those packages. This class checks what the installed bundle itself carries, with plain JSON.
+/// The story files the app bundle ships: `Story/story.json`, `Story/scenes/*.scene`, `Story/presentation.json` and the
+/// mood table in `Music/music-map.json`. This class checks what the installed bundle itself carries.
 final class StoryScenesTests: XCTestCase {
     /// The ids `StoryProgress.StorySceneID` selects, plus the developer-only demo.
     private let storySceneIDs: Set<String> = ["first-run", "wipe-first", "wipe-again", "daily", "day-7"]
@@ -17,12 +16,15 @@ final class StoryScenesTests: XCTestCase {
         try XCTUnwrap(JSONSerialization.jsonObject(with: Data(contentsOf: url)) as? [String: Any], url.lastPathComponent)
     }
 
-    private func sceneFiles() throws -> [String: [String: Any]] {
+    /// Scenes by file name (without the extension), parsed with no problems.
+    private func sceneFiles() throws -> [String: NarrativeScene] {
         let folder = storyFolder.appendingPathComponent("scenes")
-        let names = try FileManager.default.contentsOfDirectory(atPath: folder.path).filter { $0.hasSuffix(".json") }.sorted()
-        var scenes: [String: [String: Any]] = [:]
+        let names = try FileManager.default.contentsOfDirectory(atPath: folder.path).filter { $0.hasSuffix(".scene") }.sorted()
+        var scenes: [String: NarrativeScene] = [:]
         for name in names {
-            scenes[String(name.dropLast(".json".count))] = try json(folder.appendingPathComponent(name))
+            let parsed = ScreenplayParser.parse(try String(contentsOf: folder.appendingPathComponent(name), encoding: .utf8))
+            XCTAssertEqual(parsed.problems, [], name)
+            scenes[String(name.dropLast(".scene".count))] = try XCTUnwrap(parsed.scene, name)
         }
         return scenes
     }
@@ -38,7 +40,7 @@ final class StoryScenesTests: XCTestCase {
     func testEverySceneIdMatchesAStorySceneIDOrIsTheDeveloperDemo() throws {
         let scenes = try sceneFiles()
         for (file, scene) in scenes {
-            XCTAssertEqual(scene["id"] as? String, file, "\(file).json: the id must match the file name")
+            XCTAssertEqual(scene.id.rawValue, file, "\(file).scene: the id must match the file name")
         }
         XCTAssertEqual(Set(scenes.keys).subtracting(storySceneIDs), developerSceneIDs)
         XCTAssertTrue(storySceneIDs.isSubset(of: Set(scenes.keys)))
@@ -47,9 +49,8 @@ final class StoryScenesTests: XCTestCase {
     func testEveryMoodAScenePlaysIsInTheStoryMoodsTable() throws {
         let table = try storyMoods()
         for (id, scene) in try sceneFiles() {
-            for node in try XCTUnwrap(scene["nodes"] as? [[String: Any]]) where node["type"] as? String == "music" {
-                guard let mood = node["mood"] as? String else { continue }
-                XCTAssertTrue(table.keys.contains(mood), "\(id): mood \(mood) is not in storyMoods")
+            for case let .music(_, mood?, _) in scene.nodes {
+                XCTAssertTrue(table.keys.contains(mood.rawValue), "\(id): mood \(mood.rawValue) is not in storyMoods")
             }
         }
     }
@@ -70,10 +71,15 @@ final class StoryScenesTests: XCTestCase {
     func testNoStorySceneGivesHerAConfidentOrTeasingFace() throws {
         let confident: Set<String> = ["smug", "laugh", "delighted", "angry", "annoyed"]
         for (id, scene) in try sceneFiles() where storySceneIDs.contains(id) {
-            for node in try XCTUnwrap(scene["nodes"] as? [[String: Any]]) {
-                let face = node["expression"] as? String ?? (node["sprite"] as? [String: Any])?["expression"] as? String
+            for node in scene.nodes {
+                let face: String?
+                switch node {
+                case let .line(_, _, expression, _, _), let .random(_, _, expression, _): face = expression?.rawValue
+                case let .stage(_, stage, _): face = stage.sprite.expression
+                default: face = nil
+                }
                 guard let face else { continue }
-                XCTAssertFalse(confident.contains(face), "\(id) \(node["id"] ?? "?"): \(face)")
+                XCTAssertFalse(confident.contains(face), "\(id) \(node.id.rawValue): \(face)")
             }
         }
     }
@@ -92,9 +98,18 @@ final class StoryScenesTests: XCTestCase {
         // `Story` is a folder reference, so every file under Resources/Story ships without being listed one by one.
         let files = try FileManager.default.subpathsOfDirectory(atPath: storyFolder.path)
         XCTAssertTrue(files.contains("story.json"))
+        XCTAssertTrue(files.contains("presentation.json"))
         for id in storySceneIDs.union(developerSceneIDs) {
-            XCTAssertTrue(files.contains("scenes/\(id).json"), "\(id).json is not in the bundle")
+            XCTAssertTrue(files.contains("scenes/\(id).scene"), "\(id).scene is not in the bundle")
         }
+    }
+
+    /// The crossfade and the reduced fade are shared with other screens, so the app keeps them in code. The editor's
+    /// preview reads them from the file.
+    func testSharedNumbersMatchThePresentationFile() throws {
+        let file = try StoryPresentation.load(bundle: .main)
+        XCTAssertEqual(file.music.crossfadeSeconds, MusicTiming.crossfade)
+        XCTAssertEqual(file.stage.reducedFadeSeconds, TimelineMath.reducedFadeDuration)
     }
 
     private func storyMoods() throws -> [String: String?] {

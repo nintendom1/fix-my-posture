@@ -83,10 +83,10 @@ Scenes name a **mood**, never a file.
 
 ## Tests
 
-- `swift test --package-path Packages/Narrative`: `ShippedStoryTests` loads the shipped story through `SceneLibrary` with zero problems and checks moods and speakers; `ScreenplayTests` checks the parser, the preview walker and that the syntax section below matches the code.
-- `node --test tools/story-editor/test/*.test.mjs`: the editor's server, hidden ids, colouring and layout.
+- `swift test --package-path Packages/Narrative`: `ShippedStoryTests` loads the shipped story through `SceneLibrary` with zero problems and checks moods, speakers and scene structure; `ScreenplayTests` checks the parser, the preview walker and that the syntax section below matches the code.
+- `node --test tools/story-editor/test/*.test.mjs`: the editor's server, hidden ids, colouring and layout; the preview follows `presentation.json`.
 - `swift test --package-path Packages/StoryProgress`: `ShippedSceneIDTests` checks that each scene file is named for a `StorySceneID` (except `camera-demo`).
-- App test `StoryScenesTests`: the files and the mood table are in the bundle, with no top-level `Resources` folder.
+- App test `StoryScenesTests`: the scene files, the mood table and `presentation.json` are in the bundle, with no top-level `Resources` folder; every scene parses with no problems, plays only listed moods and gives her no confident face; the file's shared numbers match the code.
 
 <!-- syntax:begin -->
 ## Screenplay syntax

@@ -20,10 +20,11 @@ enum StoryTextSpeed: String, CaseIterable, Identifiable {
 
     /// Characters revealed per second, or nil to show the line whole.
     var charactersPerSecond: Double? {
+        let speeds = StoryPresentation.shared.text.charactersPerSecond
         switch self {
-        case .slow: return 24
-        case .normal: return 45
-        case .fast: return 90
+        case .slow: return speeds.slow
+        case .normal: return speeds.normal
+        case .fast: return speeds.fast
         case .instant: return nil
         }
     }

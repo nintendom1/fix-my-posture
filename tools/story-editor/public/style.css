@@ -56,9 +56,9 @@ dialog { border: 1px solid var(--line); border-radius: 12px; }
 dialog label { display: block; margin: 6px 0; }
 dialog fieldset { border: 0; padding: 0; margin: 0 0 10px; }
 
-/* The phone: an iPhone 15 Pro screen at 393 x 852 points, scaled to fit. */
+/* The phone: the screen's size comes from presentation.json; the body wraps it, scaled to fit. */
 #phoneFit { flex: none; position: relative; }
-#phone { position: absolute; top: 0; left: 0; transform-origin: top left; width: 413px; height: 872px; padding: 10px;
+#phone { position: absolute; top: 0; left: 0; transform-origin: top left; padding: 10px;
   background: #1c1f24; border-radius: 64px; }
 #screen { position: relative; overflow: hidden; border-radius: 55px; isolation: isolate; }
 .island { position: absolute; top: 21px; left: 50%; width: 124px; height: 36px; margin-left: -62px;
