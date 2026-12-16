@@ -21,6 +21,16 @@ A live workout is judged by `StoryWorkoutAssessment` from the coach's items (tar
 
 The rating screen is `StoryRatingView`. Revealing the grade starts the Random House Joint fanfare, then the story's mood comes back. Its highlights come from `WeeklyHighlights` over the week's history.
 
+## Reset week (developer)
+
+Settings → Developer diagnostics → **Reset week** asks first, then sends `.resetWeek`. It is a normal week end done early:
+
+- The week is archived with its grade and highlights. Its rating shows on the next Continue Story; a week with no finished day gets none.
+- A memory wipe is due unless Day 7 is unlocked, and an unfinished visit closes as at a rollover.
+- Home is between weeks. The next workout or story visit starts day 1, even on the same day.
+- Workouts already saved stay with the old week: they are not credited again, not offered as "Use today's workout", and today's checkmark clears. The archived week records when it ended (`endedEarlyAt`), so only workouts started before that belong to it.
+- Without a running week (before the story, or already between weeks) it does nothing.
+
 ## Resume points
 
 | Closed during | What Continue Story shows next |

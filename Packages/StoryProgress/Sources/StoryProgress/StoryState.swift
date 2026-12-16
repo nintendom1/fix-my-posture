@@ -87,6 +87,11 @@ public struct ArchivedCycle: Codable, Equatable, Sendable {
     public var grade: String?
     /// Plain values the app stored after archiving, so a later edit to history never changes an old rating.
     public var highlights: [StoryHighlight]
+    /// Set only for a week ended early by `.resetWeek`. `dayKeys` still spans all seven days, so later days belong
+    /// to this week only for workouts that started before this moment.
+    public var endedEarlyAt: Date?
+    /// The local day of `endedEarlyAt`, stored once. The next week may start on this day.
+    public var endedEarlyDayKey: String?
 
     public init(
         number: Int,
@@ -110,6 +115,7 @@ public struct ArchivedCycle: Codable, Equatable, Sendable {
 
     private enum CodingKeys: String, CodingKey {
         case number, dayKeys, creditedDayKeys, score, finishedSets, poorFinishedSets, grade, highlights
+        case endedEarlyAt, endedEarlyDayKey
     }
 
     public init(from decoder: Decoder) throws {
@@ -122,6 +128,8 @@ public struct ArchivedCycle: Codable, Equatable, Sendable {
         poorFinishedSets = try c.decodeIfPresent(Int.self, forKey: .poorFinishedSets) ?? 0
         grade = try c.decodeIfPresent(String.self, forKey: .grade)
         highlights = try c.decodeIfPresent([StoryHighlight].self, forKey: .highlights) ?? []
+        endedEarlyAt = try c.decodeIfPresent(Date.self, forKey: .endedEarlyAt)
+        endedEarlyDayKey = try c.decodeIfPresent(String.self, forKey: .endedEarlyDayKey)
     }
 }
 
