@@ -404,6 +404,8 @@ public enum StoryProgress {
     /// compared with real workout times, so they stay.
     private static func moveDaysBack(_ s: inout StoryState, calendar: Calendar) {
         func back(_ key: String) -> String {
+            // A week decoded without day keys holds empty ones, which stay empty.
+            guard key.count == 10 else { return key }
             let noon = calendar.date(byAdding: .hour, value: 12, to: startDate(forKey: key, calendar: calendar))
             guard let noon, let day = calendar.date(byAdding: .day, value: -1, to: noon) else { return key }
             return dayKey(for: day, calendar: calendar)

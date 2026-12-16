@@ -35,12 +35,14 @@ Settings → Developer diagnostics → **Reset week** asks first, then sends `.r
 
 ## Next day (developer)
 
-Settings → Developer diagnostics → **Next day** (next to Reset week) asks first, then makes today count as the next day. It does not change the clock. `StoryProgressKeeper.advanceDay` takes in saved history (as at launch), then sends `.advanceDay`, and shows where the story is: "Day 3", "The week ended." or "No week is running."
+Settings → Developer diagnostics → **Next day** (next to Reset week) asks first, then makes today count as the next day. It does not change the clock. `StoryProgressKeeper.advanceDay` takes in saved history (as at launch), then sends `.advanceDay`, and shows where the story is: "Day 3", "The week ended.", "No week is running." or, with the clock behind, "The week ends when the clock catches up."
 
 - Every stored day key moves back one calendar day; the week then expires as it would on a tick, so pressing on Day 7 ends and rates it.
 - Moments (`lastSeenDate`, `metAt`, `endedEarlyAt`) do not move: they are compared with real workout times.
 - Workouts saved before the press stay on their day: they are not credited again or offered as "Use today's workout". Today's checkmark and "Not today" clear.
-- Workout history keeps its real dates, so **week highlights can lose a workout**: a week's highlights come from history within its (moved) days, and a workout done on a real day outside them is left out.
+- Workout history keeps its real dates. A week's highlights still take its own workouts, by each one's stored day; a saved workout the story never took in has no stored day and counts on its real date.
+- With the clock behind the last time the app saw it, a press moves the days but cannot end the week, even past Day 7. The week ends when the clock catches up.
+- Her notification memory compares a workout's real date with her window's moved days, so after a press it can bring up a workout from before she saw you.
 - History, posture, adaptive training and "last workout" do not move.
 
 ## Kept weeks

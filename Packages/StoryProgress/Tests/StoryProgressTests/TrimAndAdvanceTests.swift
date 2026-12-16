@@ -203,6 +203,7 @@ final class AdvanceDayTests: XCTestCase {
         }
     }
 
+    /// Checks dictionary values, not keys: no stored dictionary is keyed by day. One that is needs its keys checked.
     func testEveryStoredDayKeyMoves() throws {
         let keys = (0..<7).map { key(day($0)) }
         var archived = ArchivedCycle(number: 1, dayKeys: keys, creditedDayKeys: [keys[1]], score: 1, grade: "C",
