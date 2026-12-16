@@ -625,6 +625,10 @@
 		A10000012B00000000013041 /* WorkoutAudioHandover.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000012B00000000013041 /* WorkoutAudioHandover.swift */; };
 		A10000012B00000000013042 /* TapFeedbackTests.swift in TestSources */ = {isa = PBXBuildFile; fileRef = B10000012B00000000013042 /* TapFeedbackTests.swift */; };
 		A10000012B00000000013043 /* StoryVoiceProviding.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000012B00000000013043 /* StoryVoiceProviding.swift */; };
+		A10000012B00000000013044 /* NotificationVoice.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000012B00000000013044 /* NotificationVoice.swift */; };
+		A10000012B00000000013045 /* DeliveredReminderReading.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000012B00000000013045 /* DeliveredReminderReading.swift */; };
+		A10000012B00000000013046 /* FakeStoryVoice.swift in TestSources */ = {isa = PBXBuildFile; fileRef = B10000012B00000000013046 /* FakeStoryVoice.swift */; };
+		A10000012B00000000013047 /* NotificationVoiceTests.swift in TestSources */ = {isa = PBXBuildFile; fileRef = B10000012B00000000013047 /* NotificationVoiceTests.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -1258,6 +1262,10 @@
 		B10000012B00000000013041 /* WorkoutAudioHandover.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WorkoutAudioHandover.swift; sourceTree = "<group>"; };
 		B10000012B00000000013042 /* TapFeedbackTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TapFeedbackTests.swift; sourceTree = "<group>"; };
 		B10000012B00000000013043 /* StoryVoiceProviding.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StoryVoiceProviding.swift; sourceTree = "<group>"; };
+		B10000012B00000000013044 /* NotificationVoice.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NotificationVoice.swift; sourceTree = "<group>"; };
+		B10000012B00000000013045 /* DeliveredReminderReading.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DeliveredReminderReading.swift; sourceTree = "<group>"; };
+		B10000012B00000000013046 /* FakeStoryVoice.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FakeStoryVoice.swift; sourceTree = "<group>"; };
+		B10000012B00000000013047 /* NotificationVoiceTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NotificationVoiceTests.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -1614,6 +1622,7 @@
 				B10000012B00000000013036 /* StoryPlayFeedbackTests.swift */,
 				B10000012B00000000013038 /* WorkoutEndNoticeTests.swift */,
 				B10000012B00000000013042 /* TapFeedbackTests.swift */,
+				B10000012B00000000013047 /* NotificationVoiceTests.swift */,
 			);
 			path = Tests;
 			sourceTree = "<group>";
@@ -2232,6 +2241,7 @@
 				B10000012B00000000000346 /* MemoryNotificationEventLog.swift */,
 				B10000012B00000000000371 /* MemoryPersonaTraceStore.swift */,
 				B10000012B00000000000423 /* MemoryWorkoutRecordingStore.swift */,
+				B10000012B00000000013046 /* FakeStoryVoice.swift */,
 			);
 			path = Fakes;
 			sourceTree = "<group>";
@@ -2263,6 +2273,7 @@
 				B10000012B00000000000337 /* NotificationSlotSchedule.swift */,
 				B10000012B00000000000342 /* NotificationEventLog.swift */,
 				B10000012B00000000000343 /* NotificationDiagnosticsSnapshot.swift */,
+				B10000012B00000000013044 /* NotificationVoice.swift */,
 			);
 			path = Domain;
 			sourceTree = "<group>";
@@ -2274,6 +2285,7 @@
 				B10000012B00000000000319 /* NotificationPreviewScheduling.swift */,
 				B10000012B00000000000344 /* NotificationDiagnosticsProvider.swift */,
 				B10000012B00000000000351 /* NotificationCategoryRegistrar.swift */,
+				B10000012B00000000013045 /* DeliveredReminderReading.swift */,
 			);
 			path = Delivery;
 			sourceTree = "<group>";
@@ -3017,6 +3029,8 @@
 				A10000012B00000000013040 /* TapFeedback.swift in Sources */,
 				A10000012B00000000013041 /* WorkoutAudioHandover.swift in Sources */,
 				A10000012B00000000013043 /* StoryVoiceProviding.swift in Sources */,
+				A10000012B00000000013044 /* NotificationVoice.swift in Sources */,
+				A10000012B00000000013045 /* DeliveredReminderReading.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -3248,6 +3262,8 @@
 				A10000012B00000000013036 /* StoryPlayFeedbackTests.swift in TestSources */,
 				A10000012B00000000013038 /* WorkoutEndNoticeTests.swift in TestSources */,
 				A10000012B00000000013042 /* TapFeedbackTests.swift in TestSources */,
+				A10000012B00000000013046 /* FakeStoryVoice.swift in TestSources */,
+				A10000012B00000000013047 /* NotificationVoiceTests.swift in TestSources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

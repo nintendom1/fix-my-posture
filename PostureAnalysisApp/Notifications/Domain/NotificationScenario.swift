@@ -2,7 +2,7 @@ import Foundation
 
 /// One state the notification character can be in, decoded from `notification-scenarios.json`.
 /// That file is the single source of truth for the character's notification art and copy.
-struct NotificationScenario: Codable, Equatable, Identifiable {
+struct NotificationScenario: Decodable, Equatable, Identifiable {
     enum Kind: String, Codable {
         /// Scheduled ahead of time as a reminder.
         case nudge
@@ -40,12 +40,14 @@ struct NotificationScenario: Codable, Equatable, Identifiable {
     let tone: String
     /// The first entry is the primary image; the rest are alternates picked by variant.
     let art: [Art]
-    /// A short title that may use `{token}` placeholders.
-    let title: String
-    /// Interchangeable body lines that may use `{token}` placeholders.
-    let copy: [String]
+    /// A short title that may use `{token}` placeholders, per voice stage.
+    let title: NotificationLine
+    /// Interchangeable body rows that may use `{token}` placeholders, per voice stage.
+    let copy: [NotificationLine]
     /// Integer token values the developer preview uses for this state.
     let sample: [String: Int]
+    /// Titles to show instead when the schedule is not daily, keyed by the daily title ("A whole week").
+    var partialScheduleTitles: [String: String]? = nil
 }
 
 /// The placeholders a title or copy line may use.

@@ -10,6 +10,38 @@ The planner turns the workout reminder schedule and saved workout history into l
 - A **run** is a maximal sequence of planned workout days. The longest run is the record; previous record means the longest run other than the current run.
 - A **missed planned day** is a planned day that was not completed, excluding a pending today.
 
+## Voice stages
+
+The story decides how a message sounds. `StoryVoiceProviding` answers for a delivery date with a `StoryVoiceSnapshot`
+(stage, the days she remembers, and whether the player said "Not today" that day). With no story, everything is Neutral.
+The stage is read for each delivery time, so a reminder that fires after a week ends is written for that day.
+
+| Stage | Art | Tones | Familiarity | Fragments |
+|---|---|---|---|---|
+| Neutral (not met) | None | warm, pleased, relieved, concerned | new | None |
+| Stranger (week she met the player) | Yes | warm, pleased, relieved, concerned | new | None |
+| Forgotten (a later week, not seen yet) | Yes | warm, pleased, relieved, concerned | new | None |
+| This week | Yes | the four above and proud | at most familiar | Gentle ones |
+
+Each row of copy (`NotificationLine`) is a plain string, the same everywhere, or an object keyed by `neutral`,
+`stranger`, `forgotten`, and `thisWeek`. A missing stage says nothing there. A stage value is a string (needs no
+memory) or `{"week": …, "reported": …}`:
+
+- `week` is used only when the oldest workout behind the message *started* on a day inside her memory window. An
+  unknown date, or a clock set back, never counts.
+- `reported` says where the fact came from ("Your log says…"). A reported body takes the reported title.
+- A lone `week` row is skipped when the facts are older.
+
+Neutral is the app speaking: it never says "I", "me", or "we". The scenario catalog rejects data with a stage that has
+no title or body for facts outside her memory. `partialScheduleTitles` replaces a title on schedules that are not daily,
+where seven planned days in a row is not "A whole week".
+
+The facts and their oldest date: the running streak's first workout; the ended run for `streak-broken` and
+`immediate-post-break`; the run before the break for `restart-after-broken-streak`; the first planned day of the Monday
+week for `perfect-week` and `weekly-recovery`; the oldest early completion for `notification-free-success`.
+
+"Not today" in a scene drops that day's remaining character reminders and projected persona messages.
+
 ## Nudge slots
 
 | Slot | Time | Rules |
@@ -19,6 +51,8 @@ The planner turns the workout reminder schedule and saved workout history into l
 | Final warning | 21:30 | Requires recent history and at least 30 minutes after the previous slot. |
 
 Recent history means the last workout was within 14 calendar days. `NotificationSlotSchedule.slots(day:settings:calendar:policy:)` is the shared source for reminder, follow-up, and final-warning dates; follow-up is computed from T + 3 elapsed hours and capped at local 21:00. It is used by the planner, nudge context, and acknowledgment context. Slot indexes are 0, 1, and 2; earlier same-day slots are treated as ignored. Late night begins at 21:00. Only the first future reminder slot in a plan can use `first-ever-notification`.
+In Neutral it is used only when there is no saved workout, and it never records the introduction date, so her first
+message is still an introduction.
 
 ## Reminder selection
 
@@ -74,9 +108,21 @@ Only the first workout of a calendar day receives an acknowledgment. `Notificati
 | 7 | Planned day saved at/after 21:00 preserving meaningful streak | `streak-preserved-last-minute` |
 | 8 | Completes every planned session in a week with 3+ planned days | `perfect-week` |
 | 9 | Recovers by completing today and the previous planned day | `weekly-recovery` |
-| 10 | At least one slot fired earlier that day | `session-completed-after-reminders` |
+| 10 | A slot passed earlier that day and iOS still shows a delivered reminder | `session-completed-after-reminders` |
 | 11 | Early completion, and 2 of previous 3 completions were also early | `notification-free-success` |
 | 12 | Otherwise | `session-completed` |
+
+A reminder the player already cleared from Notification Center can't be seen, so the plain completion is used.
+
+The acknowledgment's stage is read after the story has recorded the workout, for the moment the message arrives. A
+persona line added under an acknowledgment is dropped when the body already starts with "Your log" or the two together
+pass 110 characters.
+
+### Story workouts
+
+A workout saved from a story scene is answered in the scene: `workoutSaved(_:fromStory:)` schedules no acknowledgment
+and no immediate persona message. Reminders are replanned as usual. An adaptive message with a button still goes out,
+in Neutral wording without art.
 
 ## Projection and taper
 
@@ -116,7 +162,8 @@ hero, because its observation key starts with `adaptive.`.
 ## Developer tools
 
 Settings → Developer diagnostics → Notification preview sends any reminder or acknowledgment scenario, and any adaptive
-persona message under **Today's Session**. Persona debug can send the adaptive messages too. An adaptive preview has the
+persona message under **Today's Session**. Persona debug can send the adaptive messages too. `PersonaDebugProviding.scenarioPreview` and `personaPreview` compose a
+message for any stage and age of the facts without changing stored state. An adaptive preview has the
 adaptive category, the button, and a made-up trace that matches no stored decision, so tapping it opens what the real
 one opens. Its taps and dismissals are not recorded as engagement, so they never affect cooling. It carries no
 prescription.
@@ -126,6 +173,9 @@ registered for it. The same lines are written to `notification-diagnostics.txt` 
 written.
 
 ## Where it runs
+
+The reminder coordinator also reconciles when the story changes what she knows (met, seen, week, wipe, Day 7, "Not
+today"), so pending reminders are rewritten the same day.
 
 `WorkoutReminderCoordinator.reconcileNow()` invokes the planner for Character-style real reminders and maps planned content into the existing local notification scheduler. After a workout save, the coordinator first reconciles the remaining reminder plan, then selects and schedules an acknowledgment through that scheduler. Plain reminders keep using `WorkoutReminderScheduleBuilder`.
 

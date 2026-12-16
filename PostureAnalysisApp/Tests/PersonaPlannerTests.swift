@@ -328,7 +328,7 @@ final class PersonaPlannerTests: XCTestCase {
         let first = observation(.achievement, "pr.weight", subject: "first", salience: .high)
         let second = observation(.achievement, "pr.weight", subject: "second", salience: .high)
         var introValues: [Bool] = []
-        let composer: PersonaPlanner.Compose = { catalog, key, tone, familiarity, values, variant, intro in
+        let composer: PersonaPlanner.Compose = { catalog, key, tone, familiarity, values, variant, intro, _, _ in
             introValues.append(intro)
             return self.fakeComposition(key: key, tone: tone, intro: intro)
         }
@@ -352,7 +352,7 @@ final class PersonaPlannerTests: XCTestCase {
         ])
         let noIntroContext = savedContext(traceState: previouslyIntroduced)
         var noIntroValue = true
-        let noIntroComposer: PersonaPlanner.Compose = { catalog, key, tone, familiarity, values, variant, intro in
+        let noIntroComposer: PersonaPlanner.Compose = { catalog, key, tone, familiarity, values, variant, intro, _, _ in
             noIntroValue = intro
             return self.fakeComposition(key: key, tone: tone, intro: intro)
         }
@@ -526,7 +526,7 @@ final class PersonaPlannerTests: XCTestCase {
         let plan = makePlan(
             context: savedContext(),
             immediate: [observation(.achievement, "milestone", salience: .high)],
-            compose: { _, _, _, _, _, _, _ in nil }
+            compose: { _, _, _, _, _, _, _, _, _ in nil }
         )
         XCTAssertNil(plan.immediate)
         XCTAssertEqual(plan.traces.first?.suppressionReason, .noContent)
@@ -623,7 +623,7 @@ final class PersonaPlannerTests: XCTestCase {
         let detect: PersonaPlanner.Detect = { _, asOf, isProjected in
             isProjected ? projected(asOf) : immediate
         }
-        let composer = compose ?? { [self] _, key, tone, _, _, _, intro in
+        let composer = compose ?? { [self] _, key, tone, _, _, _, intro, _, _ in
             self.fakeComposition(key: key, tone: tone, intro: intro)
         }
         return PersonaPlanner.plan(

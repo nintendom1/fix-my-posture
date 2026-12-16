@@ -17,7 +17,7 @@ saved history, a planner picks at most one observation per message, and copy com
   engagement, and tone history. Workouts, assessments, and the toggle stay. History before the reset still counts for
   factual records such as an all-time PR, but not for familiarity, patterns, or lapses.
 - A dismissible intro card on the Posture and Train tabs introduces the feature once, and the first persona message
-  after install or reset carries a short intro line. The card shows only while Character reminders are on (reminders
+  after install or reset that can render it (This week only) carries a short intro line. The card shows only while Character reminders are on (reminders
   are off on a fresh install), and its Settings button opens Settings over the current tab.
 - Reset Persona is also available on the Persona debug page.
 
@@ -66,6 +66,20 @@ time only from the context, so the same inputs always produce the same decision.
   does not count. The cap is absolute; extra candidates are suppressed and rediscovered later from history.
 - **Quiet hours**: 22:00–08:00 behind `QuietHoursProviding`. An immediate notification during quiet hours is deferred to
   the end of quiet hours unless the app is active. Projected slots never land in quiet hours. Nothing uses Time Sensitive.
+
+## Story voice
+
+The story's voice stage limits everything she says (see [Voice stages](notifications.md#voice-stages)). Familiarity and
+tone are capped by stage, so smug, competitive, annoyed, and disappointed lines and art never appear; openers, closers,
+and intros appear only in This week; Neutral has no art.
+
+`pattern.weekday` (all three), `pattern.routineRepeat`, `pattern.timeOfDay`, the skipped-exercise pair,
+`lapse.neglectedRoutine`, `lapse.decliningWeeks`, and `lapse.comeback` have no Neutral lines. They are dropped before
+ranking, so a silent observation never beats one that can speak, and the trace records `storySkip`
+(`silentBeforeMeeting`, or `storyWorkout` for a message the scene covers).
+
+An observation carries `factStartedAt` when its oldest workout is known (routine repeats, time of day, skip runs);
+without it, only `reported` wording is used.
 
 ## Observations
 

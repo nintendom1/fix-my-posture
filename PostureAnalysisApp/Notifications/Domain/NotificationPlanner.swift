@@ -1,4 +1,5 @@
 import Foundation
+import StoryProgress
 
 /// A notification request before it is handed to the local notification delivery adapter.
 struct PlannedNotification: Equatable {
@@ -7,15 +8,18 @@ struct PlannedNotification: Equatable {
     let slot: NotificationSlot
     let scenarioID: String
     let content: CharacterNotificationContent
+    /// The voice stage the content was written for; nil for a developer plan.
+    var stage: StoryVoiceStage? = nil
 }
 
 /// Projects reminder decisions over a bounded range of planned calendar days.
 enum NotificationPlanner {
-    /// Plans local character notifications from saved records and current reminder settings.
+    /// Plans local character notifications from saved records and current reminder settings. `voice` is asked for
+    /// each delivery time, so a reminder that fires after a week ends is written for that day.
     static func plan(
         records: [WorkoutRecord], settings: WorkoutReminderSettings, now: Date, calendar: Calendar,
         suggestion: String?, isFirstEverNotification: Bool, catalog: NotificationScenarioCatalog,
-        policy: NotificationPolicy = .standard
+        policy: NotificationPolicy = .standard, voice: NotificationVoiceProvider? = nil
     ) -> [PlannedNotification] {
         guard settings.enabled else { return [] }
         let today = calendar.startOfDay(for: now)
@@ -38,7 +42,7 @@ enum NotificationPlanner {
                         for: day, records: records, settings: settings, now: now,
                         calendar: calendar, suggestion: suggestion,
                         firstEver: isFirstEverNotification, firstReminderSeen: &firstReminderSeen,
-                        catalog: catalog, policy: policy, to: &result
+                        catalog: catalog, policy: policy, voice: voice, to: &result
                     )
                 }
             }
@@ -53,7 +57,7 @@ enum NotificationPlanner {
         for day: Date, records: [WorkoutRecord], settings: WorkoutReminderSettings,
         now: Date, calendar: Calendar, suggestion: String?, firstEver: Bool,
         firstReminderSeen: inout Bool, catalog: NotificationScenarioCatalog,
-        policy: NotificationPolicy, to result: inout [PlannedNotification]
+        policy: NotificationPolicy, voice: NotificationVoiceProvider?, to result: inout [PlannedNotification]
     ) {
         let summary = PlannedDaysStreak.summarize(
             records: records, settings: settings, asOf: day, calendar: calendar
@@ -67,18 +71,24 @@ enum NotificationPlanner {
             eligibleSlots = Array(eligibleSlots.prefix(1))
         }
         for scheduledSlot in eligibleSlots where scheduledSlot.time > now {
+            let snapshot = voice?(scheduledSlot.time)
+            // The player said "Not today": nothing more from her that day.
+            if snapshot?.isNotTodayDay == true { continue }
+            // The app's "first session" wording would be false for someone with history.
+            let introducible = snapshot?.stage != .neutral || summary.totalWorkoutDays == 0
             let isFirstReminder = scheduledSlot.slot == .reminder && !firstReminderSeen
             if scheduledSlot.slot == .reminder { firstReminderSeen = true }
             let facts = NotificationScenarioSelector.nudgeFacts(
                 day: day, slot: scheduledSlot.slot, slotTime: scheduledSlot.time,
                 records: records, settings: settings,
-                isFirstEverNotification: firstEver && isFirstReminder,
+                isFirstEverNotification: firstEver && isFirstReminder && introducible,
                 calendar: calendar, policy: policy
             )
             guard let planned = makeNotification(
                 day: day, slot: scheduledSlot.slot, slotTime: scheduledSlot.time,
                 facts: facts, suggestion: suggestion, catalog: catalog,
-                calendar: calendar, policy: policy
+                calendar: calendar, policy: policy, snapshot: snapshot,
+                isDailySchedule: isDaily(settings)
             ) else { continue }
             result.append(planned)
             if result.count >= policy.maximumRequests { return }
@@ -89,7 +99,7 @@ enum NotificationPlanner {
     private static func makeNotification(
         day: Date, slot: NotificationSlot, slotTime: Date, facts: NudgeFacts,
         suggestion: String?, catalog: NotificationScenarioCatalog, calendar: Calendar,
-        policy: NotificationPolicy
+        policy: NotificationPolicy, snapshot: StoryVoiceSnapshot?, isDailySchedule: Bool
     ) -> PlannedNotification? {
         let selection = NotificationScenarioSelector.select(nudge: facts, policy: policy)
         guard let scenario = catalog.scenario(id: selection.scenarioID) else { return nil }
@@ -99,15 +109,22 @@ enum NotificationPlanner {
             scenarioID: scenario.id, dayNumber: facts.dayNumber, slotIndex: slot.rawValue
         )
         guard let content = NotificationContentBuilder.make(
-            scenario: scenario, variant: variant, values: values
+            scenario: scenario, variant: variant, values: values, stage: snapshot?.stage,
+            remembered: snapshot?.remembers(factStartedAt: selection.factStartedAt, calendar: calendar) ?? true,
+            isDailySchedule: isDailySchedule
         ) else { return nil }
         let components = calendar.dateComponents([.year, .month, .day], from: day)
         let identifier = WorkoutReminderScheduleBuilder.identifierPrefix
             + "character.\(components.year ?? 0)-\(components.month ?? 0)-\(components.day ?? 0).\(slot.rawValue)"
         return PlannedNotification(
             identifier: identifier, fireDate: fireComponents(day: day, time: slotTime, calendar: calendar),
-            slot: slot, scenarioID: scenario.id, content: content
+            slot: slot, scenarioID: scenario.id, content: content, stage: snapshot?.stage
         )
+    }
+
+    /// Whether every calendar day is planned, so seven in a row is a week.
+    static func isDaily(_ settings: WorkoutReminderSettings) -> Bool {
+        settings.recurrence == .daily || (settings.recurrence == .weekly && settings.weekdays.count == 7)
     }
 
     /// Makes local date components without a time zone for wall-clock delivery.

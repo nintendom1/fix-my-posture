@@ -205,6 +205,8 @@ struct PersonaObservation: Codable, Equatable {
     let relatedWorkoutID: UUID?
     let relatedExerciseID: ExerciseID?
     let suggestion: PersonaSuggestion?
+    /// When the oldest workout behind the values started. Nil means her lines must say where the fact came from.
+    var factStartedAt: Date? = nil
 
     init(
         key: PersonaObservationKey,
@@ -214,7 +216,8 @@ struct PersonaObservation: Codable, Equatable {
         values: [String: String] = [:],
         relatedWorkoutID: UUID? = nil,
         relatedExerciseID: ExerciseID? = nil,
-        suggestion: PersonaSuggestion? = nil
+        suggestion: PersonaSuggestion? = nil,
+        factStartedAt: Date? = nil
     ) {
         self.key = key
         self.salience = salience
@@ -224,6 +227,7 @@ struct PersonaObservation: Codable, Equatable {
         self.relatedWorkoutID = relatedWorkoutID
         self.relatedExerciseID = relatedExerciseID
         self.suggestion = suggestion
+        self.factStartedAt = factStartedAt
     }
 
     var family: ObservationFamily { key.family }

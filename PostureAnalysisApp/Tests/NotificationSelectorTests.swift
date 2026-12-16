@@ -54,9 +54,11 @@ final class NotificationSelectorTests: XCTestCase {
     }
 
     private func acknowledgment(_ expected: String, records: [WorkoutRecord], latest: WorkoutRecord,
-                                settings: WorkoutReminderSettings? = nil) -> NotificationSelection {
+                                settings: WorkoutReminderSettings? = nil,
+                                reminderDelivered: Bool = false) -> NotificationSelection {
         let selected = NotificationScenarioSelector.acknowledgment(
-            for: latest, records: records, settings: settings ?? self.settings(), calendar: calendar
+            for: latest, records: records, settings: settings ?? self.settings(), calendar: calendar,
+            reminderDelivered: reminderDelivered
         )
         XCTAssertEqual(selected?.scenarioID, expected)
         let catalog = try? NotificationScenarioCatalog.bundled(bundle: Bundle(for: AppEnvironment.self))
@@ -163,7 +165,11 @@ final class NotificationSelectorTests: XCTestCase {
     }
     func testSessionCompletedAfterReminders() {
         let latest = record(6, hour: 20)
-        acknowledgment("session-completed-after-reminders", records: [record(5), latest], latest: latest)
+        acknowledgment(
+            "session-completed-after-reminders", records: [record(5), latest], latest: latest, reminderDelivered: true
+        )
+        // Slot times passed, but iOS delivered nothing: the plain completion.
+        acknowledgment("session-completed", records: [record(5), latest], latest: latest)
     }
     func testNotificationFreeSuccess() {
         let records = [record(2, hour: 8), record(3, hour: 8), record(4, hour: 8), record(5, hour: 8)]

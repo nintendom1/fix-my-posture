@@ -13,6 +13,22 @@ struct PlannedDaysStreak: Equatable {
     let priorRunLength: Int
     let todayIsPlanned: Bool
     let todayCompleted: Bool
+    /// When the first workout of each run started: the oldest fact a line about that run states. Nil for no run.
+    var currentRunStart: Date? = nil
+    var brokenRunStart: Date? = nil
+    var priorRunStart: Date? = nil
+
+    /// A run's length and its earliest calendar day.
+    private struct Run {
+        var length = 0
+        var firstDay: Date?
+
+        /// Adds a day found walking backwards.
+        mutating func add(_ day: Date) {
+            length += 1
+            firstDay = day
+        }
+    }
 
     /// Summarizes planned-day runs through the calendar day containing `asOf`.
     static func summarize(
@@ -39,10 +55,10 @@ struct PlannedDaysStreak: Equatable {
             todayCompleted: todayCompleted, plannedDays: plannedSet,
             workoutDays: workoutDays, calendar: calendar
         )
-        let currentIsOpenRun = current > 0 && (todayCompleted || missedCount == 0)
+        let currentIsOpenRun = current.length > 0 && (todayCompleted || missedCount == 0)
         let previousRecord = currentIsOpenRun ? (runs.dropLast().max() ?? 0) : (runs.max() ?? 0)
-        let priorRun = priorRunLength(
-            current: current, brokenRun: brokenRun, today: today, firstDay: firstDay,
+        let priorRun = priorRunBefore(
+            current: current.length, brokenRun: brokenRun, today: today, firstDay: firstDay,
             todayIsPlanned: todayIsPlanned, todayCompleted: todayCompleted,
             plannedDays: plannedSet, workoutDays: workoutDays, calendar: calendar
         )
@@ -50,12 +66,20 @@ struct PlannedDaysStreak: Equatable {
         let daysSince = lastWorkout.map {
             max(0, calendar.dateComponents([.day], from: $0, to: today).day ?? 0)
         }
+        /// The start of the earliest workout on a run's first day.
+        func start(of run: Run) -> Date? {
+            guard let day = run.firstDay else { return nil }
+            return records.filter { $0.endedAt <= asOf && calendar.startOfDay(for: $0.endedAt) == day }
+                .map(\.startedAt).min()
+        }
         return PlannedDaysStreak(
-            current: current, longest: runs.max() ?? 0, previousRecord: previousRecord,
+            current: current.length, longest: runs.max() ?? 0, previousRecord: previousRecord,
             totalWorkoutDays: workoutDays.count, lastWorkoutDay: lastWorkout,
             daysSinceLastWorkout: daysSince, consecutiveMissedPlannedDays: missedCount,
-            brokenRunLength: brokenRun, priorRunLength: priorRun,
-            todayIsPlanned: todayIsPlanned, todayCompleted: todayCompleted
+            brokenRunLength: brokenRun.length, priorRunLength: priorRun.length,
+            todayIsPlanned: todayIsPlanned, todayCompleted: todayCompleted,
+            currentRunStart: start(of: current), brokenRunStart: start(of: brokenRun),
+            priorRunStart: start(of: priorRun)
         )
     }
 
@@ -89,53 +113,53 @@ struct PlannedDaysStreak: Equatable {
     /// Finds the completed run immediately before the current missed stretch.
     private static func runBeforeMissedStretch(
         today: Date, firstDay: Date, plannedDays: Set<Date>, workoutDays: Set<Date>, calendar: Calendar
-    ) -> Int {
+    ) -> Run {
         var missedStretch = false
-        var count = 0
+        var run = Run()
         let start = calendar.date(byAdding: .day, value: -1, to: today) ?? today
         _ = walkBackward(from: start, firstDay: firstDay, calendar: calendar) { day in
             guard plannedDays.contains(day) else { return .continue }
             if workoutDays.contains(day) {
-                if missedStretch { count += 1; return .continue }
+                if missedStretch { run.add(day); return .continue }
                 return .stop
             }
-            if count > 0 { return .stop }
+            if run.length > 0 { return .stop }
             missedStretch = true
             return .continue
         }
-        return count
+        return run
     }
 
     /// Counts the active run, treating an unfinished planned today as pending.
     private static func currentRun(
         today: Date, firstDay: Date, todayIsPlanned: Bool, todayCompleted: Bool,
         plannedDays: Set<Date>, workoutDays: Set<Date>, calendar: Calendar
-    ) -> Int {
+    ) -> Run {
         let start = todayIsPlanned && !todayCompleted
             ? calendar.date(byAdding: .day, value: -1, to: today) ?? today
             : today
-        var count = 0
+        var run = Run()
         _ = walkBackward(from: start, firstDay: firstDay, calendar: calendar) { day in
             guard plannedDays.contains(day) else { return .continue }
-            if workoutDays.contains(day) { count += 1; return .continue }
+            if workoutDays.contains(day) { run.add(day); return .continue }
             return .stop
         }
-        return count
+        return run
     }
 
     /// Returns the run before the missed stretch immediately preceding the active run.
-    private static func priorRunLength(
-        current: Int, brokenRun: Int, today: Date, firstDay: Date,
+    private static func priorRunBefore(
+        current: Int, brokenRun: Run, today: Date, firstDay: Date,
         todayIsPlanned: Bool, todayCompleted: Bool, plannedDays: Set<Date>,
         workoutDays: Set<Date>, calendar: Calendar
-    ) -> Int {
+    ) -> Run {
         guard current > 0 else { return brokenRun }
         var day = todayIsPlanned && !todayCompleted
             ? calendar.date(byAdding: .day, value: -1, to: today) ?? today
             : today
         var activeDays = 0
         var foundMissedStretch = false
-        var priorRun = 0
+        var priorRun = Run()
         while day >= firstDay {
             if plannedDays.contains(day) {
                 if !foundMissedStretch {
@@ -147,8 +171,8 @@ struct PlannedDaysStreak: Equatable {
                         break
                     }
                 } else if workoutDays.contains(day) {
-                    priorRun += 1
-                } else if priorRun > 0 {
+                    priorRun.add(day)
+                } else if priorRun.length > 0 {
                     break
                 }
             }

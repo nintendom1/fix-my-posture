@@ -648,7 +648,8 @@ final class CharacterReminderCoordinatorTests: XCTestCase {
         scheduler: MemoryWorkoutReminderScheduler? = nil,
         scenarioCatalog: NotificationScenarioCatalog? = try? NotificationScenarioCatalog.bundled(),
         eventLog: (any NotificationEventRecording)? = nil,
-        now: @escaping () -> Date = { Date(timeIntervalSince1970: 0) }
+        now: @escaping () -> Date = { Date(timeIntervalSince1970: 0) },
+        storyVoice: FakeStoryVoice? = FakeStoryVoice.thisWeek()
     ) -> WorkoutReminderCoordinator {
         WorkoutReminderCoordinator(
             preferences: preferences,
@@ -660,7 +661,8 @@ final class CharacterReminderCoordinatorTests: XCTestCase {
             scenarioCatalog: scenarioCatalog,
             eventLog: eventLog ?? NoNotificationEventLog(),
             now: now,
-            calendar: calendar
+            calendar: calendar,
+            storyVoice: storyVoice
         )
     }
 

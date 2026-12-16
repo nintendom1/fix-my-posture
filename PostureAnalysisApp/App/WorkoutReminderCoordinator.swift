@@ -1,5 +1,6 @@
 import Foundation
 import AdaptiveTraining
+import StoryProgress
 
 enum WorkoutReminderRecommendation {
     case routine(SavedExerciseSet)
@@ -78,6 +79,7 @@ final class WorkoutReminderCoordinator: WorkoutReminderManaging, WorkoutObservin
     private let quietHours: any QuietHoursProviding
     private let personaPolicy: PersonaPolicy
     private let isAppActive: () -> Bool
+    private let deliveredReminders: any DeliveredReminderReading
     /// Each reconciliation waits for the previous one so overlapping triggers cannot interleave remove and add.
     private var latestReconciliation: Task<Void, Never>?
     /// Workout-bound adaptive events are held until a successful history save can correlate them to its time window.
@@ -101,8 +103,12 @@ final class WorkoutReminderCoordinator: WorkoutReminderManaging, WorkoutObservin
         quietHours: any QuietHoursProviding = FixedQuietHours(),
         personaPolicy: PersonaPolicy = .standard,
         isAppActive: @escaping () -> Bool = { true },
-        storyVoice: (any StoryVoiceProviding)? = nil
+        storyVoice: (any StoryVoiceProviding)? = nil,
+        deliveredReminders: (any DeliveredReminderReading)? = nil
     ) {
+        // Only ask iOS what it delivered when iOS is also doing the scheduling.
+        self.deliveredReminders = deliveredReminders
+            ?? (scheduler == nil ? UserNotificationDeliveredReminders() : NoDeliveredReminders())
         self.storyVoice = storyVoice
         self.preferences = preferences
         self.routines = routines
@@ -135,15 +141,46 @@ final class WorkoutReminderCoordinator: WorkoutReminderManaging, WorkoutObservin
     }
 
     func workoutSaved(_ record: WorkoutRecord) {
+        workoutSaved(record, fromStory: false)
+    }
+
+    func workoutSaved(_ record: WorkoutRecord, fromStory: Bool) {
         let adaptiveEvents = takeAdaptiveEvents(for: record)
         enqueueReconciliation {
             self.eventLog.record(
                 "workoutSaved: workout ended \(record.endedAt.eventLogDescription(in: self.calendar.timeZone))"
             )
-            // The acknowledgment step evaluates the persona once, with the saved workout as its trigger.
-            await self.reconcileNow(evaluatesPersona: false)
-            await self.acknowledge(record, adaptiveEvents: adaptiveEvents)
+            if fromStory {
+                await self.followUpStoryWorkout(record, adaptiveEvents: adaptiveEvents)
+            } else {
+                // The acknowledgment step evaluates the persona once, with the saved workout as its trigger.
+                await self.reconcileNow(evaluatesPersona: false)
+                await self.acknowledge(record, adaptiveEvents: adaptiveEvents)
+            }
         }
+    }
+
+    /// The scene answers a story workout, so there is no acknowledgment and no immediate persona message. Reminders
+    /// are replanned as usual, and an adaptive prompt keeps its button.
+    private func followUpStoryWorkout(_ record: WorkoutRecord, adaptiveEvents: [AdaptiveEvent]) async {
+        skipAcknowledgment("story workout: said in the scene")
+        await reconcileNow(evaluatesPersona: adaptiveEvents.isEmpty)
+        guard !adaptiveEvents.isEmpty,
+              preferences.workoutReminderSettings.enabled,
+              await scheduler.authorizationStatus() == .authorized else { return }
+        var records = (try? workoutHistory?.list()) ?? []
+        if !records.contains(where: { $0.id == record.id }) {
+            records.append(record)
+        }
+        _ = await applyPersonaPlan(
+            trigger: .workoutSavedWithAdaptiveEvents(record, adaptiveEvents), records: records,
+            acknowledgmentWillFire: false, storyWorkout: true
+        )
+    }
+
+    /// The story voice for a delivery date; the app's plain voice when there is no story.
+    private func voice(on date: Date) -> StoryVoiceSnapshot {
+        storyVoice?.voiceSnapshot(on: date) ?? .neutral
     }
 
     /// Calibration milestones are independent of a workout; every other supported event waits for a saved record.
@@ -244,7 +281,8 @@ final class WorkoutReminderCoordinator: WorkoutReminderManaging, WorkoutObservin
                 calendar: calendar,
                 suggestion: notificationSuggestion(for: recommendation),
                 isFirstEverNotification: isFirstEverNotification,
-                catalog: scenarioCatalog
+                catalog: scenarioCatalog,
+                voice: { self.voice(on: $0) }
             )
             requests = planned.map { notification in
                 WorkoutReminderNotificationRequest(
@@ -254,15 +292,17 @@ final class WorkoutReminderCoordinator: WorkoutReminderManaging, WorkoutObservin
                     target: recommendation.target,
                     dateComponents: notification.fireDate,
                     repeats: false,
-                    imageAssetName: notification.content.imageAssetName,
+                    imageAssetName: notification.content.artAssetName,
                     categoryIdentifier: notification.content.categoryIdentifier
                 )
             }
             // Only a reminder slot can carry the introduction. If today's earliest remaining slot is a
             // follow-up, leave the date unset so the next day's reminder still introduces the character.
+            // Neutral is not her, so it never uses up her introduction.
             if isFirstEverNotification,
                let earliest = planned.first,
                earliest.slot == .reminder,
+               earliest.stage != .neutral,
                let date = calendar.date(from: earliest.fireDate) {
                 preferences.characterNotificationIntroDate = date
             }
@@ -399,7 +439,10 @@ final class WorkoutReminderCoordinator: WorkoutReminderManaging, WorkoutObservin
         // The persona evaluates every save, even when the scenario data (and so the acknowledgment) is unavailable.
         let selected: (content: CharacterNotificationContent, variant: Int)?
         if let scenarioCatalog {
-            selected = acknowledgmentContent(for: record, records: records, settings: settings, catalog: scenarioCatalog)
+            let delivered = await deliveredReminders.hasDeliveredReminder(on: record.endedAt, calendar: calendar)
+            selected = acknowledgmentContent(
+                for: record, records: records, settings: settings, catalog: scenarioCatalog, reminderDelivered: delivered
+            )
         } else {
             skipAcknowledgment("scenario data is missing")
             selected = nil
@@ -410,18 +453,25 @@ final class WorkoutReminderCoordinator: WorkoutReminderManaging, WorkoutObservin
         let personaPlan = await applyPersonaPlan(trigger: trigger, records: records, acknowledgmentWillFire: selected != nil)
         guard let selected else { return }
         var content = selected.content
+        var adaptiveFold = personaPlan?.adaptiveFold
 
         switch personaPlan?.immediate {
         case .fold(.replace(let persona))?:
             content = CharacterNotificationContent(
                 scenarioID: content.scenarioID, kind: content.kind, title: persona.title, body: persona.body,
-                imageAssetName: persona.imageAssetName, artLabel: persona.artLabel
+                imageAssetName: persona.artAssetName, artLabel: persona.artLabel
             )
             eventLog.record("persona: replaced the acknowledgment with \(persona.scenarioID)")
         case .fold(.append(let line))?:
+            guard let body = Self.appending(line, to: content.body) else {
+                eventLog.record("persona: dropped the extra line, the acknowledgment is full")
+                forgetAppendedLine(of: personaPlan)
+                adaptiveFold = nil
+                break
+            }
             content = CharacterNotificationContent(
-                scenarioID: content.scenarioID, kind: content.kind, title: content.title, body: content.body + "\n" + line,
-                imageAssetName: content.imageAssetName, artLabel: content.artLabel
+                scenarioID: content.scenarioID, kind: content.kind, title: content.title, body: body,
+                imageAssetName: content.artAssetName, artLabel: content.artLabel
             )
             eventLog.record("persona: added a line to the acknowledgment")
         default:
@@ -435,11 +485,28 @@ final class WorkoutReminderCoordinator: WorkoutReminderManaging, WorkoutObservin
             identifier: WorkoutAcknowledgmentRequest.identifierPrefix + record.id.uuidString,
             title: content.title,
             body: content.body,
-            imageAssetName: content.imageAssetName,
-            categoryIdentifier: personaPlan?.adaptiveFold?.categoryIdentifier ?? content.categoryIdentifier,
+            imageAssetName: content.artAssetName,
+            categoryIdentifier: adaptiveFold?.categoryIdentifier ?? content.categoryIdentifier,
             delaySeconds: NotificationPolicy.standard.acknowledgmentDelaySeconds,
-            userInfo: personaPlan?.adaptiveFold?.userInfo ?? [:]
+            userInfo: adaptiveFold?.userInfo ?? [:]
         ))
+    }
+
+    /// A line that was never shown is not remembered as said, so it can come up again and keeps the intro unused.
+    private func forgetAppendedLine(of plan: PersonaPlan?) {
+        guard let personaTraces, let plan else { return }
+        let unshown = Set(plan.traces.filter { $0.delivery == .foldedAppend && $0.suppressionReason == nil }.map(\.id))
+        var state = personaTraces.load()
+        state.sent.removeAll { unshown.contains($0.id) }
+        personaTraces.save(state)
+    }
+
+    /// A low-salience line under the acknowledgment, or nil when it would crowd it: the body already reads from the
+    /// log, or the two together pass the length of one line of copy.
+    nonisolated static func appending(_ line: String, to body: String) -> String? {
+        let joined = body + "\n" + line
+        guard !body.hasPrefix("Your log"), joined.count <= PersonaCopyComposer.maximumBodyLength else { return nil }
+        return joined
     }
 
     /// The day's acknowledgment content, or nil (with a logged reason) when none should fire.
@@ -447,13 +514,15 @@ final class WorkoutReminderCoordinator: WorkoutReminderManaging, WorkoutObservin
         for record: WorkoutRecord,
         records: [WorkoutRecord],
         settings: WorkoutReminderSettings,
-        catalog: NotificationScenarioCatalog
+        catalog: NotificationScenarioCatalog,
+        reminderDelivered: Bool
     ) -> (content: CharacterNotificationContent, variant: Int)? {
         guard let selection = NotificationScenarioSelector.acknowledgment(
             for: record,
             records: records,
             settings: settings,
-            calendar: calendar
+            calendar: calendar,
+            reminderDelivered: reminderDelivered
         ) else {
             skipAcknowledgment("not the first workout of the day")
             return nil
@@ -464,7 +533,13 @@ final class WorkoutReminderCoordinator: WorkoutReminderManaging, WorkoutObservin
         }
         let dayNumber = NotificationCopyPicker.dayNumber(for: record.endedAt, calendar: calendar)
         let variant = NotificationCopyPicker.variant(scenarioID: scenario.id, dayNumber: dayNumber, slotIndex: 0)
-        guard let content = NotificationContentBuilder.make(scenario: scenario, variant: variant, values: selection.values) else {
+        // Read after the story has recorded this workout, for the moment the message arrives.
+        let snapshot = voice(on: now().addingTimeInterval(TimeInterval(NotificationPolicy.standard.acknowledgmentDelaySeconds)))
+        guard let content = NotificationContentBuilder.make(
+            scenario: scenario, variant: variant, values: selection.values, stage: snapshot.stage,
+            remembered: snapshot.remembers(factStartedAt: selection.factStartedAt, calendar: calendar),
+            isDailySchedule: NotificationPlanner.isDaily(settings)
+        ) else {
             skipAcknowledgment("no content for \(scenario.id)")
             return nil
         }
@@ -501,7 +576,8 @@ final class WorkoutReminderCoordinator: WorkoutReminderManaging, WorkoutObservin
     private func applyPersonaPlan(
         trigger: PersonaTrigger,
         records: [WorkoutRecord],
-        acknowledgmentWillFire: Bool
+        acknowledgmentWillFire: Bool,
+        storyWorkout: Bool = false
     ) async -> PersonaPlan? {
         guard let personaCatalog, let personaTraces else { return nil }
         let currentTime = now()
@@ -515,7 +591,10 @@ final class WorkoutReminderCoordinator: WorkoutReminderManaging, WorkoutObservin
             await scheduler.removeAllPersonaRequests()
             return nil
         }
-        let plan = PersonaPlanner.plan(context: context, quietHours: quietHours, catalog: personaCatalog, policy: personaPolicy)
+        let plan = PersonaPlanner.plan(
+            context: context, quietHours: quietHours, catalog: personaCatalog, policy: personaPolicy,
+            voice: { self.voice(on: $0) }, storyWorkout: storyWorkout
+        )
         var updated = state
         updated.replacePending(with: plan.traces, now: currentTime, policy: personaPolicy)
         // Traces are saved as sent before iOS accepts the request; a refusal is logged by the adapter and, like a refused
@@ -671,5 +750,49 @@ extension WorkoutReminderCoordinator: PersonaDebugProviding {
         await enqueueReconciliation {
             await self.reconcileNow()
         }.value
+    }
+
+    func voiceSnapshot(on date: Date) -> StoryVoiceSnapshot {
+        voice(on: date)
+    }
+
+    func scenarioPreview(id: String, stage: StoryVoiceStage, daysBack: Int, variant: Int) -> NotificationVoicePreview? {
+        guard let scenarioCatalog, let scenario = scenarioCatalog.scenario(id: id) else { return nil }
+        let voiced = NotificationContentBuilder.voiced(
+            scenario: scenario, variant: variant,
+            values: scenario.sampleValues(suggestion: scenarioCatalog.sampleSuggestion),
+            stage: stage, remembered: previewRemembers(in: stage, daysBack: daysBack),
+            isDailySchedule: NotificationPlanner.isDaily(preferences.workoutReminderSettings)
+        )
+        return voiced.map { NotificationVoicePreview(content: $0.content, tag: $0.tag) }
+    }
+
+    func personaPreview(
+        contentKey: String, tone: PersonaTone, familiarity: PersonaFamiliarity, stage: StoryVoiceStage,
+        daysBack: Int, variant: Int, intro: Bool
+    ) -> NotificationVoicePreview? {
+        guard let personaCatalog, let entry = personaCatalog.entry(contentKey) else { return nil }
+        let composition = PersonaCopyComposer.compose(
+            catalog: personaCatalog, contentKey: contentKey, tone: tone, familiarity: familiarity,
+            values: entry.sample, variant: variant, intro: intro, stage: stage,
+            remembered: previewRemembers(in: stage, daysBack: daysBack)
+        )
+        return composition.map { NotificationVoicePreview(content: $0.content, tag: $0.tag) }
+    }
+
+    /// Whether a preview fact `daysBack` days old is inside her memory: the real window, or a full week when the
+    /// real stage has none.
+    private func previewRemembers(in stage: StoryVoiceStage, daysBack: Int) -> Bool {
+        guard stage == .stranger || stage == .thisWeek else { return false }
+        let today = now()
+        guard let factDay = calendar.date(byAdding: .day, value: -max(0, daysBack), to: today),
+              let weekAgo = calendar.date(byAdding: .day, value: -6, to: today) else { return false }
+        let window = StoryVoiceSnapshot(
+            stage: stage,
+            windowStartDayKey: voice(on: today).windowStartDayKey
+                ?? StoryProgress.dayKey(for: weekAgo, calendar: calendar),
+            windowEndDayKey: StoryProgress.dayKey(for: today, calendar: calendar)
+        )
+        return window.remembers(factStartedAt: factDay, calendar: calendar)
     }
 }

@@ -1,4 +1,5 @@
 import Foundation
+import StoryProgress
 
 /// A structured record of one decision, stored when it is made so the debug page never recomputes the
 /// explanation later. Codable so it can be persisted and, later, charted.
@@ -33,6 +34,12 @@ struct PersonaDecisionTrace: Codable, Equatable, Identifiable {
     /// A one-sentence human explanation, such as "High-salience PR beat a pattern candidate; cap 0/2 today."
     let whyThisWon: String
     let outcome: Outcome
+    /// The voice stage the message was written for.
+    var stage: StoryVoiceStage? = nil
+    /// True when this message could not render the intro, so it does not count as having introduced.
+    var leftIntroUnused: Bool? = nil
+    /// Why the story voice kept a suppressed candidate quiet.
+    var storySkip: PersonaStorySkip? = nil
 
     var family: ObservationFamily { observation.family }
 
@@ -64,6 +71,19 @@ struct PersonaDecisionTrace: Codable, Equatable, Identifiable {
     func isPending(asOf date: Date) -> Bool {
         guard let fireDate else { return false }
         return fireDate > date
+    }
+}
+
+/// A skip the story voice caused. These stay outside `PersonaSuppressionReason` until the debug page lists them.
+enum PersonaStorySkip: String, Codable, CaseIterable {
+    case silentBeforeMeeting
+    case storyWorkout
+
+    var description: String {
+        switch self {
+        case .silentBeforeMeeting: "Silent before you meet her"
+        case .storyWorkout: "Story workout: said in the scene"
+        }
     }
 }
 

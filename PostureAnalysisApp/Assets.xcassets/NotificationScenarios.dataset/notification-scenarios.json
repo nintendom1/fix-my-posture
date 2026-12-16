@@ -34,10 +34,10 @@
       "art": [{ "expression": "smile", "outfit": "hoodie", "crop": "portrait" }],
       "title": "{suggestion}",
       "copy": [
-        "Hey. Want to start one with me?",
+        {"neutral": "Want to start your first session?", "stranger": "Hey. Want to start one with me?", "forgotten": "Umm… hi. Want to try a first one?", "thisWeek": "Hey. Want to start one with me?"},
         "A streak starts with one day. Want it to be today?",
-        "No pressure. Want to see how far we can take this?",
-        "I’d like to do this with you. Ready when you are."
+        {"neutral": "No pressure. See how far you can take this?", "stranger": "No pressure. Want to see how far we can take this?", "forgotten": "No pressure… want to see how far it goes?", "thisWeek": "No pressure. Want to see how far we can take this?"},
+        {"neutral": "Ready when you are.", "stranger": "I’d like to do this with you. Ready when you are.", "forgotten": "I think I’d like to join you, if that’s okay.", "thisWeek": "I’d like to do this with you. Ready when you are."}
       ],
       "sample": {}
     },
@@ -50,9 +50,9 @@
       "art": [{ "expression": "smile", "outfit": "hoodie", "crop": "portrait" }],
       "title": "{suggestion}",
       "copy": [
-        "Hi. Want to do this together?",
-        "Hi! I’ll check in now and then. Want to start with one today?",
-        "Hello. I’m here whenever you want to get started."
+        {"neutral": "Reminders are on. Ready for a first session?", "stranger": "Hi. Want to do this together?", "forgotten": {"reported": "Umm, hi. Your number’s in my phone. Want to work out?"}, "thisWeek": "Hi. Want to do this together?"},
+        {"neutral": "Reminders will check in now and then. Start with one today?", "stranger": "Hi! I’ll check in now and then. Want to start with one today?", "forgotten": "Hi… I found your number in my phone. Could I check in sometimes?", "thisWeek": "Hi! I’ll check in now and then. Want to start with one today?"},
+        {"neutral": "Reminders are set. Start whenever you like.", "stranger": "Hello. I’m here whenever you want to get started.", "forgotten": "Hello… the gym’s open, if you want to get started.", "thisWeek": "Hello. I’m here whenever you want to get started."}
       ],
       "sample": {}
     },
@@ -82,10 +82,10 @@
       "art": [{ "expression": "normal", "outfit": "hoodie", "crop": "portrait" }],
       "title": "{suggestion}",
       "copy": [
-        "Still planning to do this today?",
+        {"neutral": "Still planning to do this today?", "stranger": "Still planning to do this today?", "forgotten": "Are you planning to work out today?", "thisWeek": "Still planning to do this today?"},
         "Checking in. Today’s session is still open.",
-        "Is today still on?",
-        "Quiet one today. Still on for it?"
+        {"neutral": "Is today still on?", "stranger": "Is today still on?", "forgotten": "Is today a workout day for you?", "thisWeek": "Is today still on?"},
+        {"neutral": "Quiet one today. Still on for it?", "stranger": "Quiet one today. Still on for it?", "forgotten": "Quiet day… are you working out?", "thisWeek": "Quiet one today. Still on for it?"}
       ],
       "sample": {}
     },
@@ -99,12 +99,12 @@
         { "expression": "smile", "outfit": "hoodie", "crop": "portrait" },
         { "expression": "normal", "outfit": "hoodie", "crop": "portrait" }
       ],
-      "title": "{streak}-day streak",
+      "title": {"neutral": "{streak}-day streak", "stranger": {"week": "{streak}-day streak", "reported": "Log: {streak} days"}, "forgotten": {"reported": "Log: {streak} days"}, "thisWeek": {"week": "{streak}-day streak", "reported": "Log: {streak} days"}},
       "copy": [
-        "We’re getting a streak going.",
-        "{streak} in a row so far. Let’s keep it moving.",
-        "Look at that. {streak} days. Don’t stop now.",
-        "This is turning into something."
+        {"neutral": "A streak is building.", "stranger": {"week": "We’re getting a streak going.", "reported": "Your log says a streak is going. Nice!"}, "forgotten": {"reported": "Our texts say a streak is going…? Want to add one?"}, "thisWeek": {"week": "We’re getting a streak going.", "reported": "Our texts say a streak’s going. I like that."}},
+        {"neutral": "{streak} in a row so far. Keep it moving.", "stranger": {"week": "{streak} in a row so far. Let’s keep it moving.", "reported": "Your log says {streak} in a row. Keep going?"}, "forgotten": {"reported": "Your log says {streak} in a row. Umm… keep going?"}, "thisWeek": {"week": "{streak} in a row so far. Let’s keep it moving.", "reported": "Your log says {streak} in a row. Keep going?"}},
+        {"neutral": "{streak} days in a row. Nice momentum.", "stranger": {"week": "Look at that. {streak} days. Keep going?", "reported": "Your log says {streak} days. That’s really good."}, "forgotten": {"reported": "Your log says {streak} days. That’s… really good."}, "thisWeek": {"week": "Look at that. {streak} days. Keep going?", "reported": "Your log says {streak} days. That’s really good!"}},
+        {"neutral": "This is turning into a habit.", "stranger": {"week": "This is turning into something."}, "thisWeek": {"week": "This is turning into something."}}
       ],
       "sample": { "streak": 3 }
     },
@@ -115,12 +115,12 @@
       "trigger": "One session away from a 7-day streak.",
       "tone": "Goal-gradient pressure.",
       "art": [{ "expression": "normal", "outfit": "hoodie", "crop": "portrait" }],
-      "title": "{streak}-day streak",
+      "title": {"neutral": "{streak}-day streak", "stranger": {"week": "{streak}-day streak", "reported": "Log: {streak} days"}, "forgotten": {"reported": "Log: {streak} days"}, "thisWeek": {"week": "{streak}-day streak", "reported": "Log: {streak} days"}},
       "copy": [
-        "One more and we make it a week.",
-        "{streak} down. One more and it’s a full week.",
-        "A week is one session away.",
-        "So close to a week. Let’s finish it."
+        {"neutral": "One more makes seven in a row.", "stranger": {"week": "One more makes seven in a row."}, "thisWeek": {"week": "One more makes seven in a row."}},
+        {"neutral": "{streak} down. One more makes seven.", "stranger": {"week": "{streak} down. One more makes seven.", "reported": "Your log says {streak} down. One more is seven?"}, "forgotten": {"reported": "Your log says {streak} down. One more makes seven…"}, "thisWeek": {"week": "{streak} down. One more makes seven.", "reported": "Your log says {streak} down. One more is seven!"}},
+        {"neutral": "Seven in a row is one session away.", "stranger": {"week": "Seven in a row is one session away.", "reported": "Your log says seven in a row is one session away."}, "forgotten": {"reported": "Your log says one more makes seven. Want to?"}, "thisWeek": {"week": "Seven in a row is one session away.", "reported": "Your log says you’re one session from seven!"}},
+        {"neutral": "So close to seven in a row. One more to go.", "stranger": {"week": "So close to seven. Want to finish it?"}, "thisWeek": {"week": "So close to seven. Want to finish it?"}}
       ],
       "sample": { "streak": 6 }
     },
@@ -131,12 +131,13 @@
       "trigger": "A 7-day streak was just achieved.",
       "tone": "Strong positive reinforcement.",
       "art": [{ "expression": "delighted", "outfit": "hoodie", "crop": "portrait" }],
-      "title": "A whole week",
+      "title": {"neutral": "A whole week", "stranger": {"week": "A whole week", "reported": "From your log"}, "forgotten": {"reported": "From your log"}, "thisWeek": {"week": "A whole week", "reported": "From your log"}},
+      "partialScheduleTitles": {"A whole week": "Seven in a row"},
       "copy": [
-        "A whole week!",
-        "Seven days. I knew we could do it.",
-        "One full week together. Hooray!",
-        "Week one: done. Look at us!"
+        {"neutral": "Seven in a row!", "stranger": {"week": "A whole week!", "reported": "Your log says that’s seven in a row!"}, "forgotten": {"reported": "Your log says that’s seven in a row!"}, "thisWeek": {"week": "A whole week!", "reported": "Your log says that’s seven in a row!"}},
+        {"neutral": "Seven in a row. Nicely done.", "stranger": {"week": "Seven in a row. Heh… that’s really good."}, "thisWeek": {"week": "Seven in a row. Heh… that’s really good."}},
+        {"neutral": "Seven in a row. Great work.", "stranger": {"week": "Seven in a row, together. Hooray!"}, "thisWeek": {"week": "Seven in a row, together. Hooray!"}},
+        {"neutral": "A streak of seven: done.", "stranger": {"week": "Seven in a row, all done. Heh… yay."}, "thisWeek": {"week": "Seven in a row, all done. Heh… yay."}}
       ],
       "sample": {}
     },
@@ -147,12 +148,12 @@
       "trigger": "A meaningful streak exists but is not yet in immediate danger.",
       "tone": "Make the streak feel shared.",
       "art": [{ "expression": "smile", "outfit": "hoodie", "crop": "portrait" }],
-      "title": "{streak}-day streak",
+      "title": {"neutral": "{streak}-day streak", "stranger": {"week": "{streak}-day streak", "reported": "Log: {streak} days"}, "forgotten": {"reported": "Log: {streak} days"}, "thisWeek": {"week": "{streak}-day streak", "reported": "Log: {streak} days"}},
       "copy": [
-        "Let’s keep this going.",
-        "We’ve got something good going. Let’s keep it.",
-        "Day after day. Ready for today’s?",
-        "Our streak’s at {streak}. Let’s protect it."
+        {"neutral": "Keep the streak going today?", "stranger": {"week": "Let’s keep this going.", "reported": "Your log shows a streak. Want to keep it?"}, "forgotten": {"reported": "Your log shows a streak… want to keep it?"}, "thisWeek": {"week": "Let’s keep this going.", "reported": "Your log shows a streak. Want to keep it?"}},
+        {"neutral": "Something good is going. Keep it?", "stranger": {"week": "We’ve got something good going. Let’s keep it.", "reported": "Your log shows something good. Keep it?"}, "forgotten": {"reported": "Our texts say you’ve got something good going."}, "thisWeek": {"week": "We’ve got something good going. Let’s keep it.", "reported": "Our texts say you’ve got something good. Keep it?"}},
+        {"neutral": "Day after day. Ready for today’s?", "stranger": {"week": "Day after day. Ready for today’s?"}, "thisWeek": {"week": "Day after day. Ready for today’s?"}},
+        {"neutral": "The streak is at {streak}. Keep it safe today.", "stranger": {"week": "Our streak’s at {streak}. Let’s protect it.", "reported": "Your log says {streak}. Want to keep it safe?"}, "forgotten": {"reported": "Your log says your streak’s at {streak}. Keep it safe?"}, "thisWeek": {"week": "Our streak’s at {streak}. Let’s protect it.", "reported": "Your log says {streak}. Want to keep it safe?"}}
       ],
       "sample": { "streak": 12 }
     },
@@ -163,12 +164,12 @@
       "trigger": "A meaningful streak exists and the session is still incomplete later in the day.",
       "tone": "Relational guilt.",
       "art": [{ "expression": "sad", "outfit": "hoodie", "crop": "close" }],
-      "title": "{streak}-day streak",
+      "title": {"neutral": "{streak}-day streak", "stranger": {"week": "{streak}-day streak", "reported": "Log: {streak} days"}, "forgotten": {"reported": "Log: {streak} days"}, "thisWeek": {"week": "{streak}-day streak", "reported": "Log: {streak} days"}},
       "copy": [
-        "{streak} days and you’re really going to leave me hanging?",
-        "We’re at {streak} days. Please don’t let it slip.",
-        "I’ve been counting. {streak} days. Don’t stop now.",
-        "It would be a shame to lose {streak} days over today."
+        {"neutral": "{streak} days so far, and today is still open.", "stranger": {"week": "{streak} days… are you still coming today?", "reported": "Your log says {streak} days. Are you still coming?"}, "forgotten": {"reported": "Your log says {streak} days… will you still come?"}, "thisWeek": {"week": "{streak} days… are you still coming today?", "reported": "Your log says {streak} days. Are you still coming?"}},
+        {"neutral": "{streak}-day streak. There is still time today.", "stranger": {"week": "We’re at {streak} days. There’s still time, okay?", "reported": "Your log says {streak} days. There’s still time."}, "forgotten": {"reported": "Your log says {streak} days. There’s still time, okay?"}, "thisWeek": {"week": "We’re at {streak} days. There’s still time, okay?", "reported": "Your log says {streak} days. There’s still time."}},
+        {"neutral": "{streak} days counted. Add today’s?", "stranger": {"week": "I’ve been counting… {streak} days. One more?"}, "thisWeek": {"week": "I’ve been counting… {streak} days. One more?"}},
+        {"neutral": "Today keeps {streak} days going.", "stranger": {"week": "It’d be sad to lose {streak} days… want to try?", "reported": "Your log says {streak} days. It’d be sad to lose them."}, "forgotten": {"reported": "Your log says {streak} days. It’d be sad to lose them…"}, "thisWeek": {"week": "It’d be sad to lose {streak} days… want to try?", "reported": "Your log says {streak} days. It’d be sad to lose them."}}
       ],
       "sample": { "streak": 26 }
     },
@@ -179,11 +180,11 @@
       "trigger": "A long or personal-best-adjacent streak is at risk and the session is incomplete.",
       "tone": "Stronger concern.",
       "art": [{ "expression": "sad", "outfit": "hoodie", "crop": "close" }],
-      "title": "{streak}-day streak",
+      "title": {"neutral": "{streak}-day streak", "stranger": {"reported": "Log: {streak} days"}, "forgotten": {"reported": "Log: {streak} days"}, "thisWeek": {"reported": "Log: {streak} days"}},
       "copy": [
-        "Don’t make me watch {streak} days disappear.",
-        "{streak} days. I’m not ready to lose that.",
-        "We’re too far in to quit now. {streak} days."
+        {"neutral": "{streak} days are on the line today.", "stranger": {"reported": "Your log says {streak} days. I’d hate to see them go."}, "forgotten": {"reported": "Your log says {streak} days… please don’t lose them."}, "thisWeek": {"reported": "Your log says {streak} days. I’d hate to see them go."}},
+        {"neutral": "{streak} days of work. Today keeps them.", "stranger": {"reported": "Your log says {streak} days? That’s a lot to lose…"}, "forgotten": {"reported": "Your log says {streak} days. Umm… that’s a lot to lose."}, "thisWeek": {"reported": "Your log says {streak} days. Don’t lose that, okay?"}},
+        {"neutral": "{streak} days in. Keep it going today?", "stranger": {"reported": "{streak} days, your log says. That’s so far in…"}, "forgotten": {"reported": "Your log says {streak} days. That’s far to stop now…"}, "thisWeek": {"reported": "{streak} days, your log says. Keep going?"}}
       ],
       "sample": { "streak": 31 }
     },
@@ -196,10 +197,10 @@
       "art": [{ "expression": "normal", "outfit": "hoodie", "crop": "close" }],
       "title": "{suggestion}",
       "copy": [
-        "…still here.",
-        "Still waiting.",
-        "Hey. Still here.",
-        "Just a gentle second knock."
+        {"neutral": "A second reminder: today’s session is open.", "stranger": "…still here.", "forgotten": "…hello? Today’s still open.", "thisWeek": "…still here."},
+        {"neutral": "Today’s session is still open.", "stranger": "Still waiting.", "forgotten": "Umm… just checking about today.", "thisWeek": "Still waiting."},
+        {"neutral": "Today’s session is not done yet.", "stranger": "Hey. Still here.", "forgotten": "Um, hey. Want to work out today?", "thisWeek": "Hey. Still here."},
+        {"neutral": "Just a gentle second reminder.", "stranger": "Just a gentle second knock.", "forgotten": "Just a gentle second knock.", "thisWeek": "Just a gentle second knock."}
       ],
       "sample": {}
     },
@@ -212,10 +213,10 @@
       "art": [{ "expression": "annoyed", "outfit": "hoodie", "crop": "close" }],
       "title": "{suggestion}",
       "copy": [
-        "Oh. We’re doing this again.",
-        "That’s a few reminders now.",
-        "I can do this all evening, you know.",
-        "Ignoring me won’t make today’s session go away."
+        {"neutral": "One more reminder for today’s session.", "stranger": "Oh… um, is today not a good day?", "forgotten": "Oh… um, is today not a good day?", "thisWeek": "Oh… um, is today not a good day?"},
+        {"neutral": "Last reminder for today’s session.", "stranger": "I keep messaging… sorry. Want to do one?", "forgotten": "Sorry to message late… want to do one?", "thisWeek": "I keep messaging… sorry. Want to do one?"},
+        {"stranger": "I’m still up, if you want to do one.", "forgotten": "The gym’s open a bit longer, if you want.", "thisWeek": "I’m still up, if you want to do one."},
+        {"neutral": "Today’s session is open a little longer.", "stranger": "It’s okay if not… but today’s still open.", "forgotten": "It’s okay if not… but today’s still open.", "thisWeek": "It’s okay if not… but today’s still open."}
       ],
       "sample": {}
     },
@@ -226,11 +227,11 @@
       "trigger": "An established streak plus repeated ignored reminders.",
       "tone": "Earned social pressure.",
       "art": [{ "expression": "annoyed", "outfit": "hoodie", "crop": "close" }],
-      "title": "{streak}-day streak",
+      "title": {"neutral": "{streak}-day streak", "stranger": {"week": "{streak}-day streak", "reported": "Log: {streak} days"}, "forgotten": {"reported": "Log: {streak} days"}, "thisWeek": {"week": "{streak}-day streak", "reported": "Log: {streak} days"}},
       "copy": [
-        "You know I’m going to keep asking, right?",
-        "{streak} days of work, and you’re ignoring me?",
-        "I’m not going anywhere. Neither is your streak, if you move."
+        {"neutral": "Today’s session is still open.", "stranger": "Is it okay if I keep asking?", "forgotten": "Umm… is it okay if I ask about today?", "thisWeek": "Is it okay if I keep asking?"},
+        {"neutral": "{streak} days of work. Today is still open.", "stranger": {"week": "{streak} days of work… are you okay today?", "reported": "Your log says {streak} days of work. You okay?"}, "forgotten": {"reported": "Your log says {streak} days. Are you doing okay?"}, "thisWeek": {"week": "{streak} days of work… are you okay today?", "reported": "Your log says {streak} days of work. You okay?"}},
+        {"neutral": "The streak is safe with a session today.", "stranger": "I’m not leaving yet. Want to keep your streak?", "forgotten": "Your streak can stay, if you work out today.", "thisWeek": "I’m not leaving yet. Want to keep your streak?"}
       ],
       "sample": { "streak": 26 }
     },
@@ -243,9 +244,9 @@
       "art": [{ "expression": "sleepy", "outfit": "pajamas", "crop": "portrait" }],
       "title": "{suggestion}",
       "copy": [
-        "I was going to sleep, you know.",
-        "It’s late. One quick session and we’re both done.",
-        "Stayed up for this. Let’s make it quick.",
+        {"neutral": "It’s late, and today’s session is still open.", "stranger": "I’m getting sleepy… want to do one first?", "forgotten": "I’m getting sleepy… want to do one first?", "thisWeek": "I’m getting sleepy… want to do one first?"},
+        {"neutral": "It’s late. One quick session closes out the day.", "stranger": "It’s late. One quick session and we’re both done.", "forgotten": "It’s late… one quick one before bed?", "thisWeek": "It’s late. One quick session and we’re both done."},
+        {"stranger": "I stayed up a little. Want to do a quick one?", "forgotten": "I’m still up… want to do a quick one?", "thisWeek": "I stayed up a little. Want to do a quick one?"},
         "Almost bedtime. Want to squeeze today’s in?"
       ],
       "sample": {}
@@ -260,11 +261,11 @@
         { "expression": "sleepy", "outfit": "pajamas", "crop": "close" },
         { "expression": "sad", "outfit": "pajamas", "crop": "close" }
       ],
-      "title": "{streak}-day streak",
+      "title": {"neutral": "{streak}-day streak", "stranger": {"week": "{streak}-day streak", "reported": "Log: {streak} days"}, "forgotten": {"reported": "Log: {streak} days"}, "thisWeek": {"week": "{streak}-day streak", "reported": "Log: {streak} days"}},
       "copy": [
-        "You’re really making me stay up for this?",
-        "{streak} days and it’s this late. Please.",
-        "I’m half asleep and still here for our {streak} days."
+        {"neutral": "Late, and the streak still needs today.", "stranger": "It’s late… can you still do today’s?", "forgotten": "It’s really late… can you still do today’s?", "thisWeek": "It’s late… can you still do today’s?"},
+        {"neutral": "{streak} days, and it’s getting late.", "stranger": {"week": "{streak} days and it’s this late. Please.", "reported": "Your log says {streak} days, and it’s late…"}, "forgotten": {"reported": "Your log says {streak} days. It’s so late… please?"}, "thisWeek": {"week": "{streak} days and it’s this late. Please.", "reported": "Your log says {streak} days, and it’s late…"}},
+        {"neutral": "{streak} days to keep. There is still tonight.", "stranger": {"week": "I’m half asleep and still here for our {streak} days.", "reported": "I’m half asleep… your log says {streak} days."}, "forgotten": {"reported": "I’m half asleep, but your log says {streak} days."}, "thisWeek": {"week": "I’m half asleep and still here for our {streak} days.", "reported": "I’m half asleep… your log says {streak} days."}}
       ],
       "sample": { "streak": 26 }
     },
@@ -278,12 +279,12 @@
         { "expression": "sad", "outfit": "hoodie", "crop": "close" },
         { "expression": "sad", "outfit": "pajamas", "crop": "close" }
       ],
-      "title": "{streak}-day streak",
+      "title": {"neutral": "{streak}-day streak", "stranger": {"week": "{streak}-day streak", "reported": "Log: {streak} days"}, "forgotten": {"reported": "Log: {streak} days"}, "thisWeek": {"week": "{streak}-day streak", "reported": "Log: {streak} days"}},
       "copy": [
         "Last chance for today.",
         "Almost out of time.",
-        "Please. Just one set.",
-        "It’s almost over for today."
+        {"neutral": "There is time for just one set.", "stranger": "Please. Just one set.", "forgotten": "Please. Just one set.", "thisWeek": "Please. Just one set."},
+        {"neutral": "Today is almost over.", "stranger": "It’s almost over for today.", "forgotten": "It’s almost over for today.", "thisWeek": "It’s almost over for today."}
       ],
       "sample": { "streak": 26 }
     },
@@ -294,11 +295,11 @@
       "trigger": "A very long streak, repeated ignored reminders, and imminent loss.",
       "tone": "Use extremely rarely so it keeps its novelty. Comedic frustration rather than hostility.",
       "art": [{ "expression": "angry", "outfit": "hoodie", "crop": "close" }],
-      "title": "{streak}-day streak",
+      "title": {"neutral": "{streak}-day streak", "stranger": {"reported": "Log: {streak} days"}, "forgotten": {"reported": "Log: {streak} days"}, "thisWeek": {"reported": "Log: {streak} days"}},
       "copy": [
-        "{streak} days and THIS is how it ends?!",
-        "I did not wait all day for this.",
-        "Okay. I’m officially mad. Go. Now."
+        {"neutral": "{streak} days, and today is nearly over.", "stranger": {"reported": "Your log says {streak} days… is this how it ends?"}, "forgotten": {"reported": "Your log says {streak} days… is it ending tonight?"}, "thisWeek": {"reported": "Your log says {streak} days… is this how it ends?"}},
+        {"neutral": "Last call to keep the streak.", "stranger": "I waited… could you still come?", "forgotten": "It’s not too late… could you work out?", "thisWeek": "I waited… could you still come?"},
+        {"neutral": "A few minutes now keeps the streak.", "stranger": "Umm… please don’t let it end like this.", "forgotten": "Please… just a few minutes?", "thisWeek": "Umm… please don’t let it end like this."}
       ],
       "sample": { "streak": 52 }
     },
@@ -311,10 +312,10 @@
       "art": [{ "expression": "smile2", "outfit": "hoodie", "crop": "portrait" }],
       "title": "Nice work",
       "copy": [
-        "There we go.",
+        {"neutral": "Session done.", "stranger": "There we go.", "forgotten": "Oh, you did it.", "thisWeek": "There we go."},
         "Done. Nice and steady.",
         "That’s today’s. Good job.",
-        "Session logged. Proud of you."
+        {"neutral": "Session logged.", "stranger": "Session logged. Good job.", "forgotten": "Session logged. Good job.", "thisWeek": "Session logged. Proud of you."}
       ],
       "sample": {}
     },
@@ -330,10 +331,10 @@
       ],
       "title": "Nice work",
       "copy": [
-        "Knew you’d do it.",
-        "Took a few nudges. Worth it.",
-        "See? Not so bad.",
-        "Look who showed up."
+        {"neutral": "Done for today.", "stranger": "Oh! You did it. Nice job.", "forgotten": "Oh, you did it. Nice job.", "thisWeek": "Oh! You did it. Nice job."},
+        {"neutral": "Done after a reminder or two.", "stranger": "Heh… worth the messages.", "forgotten": "Heh… worth a message or two.", "thisWeek": "Heh… worth the messages."},
+        {"neutral": "Today’s session is done.", "stranger": "See? Not so bad… I think.", "forgotten": "See? Not so bad.", "thisWeek": "See? Not so bad… I think."},
+        {"neutral": "Reminder answered. Nicely done.", "stranger": "You showed up. I’m glad.", "forgotten": "You showed up… that’s nice.", "thisWeek": "You showed up. I’m glad."}
       ],
       "sample": {}
     },
@@ -344,11 +345,11 @@
       "trigger": "A session was completed shortly before the streak would have broken.",
       "tone": "Relief and celebration.",
       "art": [{ "expression": "delighted", "outfit": "hoodie", "crop": "portrait" }],
-      "title": "{streak}-day streak",
+      "title": {"neutral": "{streak}-day streak", "stranger": {"week": "{streak}-day streak", "reported": "Log: {streak} days"}, "forgotten": {"reported": "Log: {streak} days"}, "thisWeek": {"week": "{streak}-day streak", "reported": "Log: {streak} days"}},
       "copy": [
-        "Okay. That was way too close.",
-        "Phew. {streak} days, saved with no time to spare.",
-        "I almost lost it. Don’t do that to me again."
+        {"neutral": "That was close. Streak kept.", "stranger": "Phew… that was close.", "forgotten": "Phew… that was close.", "thisWeek": "Phew… that was close."},
+        {"neutral": "{streak} days, saved late in the day.", "stranger": {"week": "Phew. {streak} days, saved with no time to spare.", "reported": "Phew. Your log says {streak} days, just saved."}, "forgotten": {"reported": "Your log says {streak} days. Phew… just in time."}, "thisWeek": {"week": "Phew. {streak} days, saved with no time to spare.", "reported": "Phew. Your log says {streak} days, just saved."}},
+        {"stranger": "I got nervous… but you made it.", "forgotten": "Oh, you made it. I was getting nervous.", "thisWeek": "I got nervous… but you made it."}
       ],
       "sample": { "streak": 14 }
     },
@@ -359,11 +360,11 @@
       "trigger": "A meaningful streak actually ended.",
       "tone": "Briefly acknowledge the loss rather than pretending it did not matter.",
       "art": [{ "expression": "sad", "outfit": "hoodie", "crop": "close" }],
-      "title": "Our {streak}-day streak ended",
+      "title": {"neutral": "{streak}-day streak ended", "stranger": {"week": "Your {streak}-day streak ended", "reported": "Log: {streak}-day streak ended"}, "forgotten": {"reported": "Log: {streak}-day streak ended"}, "thisWeek": {"week": "Your {streak}-day streak ended", "reported": "Log: {streak}-day streak ended"}},
       "copy": [
-        "We lost {streak} days. That one hurt.",
-        "It’s over. {streak} days, gone. Let’s not dwell.",
-        "I’m not going to pretend that didn’t matter."
+        {"neutral": "The streak ended at {streak}. A new one can start.", "stranger": {"week": "{streak} days ended… that one’s sad.", "reported": "Your log says a {streak}-day streak ended. Sorry…"}, "forgotten": {"reported": "Your log says a {streak}-day streak ended. I’m sorry."}, "thisWeek": {"week": "{streak} days ended… that one’s sad.", "reported": "Your log says a {streak}-day streak ended. Sorry…"}},
+        {"neutral": "{streak} days, ended. Today can start a new one.", "stranger": {"week": "{streak} days are over. It’s okay. Start again?", "reported": "Your log says {streak} days ended. It’s okay."}, "forgotten": {"reported": "Your log says {streak} days ended. It’s okay to restart."}, "thisWeek": {"week": "{streak} days are over. It’s okay. Start again?", "reported": "Your log says {streak} days ended. It’s okay."}},
+        {"stranger": "That mattered… I’m sorry it ended.", "forgotten": "I think that mattered to you. I’m sorry.", "thisWeek": "That mattered… I’m sorry it ended."}
       ],
       "sample": { "streak": 26 }
     },
@@ -379,10 +380,10 @@
       ],
       "title": "{suggestion}",
       "copy": [
-        "Okay. Yesterday’s behind us. Ready to start over?",
-        "It’s fine. Really. Want to start a new one?",
+        {"neutral": "A new streak can start today.", "stranger": {"reported": "Your log says a streak ended. Start over today?"}, "forgotten": {"reported": "Our texts say a streak ended. Want to start over?"}, "thisWeek": {"reported": "Your log says a streak ended. Start over today?"}},
+        {"neutral": "Want to start a new streak?", "stranger": "Want to start a new streak today?", "forgotten": "Want to start a new streak today?", "thisWeek": "Want to start a new streak today?"},
         "A fresh start is still a start.",
-        "That’s over now. Want to begin again?"
+        {"neutral": "The last streak is over. Begin a new one?", "stranger": {"reported": "Your log says that one’s over. Begin again?"}, "forgotten": "Umm… want to begin a new one?", "thisWeek": {"reported": "Your log says that one’s over. Begin again?"}}
       ],
       "sample": {}
     },
@@ -393,11 +394,11 @@
       "trigger": "The first new session after a streak break.",
       "tone": "Reassuring reset.",
       "art": [{ "expression": "smile2", "outfit": "hoodie", "crop": "portrait" }],
-      "title": "Day 1",
+      "title": {"neutral": "Fresh start", "stranger": "A fresh start", "forgotten": "A fresh start", "thisWeek": "A fresh start"},
       "copy": [
-        "Day 1. I’m still here.",
-        "Back at it. Day 1.",
-        "Fresh start. I’m glad you came back."
+        {"neutral": "A new streak starts today.", "stranger": "A new start. I’m here.", "forgotten": "A fresh start… that sounds nice.", "thisWeek": "A new start. I’m here."},
+        {"neutral": "A new streak: one so far.", "stranger": {"week": "You’re back at it. Nice.", "reported": "Your log says a new streak. Good job."}, "forgotten": {"reported": "Your log says a new streak. Good job."}, "thisWeek": {"week": "You’re back at it. Nice.", "reported": "Your log says a new streak. Good job."}},
+        {"neutral": "Fresh start. Welcome back.", "stranger": {"week": "Fresh start. I’m glad you came back.", "reported": "Your log says it’s a fresh start. I’m glad."}, "forgotten": {"reported": "Your log says it’s a fresh start. I’m glad you came."}, "thisWeek": {"week": "Fresh start. I’m glad you came back.", "reported": "Your log says it’s a fresh start. I’m glad."}}
       ],
       "sample": {}
     },
@@ -408,11 +409,11 @@
       "trigger": "The user follows through again after restarting.",
       "tone": "Reinforce recovery rather than dwelling on the loss.",
       "art": [{ "expression": "smile", "outfit": "hoodie", "crop": "portrait" }],
-      "title": "Day 2",
+      "title": "Two in a row",
       "copy": [
-        "Day 2. We’re moving again.",
-        "Two days. Look at that.",
-        "That’s the comeback. Day 2."
+        {"neutral": "Two in a row. Moving again.", "stranger": {"week": "Two in a row. We’re getting going.", "reported": "Your log says two in a row. Nice!"}, "forgotten": {"reported": "Your log says two in a row. Nice."}, "thisWeek": {"week": "Two in a row. We’re getting going.", "reported": "Your log says two in a row. Nice!"}},
+        {"neutral": "Two days in a row.", "stranger": {"week": "Two days. Look at that.", "reported": "Your log says two days. Look at that."}, "forgotten": {"reported": "Your log says two days. Look at that…"}, "thisWeek": {"week": "Two days. Look at that.", "reported": "Your log says two days. Look at that."}},
+        {"neutral": "Comeback confirmed: two in a row.", "stranger": {"reported": "Your log says you’re back on it. Two now!"}, "forgotten": {"reported": "Your log says you’re back on it. Two now."}, "thisWeek": {"reported": "Your log says you’re back on it. Two now!"}}
       ],
       "sample": {}
     },
@@ -428,10 +429,10 @@
       ],
       "title": "{suggestion}",
       "copy": [
-        "Hey. It’s been a while.",
-        "{days} days. I’ve missed this.",
-        "No guilt. Just checking in. Ready to try again?",
-        "It’s been {days} days. Want to ease back in?"
+        {"neutral": "It’s been a while. Ready for a session?", "stranger": {"reported": "Your log says it’s been a while. Want to try?"}, "forgotten": {"reported": "Our texts say it’s been a while…"}, "thisWeek": {"reported": "Your log says it’s been a while. Want to try?"}},
+        {"neutral": "{days} days since the last session.", "stranger": {"reported": "You said your last workout was {days} days ago?"}, "forgotten": {"reported": "Your log says it’s been {days} days… come by?"}, "thisWeek": {"reported": "Your log says {days} days. Want to do one today?"}},
+        {"neutral": "No guilt. Ready to try again?", "stranger": "No guilt. Just checking in. Ready to try again?", "forgotten": "No guilt. Um… want to try today?", "thisWeek": "No guilt. Just checking in. Ready to try again?"},
+        {"neutral": "It’s been {days} days. Want to ease back in?", "stranger": {"reported": "Your log says {days} days. Want to ease back in?"}, "forgotten": {"reported": "Your log says {days} days. Ease back in…?"}, "thisWeek": {"reported": "Your log says {days} days. Want to ease back in?"}}
       ],
       "sample": { "days": 12 }
     },
@@ -442,11 +443,11 @@
       "trigger": "The user returns and completes a session after a long absence.",
       "tone": "A relationship cue.",
       "art": [{ "expression": "smile2", "outfit": "hoodie", "crop": "portrait" }],
-      "title": "Welcome back",
+      "title": {"neutral": "Welcome back", "stranger": {"reported": "Welcome back"}, "forgotten": {"reported": "Welcome back?"}, "thisWeek": {"reported": "Welcome back"}},
       "copy": [
-        "There you are.",
-        "You came back. Good.",
-        "Missed you. Nice to see you here."
+        {"neutral": "A session after a break. Nicely done.", "stranger": "Oh! You worked out. Nice.", "forgotten": {"reported": "Your log says it’s been a while. Welcome in…?"}, "thisWeek": "Oh! You worked out. Nice."},
+        {"neutral": "Back after a break. Good work.", "stranger": {"reported": "Your log says that was a break. Nice job!"}, "forgotten": {"reported": "Our texts say you took a break. Welcome back?"}, "thisWeek": {"reported": "Your log says it had been a while. Nice job!"}},
+        {"neutral": "Good to have a session again.", "stranger": "It’s nice that you came back to it.", "forgotten": "It’s nice that you came back to it.", "thisWeek": "It’s nice that you came back to it."}
       ],
       "sample": {}
     },
@@ -460,11 +461,11 @@
         { "expression": "smug", "outfit": "hoodie", "crop": "portrait" },
         { "expression": "smug", "outfit": "pe-uniform", "crop": "portrait" }
       ],
-      "title": "New record",
+      "title": {"neutral": "New record", "stranger": {"reported": "New record"}, "forgotten": {"reported": "New record"}, "thisWeek": {"reported": "New record"}},
       "copy": [
-        "Okay. New record. Now how far are we taking it?",
-        "{streak} days. That’s a personal best.",
-        "Beat the old record of {record}. Let’s go further."
+        {"neutral": "New record. How far will it go?", "stranger": {"reported": "Your log says that’s a new record. Wow!"}, "forgotten": {"reported": "Your log says new record. How far will you go?"}, "thisWeek": {"reported": "Your log says that’s a new record. Wow!"}},
+        {"neutral": "{streak} days. That’s a personal best.", "stranger": {"reported": "Your log says {streak} days is your best!"}, "forgotten": {"reported": "Your log says {streak} days. That’s your best…"}, "thisWeek": {"reported": "Your log says {streak} days is a new best for you!"}},
+        {"neutral": "Old record of {record} beaten.", "stranger": {"reported": "You passed your old {record}, your log says. Wow!"}, "forgotten": {"reported": "Your log says your record was {record}. You passed it!"}, "thisWeek": {"reported": "Your log says you passed your old {record}."}}
       ],
       "sample": { "streak": 32, "record": 31 }
     },
@@ -475,11 +476,11 @@
       "trigger": "One or a few sessions from the previous record.",
       "tone": "Goal-gradient pressure.",
       "art": [{ "expression": "smug", "outfit": "hoodie", "crop": "portrait" }],
-      "title": "{streak}-day streak",
+      "title": {"neutral": "{streak}-day streak", "stranger": {"reported": "Log: {streak} days"}, "forgotten": {"reported": "Log: {streak} days"}, "thisWeek": {"reported": "Log: {streak} days"}},
       "copy": [
-        "{remaining} more and you beat your record.",
-        "Your record is {record}. We’re close.",
-        "{remaining} to go. Don’t blink."
+        {"neutral": "{remaining} more and you beat your record.", "stranger": {"reported": "Your log says {remaining} more beats your record."}, "forgotten": {"reported": "Your log says {remaining} more is a record…"}, "thisWeek": {"reported": "Your log says {remaining} more beats your record."}},
+        {"neutral": "The record is {record}. It’s close.", "stranger": {"reported": "Your log says your record is {record}. So close!"}, "forgotten": {"reported": "Your log says your record is {record}. You’re close."}, "thisWeek": {"reported": "Your log says your record is {record}. So close!"}},
+        {"neutral": "{remaining} to go for a new record.", "stranger": {"reported": "{remaining} to go, your log says. You can do it."}, "forgotten": {"reported": "Your log says {remaining} to go. Um… good luck!"}, "thisWeek": {"reported": "Your log says {remaining} to go. You can do it!"}}
       ],
       "sample": { "streak": 29, "record": 31, "remaining": 3 }
     },
@@ -495,12 +496,12 @@
         { "expression": "laugh", "outfit": "sundress", "crop": "portrait" },
         { "expression": "delighted", "outfit": "sundress", "crop": "portrait" }
       ],
-      "title": "{streak} days!",
+      "title": {"neutral": "{streak} days!", "stranger": {"reported": "Log: {streak} days!"}, "forgotten": {"reported": "Log: {streak} days!"}, "thisWeek": {"reported": "Log: {streak} days!"}},
       "copy": [
-        "{streak} days! Can you believe it?",
-        "{streak}. I’m so proud of us.",
-        "{streak} days. That’s no accident.",
-        "{streak} days. Look what we built."
+        {"neutral": "{streak} days! Can you believe it?", "stranger": {"reported": "Your log says {streak} days! Can you believe it?"}, "forgotten": {"reported": "Your log says {streak} days?! That’s amazing…"}, "thisWeek": {"reported": "Your log says {streak} days! Can you believe it?"}},
+        {"neutral": "{streak} days. A major milestone.", "stranger": {"reported": "Your log says {streak}. That’s amazing…"}, "forgotten": {"reported": "Your log says {streak} days. That’s really something."}, "thisWeek": {"reported": "Your log says {streak}. I’m proud of you!"}},
+        {"neutral": "{streak} days. Consistent work.", "stranger": {"reported": "Your log says {streak} days. That’s no accident."}, "forgotten": {"reported": "Your log says {streak} days. You worked for that."}, "thisWeek": {"reported": "Your log says {streak} days. That’s no accident."}},
+        {"neutral": "{streak} days. Look what you built.", "stranger": {"reported": "{streak} days in your log. Look what you built."}, "forgotten": {"reported": "Your log says {streak} days. Look what you built…"}, "thisWeek": {"reported": "{streak} days in your log. Look what you built."}}
       ],
       "sample": { "streak": 30 }
     },
@@ -514,11 +515,11 @@
         { "expression": "delighted", "outfit": "hoodie", "crop": "portrait" },
         { "expression": "laugh", "outfit": "hoodie", "crop": "portrait" }
       ],
-      "title": "Perfect week",
+      "title": {"neutral": "Every planned day done", "stranger": {"week": "Every planned day done", "reported": "Log: every planned day"}, "forgotten": {"reported": "Log: every planned day"}, "thisWeek": {"week": "Every planned day done", "reported": "Log: every planned day"}},
       "copy": [
-        "Perfect week.",
-        "Every planned session, done. Perfect week.",
-        "Not one missed. That’s a perfect week."
+        {"neutral": "Every planned day since Monday, done.", "stranger": {"week": "Every day you planned since Monday, done.", "reported": "Your log says every planned day since Monday is done!"}, "forgotten": {"reported": "Your log says all planned days since Monday. Wow…"}, "thisWeek": {"week": "Every day you planned since Monday, done.", "reported": "Your log says every planned day since Monday is done!"}},
+        {"neutral": "Every planned session since Monday, done.", "stranger": {"week": "Every planned session since Monday, done.", "reported": "Your log shows every planned day since Monday done. Wow!"}, "forgotten": {"reported": "Your log shows every planned day since Monday done…"}, "thisWeek": {"week": "Every planned session since Monday, done.", "reported": "Your log shows every planned day since Monday done. Wow!"}},
+        {"neutral": "No planned day missed since Monday.", "stranger": {"week": "Not one planned day missed since Monday."}, "thisWeek": {"week": "Not one planned day missed since Monday."}}
       ],
       "sample": {}
     },
@@ -529,11 +530,11 @@
       "trigger": "The user had misses earlier in the week but completed the remaining planned sessions.",
       "tone": "Recognize the recovery.",
       "art": [{ "expression": "smile2", "outfit": "hoodie", "crop": "portrait" }],
-      "title": "Week back on track",
+      "title": {"neutral": "Planned days back on track", "stranger": {"week": "Week back on track", "reported": "Log: back on track"}, "forgotten": {"reported": "Log: back on track"}, "thisWeek": {"week": "Week back on track", "reported": "Log: back on track"}},
       "copy": [
-        "You pulled the week back.",
-        "Rough start, strong finish. Nicely done.",
-        "Missed a few, then made it up. I’ll take that."
+        {"neutral": "You pulled the week back.", "stranger": {"week": "You caught up on this week’s plan.", "reported": "Your log says you caught up on the plan since Monday."}, "forgotten": {"reported": "Your log says you caught up since Monday. Nice…"}, "thisWeek": {"week": "You caught up on this week’s plan.", "reported": "Your log says you caught up since Monday!"}},
+        {"neutral": "Rough start, strong finish. Nicely done.", "stranger": {"week": "Rough start, strong finish. Nicely done.", "reported": "Your log: rough start, strong finish. Nice!"}, "forgotten": {"reported": "Your log shows a strong finish. Nicely done."}, "thisWeek": {"week": "Rough start, strong finish. Nicely done.", "reported": "Your log: rough start, strong finish. Nice!"}},
+        {"neutral": "Missed days, then a strong finish.", "stranger": {"week": "You missed some, then caught up. Heh… nice."}, "thisWeek": {"week": "You missed some, then caught up. Heh… nice."}}
       ],
       "sample": {}
     },
@@ -569,7 +570,7 @@
       "title": "{suggestion}",
       "copy": [
         "Weekend session? An easy way to start the day.",
-        "It’s the weekend. Still want to fit this in?",
+        {"neutral": "It’s the weekend. Still want to fit this in?", "stranger": "It’s the weekend. Still want to fit this in?", "forgotten": "It’s the weekend. Want to fit one in?", "thisWeek": "It’s the weekend. Still want to fit this in?"},
         "No rush today. Whenever you’re ready."
       ],
       "sample": {}
@@ -586,9 +587,9 @@
       ],
       "title": "First session done",
       "copy": [
-        "First one done. That’s how it starts.",
+        {"neutral": "First one done. That’s how it starts.", "stranger": "First one done. That’s how it starts.", "forgotten": {"reported": "Your log says that’s your first. Nice start."}, "thisWeek": "First one done. That’s how it starts."},
         "You did it. The first one is the hardest.",
-        "Look at that. One down."
+        {"neutral": "One session done.", "stranger": "Look at that. One down.", "forgotten": "Look at that. One down.", "thisWeek": "Look at that. One down."}
       ],
       "sample": {}
     },
@@ -604,9 +605,9 @@
       ],
       "title": "Nice work",
       "copy": [
-        "You beat me to it again.",
-        "Done before I could even ask. I like this.",
-        "Didn’t even need a reminder. Impressive."
+        {"neutral": "Done before the reminder again.", "stranger": {"week": "You beat me to it again.", "reported": "Your log says you’re often early. Nice!"}, "forgotten": {"reported": "Our texts say you’re often early. Nice…"}, "thisWeek": {"week": "You beat me to it again.", "reported": "Your log says you’re often early. Nice!"}},
+        {"neutral": "Done before the first reminder.", "stranger": "Done before I could even ask… I like that.", "forgotten": "Done before I could even ask… I like that.", "thisWeek": "Done before I could even ask… I like that."},
+        {"neutral": "No reminder needed today.", "stranger": "Didn’t even need a reminder. Impressive.", "forgotten": "Didn’t even need a reminder. Impressive.", "thisWeek": "Didn’t even need a reminder. Impressive."}
       ],
       "sample": {}
     }

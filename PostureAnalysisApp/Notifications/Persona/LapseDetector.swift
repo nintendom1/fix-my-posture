@@ -53,11 +53,13 @@ enum LapseDetector: PersonaDetecting {
         var observations: [PersonaObservation] = []
         for exerciseID in skippedIDs.sorted(by: { $0.rawValue < $1.rawValue }) {
             var consecutiveSkips = 0
+            var firstSkip: Date?
             for record in sortedRecords {
                 let appearances = record.entries.filter { $0.exerciseID == exerciseID }
                 guard !appearances.isEmpty else { continue }
                 guard appearances.allSatisfy(isSkipped) else { break }
                 consecutiveSkips += 1
+                firstSkip = record.startedAt
             }
             guard consecutiveSkips >= policy.skippedExerciseThreshold,
                   let triggerEntry = trigger.entries.first(where: { $0.exerciseID == exerciseID }) else {
@@ -89,7 +91,8 @@ enum LapseDetector: PersonaDetecting {
                     "count": String(consecutiveSkips)
                 ],
                 relatedWorkoutID: trigger.id,
-                relatedExerciseID: exerciseID
+                relatedExerciseID: exerciseID,
+                factStartedAt: firstSkip
             ))
         }
         return observations
