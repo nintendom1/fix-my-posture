@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Story editor</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="/style.css">
+<script type="module" src="/app.js"></script>
+</head>
+<body>
+<header class="toolbar">
+  <select id="scene" aria-label="Scene"></select>
+  <span id="unplayed" class="badge" hidden>not played yet</span>
+  <button id="save" title="Cmd-S">Save</button>
+  <button id="render" title="Cmd-Enter">Render</button>
+  <button id="replay">Replay</button>
+  <button id="mute" aria-pressed="false">Mute</button>
+  <span id="status" role="status"></span>
+  <button id="syntaxToggle" aria-pressed="false">Syntax</button>
+  <button id="settingsToggle">Settings</button>
+</header>
+<main>
+  <section class="editorPane">
+    <div id="editorScroll">
+      <div class="editorStack">
+        <div id="highlight" aria-hidden="true"></div>
+        <textarea id="source" spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="Scene script"></textarea>
+      </div>
+    </div>
+    <ul id="problems" aria-label="Problems"></ul>
+  </section>
+  <section class="previewPane">
+    <div id="phoneFit"><div id="phone"><div id="screen"></div><div class="island"></div></div></div>
+    <p id="boxInfo"></p>
+    <p id="forced" hidden></p>
+    <fieldset id="facts">
+      <legend>Facts</legend>
+      <label><input type="checkbox" data-fact="workout_rough"> rough workout</label>
+      <label><input type="number" min="0" value="0" data-fact="workout_milestone"> milestone</label>
+      <label><input type="checkbox" data-fact="milestone_is_story_count"> milestone is the story count</label>
+      <label><input type="number" min="0" value="0" data-fact="streak_milestone"> streak milestone</label>
+      <label><input type="checkbox" data-fact="best_streak"> new best streak</label>
+      <label><input type="checkbox" data-fact="pr_weight"> weight record</label>
+      <label><input type="checkbox" data-fact="pr_reps"> rep record</label>
+      <label><input type="checkbox" data-fact="perfect_week"> perfect week</label>
+      <label><input type="checkbox" data-fact="first_workout_today"> first workout today</label>
+      <label><input type="number" min="0" value="1" data-fact="story_workouts"> workouts since the story began</label>
+    </fieldset>
+  </section>
+  <aside id="syntax" hidden>
+    <input id="syntaxSearch" type="search" placeholder="Search syntax" aria-label="Search syntax">
+    <div id="syntaxList"></div>
+  </aside>
+</main>
+<dialog id="settings">
+  <form method="dialog">
+    <fieldset>
+      <legend>Render</legend>
+      <label><input type="radio" name="renderMode" value="live"> live, when the cursor lands on a line</label>
+      <label><input type="radio" name="renderMode" value="button"> on the Render button or Cmd-Enter</label>
+    </fieldset>
+    <fieldset>
+      <legend>Show</legend>
+      <label><input type="radio" name="playMode" value="play"> play into the line</label>
+      <label><input type="radio" name="playMode" value="still"> still frame</label>
+    </fieldset>
+    <button>Done</button>
+  </form>
+</dialog>
+<dialog id="newScene">
+  <form method="dialog">
+    <h2>New scene</h2>
+    <label>Id <input name="id" required pattern="[a-z0-9][a-z0-9\-]{0,63}" placeholder="rainy-day"></label>
+    <label>Title <input name="title" required placeholder="Rainy day"></label>
+    <label>Kind <select name="kind">
+      <option>repeatable</option><option>intro</option><option>progression</option><option>amnesia</option>
+      <option>postWorkout</option><option>ending</option>
+    </select></label>
+    <div class="actions"><button value="cancel" formnovalidate>Cancel</button><button value="create">Create</button></div>
+  </form>
+</dialog>
+</body>
+</html>

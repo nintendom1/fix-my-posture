@@ -102,9 +102,11 @@ The presentation numbers the app and the preview share. The preview reads it; so
 
 ## Editor server (`make story`, 127.0.0.1 only)
 
+Writes need the header `X-Story-Editor: 1`.
+
 | Route | Does |
 |---|---|
-| `GET /api/scenes` | `[{"id","title","kind","played": bool}]`; `played` is false for ids outside `story.json`'s order plan |
+| `GET /api/scenes` | `[{"id","title","kind","played": bool}]`; `played` is true for the five scenes the app picks (`first-run`, `wipe-first`, `wipe-again`, `daily`, `day-7`) |
 | `GET /api/scenes/:id` | `{"text"}` |
 | `PUT /api/scenes/:id` | `{"text"}` → writes the file (atomic); returns `{"problems"}`; never refuses for scene errors |
 | `POST /api/scenes` | `{"id","kind","title"}` → new file from a template and appends to `story.json` `order` |
