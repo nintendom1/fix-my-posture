@@ -40,3 +40,6 @@ __pycache__/
 FMP *.json
 *.jsonl
 *.fmpsession
+
+# Third-party full-body sprite PSD: owner keeps it locally, never committed
+/Female Sprite by Sutemo*.psd

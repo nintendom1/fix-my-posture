@@ -63,6 +63,26 @@ struct AcknowledgementsView: View {
                         .background(RoundedRectangle(cornerRadius: 12).fill(Color.secondary.opacity(0.12)))
 
                     Divider()
+                    Text("Character Artwork")
+                        .font(.title3.weight(.semibold))
+                    Text("The companion portraits are rendered from these sprite packs.")
+                        .font(.body)
+                    ForEach(CharacterArtCredits.all) { credit in
+                        VStack(alignment: .leading, spacing: 6) {
+                            Text(credit.title)
+                                .font(.headline)
+                            Text(credit.author)
+                                .font(.subheadline)
+                            Text(credit.terms)
+                                .font(.footnote)
+                                .foregroundStyle(.secondary)
+                            Link("Original page — \(credit.title)", destination: credit.sourceURL)
+                                .font(.subheadline)
+                        }
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                    }
+
+                    Divider()
                     Text("Exercise Photography")
                         .font(.title3.weight(.semibold))
                     Text("These photographs are cropped and resized for exercise thumbnails.")

@@ -518,6 +518,8 @@
 		A10000012B00000000000529 /* NearLegSelectorTests.swift in TestSources */ = {isa = PBXBuildFile; fileRef = B10000012B00000000000529 /* NearLegSelectorTests.swift */; };
 		A10000012B00000000000530 /* SitToStandSideAnalyzer.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000012B00000000000530 /* SitToStandSideAnalyzer.swift */; };
 		A10000012B00000000000531 /* SitToStandSideAnalyzerTests.swift in TestSources */ = {isa = PBXBuildFile; fileRef = B10000012B00000000000531 /* SitToStandSideAnalyzerTests.swift */; };
+		A10000012B00000000000532 /* CharacterArtCredits.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000012B00000000000532 /* CharacterArtCredits.swift */; };
+		A10000012B00000000000533 /* CharacterArtCreditsTests.swift in TestSources */ = {isa = PBXBuildFile; fileRef = B10000012B00000000000533 /* CharacterArtCreditsTests.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -1044,6 +1046,8 @@
 		B10000012B00000000000529 /* NearLegSelectorTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NearLegSelectorTests.swift; sourceTree = "<group>"; };
 		B10000012B00000000000530 /* SitToStandSideAnalyzer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SitToStandSideAnalyzer.swift; sourceTree = "<group>"; };
 		B10000012B00000000000531 /* SitToStandSideAnalyzerTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SitToStandSideAnalyzerTests.swift; sourceTree = "<group>"; };
+		B10000012B00000000000532 /* CharacterArtCredits.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CharacterArtCredits.swift; sourceTree = "<group>"; };
+		B10000012B00000000000533 /* CharacterArtCreditsTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CharacterArtCreditsTests.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -1355,6 +1359,7 @@
 				B10000012B00000000000528 /* AirSquatSideAnalyzerTests.swift */,
 				B10000012B00000000000529 /* NearLegSelectorTests.swift */,
 				B10000012B00000000000531 /* SitToStandSideAnalyzerTests.swift */,
+				B10000012B00000000000533 /* CharacterArtCreditsTests.swift */,
 			);
 			path = Tests;
 			sourceTree = "<group>";
@@ -1902,6 +1907,7 @@
 				B10000012B00000000000137 /* AcknowledgementsView.swift */,
 				B10000012B00000000000479 /* AdaptiveTrainingSettingsViewModel.swift */,
 				B10000012B00000000000480 /* AdaptiveTrainingSettingsPage.swift */,
+				B10000012B00000000000532 /* CharacterArtCredits.swift */,
 			);
 			path = Settings;
 			sourceTree = "<group>";
@@ -2586,6 +2592,7 @@
 				A10000012B00000000000526 /* NearLegSelector.swift in Sources */,
 				A10000012B00000000000527 /* AirSquatSideAnalyzer.swift in Sources */,
 				A10000012B00000000000530 /* SitToStandSideAnalyzer.swift in Sources */,
+				A10000012B00000000000532 /* CharacterArtCredits.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -2778,6 +2785,7 @@
 				A10000012B00000000000528 /* AirSquatSideAnalyzerTests.swift in TestSources */,
 				A10000012B00000000000529 /* NearLegSelectorTests.swift in TestSources */,
 				A10000012B00000000000531 /* SitToStandSideAnalyzerTests.swift in TestSources */,
+				A10000012B00000000000533 /* CharacterArtCreditsTests.swift in TestSources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
