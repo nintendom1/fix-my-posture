@@ -203,6 +203,7 @@ struct StoryPlayerView<WorkoutStep: View>: View {
     }
 
     @Environment(\.effectiveReduceMotion) private var reduceMotion
+    @Environment(\.playCue) private var playCue
     @AppStorage("story.textSpeed") private var storedSpeed = StoryTextSpeed.normal.rawValue
     @AppStorage("story.autoAdvance") private var storedAuto = false
     @State private var shown = StoryStaging.initial
@@ -218,7 +219,7 @@ struct StoryPlayerView<WorkoutStep: View>: View {
             ZStack {
                 stage(in: proxy.size)
                     .contentShape(Rectangle())
-                    .onTapGesture { model.tap() }
+                    .onTapGesture(perform: tapStory)
                     .accessibilityHidden(true)
                 content(in: proxy.size)
             }
@@ -234,7 +235,7 @@ struct StoryPlayerView<WorkoutStep: View>: View {
         }
         .onAppear {
             // The opening stage shows at once; any queued after it play once the entrance is ready.
-            shown = model.takeNextStage() ?? model.staging
+            shown = model.takeOpeningStage()
             model.textSpeed = StoryTextSpeed(rawValue: storedSpeed) ?? .normal
             model.isAutoOn = storedAuto
             model.revealsInstantly = revealsInstantly
@@ -257,6 +258,15 @@ struct StoryPlayerView<WorkoutStep: View>: View {
             StoryHistoryView(lines: model.history) { showsHistory = false }
         }
         .preferredColorScheme(.light)
+    }
+
+    /// A tap on the story sounds only when it did something; auto-advance never comes this way.
+    static func tap(_ model: StoryPlayerModel, play: (SynthCue) -> Void) {
+        if model.tap() { play(.dialogueAdvance) }
+    }
+
+    private func tapStory() {
+        Self.tap(model, play: { playCue($0) })
     }
 
     private var revealsInstantly: Bool { reduceMotion || UIAccessibility.isVoiceOverRunning }
@@ -365,7 +375,7 @@ struct StoryPlayerView<WorkoutStep: View>: View {
                 .designAnchor("story.floor")
                 // In place as soon as she starts to fade in, ahead of the words.
                 .opacity(max(entrance.dialogueOpacity, min(1, entrance.companionOpacity * 4)))
-                .onTapGesture { model.tap() }
+                .onTapGesture(perform: tapStory)
                 .accessibilityHidden(true)
         }
     }
@@ -441,7 +451,7 @@ struct StoryPlayerView<WorkoutStep: View>: View {
         .frame(maxWidth: .infinity, minHeight: height, maxHeight: height, alignment: .topLeading)
         .modifier(DialoguePanelStyle(isNarration: line.isNarration))
         .contentShape(Rectangle())
-        .onTapGesture { model.tap() }
+        .onTapGesture(perform: tapStory)
         .designAnchor("story.dialogue")
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(line.spokenText)

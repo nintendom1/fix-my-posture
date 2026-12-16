@@ -1,5 +1,6 @@
 import Narrative
 import StoryProgress
+import SwiftUI
 import XCTest
 @testable import PostureAnalysisApp
 
@@ -479,5 +480,55 @@ final class StoryPlayerModelTests: XCTestCase {
         XCTAssertNil(StoryStagingMath.animation(for: staging, reduceMotion: false, isReady: false), "no animation while the transition runs")
         staging.duration = 0
         XCTAssertNil(StoryStagingMath.animation(for: staging, reduceMotion: false, isReady: true))
+    }
+
+    // MARK: Opening without the gym
+
+    func testTheFirstRunOpensWithoutTheGymAndTheDailySceneDoesNot() throws {
+        let content = try XCTUnwrap(StoryContent.bundled())
+        for (scene, expected) in [("first-run", true), ("daily", false)] {
+            let model = StoryPlayerModel(script: content.script, seed: 1)
+            model.start(scene: scene)
+            XCTAssertEqual(model.opensWithoutGym, expected, scene)
+        }
+    }
+
+    func testAResumedSceneFollowsItsOwnStageAndKeepsItsOpening() throws {
+        let hidden = try StoryTestFixtures.model(seed: 3)
+        hidden.resume(scene: "fixture", node: "n03", picks: [:], result: nil)
+        XCTAssertTrue(hidden.opensWithoutGym)
+
+        let shown = try StoryTestFixtures.model(seed: 3)
+        shown.resume(scene: "fixture", node: "n06", picks: [:], result: nil)
+        XCTAssertFalse(shown.opensWithoutGym)
+
+        // Once the view has taken the opening stage, later stages don't change the answer.
+        let playing = try StoryTestFixtures.model(seed: 3)
+        playing.revealsInstantly = true
+        playing.start(scene: "fixture")
+        XCTAssertFalse(playing.takeOpeningStage().backdrop.visible)
+        playing.advance()
+        XCTAssertTrue(playing.staging.backdrop.visible)
+        XCTAssertTrue(playing.opensWithoutGym)
+    }
+
+    // MARK: Tap sound
+
+    func testATapSoundsOnlyWhenItDoesSomething() throws {
+        let model = try StoryTestFixtures.model(seed: 3)
+        model.textSpeed = .normal
+        model.start(scene: "fixture")
+        var cues: [SynthCue] = []
+        let tap = { StoryPlayerView<EmptyView>.tap(model) { cues.append($0) } }
+
+        tap() // finishes the typing
+        XCTAssertTrue(model.isFullyRevealed)
+        tap() // next line
+        XCTAssertEqual(cues, [.dialogueAdvance, .dialogueAdvance])
+
+        model.skip()
+        XCTAssertEqual(model.phase, .awaitingWorkout)
+        tap()
+        XCTAssertEqual(cues.count, 2, "a dead tap is silent")
     }
 }

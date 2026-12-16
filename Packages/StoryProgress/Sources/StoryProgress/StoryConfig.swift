@@ -3,6 +3,8 @@ import Foundation
 /// Tunable story numbers. Loaded from story.json later; the owner's grades ship until then.
 public struct StoryConfig: Codable, Equatable, Sendable {
     public static let currentSchemaVersion = 2
+    /// Finished weeks the story file keeps; older ones are dropped when a week ends.
+    public static let keptWeeks = 12
 
     public struct Grade: Codable, Equatable, Sendable {
         public var letter: String

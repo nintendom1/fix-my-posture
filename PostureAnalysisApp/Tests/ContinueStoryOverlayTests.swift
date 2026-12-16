@@ -65,6 +65,21 @@ final class ContinueStoryOverlayTests: XCTestCase {
         XCTAssertEqual(ready.companionOpacity, 1, accuracy: 0.0001)
     }
 
+    func testASceneThatOpensWithoutTheGymFadesInThePlainGroundInstead() throws {
+        let frame = StoryTransitionTimeline.frame(at: StoryTransitionTimeline.readyAt)
+        let images = try [false, true].map { opensWithoutGym in
+            try SnapshotHost.render(
+                ContinueStoryFrameView(frame: frame, opensWithoutGym: opensWithoutGym) { _ in Color.clear }
+                    .ignoresSafeArea(),
+                frameId: "continue-story-ground-\(opensWithoutGym)",
+                testCase: self,
+                motionPolicy: .full
+            ).image
+        }
+        XCTAssertNotEqual(images[0].pngData(), images[1].pngData())
+        StorySnapshotOutput.write(images[1], name: "continue-story-plain-ground")
+    }
+
     func testClosingTheOverlayThroughTheRouterReturnsHome() {
         let router = AppRouter()
         router.openStory()

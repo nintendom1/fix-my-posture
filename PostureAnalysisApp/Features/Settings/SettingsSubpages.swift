@@ -238,6 +238,21 @@ struct SettingsDeveloperDiagnosticsPage: View {
                     .homeGlass(opacity: 0.6)
                     .accessibilityIdentifier("settingsResetWeekButton")
             }
+
+            if viewModel.canAdvanceDay {
+                Button("Next day", action: viewModel.requestNextDay)
+                    .font(HomeStyle.sans(.body, weight: .medium))
+                    .foregroundStyle(ColorTokens.palette(for: .light).tabActive)
+                    .frame(maxWidth: .infinity, minHeight: 52)
+                    .homeGlass(opacity: 0.6)
+                    .accessibilityIdentifier("settingsNextDayButton")
+                if let note = viewModel.storyDayNote {
+                    Text(note)
+                        .font(HomeStyle.metadata)
+                        .foregroundStyle(ColorTokens.palette(for: .light).textSecondary)
+                        .accessibilityIdentifier("settingsStoryDayNote")
+                }
+            }
         }
         .alert("Reset week?", isPresented: Binding(
             get: { viewModel.isWeekResetConfirmationPresented },
@@ -247,6 +262,16 @@ struct SettingsDeveloperDiagnosticsPage: View {
             Button("Cancel", role: .cancel, action: viewModel.cancelWeekReset)
         } message: {
             Text("The current story week ends now and is rated. The next one starts at Day 1. Your workouts stay.")
+        }
+        .alert("Move to the next day?", isPresented: Binding(
+            get: { viewModel.isNextDayConfirmationPresented },
+            set: { if !$0 { viewModel.cancelNextDay() } }
+        )) {
+            Button("Next day", role: .destructive, action: viewModel.confirmNextDay)
+            Button("Cancel", role: .cancel, action: viewModel.cancelNextDay)
+        } message: {
+            Text("The story treats today as the next day, as if one night passed. Your workouts and history keep "
+                + "their real dates. This cannot be undone.")
         }
     }
 }

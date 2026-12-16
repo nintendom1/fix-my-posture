@@ -17,6 +17,10 @@ struct ProgressStoryState: Equatable {
         let title: String
     }
 
+    /// Under the Story heading.
+    static let branchNote = "Branches in the story are pre-selected by your workouts. "
+        + "Only the daily greeting and goodbye are random."
+
     var weeks: [Week] = []
     var scenes: [Scene] = []
 
@@ -48,7 +52,7 @@ final class StoryProgressArchive: StoryArchiveProviding {
             let start = cycle.dayKeys.first.flatMap(keeper.date(forDayKey:))
             return ProgressStoryState.Week(
                 id: cycle.number,
-                title: start.map { "Week of \(formatter.string(from: $0))" } ?? "Week \(cycle.number)",
+                title: start.map { "Week of \(formatter.string(from: $0))" } ?? "Earlier week",
                 detail: "\(cycle.score) of \(cycle.dayKeys.count) days"
                     + (cycle.grade.map { " · \($0)" } ?? "")
             )

@@ -213,6 +213,51 @@ final class StoryModeTests: XCTestCase {
         XCTAssertNil(keeper.state.currentCycle)
     }
 
+    // MARK: Next day
+
+    func testNextDayFromSettingsAsksFirstTakesHistoryInAndSaysWhereTheStoryIs() {
+        let keeper = makeKeeper()
+        keeper.apply(.visitStarted(sceneID: "first-run"))
+        keeper.apply(.visitWorkoutReached)
+        // Saved, but the story has not seen it: it must stay on today, not land on the new day.
+        history.records = [record(startedAt: clock.date)]
+        var changes = 0
+        var replans = 0
+        keeper.onChange = { changes += 1 }
+        keeper.onVoiceInputsChanged = { replans += 1 }
+        let settings = SettingsViewModel(preferences: InMemoryPreferences(), router: AppRouter(),
+                                         advanceStoryDay: { keeper.advanceDay() })
+
+        settings.requestNextDay()
+        XCTAssertTrue(settings.isNextDayConfirmationPresented)
+        settings.cancelNextDay()
+        XCTAssertNil(settings.storyDayNote)
+
+        settings.requestNextDay()
+        settings.confirmNextDay()
+
+        XCTAssertEqual(settings.storyDayNote, "Day 2")
+        XCTAssertEqual(keeper.state.currentCycle?.score, 1)
+        XCTAssertTrue(keeper.unusedWorkoutsToday().isEmpty)
+        let home = StoryProgressHomeStateProvider(keeper: keeper).homeState(asOf: clock.date)
+        XCTAssertEqual(home.summary, "Day 2")
+        XCTAssertGreaterThan(changes, 0)
+        XCTAssertGreaterThan(replans, 0)
+
+        let advanced = keeper.state
+        keeper.launch()
+        XCTAssertEqual(keeper.state, advanced)
+
+        for _ in 0..<6 {
+            settings.requestNextDay()
+            settings.confirmNextDay()
+        }
+        XCTAssertEqual(settings.storyDayNote, "The week ended.")
+        settings.requestNextDay()
+        settings.confirmNextDay()
+        XCTAssertEqual(settings.storyDayNote, "No week is running.")
+    }
+
     // MARK: Events
 
     func testADirectWorkoutSavedByTheCoachReachesTheStoryWithItsItems() throws {

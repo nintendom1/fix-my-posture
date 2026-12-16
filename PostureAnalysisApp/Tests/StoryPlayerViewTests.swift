@@ -312,6 +312,26 @@ final class StoryPlayerViewTests: XCTestCase {
         }
     }
 
+    func testAutoAdvanceIsSilent() async throws {
+        let key = "story.autoAdvance"
+        let saved = UserDefaults.standard.object(forKey: key)
+        UserDefaults.standard.set(true, forKey: key)
+        defer { UserDefaults.standard.set(saved, forKey: key) }
+        let model = try StoryTestFixtures.model(seed: 3)
+        model.revealsInstantly = true
+        model.start(scene: "fixture")
+        let first = model.line?.id
+        var cues: [SynthCue] = []
+        let hosted = host(StoryPlayerView(model: model, onClose: {})
+            .environment(\.playCue, PlayCueAction { cues.append($0) }))
+
+        try await Task.sleep(nanoseconds: 3_000_000_000)
+
+        XCTAssertNotEqual(model.line?.id, first)
+        XCTAssertEqual(cues, [])
+        try await close(hosted)
+    }
+
     func testTheHostedViewPlaysQueuedStages() async throws {
         let model = try StoryTestFixtures.model(seed: 3)
         model.revealsInstantly = true

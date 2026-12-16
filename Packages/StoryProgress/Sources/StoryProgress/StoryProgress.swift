@@ -51,7 +51,8 @@ public enum StoryProgress {
         case .tick:
             expireIfNeeded(&s, now: now, calendar: calendar, config: config)
         case .workoutAssessed(let id, let result):
-            s.workoutResults[id] = result
+            // A workout from a trimmed week was never taken in, so nothing is kept for it.
+            if s.ignoredThrough == nil || s.workoutDayKeys[id] != nil { s.workoutResults[id] = result }
         case .sceneCompleted(let id), .sceneSkipped(let id):
             finishScene(id, &s, now: now, calendar: calendar)
         case .ratingShown(let number):
@@ -62,6 +63,9 @@ public enum StoryProgress {
             }
         case .resetWeek:
             resetWeek(&s, now: now, calendar: calendar, config: config)
+        case .advanceDay:
+            moveDaysBack(&s, calendar: calendar)
+            expireIfNeeded(&s, now: now, calendar: calendar, config: config)
         case .newPlaythrough:
             s = StoryState()
         }
@@ -206,6 +210,7 @@ public enum StoryProgress {
         }
         // Oldest first, advancing weeks as of each workout's own start day, as the live path would have.
         for r in ordered {
+            if let ignored = s.ignoredThrough, r.startedAt <= ignored { continue }
             let key = storedDayKey(id: r.id, startedAt: r.startedAt, &s, calendar: calendar)
             if r.startedAt <= now {
                 expire(&s, asOfDayKey: key, calendar: calendar, config: config)
@@ -223,6 +228,7 @@ public enum StoryProgress {
 
     /// The day key of a workout id, computed from its START the first time the id is seen and never recomputed.
     private static func storedDayKey(id: String, startedAt: Date, _ s: inout StoryState, calendar: Calendar) -> String {
+        if s.workoutStartDates[id] == nil { s.workoutStartDates[id] = startedAt }
         if let known = s.workoutDayKeys[id] { return known }
         let key = dayKey(for: startedAt, calendar: calendar)
         s.workoutDayKeys[id] = key
@@ -319,7 +325,7 @@ public enum StoryProgress {
     /// the first workout or story visit. A week with no finished set is archived without a grade.
     private static func expire(_ s: inout StoryState, asOfDayKey key: String, calendar: Calendar, config: StoryConfig) {
         guard let cycle = s.currentCycle, let lastDay = cycle.dayKeys.last, key > lastDay else { return }
-        endWeek(cycle, &s, config: config)
+        endWeek(cycle, &s, calendar: calendar, config: config)
     }
 
     /// Ends the running week today. It is an ordinary week end, plus what lets the next week start the same day.
@@ -327,7 +333,7 @@ public enum StoryProgress {
         expireIfNeeded(&s, now: now, calendar: calendar, config: config)
         guard let cycle = s.currentCycle else { return }
         let today = dayKey(for: now, calendar: calendar)
-        endWeek(cycle, &s, config: config)
+        endWeek(cycle, &s, calendar: calendar, config: config)
         let last = s.archivedCycles.count - 1
         s.archivedCycles[last].endedEarlyAt = now
         s.archivedCycles[last].endedEarlyDayKey = today
@@ -349,7 +355,7 @@ public enum StoryProgress {
         }
     }
 
-    private static func endWeek(_ cycle: StoryCycle, _ s: inout StoryState, config: StoryConfig) {
+    private static func endWeek(_ cycle: StoryCycle, _ s: inout StoryState, calendar: Calendar, config: StoryConfig) {
         s.archivedCycles.append(ArchivedCycle(
             number: cycle.number,
             dayKeys: cycle.dayKeys,
@@ -369,6 +375,59 @@ public enum StoryProgress {
             visit.workoutDayKey = nil
             s.activeVisit = visit
         }
+        trim(&s, calendar: calendar)
+    }
+
+    /// Keeps the newest finished weeks and forgets the workouts of the dropped ones, which `ignoredThrough` then
+    /// keeps from coming back. Week numbers stay, so the next one follows on.
+    private static func trim(_ s: inout StoryState, calendar: Calendar) {
+        let excess = s.archivedCycles.count - StoryConfig.keptWeeks
+        guard excess > 0 else { return }
+        s.archivedCycles.removeFirst(excess)
+        s.ratedCycleNumbers.formIntersection(s.archivedCycles.map(\.number))
+        guard let oldest = s.archivedCycles.compactMap(\.dayKeys.first).min() else { return }
+        let dropped = s.workoutDayKeys.filter { $0.value < oldest }.map(\.key)
+        // After `advanceDay` the stored days run behind the real ones, so the dropped starts count too.
+        let beforeOldest = startDate(forKey: oldest, calendar: calendar).addingTimeInterval(-1)
+        s.ignoredThrough = ([s.ignoredThrough, beforeOldest].compactMap { $0 }
+            + dropped.compactMap { s.workoutStartDates[$0] }).max()
+        for id in dropped {
+            s.creditedWorkoutIDs.remove(id)
+            s.usedWorkoutIDs.remove(id)
+            s.workoutDayKeys[id] = nil
+            s.workoutResults[id] = nil
+            s.workoutStartDates[id] = nil
+        }
+    }
+
+    /// Every stored day key, one calendar day earlier. `lastSeenDate`, `metAt` and `endedEarlyAt` are moments
+    /// compared with real workout times, so they stay.
+    private static func moveDaysBack(_ s: inout StoryState, calendar: Calendar) {
+        func back(_ key: String) -> String {
+            let noon = calendar.date(byAdding: .hour, value: 12, to: startDate(forKey: key, calendar: calendar))
+            guard let noon, let day = calendar.date(byAdding: .day, value: -1, to: noon) else { return key }
+            return dayKey(for: day, calendar: calendar)
+        }
+        if var cycle = s.currentCycle {
+            cycle.startDayKey = back(cycle.startDayKey)
+            cycle.dayKeys = cycle.dayKeys.map(back)
+            cycle.creditedDayKeys = cycle.creditedDayKeys.map(back)
+            s.currentCycle = cycle
+        }
+        for index in s.archivedCycles.indices {
+            s.archivedCycles[index].dayKeys = s.archivedCycles[index].dayKeys.map(back)
+            s.archivedCycles[index].creditedDayKeys = s.archivedCycles[index].creditedDayKeys.map(back)
+            s.archivedCycles[index].endedEarlyDayKey = s.archivedCycles[index].endedEarlyDayKey.map(back)
+        }
+        if var visit = s.activeVisit {
+            visit.workoutDayKey = visit.workoutDayKey.map(back)
+            s.activeVisit = visit
+        }
+        s.storyDoneDayKeys = s.storyDoneDayKeys.map(back)
+        for index in s.preIntroWorkouts.indices { s.preIntroWorkouts[index].dayKey = back(s.preIntroWorkouts[index].dayKey) }
+        s.workoutDayKeys = s.workoutDayKeys.mapValues(back)
+        s.seenDayKey = s.seenDayKey.map(back)
+        s.notTodayDayKey = s.notTodayDayKey.map(back)
     }
 
     private static func startWeek(_ s: inout StoryState, onDayKey key: String, calendar: Calendar, config: StoryConfig) {

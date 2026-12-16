@@ -86,6 +86,19 @@ final class StoryProgressKeeper: StoryWorkoutSink, StoryVoiceProviding {
         apply(.resetWeek)
     }
 
+    /// Developer: today counts as the next story day. History is taken in first, so no unseen workout lands on
+    /// the new day. Returns where the story now is.
+    func advanceDay() -> String {
+        launch()
+        let hadWeek = state.currentCycle != nil
+        let inputs = state.voiceInputs
+        apply(.advanceDay)
+        // Planned messages depend on when the week ends, even when no stored voice input changed.
+        if state.voiceInputs == inputs { onVoiceInputsChanged?() }
+        if state.currentCycle != nil { return "Day \(homeSnapshot(asOf: now()).dayNumber)" }
+        return hadWeek ? "The week ended." : "No week is running."
+    }
+
     /// The app came to the front.
     func tick() {
         apply(.tick)

@@ -115,6 +115,9 @@ final class SettingsViewModel {
     private(set) var reminderAuthorization: WorkoutReminderAuthorizationStatus = .notDetermined
     private(set) var isPersonaResetConfirmationPresented = false
     private(set) var isWeekResetConfirmationPresented = false
+    private(set) var isNextDayConfirmationPresented = false
+    /// Where the story is after the last "Next day".
+    private(set) var storyDayNote: String?
 
     let latestAssessmentID: UUID?
     /// The developer notification preview, when it could be built.
@@ -135,6 +138,9 @@ final class SettingsViewModel {
     /// Ends the story's current week; nil where there is no story, and the button is then hidden.
     private let endStoryWeek: (@MainActor () -> Void)?
     var canResetWeek: Bool { endStoryWeek != nil }
+    /// Moves the story on a day and says where it is; nil where there is no story.
+    private let advanceStoryDay: (@MainActor () -> String)?
+    var canAdvanceDay: Bool { advanceStoryDay != nil }
 
     private let preferences: any AppPreferencesStoring
     private let router: AppRouter
@@ -155,6 +161,7 @@ final class SettingsViewModel {
         adaptiveTraining: AdaptiveTrainingSettingsViewModel? = nil,
         soundDidChange: (@MainActor () -> Void)? = nil,
         endStoryWeek: (@MainActor () -> Void)? = nil,
+        advanceStoryDay: (@MainActor () -> String)? = nil,
         makeCalibration: ((CalibrationKind, @escaping @MainActor () -> Void) -> CalibrationViewModel?)? = nil
     ) {
         self.preferences = preferences
@@ -169,6 +176,7 @@ final class SettingsViewModel {
         self.makeCalibration = makeCalibration
         self.soundDidChange = soundDidChange
         self.endStoryWeek = endStoryWeek
+        self.advanceStoryDay = advanceStoryDay
         musicEnabled = preferences.musicEnabled
         effectsEnabled = preferences.effectsEnabled
         musicDuringWorkouts = preferences.musicDuringWorkouts
@@ -287,11 +295,25 @@ final class SettingsViewModel {
 
     func confirmWeekReset() {
         isWeekResetConfirmationPresented = false
+        storyDayNote = nil
         endStoryWeek?()
     }
 
     func cancelWeekReset() {
         isWeekResetConfirmationPresented = false
+    }
+
+    func requestNextDay() {
+        isNextDayConfirmationPresented = true
+    }
+
+    func confirmNextDay() {
+        isNextDayConfirmationPresented = false
+        storyDayNote = advanceStoryDay?()
+    }
+
+    func cancelNextDay() {
+        isNextDayConfirmationPresented = false
     }
 
     func refreshReminderAuthorization() async {
