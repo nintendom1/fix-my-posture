@@ -138,4 +138,113 @@ final class AudioEngineBackendTests: XCTestCase {
         backend.stop()
         XCTAssertNil(backend.debugWaitingGeneration(.a))
     }
+
+    // MARK: - #231: the caller never waits for the audio system
+
+    private func waitForEffects(_ backend: AudioEngineBackend) async throws {
+        for _ in 0..<100 where !backend.debugHasEffect(.menuSelect) {
+            try await Task.sleep(nanoseconds: 50_000_000)
+        }
+        XCTAssertTrue(backend.debugHasEffect(.menuSelect))
+    }
+
+    func testPlayingAndStoppingReturnWhileTheAudioQueueIsHeld() async throws {
+        let backend = try makeBackend()
+        try XCTSkipUnless(backend.isRunning, "no output device")
+        try await waitForEffects(backend)
+        backend.debugFinishDecode(key: "loading", buffer: try silentBuffer())
+        backend.startMusic(.start(key: "loading", node: .b, mode: .loop, offset: 0, fadeIn: 0, gainDb: -6),
+                           userVolume: 0.6)
+        XCTAssertTrue(backend.debugIsPlaying(.b))
+        let performed = backend.debugPerformedCount
+
+        let release = backend.debugHoldQueue(timeout: 2)
+        let began = ProcessInfo.processInfo.systemUptime
+        backend.play(.menuSelect, gain: 0.5)
+        backend.startMusic(loopStart(fadeIn: 0), userVolume: 0.6)
+        backend.fadeOutMusic(node: .b, duration: 0)
+        let elapsed = ProcessInfo.processInfo.systemUptime - began
+        let performedWhileHeld = backend.debugPerformedCount
+        release()
+
+        XCTAssertLessThan(elapsed, 0.2, "the caller waited for the audio queue")
+        XCTAssertEqual(performedWhileHeld, performed, "nothing may run on the caller's thread")
+        backend.debugDrain()
+        XCTAssertEqual(backend.debugPlayedEffectCount, 1)
+        XCTAssertTrue(backend.debugIsPlaying(.a))
+        XCTAssertFalse(backend.debugIsPlaying(.b))
+    }
+
+    func testAMusicStartSupersededWhileQueuedDoesNotPlay() throws {
+        let backend = try makeBackend()
+        try XCTSkipUnless(backend.isRunning, "no output device")
+        backend.debugFinishDecode(key: "loading", buffer: try silentBuffer())
+        let release = backend.debugHoldQueue(timeout: 2)
+        backend.startMusic(loopStart(fadeIn: 0), userVolume: 0.6)
+        backend.fadeOutMusic(node: .a, duration: 0.5)
+        release()
+        XCTAssertFalse(backend.debugIsPlaying(.a))
+    }
+
+    func testAnEffectHeldTooLongIsDropped() async throws {
+        let backend = try makeBackend()
+        try XCTSkipUnless(backend.isRunning, "no output device")
+        try await waitForEffects(backend)
+        let release = backend.debugHoldQueue(timeout: 2)
+        backend.play(.menuSelect, gain: 0.5)
+        try await Task.sleep(nanoseconds: 400_000_000)
+        release()
+        backend.debugDrain()
+        XCTAssertEqual(backend.debugPlayedEffectCount, 0)
+        XCTAssertEqual(backend.debugDroppedEffectCount, 1)
+    }
+
+    func testAnEffectIsStaleOnlyAfterTheAllowedDelay() {
+        XCTAssertFalse(AudioEngineBackend.isStaleEffect(requestedAt: 10, startingAt: 10.29))
+        XCTAssertTrue(AudioEngineBackend.isStaleEffect(requestedAt: 10, startingAt: 10.31))
+    }
+
+    private func assertReturnsPromptly(_ name: String, _ call: () throws -> Void) rethrows {
+        let began = ProcessInfo.processInfo.systemUptime
+        try call()
+        XCTAssertLessThan(ProcessInfo.processInfo.systemUptime - began, 0.2, "\(name) waited for the audio queue")
+    }
+
+    func testRebuildingWhileTheAudioQueueIsHeldReturnsAndEndsRunning() async throws {
+        let backend = try makeBackend()
+        try XCTSkipUnless(backend.isRunning, "no output device")
+        try await waitForEffects(backend)
+
+        let release = backend.debugHoldQueue(timeout: 2)
+        assertReturnsPromptly("play") { backend.play(.menuSelect, gain: 0.5) }
+        assertReturnsPromptly("stop") { backend.stop() }
+        XCTAssertFalse(backend.isRunning)
+        try assertReturnsPromptly("rebuild") { try backend.rebuild() }
+        try assertReturnsPromptly("start") { try backend.start() }
+        XCTAssertTrue(backend.isRunning, "a pending start reads as running")
+        release()
+        backend.debugDrain()
+
+        XCTAssertTrue(backend.isRunning)
+        XCTAssertTrue(backend.debugEngineIsRunning)
+        backend.debugFinishDecode(key: "loading", buffer: try silentBuffer())
+        backend.startMusic(loopStart(fadeIn: 0), userVolume: 0.6)
+        XCTAssertTrue(backend.debugIsPlaying(.a), "the new graph plays")
+        // The new graph's effects are rendered once it has started.
+        try await waitForEffects(backend)
+    }
+
+    func testAStopQueuedBehindAPendingStartLeavesTheEngineStopped() throws {
+        let backend = try makeBackend()
+        try XCTSkipUnless(backend.isRunning, "no output device")
+
+        let release = backend.debugHoldQueue(timeout: 2)
+        try assertReturnsPromptly("start") { try backend.start() }
+        assertReturnsPromptly("stop") { backend.stop() }
+        release()
+        backend.debugDrain()
+
+        XCTAssertFalse(backend.isRunning)
+        XCTAssertFalse(backend.debugEngineIsRunning)
+    }
 }
