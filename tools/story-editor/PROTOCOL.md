@@ -68,9 +68,9 @@ and `not (…)`. `rough` is short for `workout_rough`.
 
 ### Node ids
 Every node ends with a tag `#id` (after two or more spaces), e.g. `Me: Wait huh?  #wf-048`. `if`/`elif` lines carry
-the branch id; `random` carries it on the `random` line. Ids use `a-z 0-9 . _ -` and contain a hyphen, so text such as
+the branch id; `random` carries it on the `random` line (a `random` text that ends in an id is an error). Ids use `a-z 0-9 . _ -` and contain a hyphen, so text such as
 `#1` is never read as one. A node with no tag gets a generated id `auto-<line number>`; the editor gives every node a
-real tag before saving. Hidden jumps are named `<branch id>.end` / `.else`.
+real tag before saving, taking the lines from `parse`'s `nodeLines`, and `parse` warns about an untagged node. Hidden jumps are named `<branch id>.end` / `.else`.
 
 ## `narrative-tool` (`swift run --package-path Packages/Narrative narrative-tool <command>`)
 
@@ -78,7 +78,7 @@ Reads a scene's text on stdin; writes one JSON object to stdout; exit 0 even whe
 
 | Command | Flags | Output |
 |---|---|---|
-| `parse` | `--story <story.json>` | `{"ok", "scene": NarrativeScene JSON or null, "problems": [Problem]}` |
+| `parse` | `--story <story.json>` | `{"ok", "scene": NarrativeScene JSON or null, "problems": [Problem], "nodeLines": [1-based lines that carry a `#id`]}` |
 | `format` | | `{"ok", "text", "problems"}` |
 | `play` | `--facts '{"workout_rough":1}'`, `--picks '{"dy-003":2}'`, `--line N` | `{"ok", "boxes": [Box], "forced": {fact: value}, "target": index or null, "problems"}` |
 | `syntax` | (no stdin) | `{"constructs": [Construct], "facts": [{"id","explanation","sample"}]}` |
@@ -107,10 +107,12 @@ Writes need the header `X-Story-Editor: 1`.
 | Route | Does |
 |---|---|
 | `GET /api/scenes` | `[{"id","title","kind","played": bool}]`; `played` is true for the five scenes the app picks (`first-run`, `wipe-first`, `wipe-again`, `daily`, `day-7`) |
-| `GET /api/scenes/:id` | `{"text"}` |
-| `PUT /api/scenes/:id` | `{"text"}` → writes the file (atomic); returns `{"problems"}`; never refuses for scene errors |
+| `GET /api/scenes/:id` | `{"text", "version": content hash, "nodeLines"}` |
+| `PUT /api/scenes/:id` | `{"text", "version"}` → writes the file (atomic); returns `{"problems", "version"}`; never refuses for scene errors. 409 `{"error", "version"}` when the file's hash is not `version` (`null`: deleted; sending `null` recreates it) |
 | `POST /api/scenes` | `{"id","kind","title"}` → new file from a template and appends to `story.json` `order` |
 | `POST /api/parse`, `POST /api/play` | body `{"text", "facts", "picks", "line"}` → the tool's output |
+| `GET /api/music` | `{"version": content hash of music-map.json, "moods": {mood: file|null}, "usage": {mood: [scene ids]}, "tracks": [{"key","file","gainDb","loops","seconds","url"}], "unused": [{"file","url"}]}` |
+| `PUT /api/music` | `{"version","mood","file"}` → gives the mood that track, adding a new mood. Only the `storyMoods` object is rewritten (atomic). `file` must be in `tracks`; `silence` and `keep` are refused. 409 when the hash is not `version`. Returns the `GET` output |
 | `GET /api/syntax` | the tool's `syntax` output plus `"expressions"`, `"moods"`, `"cues"` from the app's assets |
-| `GET /api/assets` | `{"presentation", "speakerNames", "moods": {mood: url|null}, "sprites", "backdrops"}` |
+| `GET /api/assets` | `{"presentation", "speakerNames", "moods": {mood: url|null}, "moodGains": {mood: dB}, "cues": {cue: url|null}, "sprites", "backdrops"}` |
 | `GET /art/…`, `GET /music/…` | files under `Resources/Art` and `Resources/Music` |

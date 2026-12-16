@@ -1,11 +1,14 @@
 import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
 import { promises as fs } from "node:fs";
 import { request as httpRequest } from "node:http";
 import path from "node:path";
 import test from "node:test";
-import { createServer } from "../server.mjs";
+import { createServer, PLAYED_SCENES } from "../server.mjs";
 import { fakeTool } from "./fake-tool.mjs";
 import { scene, temporaryRoot } from "./temporary-root.mjs";
+
+const hash = (text) => createHash("sha256").update(text).digest("hex");
 
 async function start(t, overrides) {
   const { root, resources } = await temporaryRoot();
@@ -46,7 +49,10 @@ test("lists scenes with played state and reads one", async (t) => {
     { id: "daily", title: "Daily visit", kind: "repeatable", played: true },
     { id: "camera-demo", title: "Demo", kind: "repeatable", played: false },
   ]);
-  assert.equal((await call("/api/scenes/daily")).json.text, scene);
+  const read = (await call("/api/scenes/daily")).json;
+  assert.equal(read.text, scene);
+  assert.equal(read.version, hash(scene));
+  assert.ok(read.nodeLines.length);
   assert.equal((await call("/api/scenes/missing")).status, 404);
 });
 
@@ -56,15 +62,75 @@ test("saves even when the scene has errors or the tool fails", async (t) => {
   const { call, file, resources } = await start(t, {
     parse: () => { if (fail) throw new Error("boom"); return { ok: false, scene: null, problems: [problem] }; },
   });
-  const saved = await call("/api/scenes/daily", { method: "PUT", body: { text: "oops" } });
+  const saved = await call("/api/scenes/daily", { method: "PUT", body: { text: "oops", version: hash(scene) } });
+  assert.equal(saved.json.version, hash("oops\n"));
   assert.deepEqual(saved.json.problems, [problem]);
   assert.equal(await file("Story/scenes/daily.scene"), "oops\n");
   fail = true;
-  const unchecked = await call("/api/scenes/daily", { method: "PUT", body: { text: "again\n" } });
+  const unchecked = await call("/api/scenes/daily", { method: "PUT", body: { text: "again\n", version: hash("oops\n") } });
   assert.equal(unchecked.status, 200);
   assert.equal(unchecked.json.problems[0].severity, "warning");
   assert.equal(await file("Story/scenes/daily.scene"), "again\n");
   assert.deepEqual((await fs.readdir(path.join(resources, "Story/scenes"))).sort(), ["daily.scene", "linked.scene"]);
+});
+
+test("never overwrites a change or a deletion it was not told about", async (t) => {
+  const { call, file, resources } = await start(t);
+  const target = path.join(resources, "Story/scenes/daily.scene");
+  const put = (version) => call("/api/scenes/daily", { method: "PUT", body: { text: "mine\n", version } });
+  await fs.writeFile(target, "theirs\n");
+  const changed = await put(hash(scene));
+  assert.deepEqual([changed.status, changed.json.version], [409, hash("theirs\n")]);
+  assert.equal(await file("Story/scenes/daily.scene"), "theirs\n");
+  assert.equal((await put(changed.json.version)).status, 200);
+  await fs.unlink(target);
+  const deleted = await put(hash("mine\n"));
+  assert.deepEqual([deleted.status, deleted.json.version], [409, null]);
+  assert.equal((await put(null)).status, 200);
+  assert.equal(await file("Story/scenes/daily.scene"), "mine\n");
+  assert.equal((await put(null)).status, 409);
+  assert.equal((await put(undefined)).status, 400);
+});
+
+test("a new scene that cannot be listed leaves no file, so it can be tried again", async (t) => {
+  const { call, resources } = await start(t);
+  const body = { id: "rainy-day", kind: "repeatable", title: "Rainy day" };
+  const folder = path.join(resources, "Story");
+  await fs.chmod(folder, 0o555);
+  t.after(() => fs.chmod(folder, 0o755).catch(() => {}));
+  assert.equal((await call("/api/scenes", { method: "POST", body })).status, 500);
+  await fs.chmod(folder, 0o755);
+  assert.equal((await call("/api/scenes", { method: "POST", body })).status, 201);
+});
+
+test("the played badge lists the scene ids StoryProgress picks", async () => {
+  const source = await fs.readFile(new URL(
+    "../../../Packages/StoryProgress/Sources/StoryProgress/StoryProgress.swift", import.meta.url), "utf8");
+  const block = /enum StorySceneID \{([\s\S]*?)\n\}/.exec(source)[1];
+  const ids = [...block.matchAll(/static let \w+ = "([^"]+)"/g)].map((match) => match[1]);
+  assert.deepEqual([...PLAYED_SCENES].sort(), ids.sort());
+});
+
+test("changes a mood's track, and only on the map it was read from", async (t) => {
+  const { call, file, resources } = await start(t);
+  const map = '{\n  "storyMoods": {\n    "meeting": "a.mp3",\n    "silence": null\n  },\n' +
+    '  "tracks": {"a": {"file": "a.mp3", "gainDb": -3, "loops": true, "seconds": 9}, "b": {"file": "b.mp3"}},\n' +
+    '  "unusedSources": ["c d.mp3"]\n}\n';
+  await fs.writeFile(path.join(resources, "Music/music-map.json"), map);
+  const read = (await call("/api/music")).json;
+  assert.deepEqual([read.version, read.usage.meeting], [hash(map), ["daily"]]);
+  assert.equal(read.tracks[0].url, "/music/a.mp3");
+  assert.equal(read.unused[0].url, "/music/c%20d.mp3");
+  const put = (body, headers) => call("/api/music", { method: "PUT", body: { version: hash(map), ...body }, headers });
+  for (const bad of [{ mood: "silence", file: "a.mp3" }, { mood: "Bad Name", file: "a.mp3" },
+    { mood: "new", file: "c d.mp3" }]) assert.equal((await put(bad)).status, 400, bad.mood);
+  assert.equal((await put({ mood: "new", file: "b.mp3" }, { "x-story-editor": "0" })).status, 403);
+  assert.equal(await file("Music/music-map.json"), map);
+  assert.equal((await put({ mood: "meeting", file: "b.mp3" })).status, 200);
+  const changed = map.replace('"meeting": "a.mp3"', '"meeting": "b.mp3"');
+  assert.equal(await file("Music/music-map.json"), changed);
+  assert.equal((await put({ mood: "new", file: "a.mp3" })).status, 409);
+  assert.equal(await file("Music/music-map.json"), changed);
 });
 
 test("creates a scene from a template and adds it to the order only", async (t) => {
@@ -125,7 +191,7 @@ test("refuses unsafe scene ids and symlinked scenes", async (t) => {
   const { call, root } = await start(t);
   for (const url of ["/api/scenes/..%2Fstory", "/api/scenes/DAILY"]) assert.equal((await call(url)).status, 400, url);
   assert.equal((await call("/api/scenes/linked")).status, 404);
-  assert.equal((await call("/api/scenes/linked", { method: "PUT", body: { text: "x" } })).status, 404);
+  assert.equal((await call("/api/scenes/linked", { method: "PUT", body: { text: "x", version: null } })).status, 404);
   assert.equal(await fs.readFile(path.join(root, "secret.mp3"), "utf8"), "secret");
 });
 

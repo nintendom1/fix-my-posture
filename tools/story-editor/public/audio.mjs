@@ -6,6 +6,10 @@ export class Sound {
     this.crossfadeSeconds = crossfadeSeconds;
     this.muted = muted;
     this.current = null;
+    /** Mood tracks still sounding, the one fading out included. */
+    this.playing = new Set();
+    /** The track being tried out in the Music panel, and who to tell when it stops. */
+    this.trial = null;
     const retry = () => {
       if (this.current?.audio.paused) this.current.audio.play().catch(() => {});
     };
@@ -15,13 +19,15 @@ export class Sound {
 
   setMuted(muted) {
     this.muted = muted;
-    if (this.current) this.current.audio.muted = muted;
+    for (const track of this.playing) track.audio.muted = muted;
+    if (this.trial) this.trial.audio.muted = muted;
   }
 
   music(url, gainDb = 0) {
     if ((this.current?.url ?? null) === (url ?? null)) return;
+    if (url) this.stopAudition();
     const leaving = this.current;
-    if (leaving) this.fade(leaving, 0, () => leaving.audio.pause());
+    if (leaving) this.fade(leaving, 0, () => this.silence(leaving));
     this.current = null;
     if (!url) return;
     const audio = new Audio(url);
@@ -29,8 +35,38 @@ export class Sound {
     audio.volume = 0;
     audio.muted = this.muted;
     this.current = { url, audio };
+    this.playing.add(this.current);
     audio.play().catch(() => {});
     this.fade(this.current, Math.min(1, 10 ** (gainDb / 20)));
+  }
+
+  silence(track) {
+    clearInterval(track.timer);
+    track.audio.pause();
+    this.playing.delete(track);
+  }
+
+  /** Plays one track alone, at the volume the app gives it. */
+  audition(url, gainDb, loops, stopped) {
+    this.stopAudition();
+    for (const track of this.playing) this.silence(track);
+    this.current = null;
+    const audio = new Audio(url);
+    audio.loop = loops;
+    audio.volume = Math.min(1, 10 ** (gainDb / 20));
+    audio.muted = this.muted;
+    audio.onended = () => this.stopAudition();
+    this.trial = { audio, stopped };
+    audio.play().catch(() => this.stopAudition());
+  }
+
+  stopAudition() {
+    const trial = this.trial;
+    if (!trial) return;
+    this.trial = null;
+    trial.audio.onended = null;
+    trial.audio.pause();
+    trial.stopped();
   }
 
   fade(track, target, done) {

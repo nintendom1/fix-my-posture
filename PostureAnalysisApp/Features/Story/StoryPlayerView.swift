@@ -302,7 +302,7 @@ struct StoryPlayerView<WorkoutStep: View>: View {
         let base = RePhaseArt.image(at: RePhaseArt.spriteBaseURL(art))
         let floorTop = StoryStagingMath.floorTop(screenHeight: size.height, safeBottom: safeInsets.bottom,
                                                  dialogueHeight: dialogueHeight(size.height))
-        let frame = StoryStagingMath.spriteFrame(in: size, safeTop: max(safeInsets.top, StoryStagingMath.floorTopPadding),
+        let frame = StoryStagingMath.spriteFrame(in: size, safeTop: max(safeInsets.top, 12),
                                                  floorTop: floorTop,
                                                  aspect: base.map { $0.size.width / $0.size.height } ?? 1)
         let present = StoryStagingMath.isPresent(shown.sprite) && !isLeaving

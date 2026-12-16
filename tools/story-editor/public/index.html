@@ -17,9 +17,15 @@
   <button id="replay">Replay</button>
   <button id="mute" aria-pressed="false">Mute</button>
   <span id="status" role="status"></span>
+  <button id="musicToggle" aria-pressed="false">Music</button>
   <button id="syntaxToggle" aria-pressed="false">Syntax</button>
   <button id="settingsToggle">Settings</button>
 </header>
+<div id="conflict" role="alert" hidden>
+  <span id="conflictText"></span>
+  <button id="reload">Reload from disk</button>
+  <button id="overwrite">Overwrite</button>
+</div>
 <main>
   <section class="editorPane">
     <div id="editorScroll">
@@ -48,6 +54,10 @@
       <label><input type="number" min="0" value="1" data-fact="story_workouts"> workouts since the story began</label>
     </fieldset>
   </section>
+  <aside id="music" hidden>
+    <p id="musicHere">At the cursor: not rendered yet</p>
+    <div id="musicList"></div>
+  </aside>
   <aside id="syntax" hidden>
     <input id="syntaxSearch" type="search" placeholder="Search syntax" aria-label="Search syntax">
     <div id="syntaxList"></div>

@@ -8,10 +8,11 @@
 
 import { createServer as createHTTPServer } from "node:http";
 import { spawn } from "node:child_process";
-import { randomUUID } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import { createReadStream, promises as fs } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { moodsIn, validMoodName, withStoryMood } from "./lib/music-map.mjs";
 import { buildTool } from "./lib/tool.mjs";
 import { makeID, usualPrefix } from "./public/lines.mjs";
 
@@ -25,7 +26,7 @@ const MAX_BODY_BYTES = 1024 * 1024;
 const STATIC = {
   "/": "index.html", "/app.js": "app.js", "/style.css": "style.css", "/lines.mjs": "lines.mjs",
   "/highlight.mjs": "highlight.mjs", "/layout.mjs": "layout.mjs", "/preview.mjs": "preview.mjs",
-  "/audio.mjs": "audio.mjs",
+  "/audio.mjs": "audio.mjs", "/music.mjs": "music.mjs",
 };
 const TYPES = {
   ".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8",
@@ -41,6 +42,8 @@ function within(root, candidate) {
   const relative = path.relative(root, candidate);
   return relative !== "" && relative !== ".." && !relative.startsWith(`..${path.sep}`) && !path.isAbsolute(relative);
 }
+
+const versionOf = (text) => createHash("sha256").update(text).digest("hex");
 
 async function writeAtomic(file, text) {
   const temporary = path.join(path.dirname(file), `.${path.basename(file)}-${randomUUID()}.tmp`);
@@ -58,16 +61,30 @@ export function createServer({ root = REPOSITORY_ROOT, tool }) {
   const storyFile = path.join(resources, "Story/story.json");
   const scenesDirectory = path.join(resources, "Story/scenes");
   const summaries = new Map();
-  let creating = Promise.resolve();
+  let writing = Promise.resolve();
+  // One write at a time, so two new scenes can't drop each other from story.json and a version check still holds
+  // when the file is written.
+  const inTurn = (work) => {
+    const done = writing.then(work);
+    writing = done.catch(() => {});
+    return done;
+  };
 
   const readJSON = async (file) => JSON.parse(await fs.readFile(path.join(resources, file), "utf8"));
 
-  /** The path of an existing scene file that really is inside the scenes folder. */
-  async function sceneFile(id) {
+  /** Where a scene's file is or would be. `exists` is false when nothing is there; a link or folder is refused. */
+  async function scenePath(id) {
     if (!SCENE_ID.test(id)) throw new HTTPError(400, "A scene id is lower-case letters, digits and hyphens.");
     const file = path.join(await fs.realpath(scenesDirectory), `${id}.scene`);
     const stat = await fs.lstat(file).catch(() => null);
-    if (!stat?.isFile()) throw new HTTPError(404, "No such scene.");
+    if (stat && !stat.isFile()) throw new HTTPError(404, "No such scene.");
+    return { file, exists: Boolean(stat) };
+  }
+
+  /** The path of an existing scene file that really is inside the scenes folder. */
+  async function sceneFile(id) {
+    const { file, exists } = await scenePath(id);
+    if (!exists) throw new HTTPError(404, "No such scene.");
     return file;
   }
 
@@ -129,7 +146,13 @@ export function createServer({ root = REPOSITORY_ROOT, tool }) {
       const next = /"order"\s*:\s*\[[^\]]*\]/.test(storyText)
         ? storyText.replace(/"order"\s*:\s*\[[^\]]*\]/, () => list)
         : `${JSON.stringify({ ...story, order }, null, 2)}\n`;
-      await writeAtomic(storyFile, next);
+      try {
+        await writeAtomic(storyFile, next);
+      } catch (error) {
+        // A file that is not in the order would block a retry.
+        await fs.unlink(target).catch(() => {});
+        throw error;
+      }
     }
     return { id, title: title.trim(), kind, played: false };
   }
@@ -168,6 +191,43 @@ export function createServer({ root = REPOSITORY_ROOT, tool }) {
       sprites: { full: sprite("full"), chibi: sprite("chibi") },
       backdrops: { gym: mediaURL("art", "Backdrops/gym.jpg"), gymBlur: mediaURL("art", "Backdrops/gym-blur.jpg") },
     };
+  }
+
+  const musicFile = path.join(resources, "Music/music-map.json");
+
+  async function music() {
+    const text = await fs.readFile(musicFile, "utf8");
+    const map = JSON.parse(text);
+    const usage = {};
+    for (const entry of await fs.readdir(scenesDirectory, { withFileTypes: true })) {
+      if (!entry.isFile() || !entry.name.endsWith(".scene")) continue;
+      for (const mood of moodsIn(await fs.readFile(path.join(scenesDirectory, entry.name), "utf8"))) {
+        (usage[mood] ??= []).push(entry.name.slice(0, -".scene".length));
+      }
+    }
+    for (const scenes of Object.values(usage)) scenes.sort();
+    return {
+      version: versionOf(text),
+      moods: map.storyMoods ?? {},
+      usage,
+      tracks: Object.entries(map.tracks ?? {}).map(([key, { file, gainDb, loops, seconds }]) =>
+        ({ key, file, gainDb, loops, seconds, url: mediaURL("music", file) })),
+      unused: (map.unusedSources ?? []).map((file) => ({ file, url: mediaURL("music", file) })),
+    };
+  }
+
+  /** Gives `mood` the track `file`, adding the mood when it is new. */
+  async function setMood({ version, mood, file }) {
+    if (!validMoodName(mood)) {
+      throw new HTTPError(400, "A mood is lower-case letters, digits, '.', '_' and '-', and not silence or keep.");
+    }
+    const text = await fs.readFile(musicFile, "utf8");
+    if (version !== versionOf(text)) throw new HTTPError(409, "music-map.json changed on disk.");
+    // The app plays a mood only through a measured track.
+    if (!Object.values(JSON.parse(text).tracks ?? {}).some((track) => track.file === file)) {
+      throw new HTTPError(400, "Not a track in music-map.json.");
+    }
+    await writeAtomic(musicFile, withStoryMood(text, mood, file));
   }
 
   async function syntax() {
@@ -254,22 +314,34 @@ export function createServer({ root = REPOSITORY_ROOT, tool }) {
     if (route === "GET /api/scenes") return send(response, await listScenes());
     if (route === "POST /api/scenes") {
       const input = await jsonBody(request);
-      // One at a time, so two new scenes can't drop each other from story.json.
-      const created = creating.then(() => createScene(input));
-      creating = created.catch(() => {});
-      return send(response, await created, 201);
+      return send(response, await inTurn(() => createScene(input)), 201);
     }
     if (sceneRoute && request.method === "GET") {
-      return send(response, { text: await fs.readFile(await sceneFile(sceneRoute[1]), "utf8") });
+      const text = await fs.readFile(await sceneFile(sceneRoute[1]), "utf8");
+      const parsed = await parseScene(text.replace(/\r\n?/g, "\n"));
+      return send(response, { text, version: versionOf(text), nodeLines: parsed.nodeLines ?? [] });
     }
     if (sceneRoute && request.method === "PUT") {
-      const file = await sceneFile(sceneRoute[1]);
-      const text = textOf(await jsonBody(request));
-      await writeAtomic(file, text.endsWith("\n") ? text : `${text}\n`);
+      const input = await jsonBody(request);
+      const text = textOf(input);
+      if (input.version !== null && typeof input.version !== "string") throw new HTTPError(400, "Missing version.");
+      const content = text.endsWith("\n") ? text : `${text}\n`;
+      const conflict = await inTurn(async () => {
+        const { file, exists } = await scenePath(sceneRoute[1]);
+        const onDisk = exists ? versionOf(await fs.readFile(file, "utf8")) : null;
+        // `null` says the writer knows the file is gone and wants it back.
+        if (onDisk !== input.version) return { version: onDisk };
+        await writeAtomic(file, content);
+        return null;
+      });
+      if (conflict) {
+        const error = conflict.version === null ? "The file was deleted on disk." : "The file changed on disk.";
+        return send(response, { error, ...conflict }, 409);
+      }
       // The file is saved whatever the tool says about it.
       const problems = await parseScene(text).then((parsed) => parsed.problems ?? [])
         .catch((error) => [{ line: 1, column: 1, severity: "warning", message: `Saved, not checked: ${error.message}` }]);
-      return send(response, { problems });
+      return send(response, { problems, version: versionOf(content) });
     }
     if (route === "POST /api/parse") return send(response, await parseScene(textOf(await jsonBody(request))));
     if (route === "POST /api/play") {
@@ -277,6 +349,12 @@ export function createServer({ root = REPOSITORY_ROOT, tool }) {
       const flags = ["--facts", JSON.stringify(input.facts ?? {}), "--picks", JSON.stringify(input.picks ?? {})];
       if (Number.isSafeInteger(input.line) && input.line > 0) flags.push("--line", String(input.line));
       return send(response, await tool("play", flags, textOf(input)));
+    }
+    if (route === "GET /api/music") return send(response, await music());
+    if (route === "PUT /api/music") {
+      const input = await jsonBody(request);
+      await inTurn(() => setMood(input));
+      return send(response, await music());
     }
     if (route === "GET /api/syntax") return send(response, await syntax());
     if (route === "GET /api/assets") return send(response, await assets());

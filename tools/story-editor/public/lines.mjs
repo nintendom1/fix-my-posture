@@ -1,45 +1,17 @@
 // Hidden node ids. The file keeps `  #id` at the end of every node line; the textarea shows the text without them.
 // This module remembers which id belongs to which line through edits, so a saved visit can still resume by id.
 
-const TAG = /[ \t]{2,}#([a-z0-9._-]*-[a-z0-9._-]*)[ \t]*$/;
-const HEADER = /^(scene(?=\s)|order(?=\s+-?\d+$)|note:|when(?=\s))/;
+// Which lines are node lines is the parser's decision (`nodeLines` from `narrative-tool parse`), never guessed here.
+
+// The parser's tag: `#id` with a hyphen, straight after two spaces or a tab.
+const TAG = /[ \t]*(?:  |\t)#([a-z0-9._-]*-[a-z0-9._-]*)[ \t]*$/;
 const ALPHABET = "0123456789abcdefghijklmnopqrstuvwxyz";
 
-/** For each line, whether it is a node line and so carries a `#id` when saved. */
-export function nodeLines(texts) {
-  let inHeader = true;
-  const headers = new Set();
-  let randomIndent = null;
-  return texts.map((raw) => {
-    const text = raw.replace(TAG, "");
-    const trimmed = text.trim();
-    if (trimmed === "" || trimmed.startsWith("//")) return false;
-    const indent = text.length - text.trimStart().length;
-    if (randomIndent !== null) {
-      if (indent > randomIndent) return false;
-      randomIndent = null;
-    }
-    if (inHeader) {
-      // Each header statement comes once, so a narration line such as "when she looks up" after `when` is a node.
-      const header = indent === 0 ? HEADER.exec(trimmed)?.[1] : undefined;
-      if (header && !headers.has(header)) {
-        headers.add(header);
-        return false;
-      }
-      inHeader = false;
-    }
-    if (trimmed === "else:" || trimmed.startsWith("== ")) return false;
-    if (/^random\s+[^:"]+:$/.test(trimmed)) randomIndent = indent;
-    return true;
-  });
-}
-
-/** Reads a scene file into `{text, id}` entries, with the tags taken off node lines. */
-export function parseFile(source) {
-  const raw = source.replace(/\r\n?/g, "\n").split("\n");
-  const isNode = nodeLines(raw);
-  return raw.map((line, index) => {
-    const match = isNode[index] ? TAG.exec(line) : null;
+/** Reads a scene file into `{text, id}` entries, with the tags taken off the 1-based `nodeLines`. */
+export function parseFile(source, nodeLines = []) {
+  const isNode = new Set(nodeLines);
+  return source.replace(/\r\n?/g, "\n").split("\n").map((line, index) => {
+    const match = isNode.has(index + 1) ? TAG.exec(line) : null;
     return match ? { text: line.slice(0, match.index), id: match[1] } : { text: line, id: null };
   });
 }
@@ -87,8 +59,8 @@ function align(n, m, score) {
 }
 
 export class SceneDocument {
-  constructor(source = "", { sceneID = "scene", random = Math.random } = {}) {
-    this.entries = parseFile(source);
+  constructor(source = "", { sceneID = "scene", random = Math.random, nodeLines = [] } = {}) {
+    this.entries = parseFile(source, nodeLines);
     this.sceneID = sceneID;
     this.random = random;
     /** Text of a removed line to the ids it had, so cut-and-paste and undo give a line its id back. */
@@ -121,7 +93,12 @@ export class SceneDocument {
     // Lines moved within this edit.
     for (let j = start; j < endNew; j += 1) {
       if (newUsed[j] || !next[j].trim()) continue;
-      const i = old.findIndex((entry, index) => !oldUsed[index] && entry.id && entry.text === next[j]);
+      // Among identical lines the nearest one, so `[end]` and other repeats keep their own ids.
+      let i = -1;
+      old.forEach((entry, index) => {
+        if (oldUsed[index] || !entry.id || entry.text !== next[j]) return;
+        if (i < 0 || Math.abs(index - j) < Math.abs(i - j)) i = index;
+      });
       if (i >= 0) match(i, j);
     }
     // Lines edited in place: pair what is left between two matched lines.
@@ -141,25 +118,31 @@ export class SceneDocument {
     old.forEach((entry, index) => {
       if (oldUsed[index] || !entry.id) return;
       const list = this.removed.get(entry.text) ?? [];
-      list.push(entry.id);
+      list.push({ id: entry.id, index });
       this.removed.set(entry.text, list);
     });
     const taken = new Set(ids.filter(Boolean));
     next.forEach((text, j) => {
       if (newUsed[j]) return;
       const list = this.removed.get(text);
-      const id = list?.find((candidate) => !taken.has(candidate));
-      if (!id) return;
-      list.splice(list.indexOf(id), 1);
-      ids[j] = id;
-      taken.add(id);
+      const [found] = (list ?? []).filter((candidate) => !taken.has(candidate.id))
+        .sort((a, b) => Math.abs(a.index - j) - Math.abs(b.index - j));
+      if (!found) return;
+      list.splice(list.indexOf(found), 1);
+      ids[j] = found.id;
+      taken.add(found.id);
     });
     this.entries = next.map((text, j) => ({ text, id: ids[j] }));
   }
 
-  /** The file's content: every node line tagged, new lines given an id that stays with them. */
-  compose() {
-    const isNode = nodeLines(this.entries.map((entry) => entry.text));
+  /**
+   * The file's content: every node line tagged, new lines given an id that stays with them. `nodeLines` is the
+   * parser's answer for `text`; without one (the tool failed) only lines that already have an id are tagged.
+   */
+  compose(nodeLines) {
+    const lines = nodeLines && new Set(nodeLines);
+    const isNode = this.entries.map((entry, index) =>
+      lines ? lines.has(index + 1) : Boolean(entry.id || TAG.test(entry.text)));
     const typed = this.entries.map((entry, index) => (isNode[index] ? TAG.exec(entry.text)?.[1] ?? null : null));
     const reserved = new Set(typed.filter(Boolean));
     const seen = new Set();

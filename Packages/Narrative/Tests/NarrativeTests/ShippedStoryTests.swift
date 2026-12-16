@@ -42,6 +42,13 @@ final class ShippedStoryTests: XCTestCase {
         )
     }
 
+    /// A generated id moves with its line number, so a saved visit would lose its place.
+    func testEveryShippedNodeHasARealID() throws {
+        for scene in try load().library.scenes {
+            XCTAssertEqual(scene.nodes.map(\.id.rawValue).filter { $0.contains("auto-") }, [], scene.id.rawValue)
+        }
+    }
+
     func testEverySceneIsAnOwnerDraftPlaceholder() throws {
         let library = try load().library
         XCTAssertEqual(library.releaseProblems.count, library.scenes.count)
@@ -62,7 +69,8 @@ final class ShippedStoryTests: XCTestCase {
             guard let file else { continue }
             XCTAssertTrue(FileManager.default.fileExists(atPath: musicFolder.appendingPathComponent(file).path), "\(mood) names a missing file: \(file)")
         }
-        XCTAssertEqual(try storyMoods().keys.sorted(), ["arrival", "meeting", "silence", "unease", "warmth"])
+        // The story editor may add moods.
+        XCTAssertTrue(Set(try storyMoods().keys).isSuperset(of: ["arrival", "meeting", "silence", "unease", "warmth"]))
         XCTAssertNil(try XCTUnwrap(storyMoods()["silence"]))
     }
 

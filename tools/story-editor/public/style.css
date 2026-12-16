@@ -10,6 +10,9 @@ button[aria-pressed=true] { background: var(--accent); color: #fff; }
 .toolbar { display: flex; gap: 8px; align-items: center; padding: 8px 12px; border-bottom: 1px solid var(--line); }
 #status { flex: 1; color: var(--muted); overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 #status.error { color: #a13a4a; }
+#conflict { display: flex; gap: 8px; align-items: center; padding: 8px 12px; background: #f3e3c9;
+  border-bottom: 1px solid var(--line); }
+#conflictText { flex: 1; }
 .badge { background: #f3e3c9; border-radius: 10px; padding: 1px 8px; font-size: 12px; }
 main { flex: 1; display: flex; min-height: 0; }
 .editorPane { flex: 1; display: flex; flex-direction: column; min-width: 0; background: #fff; }
@@ -52,6 +55,12 @@ main { flex: 1; display: flex; min-height: 0; }
 #syntax p { margin: 2px 0; color: var(--muted); }
 #syntax pre { margin: 4px 0; white-space: pre-wrap; background: #fff; border-radius: 4px; padding: 4px 6px; }
 #syntax button { font-size: 12px; margin-right: 4px; padding: 1px 8px; }
+#music { width: 320px; overflow-y: auto; border-left: 1px solid var(--line); padding: 10px; }
+#music h3 { margin: 14px 0 4px; }
+#music .entry { border-bottom: 1px solid var(--line); padding: 6px 0; }
+#music p { margin: 2px 0; color: var(--muted); overflow-wrap: anywhere; }
+#music button, #music select { font-size: 12px; margin-right: 4px; padding: 1px 8px; }
+#musicHere { font-weight: 600; }
 dialog { border: 1px solid var(--line); border-radius: 12px; }
 dialog label { display: block; margin: 6px 0; }
 dialog fieldset { border: 0; padding: 0; margin: 0 0 10px; }

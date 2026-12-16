@@ -27,6 +27,8 @@ public struct ScreenplayParseResult: Equatable, Sendable {
     public let problems: [ScreenplayProblem]
     /// One span per node of `scene`, in node order.
     public let spans: [ScreenplaySpan]
+    /// The lines that carry a `#id`, in order. Filled even when the scene has errors; the story editor tags these.
+    public let nodeLines: [Int]
     public let headerLine: Int
     public let hasComments: Bool
 
@@ -155,6 +157,7 @@ private struct ScreenplayCompiler {
     private var problems: [ScreenplayProblem] = []
     private var nodes: [NarrativeNode] = []
     private var spans: [ScreenplaySpan] = []
+    private var nodeLines: [Int] = []
     private var fixups: [Fixup] = []
     private var jumps: [PendingJump] = []
     private var labels: [String: Int] = [:]
@@ -201,7 +204,7 @@ private struct ScreenplayCompiler {
             }
         }
         let sorted = problems.sorted { ($0.line, $0.column) < ($1.line, $1.column) }
-        return ScreenplayParseResult(scene: scene, problems: sorted, spans: scene == nil ? [] : spans, headerLine: headerLine, hasComments: hasComments)
+        return ScreenplayParseResult(scene: scene, problems: sorted, spans: scene == nil ? [] : spans, nodeLines: nodeLines, headerLine: headerLine, hasComments: hasComments)
     }
 
     private mutating func report(_ line: Int, _ column: Int, _ message: String, _ severity: NarrativeIssueSeverity = .error) {
@@ -267,7 +270,12 @@ private struct ScreenplayCompiler {
         let (body, tag) = ScreenplayStatement.splitTag(line.text)
         let column = line.indent + 1
         let id = NodeID(rawValue: tag ?? "auto-\(line.number)")
-        switch ScreenplayStatement.classify(body) {
+        let statement = ScreenplayStatement.classify(body)
+        switch statement {
+        case .label, .elseStart: break
+        default: nodeLines.append(line.number)
+        }
+        switch statement {
         case let .narration(expression, text):
             if text.isEmpty { report(line.number, column, "The line has no text.") }
             emit(.line(id: id, speaker: nil, expression: expression.map { ExpressionID(rawValue: $0) }, text: text, audio: nil), line.number)
@@ -311,6 +319,9 @@ private struct ScreenplayCompiler {
         var last = line.number
         while position < lines.count, lines[position].indent > line.indent {
             let text = lines[position].text
+            if ScreenplayStatement.splitTag(text).tag != nil {
+                report(lines[position].number, lines[position].indent + 1, "A `random` text cannot end in an id. Put the id on the `random` line.")
+            }
             texts.append(text.hasPrefix("\\") ? String(text.dropFirst()) : text)
             last = lines[position].number
             position += 1
@@ -390,6 +401,7 @@ private struct ScreenplayCompiler {
                 break
             }
             position += 1
+            if elifSource != nil { nodeLines.append(next.number) }
             let hasElseBody = position < lines.count && lines[position].indent > line.indent
             if elifSource == nil, !hasElseBody {
                 report(next.number, next.indent + 1, "This block is empty.", .warning)

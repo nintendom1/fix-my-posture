@@ -14,9 +14,12 @@ opens the editor at `http://127.0.0.1:4318` (it binds to this Mac only; Node 20+
 
 - The phone on the right renders the line under the cursor: **live** as the cursor moves, or on **Render** / Cmd-Enter, and either **played into** (the staging move, then the typewriter) or as a **still frame** (Settings).
 - The switches under the phone set the facts `if` blocks read, such as a rough workout or a streak. When the cursor is inside a branch the switches don't reach, the editor shows it anyway and says what it assumed.
+- **Music** lists each mood with its track, and every track, with Play/Stop to hear it at the app's volume. **Use here** writes `[music <mood>]` at the cursor (it replaces a music line, otherwise goes above the current one); `keep` and `silence` are there too. For a track no mood plays it asks for a new mood name. Changing a mood's track changes every scene that uses the mood (the editor names them and asks first) and saves `music-map.json` at once. Files with no measured volume can only be listened to.
 - **Syntax** opens every statement with an example to copy or insert.
 - Each box keeps a hidden id, so a visit left mid-scene resumes at the right line. The editor adds and keeps them; a line typed in another editor without one gets it on the next save from the story editor.
 - **New scene…** creates a file, but no scene plays until the app's plan picks its id: it is badged "not played yet".
+
+If the file changes or is deleted outside the editor, saving does not overwrite it: the editor offers **Reload from disk** (Cmd-Z brings your text back) or **Overwrite**.
 
 Problems are listed under the script and never block a save. The tests below catch a scene left broken.
 

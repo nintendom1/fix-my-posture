@@ -57,14 +57,16 @@ public enum NarrativeTool {
         let ok: Bool
         let scene: NarrativeScene?
         let problems: [ScreenplayProblem]
+        let nodeLines: [Int]
 
-        enum CodingKeys: String, CodingKey { case ok, scene, problems }
+        enum CodingKeys: String, CodingKey { case ok, scene, problems, nodeLines }
 
         func encode(to encoder: Encoder) throws {
             var container = encoder.container(keyedBy: CodingKeys.self)
             try container.encode(ok, forKey: .ok)
             try container.encode(scene, forKey: .scene)
             try container.encode(problems, forKey: .problems)
+            try container.encode(nodeLines, forKey: .nodeLines)
         }
     }
 
@@ -82,9 +84,20 @@ public enum NarrativeTool {
     private static func parse(_ text: String, story: NarrativeStory?, extra: [ScreenplayProblem]) -> ParseOutput {
         let parsed = ScreenplayParser.parse(text)
         var problems = extra + parsed.problems
-        if let scene = parsed.scene { problems += validate(scene, parsed: parsed, story: story) }
+        if let scene = parsed.scene {
+            problems += validate(scene, parsed: parsed, story: story)
+            problems += untagged(scene, parsed: parsed)
+        }
         problems.sort { ($0.line, $0.column) < ($1.line, $1.column) }
-        return ParseOutput(ok: !problems.contains { $0.severity == .error }, scene: parsed.scene, problems: problems)
+        return ParseOutput(ok: !problems.contains { $0.severity == .error }, scene: parsed.scene, problems: problems, nodeLines: parsed.nodeLines)
+    }
+
+    /// An untagged node's id is its line number, so it moves when a line is added above it.
+    private static func untagged(_ scene: NarrativeScene, parsed: ScreenplayParseResult) -> [ScreenplayProblem] {
+        zip(scene.nodes, parsed.spans).compactMap { node, span in
+            guard !span.hidden, node.id.rawValue.hasPrefix("auto-") else { return nil }
+            return ScreenplayProblem(line: span.line, column: 1, severity: .warning, message: "This line has no id. Saving in the story editor adds one.")
+        }
     }
 
     /// The validator's issues, placed on the node's line. Jumps to another scene of the story are not issues here,

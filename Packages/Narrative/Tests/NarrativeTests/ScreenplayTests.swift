@@ -91,11 +91,25 @@ final class ScreenplayParserTests: XCTestCase {
     }
 
     func testParsePlacesValidatorIssuesOnTheNodesLine() throws {
-        let output = try object(["parse"], "scene t-1 (repeatable) \"T\"\n[her size 9]\nHi {nope}.\n-> other-scene x-1")
+        let output = try object(["parse"], "scene t-1 (repeatable) \"T\"\n[her size 9]  #t-1\nHi {nope}.  #t-2\n-> other-scene x-1  #t-3")
         let problems = try XCTUnwrap(output["problems"] as? [[String: Any]])
         // The jump to another scene is only checked against a story.
         XCTAssertEqual(problems.compactMap { $0["line"] as? Int }, [2, 3])
         XCTAssertEqual(output["ok"] as? Bool, false)
+    }
+
+    func testParseWarnsAboutUntaggedNodesAndListsTheNodeLines() throws {
+        let text = "scene t-1 (repeatable) \"T\"\nnote: a\nnote: b\n\n== top\nif rough:\n  Hi.  #t-1\nelif pr_reps:  #t-2\n  random:  #t-3\n    one\nelse:\n  [wait soon]"
+        let output = try object(["parse"], text)
+        XCTAssertEqual(output["nodeLines"] as? [Int], [6, 7, 8, 9, 12], "Kept for a scene with errors")
+        let warnings = try XCTUnwrap(output["problems"] as? [[String: Any]]).filter { ($0["message"] as? String)?.contains("no id") == true }
+        XCTAssertEqual(warnings.compactMap { $0["line"] as? Int }, [6])
+    }
+
+    func testARandomTextEndingInAnIDIsAnError() {
+        let parsed = ScreenplayParser.parse("scene t-1 (repeatable) \"T\"\nrandom:  #t-1\n  one  #t-2\n  We are #1\n")
+        XCTAssertEqual(parsed.problems.map(\.line), [3])
+        XCTAssertTrue(parsed.hasErrors)
     }
 
     func testFormatReturnsBrokenTextUntouched() throws {

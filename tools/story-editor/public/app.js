@@ -1,5 +1,6 @@
 import { highlight } from "./highlight.mjs";
 import { SceneDocument } from "./lines.mjs";
+import { drawMusic, musicEdit, suggestMoodName } from "./music.mjs";
 import { Preview } from "./preview.mjs";
 import { Sound } from "./audio.mjs";
 
@@ -16,6 +17,10 @@ let scenes = [];
 let current = null;
 let scene = new SceneDocument();
 let savedText = "";
+/** The hash of the file as last read or written; `null` once it is known to be gone. */
+let version = null;
+/** The open scene's file was deleted on disk, so nothing there holds this text. */
+let gone = false;
 let problems = [];
 let assets = null;
 let preview = null;
@@ -25,6 +30,8 @@ let parseRun = 0;
 let parseTimer;
 let renderTimer;
 let shownLine = null;
+let music = null;
+let auditioning = null;
 
 async function api(path, method = "GET", body) {
   const response = await fetch(path, {
@@ -33,7 +40,9 @@ async function api(path, method = "GET", body) {
     body: body && JSON.stringify(body),
   });
   const value = await response.json().catch(() => ({}));
-  if (!response.ok) throw new Error(value.error ?? `HTTP ${response.status}`);
+  if (!response.ok) {
+    throw Object.assign(new Error(value.error ?? `HTTP ${response.status}`), { status: response.status, value });
+  }
   return value;
 }
 
@@ -43,7 +52,7 @@ function status(message, isError = false) {
 }
 
 const report = (error) => status(error.message, true);
-const dirty = () => current !== null && source.value !== savedText;
+const dirty = () => current !== null && (gone || source.value !== savedText);
 const cursorLine = () => source.value.slice(0, source.selectionStart).split("\n").length;
 
 // MARK: Editor
@@ -78,10 +87,27 @@ function goTo(line, column) {
   cursorMoved();
 }
 
+/**
+ * The textarea's text with every node line tagged, as the parser sees the lines. Null when another scene was opened
+ * meanwhile.
+ */
+async function tagged() {
+  const id = current;
+  for (;;) {
+    const shown = source.value;
+    // A tool that fails must not stop a save, so the ids already known are kept.
+    const nodeLines = await api("/api/parse", "POST", { text: shown }).then((result) => result.nodeLines, () => null);
+    if (id !== current) return null;
+    if (source.value === shown) return { shown, text: scene.compose(nodeLines) };
+  }
+}
+
 async function check() {
   const run = ++parseRun;
   try {
-    const result = await api("/api/parse", "POST", { text: scene.compose() });
+    const composed = await tagged();
+    if (!composed || run !== parseRun) return;
+    const result = await api("/api/parse", "POST", { text: composed.text });
     if (run === parseRun) showProblems(result.problems ?? []);
   } catch (error) { report(error); }
 }
@@ -141,8 +167,10 @@ async function render({ play = settings.playMode === "play" } = {}) {
   const run = ++renderRun;
   const line = cursorLine();
   const lines = source.value.split("\n");
-  const request = { text: scene.compose(), facts: facts(), picks: {}, line };
   try {
+    const composed = await tagged();
+    if (!composed || run !== renderRun) return;
+    const request = { text: composed.text, facts: facts(), picks: {}, line };
     let result = await api("/api/play", "POST", request);
     const indexIn = (value) => {
       if (value.target != null) return value.target;
@@ -168,6 +196,8 @@ async function render({ play = settings.playMode === "play" } = {}) {
     shownLine = line;
     $("#boxInfo").textContent = `Line ${box.line} · ${box.kind} · ${box.mood ?? "no music"}`;
     sound.music(assets.moods[box.mood] ?? null, assets.moodGains[box.mood]);
+    const track = music?.tracks.find((item) => item.file === music.moods[box.mood]);
+    $("#musicHere").textContent = `At the cursor: ${box.mood ?? "no music"}${track ? ` (${track.key})` : ""}`;
     for (const cue of box.sounds ?? []) sound.cue(assets.cues[cue]);
     preview.show(result.boxes, indexIn(result), { play });
   } catch (error) { report(error); }
@@ -187,22 +217,35 @@ function fitPhone() {
 function listScenes() {
   const options = scenes.map((item) =>
     new Option(`${item.title} (${item.id})${item.played ? "" : " · not played yet"}`, item.id));
+  // A scene deleted outside the editor stays in the list while its text is still here.
+  if (current !== null && !scenes.some((item) => item.id === current)) {
+    options.push(new Option(`${current} (deleted on disk)`, current));
+  }
   picker.replaceChildren(...options, new Option("New scene…", NEW_SCENE));
   picker.value = current ?? "";
   $("#unplayed").hidden = scenes.find((item) => item.id === current)?.played !== false;
 }
 
+const sceneURL = (id) => `/api/scenes/${encodeURIComponent(id)}`;
+
+/** Takes a `GET` of the scene as the new document and returns the text to show. */
+function adopt(id, file) {
+  scene = new SceneDocument(file.text, { sceneID: id, nodeLines: file.nodeLines });
+  savedText = scene.text;
+  version = file.version;
+  shownLine = null;
+  showConflict(null);
+  return scene.text;
+}
+
 async function open(id) {
-  const { text } = await api(`/api/scenes/${encodeURIComponent(id)}`);
+  const file = await api(sceneURL(id));
   current = id;
   settings.scene = id;
   keep();
-  scene = new SceneDocument(text, { sceneID: id });
-  source.value = scene.text;
-  savedText = scene.text;
+  source.value = adopt(id, file);
   source.setSelectionRange(0, 0);
   $("#editorScroll").scrollTop = 0;
-  shownLine = null;
   status("");
   listScenes();
   showProblems([]);
@@ -212,21 +255,76 @@ async function open(id) {
 
 const mayLeave = () => !dirty() || confirm("This scene has unsaved changes. Leave them behind?");
 
-async function save() {
+// MARK: Changes on disk
+
+/** Shows the choice for a file that no longer matches what was opened, with its version now (`null` when gone). */
+function showConflict(found) {
+  const box = $("#conflict");
+  box.hidden = !found;
+  gone = found !== null && found.version === null;
+  if (!found) return paint();
+  const deleted = found.version === null;
+  $("#conflictText").textContent = deleted
+    ? `${current}.scene was deleted on disk. Your text is still here.`
+    : `${current}.scene changed on disk. Your text is still here.`;
+  $("#reload").hidden = deleted;
+  $("#overwrite").dataset.version = JSON.stringify(found.version);
+  paint();
+}
+
+async function checkDisk() {
+  const id = current;
+  if (id === null) return;
+  const known = version;
+  let found;
+  try { found = (await api(sceneURL(id))).version; } catch (error) {
+    if (error.status !== 404) return report(error);
+    found = null;
+  }
+  if (id !== current || known !== version) return;
+  showConflict(found === version ? null : { version: found });
+}
+
+/** Replaces the text with the file's, through the browser's editing so Cmd-Z brings the typed text back. */
+async function reload() {
+  const id = current;
+  try {
+    const file = await api(sceneURL(id));
+    if (id !== current) return;
+    const text = adopt(id, file);
+    source.focus({ preventScroll: true });
+    source.select();
+    if (!document.execCommand("insertText", false, text)) source.setRangeText(text, 0, source.value.length, "end");
+    edited();
+    status("Reloaded from disk. Cmd-Z brings your text back.");
+  } catch (error) { report(error); }
+}
+
+async function save(expected = version) {
   if (current === null) return;
   const id = current;
-  const shown = source.value;
   try {
-    const result = await api(`/api/scenes/${encodeURIComponent(id)}`, "PUT", { text: scene.compose() });
+    const composed = await tagged();
+    if (!composed) return;
+    const result = await api(sceneURL(id), "PUT", { text: composed.text, version: expected });
     if (id !== current) return;
-    savedText = shown;
+    savedText = composed.shown;
+    version = result.version;
+    showConflict(null);
     ++parseRun;
     showProblems(result.problems ?? []);
     status(`Saved ${id}.scene`);
     scenes = await api("/api/scenes");
     listScenes();
-  } catch (error) { report(error); }
+  } catch (error) {
+    if (error.status === 409 && id === current) showConflict({ version: error.value.version });
+    report(error);
+  }
 }
+
+addEventListener("focus", checkDisk);
+$("#reload").addEventListener("click", reload);
+$("#overwrite").addEventListener("click", (event) => save(JSON.parse(event.target.dataset.version)));
 
 picker.addEventListener("change", () => {
   const wanted = picker.value;
@@ -251,6 +349,86 @@ $("#newScene").addEventListener("close", async (event) => {
     await open(created.id);
   } catch (error) { report(error); }
 });
+
+// MARK: Music
+
+const showMusic = () => drawMusic($("#musicList"), music, auditioning, { use: useMood, assign, addMood, audition });
+
+async function loadMusic() {
+  music = await api("/api/music");
+  showMusic();
+}
+
+function audition(item) {
+  if (auditioning === item.file) return sound.stopAudition();
+  sound.audition(item.url, item.gainDb ?? 0, item.loops ?? false, () => {
+    auditioning = null;
+    showMusic();
+  });
+  // A refused start has already stopped it again.
+  if (sound.trial) auditioning = item.file;
+  showMusic();
+}
+
+/** Writes the direction through the browser's editing, so Cmd-Z takes it back and ids stay with their lines. */
+function useMood(mood) {
+  if (current === null) return;
+  const edit = musicEdit(source.value, source.selectionStart, mood);
+  source.focus({ preventScroll: true });
+  source.setSelectionRange(edit.start, edit.end);
+  if (!document.execCommand("insertText", false, edit.text)) {
+    source.setRangeText(edit.text, edit.start, edit.end);
+    edited();
+  }
+  source.setSelectionRange(edit.caret, edit.caret);
+  cursorMoved();
+  status(`[music ${mood}] added. Save with Cmd-S.`);
+}
+
+/** Writes a mood's track to `music-map.json`, then reloads what reads it. Returns whether it was written. */
+async function setMood(mood, file) {
+  try {
+    await api("/api/music", "PUT", { version: music.version, mood, file });
+    Object.assign(assets, await api("/api/assets"));
+    await loadMusic();
+    api("/api/syntax").then(fillSyntax).catch(report);
+    return true;
+  } catch (error) {
+    if (error.status === 409) await loadMusic().catch(report);
+    report(error.status === 409 ? new Error(`${error.message} The list is reloaded; try again.`) : error);
+    return false;
+  }
+}
+
+async function assign(mood, file) {
+  const scenesUsing = new Set(music.usage[mood] ?? []);
+  if (source.value.includes(`[music ${mood}]`)) scenesUsing.add(current);
+  const names = [...scenesUsing].sort().join(", ") || "none yet";
+  if (!confirm(`This changes every scene that uses "${mood}": ${names}.\n\nChange its track?`)) return;
+  if (await setMood(mood, file)) {
+    status(`"${mood}" now plays ${file}. music-map.json saved.`);
+    await render();
+  }
+}
+
+async function addMood(track) {
+  const name = prompt(`No mood plays ${track.key} yet. Name one (a-z, 0-9, . _ -):`,
+    suggestMoodName(track.key, music.moods))?.trim();
+  if (!name) return;
+  if (name in music.moods) return report(new Error(`"${name}" is already a mood.`));
+  if (await setMood(name, track.file)) useMood(name);
+}
+
+function togglePanel(panel, toggle) {
+  const show = panel.hidden;
+  for (const [other, button] of [["#syntax", "#syntaxToggle"], ["#music", "#musicToggle"]]) {
+    $(other).hidden = true;
+    $(button).setAttribute("aria-pressed", "false");
+  }
+  panel.hidden = !show;
+  toggle.setAttribute("aria-pressed", String(show));
+  if ($("#music").hidden) sound?.stopAudition();
+}
 
 // MARK: Syntax library
 
@@ -326,7 +504,7 @@ addEventListener("beforeunload", (event) => {
   if (dirty()) event.preventDefault();
 });
 addEventListener("resize", fitPhone);
-$("#save").addEventListener("click", save);
+$("#save").addEventListener("click", () => save());
 $("#render").addEventListener("click", () => render());
 $("#replay").addEventListener("click", () => render({ play: true }));
 $("#facts").addEventListener("change", () => render());
@@ -342,10 +520,13 @@ $("#mute").addEventListener("click", () => {
   sound?.setMuted(settings.muted);
   showMute();
 });
-$("#syntaxToggle").addEventListener("click", () => {
-  const panel = $("#syntax");
-  panel.hidden = !panel.hidden;
-  $("#syntaxToggle").setAttribute("aria-pressed", String(!panel.hidden));
+$("#syntaxToggle").addEventListener("click", () => togglePanel($("#syntax"), $("#syntaxToggle")));
+$("#musicToggle").addEventListener("click", () => {
+  togglePanel($("#music"), $("#musicToggle"));
+  if (!$("#music").hidden) loadMusic().catch(report);
+});
+addEventListener("focus", () => {
+  if (!$("#music").hidden) loadMusic().catch(report);
 });
 $("#settingsToggle").addEventListener("click", () => $("#settings").showModal());
 for (const input of $("#settings").querySelectorAll("input")) {

@@ -46,6 +46,12 @@ final class StoryScenesTests: XCTestCase {
         XCTAssertTrue(storySceneIDs.isSubset(of: Set(scenes.keys)))
     }
 
+    func testEveryNodeInTheBundleHasARealID() throws {
+        for (id, scene) in try sceneFiles() {
+            XCTAssertEqual(scene.nodes.map(\.id.rawValue).filter { $0.contains("auto-") }, [], id)
+        }
+    }
+
     func testEveryMoodAScenePlaysIsInTheStoryMoodsTable() throws {
         let table = try storyMoods()
         for (id, scene) in try sceneFiles() {
@@ -57,7 +63,8 @@ final class StoryScenesTests: XCTestCase {
 
     func testEveryStoryMoodNamesAShippedFileOrNone() throws {
         let table = try storyMoods()
-        XCTAssertEqual(table.keys.sorted(), ["arrival", "meeting", "silence", "unease", "warmth"])
+        // The story editor may add moods.
+        XCTAssertTrue(Set(table.keys).isSuperset(of: ["arrival", "meeting", "silence", "unease", "warmth"]))
         for (mood, file) in table {
             guard let file else {
                 XCTAssertEqual(mood, "silence", "Only silence has no track")
@@ -110,6 +117,10 @@ final class StoryScenesTests: XCTestCase {
         let file = try StoryPresentation.load(bundle: .main)
         XCTAssertEqual(file.music.crossfadeSeconds, MusicTiming.crossfade)
         XCTAssertEqual(file.stage.reducedFadeSeconds, TimelineMath.reducedFadeDuration)
+    }
+
+    func testTheBuiltInPresentationNumbersMatchTheFile() throws {
+        XCTAssertEqual(try StoryPresentation.load(bundle: .main), StoryPresentation.builtIn)
     }
 
     private func storyMoods() throws -> [String: String?] {

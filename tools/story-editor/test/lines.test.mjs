@@ -1,12 +1,15 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { nodeLines, parseFile, SceneDocument, usualPrefix, visibleText } from "../public/lines.mjs";
+import { parseFile, SceneDocument, usualPrefix, visibleText } from "../public/lines.mjs";
+import { fakeNodeLines } from "./fake-node-lines.mjs";
 import { scene } from "./temporary-root.mjs";
 
-const open = (source = scene) => new SceneDocument(source, { sceneID: "daily" });
+const load = (source, options = {}) => new SceneDocument(source, { nodeLines: fakeNodeLines(source), ...options });
+const compose = (document) => document.compose(fakeNodeLines(document.text));
+const open = (source = scene) => load(source, { sceneID: "daily" });
 const lines = (document) => document.text.split("\n");
 const idOf = (document, text) => {
-  const line = document.compose().split("\n").find((item) => item.includes(text));
+  const line = compose(document).split("\n").find((item) => item.includes(text));
   return /#(\S+)$/.exec(line ?? "")?.[1];
 };
 const edit = (document, change) => {
@@ -21,20 +24,30 @@ test("the textarea shows no tags and saving an untouched file changes nothing", 
   assert.equal(document.compose(), scene.replace(/\r\n/g, "\n"));
 });
 
-test("node lines are everything but blanks, comments, headers, else, labels and random texts", () => {
-  const source = [
-    'scene a (intro) "A"', "order 2", "note: x", "when rough", "", "// hi", "order matters here",
-    "when she looks up", "== top", "random Her (smile):", '  "one"', "", '  "two"', "if rough:", "  -> top",
-    "else:", "  Me: ok", "\\random Her:", "Narration",
-  ];
-  assert.deepEqual(nodeLines(source).map((is, i) => (is ? source[i].trim() : null)).filter(Boolean), [
-    "order matters here", "when she looks up", "random Her (smile):", "if rough:", "-> top", "Me: ok",
-    "\\random Her:", "Narration",
-  ]);
+test("only the parser's node lines are tagged", () => {
+  const document = new SceneDocument('random:\n  "one"\n', { sceneID: "x", nodeLines: [] });
+  assert.match(document.compose([1]), /^random: {2}#x-[0-9a-z]{5}\n {2}"one"\n$/);
 });
 
-test("a hash in the text is not a tag", () => {
-  assert.deepEqual(parseFile("We are #1")[0], { text: "We are #1", id: null });
+test("without the parser only lines that have an id are tagged", () => {
+  const document = open();
+  edit(document, (next) => next.splice(3, 0, "A new line."));
+  const composed = document.compose(null).split("\n");
+  assert.equal(composed[3], "A new line.");
+  assert.ok(composed.includes("Me: Thanks.  #dy-008"));
+});
+
+test("a tag follows two spaces or a tab, as the parser reads it", () => {
+  assert.deepEqual(parseFile("We are #1", [1])[0], { text: "We are #1", id: null });
+  assert.deepEqual(parseFile("A.\t#x-1", [1])[0], { text: "A.", id: "x-1" });
+});
+
+test("identical lines keep their own ids when one moves", () => {
+  const source = "[end]  #x-1\nA.  #x-2\nB.  #x-3\nC.  #x-4\n[end]  #x-5";
+  const document = new SceneDocument(source, { sceneID: "x", nodeLines: [1, 2, 3, 4, 5] });
+  document.update("A.\nB.\nC.");
+  document.update("A.\nB.\nC.\n[end]");
+  assert.match(document.compose(fakeNodeLines(document.text)), /\[end\] {2}#x-5$/);
 });
 
 test("an id stays with a line edited in place", () => {
@@ -69,7 +82,7 @@ test("editing and inserting in one change pairs the edited line, not the new one
 });
 
 test("a line extended and followed by a similar new line keeps its id", () => {
-  const document = new SceneDocument("Me: Hey!  #wf-004\n[music silence]  #wf-005", { sceneID: "wipe-first" });
+  const document = load("Me: Hey!  #wf-004\n[music silence]  #wf-005", { sceneID: "wipe-first" });
   document.update("Me: Hey! Anyone here?\nMe: Hello?\n[music silence]");
   assert.equal(idOf(document, "Anyone here?"), "wf-004");
   assert.notEqual(idOf(document, "Me: Hello?"), "wf-004");
@@ -101,7 +114,7 @@ test("cut and paste, and undo of a delete, give a line its id back", () => {
 test("a copied line gets its own id and the original keeps its id", () => {
   const document = open();
   edit(document, (next) => next.splice(next.indexOf("Me: Thanks.") + 1, 0, "Me: Thanks."));
-  const ids = document.compose().split("\n").filter((line) => line.startsWith("Me: Thanks."))
+  const ids = compose(document).split("\n").filter((line) => line.startsWith("Me: Thanks."))
     .map((line) => line.split("#")[1]);
   assert.equal(ids[0], "dy-008");
   assert.match(ids[1], /^dy-[0-9a-z]{5}$/);
@@ -109,18 +122,18 @@ test("a copied line gets its own id and the original keeps its id", () => {
 
 test("a new id is stable across saves and never collides", () => {
   const values = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0.5, 0.5, 0.5, 0.5, 0.5];
-  const document = new SceneDocument("One.\n", { sceneID: "wipe-first", random: () => values.shift() ?? 0.9 });
-  const first = document.compose();
+  const document = load("One.\n", { sceneID: "wipe-first", random: () => values.shift() ?? 0.9 });
+  const first = compose(document);
   assert.equal(first, "One.  #wf-00000\n");
-  assert.equal(document.compose(), first);
+  assert.equal(compose(document), first);
   document.update("One.\nTwo.\n");
-  assert.equal(document.compose(), "One.  #wf-00000\nTwo.  #wf-iiiii\n");
+  assert.equal(compose(document), "One.  #wf-00000\nTwo.  #wf-iiiii\n");
 });
 
 test("a pasted tag is kept once", () => {
-  const document = new SceneDocument("A.  #x-1\n", { sceneID: "x" });
+  const document = load("A.  #x-1\n", { sceneID: "x" });
   document.update("A.\nB.  #x-1\n");
-  const tags = [...document.compose().matchAll(/#(\S+)/g)].map((match) => match[1]);
+  const tags = [...compose(document).matchAll(/#(\S+)/g)].map((match) => match[1]);
   assert.equal(new Set(tags).size, 2);
 });
 
@@ -131,5 +144,5 @@ test("the prefix is the scene's most common one, or made from its name", () => {
 });
 
 test("visible text round-trips", () => {
-  assert.equal(visibleText(parseFile("a  #a-1\n\n")), "a\n\n");
+  assert.equal(visibleText(parseFile("a  #a-1\n\n", [1])), "a\n\n");
 });
