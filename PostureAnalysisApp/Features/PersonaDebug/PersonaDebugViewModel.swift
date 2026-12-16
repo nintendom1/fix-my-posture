@@ -227,7 +227,7 @@ final class PersonaDebugViewModel {
         }
         authorization = currentAuthorization
         guard currentAuthorization == .authorized else {
-            sendState = .failed("Notifications are turned off for Fix My Posture.")
+            sendState = .failed("Notifications are turned off for \(Branding.installedName).")
             return
         }
 

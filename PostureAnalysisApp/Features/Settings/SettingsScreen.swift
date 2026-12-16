@@ -448,7 +448,7 @@ private struct WorkoutRemindersSettingsPage: View {
 
                         if viewModel.reminderAuthorization == .denied {
                             VStack(alignment: .leading, spacing: 8) {
-                                Text("Notifications are turned off for Fix My Posture.")
+                                Text("Notifications are turned off for \(Branding.installedName).")
                                     .font(HomeStyle.metadata)
                                     .foregroundStyle(ColorTokens.palette(for: .light).textMuted)
                                 TapButton("Open Notification Settings", action: viewModel.openNotificationSettings)

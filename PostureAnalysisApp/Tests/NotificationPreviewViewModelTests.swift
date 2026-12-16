@@ -110,7 +110,7 @@ final class NotificationPreviewViewModelTests: XCTestCase {
         XCTAssertTrue(scheduler.scheduled.isEmpty)
         XCTAssertEqual(scheduler.authorizationRequestCount, 0)
         XCTAssertEqual(viewModel.authorization, .denied)
-        XCTAssertEqual(viewModel.sendState, .failed("Notifications are turned off for Fix My Posture."))
+        XCTAssertEqual(viewModel.sendState, .failed("Notifications are turned off for Re:Mamoritai."))
         XCTAssertFalse(viewModel.isBusy)
     }
 

@@ -118,7 +118,7 @@ struct OpeningFrameView: View {
             RePhaseColors.ambientGradient
                 .opacity(frame.veilOpacity)
             VStack(spacing: 6) {
-                Text(Branding.installedName.uppercased())
+                Text(Branding.tagline.uppercased())
                     .font(HomeStyle.sans(.caption, weight: .semibold))
                     .tracking(3)
                     .foregroundStyle(HomeStyle.muted)
