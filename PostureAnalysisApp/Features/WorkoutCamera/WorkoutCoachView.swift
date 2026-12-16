@@ -160,7 +160,6 @@ struct WorkoutCoachView: View {
                 .presentationDetents([.large])
                 .presentationCornerRadius(32)
                 .presentationDragIndicator(.hidden)
-                .presentationBackground(Color(hex: 0x1A1526))
             }
         }
         .sheet(isPresented: Binding(get: { model.isHelpPresented },

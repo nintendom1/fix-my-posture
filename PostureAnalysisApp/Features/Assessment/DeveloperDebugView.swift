@@ -37,7 +37,7 @@ public struct DeveloperDebugView: View {
                             }
                             Text("ID: \(m.measurementID.rawValue)")
                                 .font(.caption2)
-                                .foregroundColor(.blue)
+                                .foregroundStyle(RePhaseColors.buttonStart)
                             Text("Landmarks: " + m.landmarksUsed.map { $0.displayName }.joined(separator: ", "))
                                 .font(.caption)
                                 .foregroundColor(.secondary)
@@ -88,6 +88,8 @@ public struct DeveloperDebugView: View {
                     }
                 }
             }
+            .scrollContentBackground(.hidden)
+            .lightMenuScreen()
             .navigationTitle("Developer Diagnostics")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -98,6 +100,7 @@ public struct DeveloperDebugView: View {
                 }
             }
         }
+        .tint(RePhaseColors.buttonStart)
     }
 
     private func copyDiagnosticReport() {

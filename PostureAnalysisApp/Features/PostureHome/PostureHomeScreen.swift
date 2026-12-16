@@ -8,7 +8,7 @@ struct PostureHomeScreen: View {
     @State private var scrollOffset: CGFloat = 0
     @State private var titleFrame: CGRect = .zero
 
-    private let palette = ColorTokens.palette()
+    private let palette = ColorTokens.palette(for: .light)
     private let margin = Metrics.Spacing.screenMargin
 
     var body: some View {
@@ -19,7 +19,8 @@ struct PostureHomeScreen: View {
                     if state.showsPersonaIntro {
                         PersonaIntroCard(
                             onDismiss: { send(.dismissPersonaIntro) },
-                            onOpenSettings: { send(.openPersonaSettings) }
+                            onOpenSettings: { send(.openPersonaSettings) },
+                            appearance: .light
                         )
                         .padding(.top, 14)
                     }
@@ -28,11 +29,11 @@ struct PostureHomeScreen: View {
                     assessmentsSection.padding(.top, 18)
                     if let errorMessage = state.errorMessage {
                         Text(errorMessage)
-                            .font(.system(size: 13, weight: .bold, design: .rounded))
+                            .font(HomeStyle.metadata)
                             .foregroundStyle(palette.danger)
                             .padding(12)
                             .frame(maxWidth: .infinity, alignment: .leading)
-                            .background(palette.danger.opacity(0.12), in: RoundedRectangle(cornerRadius: 14))
+                            .background(palette.danger.opacity(0.12), in: RePhasePanelShape())
                     }
                 }
                 .padding(.horizontal, margin)
@@ -62,7 +63,7 @@ struct PostureHomeScreen: View {
         .animation(motionPolicy == .reduced ? nil : .easeInOut(duration: 0.18), value: isHeaderCollapsed)
         .toolbar(.hidden, for: .navigationBar)
         .onAppear { send(.appeared) }
-        .environment(\.colorScheme, .dark)
+        .lightMenuScreen()
     }
 
     private var isHeaderCollapsed: Bool {
@@ -73,17 +74,19 @@ struct PostureHomeScreen: View {
     private func tabRootHeader(compact: Bool) -> some View {
         let header = TabRootHeader(
             title: "Posture",
-            height: 64,
+            height: nil,
             alignment: .top,
             compactBarAnchor: "posture.compactBar",
+            appearance: .light,
             leading: {
                 Text("Posture")
-                    .textStyle(.largeTitle)
+                    .font(HomeStyle.homeTitle)
                     .foregroundStyle(palette.textPrimary)
                     .frame(maxWidth: .infinity, alignment: .leading)
-                    .frame(height: 40, alignment: .center)
+                    .frame(minHeight: 40, alignment: .center)
                     .designAnchor("posture.title")
                     .padding(.top, 20)
+                    .padding(.bottom, 4)
                     .tabRootTitleFrame(in: "posture.content")
             },
             largeTrailing: { EmptyView() },
@@ -95,66 +98,62 @@ struct PostureHomeScreen: View {
     private var liveCard: some View {
         VStack(alignment: .leading, spacing: 10) {
             Text("Live Posture Check")
-                .font(.system(size: 24, weight: .black, design: .rounded))
-                .foregroundStyle(.white)
+                .font(HomeStyle.storyHeading)
+                .foregroundStyle(palette.textPrimary)
+                .fixedSize(horizontal: false, vertical: true)
                 .designAnchor("posture.liveTitle")
 
             Text("Stand in front of the camera and see your alignment measured as you move.")
-                .font(.system(size: 15, weight: .bold, design: .rounded))
-                .foregroundStyle(.white.opacity(0.92))
+                .font(HomeStyle.body)
+                .foregroundStyle(palette.textPrimary)
                 .lineSpacing(2)
-                .frame(maxWidth: 280, alignment: .leading)
-                .frame(height: 61, alignment: .topLeading)
+                .frame(maxWidth: 300, alignment: .leading)
+                .fixedSize(horizontal: false, vertical: true)
                 .designAnchor("posture.liveDescription")
 
             Button { send(.startLiveCheck) } label: {
                 HStack(spacing: 6) {
                     Image(material: "videocam")
-                        .font(.system(size: 22, weight: .bold, design: .rounded))
+                        .font(.system(size: 22, weight: .bold))
                     Text("Start Live Check")
-                        .font(.system(size: 16, weight: .black, design: .rounded))
                 }
-                .frame(maxWidth: .infinity)
-                .frame(height: 50)
-                .foregroundStyle(Color(hex: 0x2C3BB5))
-                .background(Color.white, in: Capsule())
+                .frame(minHeight: HomeStyle.primaryButtonHeight)
             }
-            .buttonStyle(.plain)
+            .buttonStyle(.rePhasePrimary)
             .designAnchor("posture.liveCTA")
             .padding(.top, 6)
 
             Text("Not recorded. Processed on this iPhone.")
-                .font(.system(size: 12, weight: .bold, design: .rounded))
-                .foregroundStyle(.white.opacity(0.82))
+                .font(HomeStyle.caption)
+                .foregroundStyle(palette.textPrimary)
+                .multilineTextAlignment(.center)
                 .frame(maxWidth: .infinity, alignment: .center)
                 .designAnchor("posture.livePrivacy")
         }
         .padding(22)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .frame(height: 234, alignment: .topLeading)
         .background {
-            RoundedRectangle(cornerRadius: 28, style: .continuous)
-                .fill(GradientTokens.posture)
+            RePhasePanelShape()
+                .fill(RePhaseColors.heroGradient)
                 .overlay(alignment: .topTrailing) {
                     Circle()
-                        .fill(.white.opacity(0.12))
+                        .fill(.white.opacity(0.25))
                         .frame(width: 180, height: 180)
                         .offset(x: 50, y: -60)
                         .allowsHitTesting(false)
                 }
         }
-        .clipShape(RoundedRectangle(cornerRadius: 28, style: .continuous))
-        .shadow(color: Color(hex: 0x3C5ADC, alpha: 0.3), radius: 20, x: 0, y: 10)
+        .clipShape(RePhasePanelShape())
+        .overlay(RePhasePanelShape().stroke(Color.white, lineWidth: 1))
         .designAnchor("posture.liveCard")
     }
 
     private var photoAssessmentSection: some View {
         VStack(alignment: .leading, spacing: 10) {
-                Text("Photo Assessment")
-                .font(.system(size: 21, weight: .black, design: .rounded))
+            Text("Photo Assessment")
+                .font(HomeStyle.sectionHeading)
                 .foregroundStyle(palette.textPrimary)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                .frame(height: 24, alignment: .leading)
+                .frame(maxWidth: .infinity, alignment: .leading)
                 .designAnchor("posture.photoAssessment")
 
             HStack(spacing: 10) {
@@ -175,6 +174,7 @@ struct PostureHomeScreen: View {
                     send(.choosePhoto)
                 }
             }
+            .fixedSize(horizontal: false, vertical: true)
         }
     }
 
@@ -188,22 +188,19 @@ struct PostureHomeScreen: View {
         Button(action: action) {
             VStack(alignment: .leading, spacing: 6) {
                 Image(material: icon)
-                    .font(.system(size: 26, weight: .medium, design: .rounded))
-                    .foregroundStyle(Color(hex: 0x9FB0FF))
+                    .font(.system(size: 26, weight: .medium))
+                    .foregroundStyle(RePhaseColors.buttonStart)
                 Text(title)
-                    .font(.system(size: 15, weight: .black, design: .rounded))
+                    .font(HomeStyle.sans(.subheadline, weight: .semibold))
                     .foregroundStyle(palette.textPrimary)
                 Text(subtitle)
-                    .font(.system(size: 12, weight: .bold, design: .rounded))
+                    .font(HomeStyle.caption)
                     .foregroundStyle(palette.textMuted)
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.8)
             }
             .padding(16)
-            .frame(maxWidth: .infinity)
-            .frame(height: 109, alignment: .topLeading)
-            .background(palette.backgroundCard, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
-            .contentShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
+            .frame(maxWidth: .infinity, minHeight: 109, maxHeight: .infinity, alignment: .topLeading)
+            .homeGlass(opacity: 0.6)
+            .contentShape(RePhasePanelShape())
             .designAnchor(anchor)
         }
         .buttonStyle(.plain)
@@ -213,23 +210,23 @@ struct PostureHomeScreen: View {
         VStack(spacing: 8) {
             HStack(alignment: .firstTextBaseline) {
                 Text("Assessments")
-                    .font(.system(size: 20.5, weight: .black, design: .rounded))
+                    .font(HomeStyle.sectionHeading)
                     .foregroundStyle(palette.textPrimary)
                     .designAnchor("posture.assessments")
                 Spacer()
                 Button("See all") { send(.openHistory) }
-                    .font(.system(size: 15, weight: .heavy, design: .rounded))
+                    .font(HomeStyle.button)
                     .foregroundStyle(palette.tabPostureActive)
                     .buttonStyle(.plain)
                     .accessibilityIdentifier("postureSeeAllButton")
             }
-            .frame(height: 24)
 
             if state.assessments.isEmpty {
                 EmptyStateTile(
                     title: "No assessments yet",
                     message: "Take or import a standing photo to start tracking geometric changes.",
-                    icon: "figure.stand"
+                    icon: "figure.stand",
+                    appearance: .light
                 )
             } else {
                 ForEach(Array(state.assessments.prefix(3).enumerated()), id: \.element.id) { index, row in
@@ -250,7 +247,7 @@ struct PostureHomeScreen: View {
             HStack(spacing: 12) {
                 ZStack {
                     RoundedRectangle(cornerRadius: 12, style: .continuous)
-                        .fill(Color(hex: 0x9FB0FF, alpha: 0.08))
+                        .fill(RePhaseColors.memoryGlass.opacity(0.6))
                     StripedThumbnail()
                         .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
                 }
@@ -258,30 +255,30 @@ struct PostureHomeScreen: View {
 
                 VStack(alignment: .leading, spacing: 2) {
                     Text(row.dateLabel)
-                        .font(.system(size: 16, weight: .black, design: .rounded))
+                        .font(HomeStyle.sans(.body, weight: .medium))
                         .foregroundStyle(palette.textPrimary)
                     Text(row.viewLabel)
-                        .font(.system(size: 13, weight: .bold, design: .rounded))
+                        .font(HomeStyle.metadata)
                         .foregroundStyle(palette.textSecondary)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
 
                 if row.isBaseline {
                     Text("Baseline")
-                        .font(.system(size: 11, weight: .black, design: .rounded))
-                        .foregroundStyle(Color(hex: 0xC3CEFF))
+                        .font(HomeStyle.caption)
+                        .foregroundStyle(palette.textPrimary)
                         .padding(.horizontal, 9)
                         .padding(.vertical, 4)
-                        .background(Color(hex: 0x9FB0FF, alpha: 0.16), in: Capsule())
+                        .background(RePhaseColors.mint.opacity(0.55), in: Capsule())
                 }
                 Image(material: "chevron_right")
-                    .font(.system(size: 16, weight: .bold, design: .rounded))
+                    .font(.system(size: 16, weight: .bold))
                     .foregroundStyle(palette.textSubtle)
             }
             .padding(10)
             .frame(maxWidth: .infinity, minHeight: 80)
-            .background(palette.backgroundCard, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
-            .contentShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
+            .homeGlass(opacity: 0.6)
+            .contentShape(RePhasePanelShape())
             .modifier(OptionalPostureAnchor(name: anchor))
         }
         .buttonStyle(.plain)
@@ -307,7 +304,7 @@ private struct StripedThumbnail: View {
                 var path = Path()
                 path.move(to: CGPoint(x: x, y: size.height))
                 path.addLine(to: CGPoint(x: x + size.height, y: 0))
-                context.stroke(path, with: .color(Color(hex: 0x9FB0FF, alpha: 0.18)), lineWidth: 6)
+                context.stroke(path, with: .color(RePhaseColors.sentimentalBlue.opacity(0.45)), lineWidth: 6)
                 x += 12
             }
         }
@@ -329,25 +326,26 @@ struct PostureHistoryScreen: View {
     let send: (PostureHomeIntent) -> Void
 
     @Environment(\.dismiss) private var dismiss
-    private let palette = ColorTokens.palette()
+    private let palette = ColorTokens.palette(for: .light)
 
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 14) {
                 Button(action: { dismiss() }) {
                     Label("Posture", systemImage: "chevron.left")
-                        .font(.system(size: 17, weight: .heavy, design: .rounded))
+                        .font(HomeStyle.button)
                         .foregroundStyle(palette.tabPostureActive)
                 }
                 .buttonStyle(.plain)
-                .frame(height: 44, alignment: .leading)
+                .frame(minHeight: 44, alignment: .leading)
 
                 Text("Assessments")
-                    .textStyle(.largeTitle)
+                    .font(HomeStyle.homeTitle)
                     .foregroundStyle(palette.textPrimary)
 
                 if state.assessments.isEmpty {
-                    EmptyStateTile(title: "No assessments saved", message: "Take or import a standing photo to begin.", icon: "figure.stand")
+                    EmptyStateTile(title: "No assessments saved", message: "Take or import a standing photo to begin.", icon: "figure.stand",
+                                   appearance: .light)
                 } else {
                     ForEach(state.assessments) { row in
                         historyRow(row)
@@ -360,7 +358,7 @@ struct PostureHistoryScreen: View {
         }
         .scrollIndicators(.hidden)
         .toolbar(.hidden, for: .navigationBar)
-        .environment(\.colorScheme, .dark)
+        .lightMenuScreen()
     }
 
     private func historyRow(_ row: PostureHomeAssessmentRow) -> some View {
@@ -368,17 +366,19 @@ struct PostureHistoryScreen: View {
             HStack(spacing: 12) {
                 StripedThumbnail()
                     .frame(width: 48, height: 60)
-                    .background(Color(hex: 0x9FB0FF, alpha: 0.08), in: RoundedRectangle(cornerRadius: 12))
+                    .background(RePhaseColors.memoryGlass.opacity(0.6), in: RoundedRectangle(cornerRadius: 12))
+                    .clipShape(RoundedRectangle(cornerRadius: 12))
                 VStack(alignment: .leading, spacing: 3) {
-                    Text(row.dateLabel).font(.system(size: 16, weight: .black, design: .rounded)).foregroundStyle(palette.textPrimary)
-                    Text(row.viewLabel).font(.system(size: 13, weight: .bold, design: .rounded)).foregroundStyle(palette.textSecondary)
+                    Text(row.dateLabel).font(HomeStyle.sans(.body, weight: .medium)).foregroundStyle(palette.textPrimary)
+                    Text(row.viewLabel).font(HomeStyle.metadata).foregroundStyle(palette.textSecondary)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
-                if row.isBaseline { Text("Baseline").font(.caption2.bold()).foregroundStyle(palette.tabPostureActive) }
+                if row.isBaseline { Text("Baseline").font(HomeStyle.caption).foregroundStyle(palette.tabPostureActive) }
                 Image(systemName: "chevron.right").foregroundStyle(palette.textSubtle)
             }
             .padding(12)
-            .background(palette.backgroundCard, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+            .homeGlass(opacity: 0.6)
+            .contentShape(RePhasePanelShape())
         }
         .buttonStyle(.plain)
         .contextMenu {

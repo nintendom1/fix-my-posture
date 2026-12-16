@@ -19,6 +19,8 @@ public struct PostureMeasurementCard: View {
     public var reading: String? = nil
     public var compact = false
     public var darkAppearance = false
+    /// Re:Phase light glass, for the reskinned menus. The camera screens keep the default.
+    public var glass = false
 
     @ScaledMetric(relativeTo: .headline) private var compactLabelSize: CGFloat = 18
     @ScaledMetric(relativeTo: .headline) private var reportLabelSize: CGFloat = 20
@@ -30,7 +32,8 @@ public struct PostureMeasurementCard: View {
         explanation: String? = nil,
         reading: String? = nil,
         compact: Bool = false,
-        darkAppearance: Bool = false
+        darkAppearance: Bool = false,
+        glass: Bool = false
     ) {
         self.measurement = measurement
         self.feedback = feedback
@@ -38,7 +41,21 @@ public struct PostureMeasurementCard: View {
         self.reading = reading
         self.compact = compact
         self.darkAppearance = darkAppearance
+        self.glass = glass
     }
+
+    private var background: Color {
+        if glass { return Color.white.opacity(0.75) }
+        return darkAppearance ? Color.black.opacity(0.82) : Color(uiColor: .secondarySystemBackground)
+    }
+
+    private var explanationColor: Color {
+        if glass { return RePhaseColors.mutedInk }
+        return darkAppearance ? Color.white.opacity(0.8) : Color.secondary
+    }
+
+    /// System orange is unreadable on the light glass card.
+    private var lowConfidenceColor: Color { glass ? Color(hex: 0x8A5200) : .orange }
 
     public var body: some View {
         let severityColor = PostureFeedbackPalette.color(for: feedback, darkAppearance: darkAppearance)
@@ -58,18 +75,18 @@ public struct PostureMeasurementCard: View {
 
             Label(feedback.label, systemImage: feedback.symbolName)
                 .font(.system(size: compactLabelSize, weight: .bold, design: .rounded))
-                .foregroundStyle(feedback.isLowConfidence ? Color.orange : severityColor)
+                .foregroundStyle(feedback.isLowConfidence ? lowConfidenceColor : severityColor)
                 .lineLimit(2)
 
             if let explanation {
                 Text(explanation)
                     .font(.subheadline)
-                    .foregroundStyle(darkAppearance ? Color.white.opacity(0.8) : Color.secondary)
+                    .foregroundStyle(explanationColor)
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(10)
-        .background(darkAppearance ? Color.black.opacity(0.82) : Color(uiColor: .secondarySystemBackground))
+        .background(background)
         .overlay(RoundedRectangle(cornerRadius: 18).stroke(severityColor.opacity(0.8), lineWidth: 2))
         .clipShape(RoundedRectangle(cornerRadius: 18))
         .accessibilityElement(children: .combine)

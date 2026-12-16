@@ -8,7 +8,7 @@ struct AssessmentScreen: View {
     @State private var showLandmarkEditor = false
     @State private var showDeveloperDiagnostics = false
 
-    private let palette = ColorTokens.palette()
+    private let palette = ColorTokens.palette(for: .light)
 
     init(viewModel: AssessmentViewModel, showsToolbarMenu: Bool = true) {
         self.viewModel = viewModel
@@ -23,7 +23,7 @@ struct AssessmentScreen: View {
                 reportPhoto
                 measurements
                 Text(viewModel.state.notice)
-                    .font(.system(size: 12, weight: .semibold, design: .rounded))
+                    .font(HomeStyle.caption)
                     .foregroundStyle(palette.textSubtle)
                     .lineSpacing(2)
                 if let message = viewModel.state.errorMessage {
@@ -38,7 +38,7 @@ struct AssessmentScreen: View {
         }
         .scrollIndicators(.hidden)
         .toolbar(.hidden, for: .navigationBar)
-        .environment(\.colorScheme, .dark)
+        .lightMenuScreen()
         .sheet(isPresented: $showLandmarkEditor) {
             if let image = viewModel.image {
                 LandmarkEditingView(
@@ -55,6 +55,7 @@ struct AssessmentScreen: View {
                 )
             } else {
                 ContentUnavailableView("Photo Unavailable", systemImage: "photo")
+                    .lightMenuScreen()
             }
         }
         .sheet(isPresented: $showDeveloperDiagnostics) {
@@ -67,18 +68,18 @@ struct AssessmentScreen: View {
             Button(action: { dismiss() }) {
                 HStack(spacing: 2) {
                     Image(systemName: "chevron.left")
-                        .font(.system(size: 30, weight: .medium, design: .rounded))
+                        .font(.system(size: 30, weight: .medium))
                     Text("Posture")
-                        .font(.system(size: 17, weight: .heavy, design: .rounded))
+                        .font(HomeStyle.button)
                 }
                     .foregroundStyle(palette.tabPostureActive)
-                    .frame(width: 92, height: 36, alignment: .leading)
+                    .frame(minWidth: 92, minHeight: 36, alignment: .leading)
                     .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
             .alignmentGuide(.leading) { $0[.leading] + 6 }
             .designAnchor("assessment.back")
-            .frame(height: 44, alignment: .leading)
+            .frame(minHeight: 44, alignment: .leading)
 
             Spacer()
             if showsToolbarMenu {
@@ -91,7 +92,7 @@ struct AssessmentScreen: View {
                     }
                 } label: {
                     Image(systemName: "ellipsis")
-                        .font(.system(size: 20, weight: .bold, design: .rounded))
+                        .font(.system(size: 20, weight: .bold))
                         .foregroundStyle(palette.tabPostureActive)
                         .frame(width: 44, height: 44)
                         .contentShape(Rectangle())
@@ -99,19 +100,18 @@ struct AssessmentScreen: View {
                 .accessibilityLabel("Assessment options")
             }
         }
-        .frame(height: 44)
+        .frame(minHeight: 44)
     }
 
     private var titleBlock: some View {
         VStack(alignment: .leading, spacing: 0) {
             Text(viewModel.state.dateText)
-                .font(.system(size: 30, weight: .black, design: .rounded))
-                .tracking(-0.5)
+                .font(HomeStyle.serif(.title))
                 .foregroundStyle(palette.textPrimary)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .designAnchor("assessment.date")
             Text(viewModel.state.viewComparisonText)
-                .font(.system(size: 15, weight: .bold, design: .rounded))
+                .font(HomeStyle.body)
                 .foregroundStyle(palette.textSecondary)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .designAnchor("assessment.view")
@@ -134,11 +134,11 @@ struct AssessmentScreen: View {
         .overlay(alignment: .bottomTrailing) {
             Button { showLandmarkEditor = true } label: {
                 Label("Adjust points", systemImage: "pencil")
-                    .font(.system(size: 14, weight: .black, design: .rounded))
-                    .foregroundStyle(.white)
+                    .font(HomeStyle.sans(.subheadline, weight: .semibold))
+                    .foregroundStyle(palette.textPrimary)
                     .padding(.horizontal, 12.5)
-                    .frame(height: 38)
-                    .background(Color(hex: 0x0E0B16, alpha: 0.72), in: Capsule())
+                    .frame(minHeight: 38)
+                    .background(RePhaseColors.porcelain.opacity(0.9), in: Capsule())
                     .designAnchor("assessment.adjustPoints")
             }
             .buttonStyle(.plain)
@@ -156,53 +156,63 @@ struct AssessmentScreen: View {
     private var measurements: some View {
         VStack(alignment: .leading, spacing: 4) {
             Text("Measurements")
-                .font(.system(size: 19, weight: .black, design: .rounded))
+                .font(HomeStyle.sectionHeading)
                 .foregroundStyle(palette.textPrimary)
-                .lineLimit(1)
                 .frame(maxWidth: .infinity, alignment: .leading)
-                .frame(height: 22, alignment: .leading)
                 .designAnchor("assessment.measurements")
                 .padding(.bottom, 3)
 
             ForEach(Array(viewModel.state.measurements.enumerated()), id: \.element.id) { index, row in
-                HStack(alignment: .center, spacing: 10) {
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(row.name)
-                            .font(.system(size: 15, weight: .heavy, design: .rounded))
-                            .foregroundStyle(palette.textPrimary)
-                        if let baselineText = row.baselineText {
-                            Text(baselineText)
-                                .font(.system(size: 12, weight: .bold, design: .rounded))
-                                .foregroundStyle(palette.textSubtle)
-                                .modifier(AssessmentRowAnchor(name: baselineAnchor(for: row.id)))
-                        }
+                // Side by side, or stacked when that doesn't fit (large text sizes).
+                ViewThatFits(in: .horizontal) {
+                    HStack(alignment: .center, spacing: 10) {
+                        measurementName(row)
+                        Spacer(minLength: 0)
+                        measurementValue(row, alignment: .trailing)
+                    }
+                    VStack(alignment: .leading, spacing: 4) {
+                        measurementName(row)
+                        measurementValue(row, alignment: .leading)
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
-
-                    VStack(alignment: .trailing, spacing: 2) {
-                        Text(row.valueText)
-                            .font(.system(size: 15.5, weight: .black, design: .rounded))
-                            .foregroundStyle(palette.textPrimary)
-                            .lineLimit(1)
-                            .minimumScaleFactor(0.78)
-                            .modifier(AssessmentRowAnchor(name: valueAnchor(for: row.id)))
-                        if let deltaText = row.deltaText {
-                            Text(deltaText)
-                                .font(.system(size: 12, weight: .heavy, design: .rounded))
-                                .foregroundStyle(palette.tabPostureActive)
-                                .lineLimit(1)
-                                .modifier(AssessmentRowAnchor(name: deltaAnchor(for: row.id)))
-                        }
-                    }
                 }
                 .padding(.vertical, 9)
                 .frame(maxWidth: .infinity, minHeight: 58, alignment: .leading)
                 .overlay(alignment: .bottom) {
                     if index < viewModel.state.measurements.count - 1 {
-                        Rectangle().fill(Color.white.opacity(0.07)).frame(height: 1)
+                        Rectangle().fill(RePhaseColors.mutedInk.opacity(0.18)).frame(height: 1)
                     }
                 }
                 .modifier(AssessmentRowAnchor(name: row.id == .headTiltAngle ? "assessment.headTilt" : row.id == .shoulderLineAngle ? "assessment.shoulderLine" : row.id == .torsoLateralDeviation ? "assessment.torsoDeviation" : row.id == .hipLineAngle ? "assessment.hipLine" : nil))
+            }
+        }
+    }
+
+    private func measurementName(_ row: AssessmentMeasurementRow) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text(row.name)
+                .font(HomeStyle.sans(.subheadline, weight: .medium))
+                .foregroundStyle(palette.textPrimary)
+            if let baselineText = row.baselineText {
+                Text(baselineText)
+                    .font(HomeStyle.caption)
+                    .foregroundStyle(palette.textSubtle)
+                    .modifier(AssessmentRowAnchor(name: baselineAnchor(for: row.id)))
+            }
+        }
+    }
+
+    private func measurementValue(_ row: AssessmentMeasurementRow, alignment: HorizontalAlignment) -> some View {
+        VStack(alignment: alignment, spacing: 2) {
+            Text(row.valueText)
+                .font(HomeStyle.serif(.body, weight: .medium))
+                .foregroundStyle(palette.textPrimary)
+                .modifier(AssessmentRowAnchor(name: valueAnchor(for: row.id)))
+            if let deltaText = row.deltaText {
+                Text(deltaText)
+                    .font(HomeStyle.caption)
+                    .foregroundStyle(palette.tabPostureActive)
+                    .modifier(AssessmentRowAnchor(name: deltaAnchor(for: row.id)))
             }
         }
     }

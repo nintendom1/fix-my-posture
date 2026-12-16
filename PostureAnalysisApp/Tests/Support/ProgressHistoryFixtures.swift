@@ -168,7 +168,7 @@ enum ProgressHistoryFixtures {
 }
 
 @MainActor
-private final class FixtureWorkoutHistoryRepository: WorkoutHistoryRepository {
+final class FixtureWorkoutHistoryRepository: WorkoutHistoryRepository {
     private var records: [WorkoutRecord]
 
     init(records: [WorkoutRecord]) { self.records = records }
@@ -182,7 +182,7 @@ private final class FixtureWorkoutHistoryRepository: WorkoutHistoryRepository {
 }
 
 @MainActor
-private final class FixtureAssessmentRepository: AssessmentRepository {
+final class FixtureAssessmentRepository: AssessmentRepository {
     private let assessments: [PostureAssessment]
 
     init(assessments: [PostureAssessment]) { self.assessments = assessments }
