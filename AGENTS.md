@@ -1,6 +1,8 @@
-# Posture Analysis App (iOS Native)
+# Re:Mamoritai (iOS Native)
 
 Native SwiftUI app for iPhone 15 Pro, targeting iOS 17+. Still-photo posture analysis uses Apple Vision on device. No networking, backend, or cloud processing.
+
+The installed app is **Re:Mamoritai** (`Branding`); the bundle ID, Xcode project, scheme and repository keep their old names, and "Fix My Posture" is the small tagline.
 
 ## Project Map
 
@@ -17,6 +19,7 @@ PostureAnalysisApp/
   Persistence/{Schema,Repositories}/ SwiftData schema and storage boundaries
   Workout/{Exercises,Analysis,Session,Presentation,Coaching,Diagnostics,Camera}/
                                 Workout Coach domain and camera infrastructure
+  Audio/                        Music and effects outside workouts
   Voice/ LandmarkEditing/ Utilities/ Views/ Tests/{Support,Fakes,Design}/
 Packages/AdaptiveTraining/      Foundation-only progression engine (`swift test`)
 Packages/Narrative/             Foundation-only story script runtime (`swift test`)
@@ -39,6 +42,13 @@ Feature screens exchange state and intents with view models. `AppEnvironment` co
 4. **Non-Diagnostic Framing**: Make no medical claims (for example, scoliosis). Measurements are geometric observations relative to baseline.
 5. **Recordings Stay Local**: Developer workout recordings in `diagnostics/` and shared `FMP … .json` files contain real human pose data. Never commit or paste them into issues or PRs unless the developer explicitly asks; use synthetic tests instead.
 6. **Adaptive Engine Boundary**: `Packages/AdaptiveTraining` alone decides easier, harder, and next prescriptions. It remains Foundation-only with stable string IDs. Screens and view models encode no progression rules; app code uses `PostureAnalysisApp/AdaptiveTraining/` adapters. Never rename a `MovementFamilyID` or `VariantID`.
+
+## Story, Audio and UI Rules
+
+- Anything that must pause while the app is inactive counts active time (`ActiveSleep`, `AppActivity`), never wall-clock time ([While inactive](docs/presentation.md)).
+- `.scene` files are the only source of story text ([Story scenes](docs/story.md)).
+- The main thread never waits for the audio system to play or stop ([Audio threading rule](docs/audio.md)).
+- Buttons are `TapButton`s, which own the tap sound ([Taps and transitions](docs/design.md)).
 
 ## Workout Exercise Guidance
 

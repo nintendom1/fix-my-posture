@@ -44,11 +44,11 @@ These fixtures cover all 21 frames. Realtime posture, photo import, and voice-co
 
 ## SwiftUI design system
 
-`PostureAnalysisApp/DesignSystem/` is the dark-first design system used by the current screens. Feature screens use its semantic tokens, motion policy, anchors, and reusable components.
+`PostureAnalysisApp/DesignSystem/` holds the design system. Menu screens use the light Re:Phase look (`lightMenuScreen()`); the live camera overlay uses the dark palette. Feature screens use its semantic tokens, motion policy, anchors, and reusable components.
 
 ### Colors
 
-`ColorTokens.palette(for:)` defines the semantic dark palette once. `.light` intentionally returns the dark palette until a light design is specified. `Color(hex:)` accepts 3, 4, 6, and 8 digit RGB(A) hex strings, including `#` and `0x` prefixes. The eight digit form is CSS `RRGGBBAA`.
+`ColorTokens.palette(for:)` returns the semantic dark palette by default and `RePhaseColors.lightPalette` for `.light`. The table below lists the dark values. `Color(hex:)` accepts 3, 4, 6, and 8 digit RGB(A) hex strings, including `#` and `0x` prefixes. The eight digit form is CSS `RRGGBBAA`.
 
 | Role | Value |
 |---|---|
@@ -84,7 +84,7 @@ These fixtures cover all 21 frames. Realtime posture, photo import, and voice-co
 
 `GradientTokens.linearGradient(from:)` converts an exercise's CSS angle and color stops into a SwiftUI `LinearGradient`. CSS angles follow CSS direction semantics: `135deg` runs top-left to bottom-right, and `90deg` runs left to right. Stops beyond 100% extend the gradient line past the view bounds, then normalize stop locations to that extended line; this preserves the intended `120%` and `130%` endpoints.
 
-`AuraBackground` uses 440 pt and 400 pt radial blobs at the HTML offsets. Train, Routines, Progress, Posture, and Complete use the `aura` table in `FMP App.dc.html`; Settings falls back to Train. Tab changes animate over 0.5 seconds, and `motionPolicy == .reduced` disables the color transition.
+`AuraBackground` (440 pt and 400 pt radial blobs at the HTML offsets) now appears only in the design gallery; screens use the light ambient ground.
 
 ### Metrics and type
 
@@ -111,6 +111,8 @@ The 60 Material Symbols mappings used by `Image(material:)` live in [`IconMap.sw
 ### Base components
 
 `Components/` contains previewed, value-driven building blocks: `PrimaryButton` (gradient or white, 56/58 pt, 18 pt Black label and 24 pt icon), `CapsuleButton`, `FilterChip`, `StatusChip`, `SectionHeader`, `ProgressBar`, `EmptyStateTile`, `SettingsRow`, and `TabRootHeader`. Workout camera components are `HUDPill`, `HUDIconButton`, `EdgeToolbar`, `RepCounter`, and `EdgeGlow`. Interactive chips keep a 44 pt hit target. The filter pill is 36 pt high, uses 14 pt Heavy text and the HTML's selected/unselected colors; the status chip is 24 pt high with a 12 pt Heavy label and green/red text tint. The HUD toggle button is 44 pt. The progress bar is 10 pt high with a 5 pt rounded end, 16% white track, and a gradient fill. The gallery preview shows the tokens, type ramp, icon map, and base components.
+
+Put a card's `.shadow` on its background shape, never on the whole card: a shadow around labels and images redraws them off screen on every frame of a transition and stalls it (`rePhasePanel()`).
 
 ### Taps and transitions
 
@@ -167,8 +169,6 @@ The tab bar is the native one over a light material blur with porcelain at 88% a
 
 ### Assumptions
 
-- The design system block does not show a light palette, so `.light` currently falls back to dark.
-- The `aura` table has no Settings row, so Settings uses Train's aura colors.
 - The HTML names EmptyStateTile but does not render an example; its surface uses the shared 20 pt card treatment, 16 pt padding, and semantic card colors.
 - The HTML provides the CapsuleButton in its component list but no single canonical size; its visible pill is 40 pt with a 44 pt hit target.
 - The eyebrow role is not specified in the type ramp; it uses 11 pt Heavy with 1 pt tracking, matching the compact uppercase section labels.

@@ -1,10 +1,13 @@
-# Standing Posture Analysis iOS App
+# Re:Mamoritai
 
-Native SwiftUI app for iPhone. It analyzes posture from still photos and a live camera preview using on-device Apple Vision. The app has Train, Routines, Progress, and Posture tabs. Photos and camera frames stay on the device.
+*Fix My Posture*
+
+Native SwiftUI app for iPhone: camera-guided workouts with a story companion, and posture analysis from still photos and a live camera preview using on-device Apple Vision. The installed app is **Re:Mamoritai**; the bundle ID, Xcode project, scheme and repository keep their earlier names. The app has Home, Routines, Progress, and Posture tabs. Photos and camera frames stay on the device.
 
 ## Features
 
 - Camera-guided workouts, saved routines, exercise guidance, and workout history.
+- A story that follows your training week ([Story mode](docs/story-mode.md)).
 - Geometric posture measurements, baseline comparisons, and manual landmark editing.
 - Optional on-device workout reminders, including a notification character.
 - Live posture feedback from the front or rear camera.
