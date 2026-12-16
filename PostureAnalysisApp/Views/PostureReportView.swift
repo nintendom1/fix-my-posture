@@ -13,7 +13,7 @@ public struct PostureReportView: View {
     public var imageCornerRadius: CGFloat
     public var showsReportControls: Bool
 
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.effectiveReduceMotion) private var reduceMotion
     @AppStorage(PreferenceKey.showHorizonLine) private var showHorizonLine: Bool = true
 
     @State private var showMeasuredOverlay: Bool = true

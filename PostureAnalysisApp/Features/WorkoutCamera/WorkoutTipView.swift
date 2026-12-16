@@ -48,7 +48,7 @@ struct WorkoutTipOverlayView: View {
     static let wideWidth: CGFloat = 320
     static let narrowWidth: CGFloat = 120
 
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.effectiveReduceMotion) private var reduceMotion
     @State private var measured: MeasuredTip?
     @State private var placed: PlacedTip?
     /// The last slot used, kept while it stays valid so tips don't hop around.

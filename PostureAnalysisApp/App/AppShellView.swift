@@ -42,12 +42,14 @@ struct AppShellView: View {
         .environment(\.exerciseCatalog, environment.exerciseCatalog)
         .environment(\.workoutCoachFactory, environment.workoutCoachFactory)
         .environment(\.workoutReminderReconciliation, environment.workoutReminderCoordinator)
+        .environment(\.appNow, environment.now)
+        .defaultAppStorage(environment.appStorageDefaults)
         .modelContainer(environment.modelContainer!)
         .task {
             environment.audioDirector.setArea(router.currentMusicArea)
             environment.audioDirector.start()
             environment.workoutReminderCoordinator.reconcile()
-            environment.adaptiveInvitation.evaluate(now: Date())
+            environment.adaptiveInvitation.evaluate(now: environment.now())
         }
         .onChange(of: router.currentMusicArea) { _, area in
             environment.audioDirector.setArea(area)
@@ -55,7 +57,7 @@ struct AppShellView: View {
         .onChange(of: scenePhase) { _, phase in
             guard phase == .active else { return }
             environment.workoutReminderCoordinator.reconcile()
-            environment.adaptiveInvitation.evaluate(now: Date())
+            environment.adaptiveInvitation.evaluate(now: environment.now())
         }
         .onChange(of: router.presentedFullScreenRoute) { _, route in
             environment.adaptiveInvitation.fullScreenRouteDidChange(to: route)

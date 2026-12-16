@@ -561,6 +561,14 @@
 		A10000012B00000000000569 /* AudioWorkoutHandoverTests.swift in TestSources */ = {isa = PBXBuildFile; fileRef = B10000012B00000000000569 /* AudioWorkoutHandoverTests.swift */; };
 		A10000012B00000000000570 /* AudioSoundPreferencesTests.swift in TestSources */ = {isa = PBXBuildFile; fileRef = B10000012B00000000000570 /* AudioSoundPreferencesTests.swift */; };
 		A10000012B00000000000571 /* AudioEngineBackendTests.swift in TestSources */ = {isa = PBXBuildFile; fileRef = B10000012B00000000000571 /* AudioEngineBackendTests.swift */; };
+		A10000012B00000000000572 /* AgentBridgeTests.swift in TestSources */ = {isa = PBXBuildFile; fileRef = B10000012B00000000000572 /* AgentBridgeTests.swift */; };
+		A10000012B00000000000573 /* AgentBridge.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000012B00000000000573 /* AgentBridge.swift */; };
+		A10000012B00000000000574 /* AgentCommandHandler.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000012B00000000000574 /* AgentCommandHandler.swift */; };
+		A10000012B00000000000575 /* AgentFileTransport.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000012B00000000000575 /* AgentFileTransport.swift */; };
+		A10000012B00000000000576 /* AgentLayout.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000012B00000000000576 /* AgentLayout.swift */; };
+		A10000012B00000000000577 /* AgentProtocol.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000012B00000000000577 /* AgentProtocol.swift */; };
+		A10000012B00000000000578 /* AgentSandbox.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000012B00000000000578 /* AgentSandbox.swift */; };
+		A10000012B00000000000579 /* AgentBridgeReleaseSafetyTests.swift in TestSources */ = {isa = PBXBuildFile; fileRef = B10000012B00000000000579 /* AgentBridgeReleaseSafetyTests.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -1130,6 +1138,14 @@
 		B10000012B00000000000569 /* AudioWorkoutHandoverTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AudioWorkoutHandoverTests.swift; sourceTree = "<group>"; };
 		B10000012B00000000000570 /* AudioSoundPreferencesTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AudioSoundPreferencesTests.swift; sourceTree = "<group>"; };
 		B10000012B00000000000571 /* AudioEngineBackendTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AudioEngineBackendTests.swift; sourceTree = "<group>"; };
+		B10000012B00000000000572 /* AgentBridgeTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AgentBridgeTests.swift; sourceTree = "<group>"; };
+		B10000012B00000000000573 /* AgentBridge.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AgentBridge.swift; sourceTree = "<group>"; };
+		B10000012B00000000000574 /* AgentCommandHandler.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AgentCommandHandler.swift; sourceTree = "<group>"; };
+		B10000012B00000000000575 /* AgentFileTransport.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AgentFileTransport.swift; sourceTree = "<group>"; };
+		B10000012B00000000000576 /* AgentLayout.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AgentLayout.swift; sourceTree = "<group>"; };
+		B10000012B00000000000577 /* AgentProtocol.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AgentProtocol.swift; sourceTree = "<group>"; };
+		B10000012B00000000000578 /* AgentSandbox.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AgentSandbox.swift; sourceTree = "<group>"; };
+		B10000012B00000000000579 /* AgentBridgeReleaseSafetyTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AgentBridgeReleaseSafetyTests.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -1186,6 +1202,7 @@
 				H10000012B00000000000055 /* Notifications */,
 				H10000012B00000000000068 /* AdaptiveTraining */,
 				H10000012B00000000000076 /* Audio */,
+				H10000012B00000000000077 /* AgentBridge */,
 			);
 			path = PostureAnalysisApp;
 			sourceTree = "<group>";
@@ -1456,6 +1473,8 @@
 				B10000012B00000000000569 /* AudioWorkoutHandoverTests.swift */,
 				B10000012B00000000000570 /* AudioSoundPreferencesTests.swift */,
 				B10000012B00000000000571 /* AudioEngineBackendTests.swift */,
+				B10000012B00000000000572 /* AgentBridgeTests.swift */,
+				B10000012B00000000000579 /* AgentBridgeReleaseSafetyTests.swift */,
 			);
 			path = Tests;
 			sourceTree = "<group>";
@@ -2313,6 +2332,19 @@
 			path = Audio;
 			sourceTree = "<group>";
 		};
+		H10000012B00000000000077 /* AgentBridge */ = {
+			isa = PBXGroup;
+			children = (
+				B10000012B00000000000573 /* AgentBridge.swift */,
+				B10000012B00000000000574 /* AgentCommandHandler.swift */,
+				B10000012B00000000000575 /* AgentFileTransport.swift */,
+				B10000012B00000000000576 /* AgentLayout.swift */,
+				B10000012B00000000000577 /* AgentProtocol.swift */,
+				B10000012B00000000000578 /* AgentSandbox.swift */,
+			);
+			path = AgentBridge;
+			sourceTree = "<group>";
+		};
 /* End PBXGroup section */
 
 /* Begin PBXNativeTarget section */
@@ -2760,6 +2792,12 @@
 				A10000012B00000000000563 /* AudioEngineBackend.swift in Sources */,
 				A10000012B00000000000564 /* DirectedWorkoutAudioSession.swift in Sources */,
 				A10000012B00000000000565 /* SettingsVolumeRow.swift in Sources */,
+				A10000012B00000000000573 /* AgentBridge.swift in Sources */,
+				A10000012B00000000000574 /* AgentCommandHandler.swift in Sources */,
+				A10000012B00000000000575 /* AgentFileTransport.swift in Sources */,
+				A10000012B00000000000576 /* AgentLayout.swift in Sources */,
+				A10000012B00000000000577 /* AgentProtocol.swift in Sources */,
+				A10000012B00000000000578 /* AgentSandbox.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -2966,6 +3004,8 @@
 				A10000012B00000000000569 /* AudioWorkoutHandoverTests.swift in TestSources */,
 				A10000012B00000000000570 /* AudioSoundPreferencesTests.swift in TestSources */,
 				A10000012B00000000000571 /* AudioEngineBackendTests.swift in TestSources */,
+				A10000012B00000000000572 /* AgentBridgeTests.swift in TestSources */,
+				A10000012B00000000000579 /* AgentBridgeReleaseSafetyTests.swift in TestSources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

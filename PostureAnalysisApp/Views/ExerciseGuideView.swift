@@ -11,7 +11,7 @@ struct ExerciseGuideView: View {
     let onShowVoiceCommands: (() -> Void)?
     let onDone: () -> Void
 
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.effectiveReduceMotion) private var reduceMotion
     @ScaledMetric(relativeTo: .headline) private var badgeSize: CGFloat = 28
 
     private var guide: ExerciseGuide { exercise.guide }

@@ -21,8 +21,25 @@ public extension EnvironmentValues {
     }
 }
 
+private struct ReduceMotionRequestKey: EnvironmentKey {
+    static let defaultValue = false
+}
+
+public extension EnvironmentValues {
+    /// A request to reduce motion on top of the system setting. SwiftUI's own value is read-only, so the DEBUG test
+    /// bridge sets this one; the app never sets it.
+    var reduceMotionRequest: Bool {
+        get { self[ReduceMotionRequestKey.self] }
+        set { self[ReduceMotionRequestKey.self] = newValue }
+    }
+
+    /// Reduce Motion as the app should honor it: the system setting, or a request made through `reduceMotionRequest`.
+    /// Views read this instead of `accessibilityReduceMotion`.
+    var effectiveReduceMotion: Bool { accessibilityReduceMotion || reduceMotionRequest }
+}
+
 private struct FollowsSystemReduceMotion: ViewModifier {
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.effectiveReduceMotion) private var reduceMotion
 
     func body(content: Content) -> some View {
         content.environment(\.motionPolicy, MotionPolicy.resolve(reduceMotion: reduceMotion))

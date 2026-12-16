@@ -11,13 +11,17 @@ final class WorkoutCoachFactory {
     private let adaptive: (any AdaptiveEvidenceRecording)?
     /// Hands the audio session from the app's music to the workout and back; nil leaves the session untouched.
     private let audioHandover: (any WorkoutAudioHandover)?
+    /// The app's clock; effort evidence is dated with it.
+    private let now: () -> Date
 
     init(preferences: any AppPreferencesStoring,
          exerciseCatalog: any ExerciseCatalogProviding,
          routines: (any RoutineRepository)?,
          recordings: (any WorkoutRecordingStoring)? = nil,
          adaptive: (any AdaptiveEvidenceRecording)? = nil,
-         audioHandover: (any WorkoutAudioHandover)? = nil) {
+         audioHandover: (any WorkoutAudioHandover)? = nil,
+         now: @escaping () -> Date = Date.init) {
+        self.now = now
         self.preferences = preferences
         self.exerciseCatalog = exerciseCatalog
         self.routines = routines
@@ -78,6 +82,7 @@ final class WorkoutCoachFactory {
                                  clock: SystemClock(), scheduler: MainScheduler(), preferences: preferences,
                                  exercises: exercises, initialExercise: exerciseID ?? exercises.first?.id,
                                  plan: plan, settings: settings, recorder: recorder, audioTiming: audioTiming,
-                                 adaptive: adaptive ?? self.adaptive, todayLaunch: launch, observer: nil)
+                                 adaptive: adaptive ?? self.adaptive, todayLaunch: launch, evidenceDate: now,
+                                 observer: nil)
     }
 }
