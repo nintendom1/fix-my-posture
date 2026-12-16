@@ -22,27 +22,27 @@ struct ExerciseCompleteCard: View {
                     .accessibilityHidden(true)
                 Text("\(exercise.displayName) complete")
                     .textStyle(.title2)
-                    .foregroundStyle(ColorTokens.palette().textPrimary)
+                    .foregroundStyle(ColorTokens.palette(for: .dark).textPrimary)
                     .multilineTextAlignment(.center)
                 VStack(spacing: 4) {
                     if record.round > 1 {
                         Text("Round \(record.round)")
                             .textStyle(.body)
-                            .foregroundStyle(ColorTokens.palette().textMuted)
+                            .foregroundStyle(ColorTokens.palette(for: .dark).textMuted)
                     }
                     Text(sets.enumerated().map { "\(exercise.setLabel(entry: $0.offset)): \($0.element)\(exercise.doseUnit == .seconds ? " s" : "")" }.joined(separator: " · "))
                         .textStyle(.headline)
                         .monospacedDigit()
-                        .foregroundStyle(ColorTokens.palette().textPrimary)
+                        .foregroundStyle(ColorTokens.palette(for: .dark).textPrimary)
                     // A timed hold's amounts are seconds.
                     Text(exercise.doseUnit == .seconds ? "\(sets.reduce(0, +)) s" : "\(sets.reduce(0, +)) reps")
                         .textStyle(.body)
                         .monospacedDigit()
-                        .foregroundStyle(ColorTokens.palette().textSecondary)
+                        .foregroundStyle(ColorTokens.palette(for: .dark).textSecondary)
                     if let workoutLine {
                         Text(workoutLine)
                             .textStyle(.caption1)
-                            .foregroundStyle(ColorTokens.palette().textMuted)
+                            .foregroundStyle(ColorTokens.palette(for: .dark).textMuted)
                             .multilineTextAlignment(.center)
                     }
                 }
@@ -65,7 +65,7 @@ struct ExerciseCompleteCard: View {
                 .accessibilityHidden(true)
             Text("\(plan.name) complete")
                 .textStyle(.title2)
-                .foregroundStyle(ColorTokens.palette().textPrimary)
+                .foregroundStyle(ColorTokens.palette(for: .dark).textPrimary)
                 .multilineTextAlignment(.center)
             VStack(alignment: .leading, spacing: 6) {
                 ForEach(summaryRows(of: plan), id: \.item.id) { row in
@@ -101,7 +101,7 @@ struct ExerciseCompleteCard: View {
                 secondaryButton("Choose Exercise", systemImage: "list.bullet", action: onChooseExercise)
                     .accessibilityIdentifier("chooseExerciseButton")
             }
-            secondaryButton("End Workout", systemImage: "flag.checkered", tint: ColorTokens.palette().danger,
+            secondaryButton("End Workout", systemImage: "flag.checkered", tint: ColorTokens.palette(for: .dark).danger,
                             action: onEndWorkout)
                 .accessibilityIdentifier("completeEndWorkoutButton")
         }
@@ -121,7 +121,7 @@ struct ExerciseCompleteCard: View {
     }
 
     private func secondaryButton(_ title: String, systemImage: String,
-                                 tint: Color = ColorTokens.palette().textPrimary,
+                                 tint: Color = ColorTokens.palette(for: .dark).textPrimary,
                                  action: @escaping () -> Void) -> some View {
         Button(action: action) {
             Label(title, systemImage: systemImage)
@@ -129,7 +129,7 @@ struct ExerciseCompleteCard: View {
                 .foregroundStyle(tint)
                 .frame(maxWidth: .infinity, minHeight: 44)
                 .background(Color.white.opacity(0.06), in: Capsule())
-                .overlay(Capsule().strokeBorder(ColorTokens.palette().borderCard, lineWidth: 1))
+                .overlay(Capsule().strokeBorder(ColorTokens.palette(for: .dark).borderCard, lineWidth: 1))
         }
         .buttonStyle(.plain)
     }
@@ -142,7 +142,7 @@ private struct CardStyle: ViewModifier {
             .frame(maxWidth: 360)
             .background(Color(hex: 0x1A1526), in: RoundedRectangle(cornerRadius: 28, style: .continuous))
             .overlay(RoundedRectangle(cornerRadius: 28, style: .continuous)
-                .strokeBorder(ColorTokens.palette().borderCard, lineWidth: 1))
+                .strokeBorder(ColorTokens.palette(for: .dark).borderCard, lineWidth: 1))
             .padding(24)
             .environment(\.colorScheme, .dark)
     }
@@ -160,17 +160,17 @@ struct PlanItemSummaryRow: View {
         VStack(alignment: .leading, spacing: 1) {
             Text("\(index.map { "\($0 + 1). " } ?? "")\(item.label(for: exercise))")
                 .textStyle(.body)
-                .foregroundStyle(ColorTokens.palette().textPrimary)
+                .foregroundStyle(ColorTokens.palette(for: .dark).textPrimary)
             Text(detail)
                 .textStyle(.caption2)
                 .monospacedDigit()
                 .foregroundStyle(record?.outcome == .skipped && !item.isInserted
-                                 ? ColorTokens.palette().warning : ColorTokens.palette().textSecondary)
+                                 ? ColorTokens.palette(for: .dark).warning : ColorTokens.palette(for: .dark).textSecondary)
         }
         .padding(.horizontal, 12)
         .padding(.vertical, 10)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(ColorTokens.palette().backgroundCard, in: RoundedRectangle(cornerRadius: Metrics.Radius.row, style: .continuous))
+        .background(ColorTokens.palette(for: .dark).backgroundCard, in: RoundedRectangle(cornerRadius: Metrics.Radius.row, style: .continuous))
     }
 
     private var detail: String {

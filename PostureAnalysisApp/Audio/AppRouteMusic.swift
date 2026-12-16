@@ -17,6 +17,8 @@ extension AppRouter {
     /// Sheets are not routes, so they keep the music of the screen beneath them.
     var currentMusicArea: MusicArea {
         if let route = presentedFullScreenRoute { return route.musicArea }
+        // The Continue Story overlay plays the story track; closing it returns to the screen's own area.
+        if isStoryOpen { return .story }
         if let route = path(for: selectedTab).last { return route.musicArea }
         return selectedTab.rootMusicArea
     }

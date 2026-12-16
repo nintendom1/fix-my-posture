@@ -51,6 +51,9 @@ private struct DesignAnchorModifier: ViewModifier {
             .background {
                 GeometryReader { geometry in
                     let frame = geometry.frame(in: .global)
+                    // Record on every evaluation too: a position-only change moves the frame without always firing
+                    // `onChange`, and the last pass must win.
+                    let _ = report(frame)
                     Color.clear
                         .allowsHitTesting(false)
                         .onAppear { report(frame) }

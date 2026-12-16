@@ -9,10 +9,10 @@ struct ExerciseSummaryLabel: View {
         VStack(alignment: .leading, spacing: 2) {
             Text(exercise.displayName)
                 .textStyle(.headline)
-                .foregroundStyle(ColorTokens.palette().textPrimary)
+                .foregroundStyle(ColorTokens.palette(for: .dark).textPrimary)
             Text(detail ?? "\(exercise.sets) sets × \(exercise.targetLabel) reps")
                 .textStyle(.caption1)
-                .foregroundStyle(ColorTokens.palette().textSecondary)
+                .foregroundStyle(ColorTokens.palette(for: .dark).textSecondary)
         }
         .accessibilityElement(children: .combine)
     }
@@ -26,7 +26,7 @@ struct ExerciseChooserOverlay: View {
     let onSelect: (ExerciseID) -> Void
     let onCancel: () -> Void
 
-    private var palette: ColorPalette { ColorTokens.palette() }
+    private var palette: ColorPalette { ColorTokens.palette(for: .dark) }
 
     var body: some View {
         VStack(spacing: 12) {

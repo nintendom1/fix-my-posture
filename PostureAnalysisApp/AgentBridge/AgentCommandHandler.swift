@@ -9,13 +9,20 @@ enum AgentRouteName {
         case route(AppRoute)
         case root
         case dismiss
+        /// Opens the Continue Story overlay on Home.
+        case continueStory
+        /// Closes the Continue Story overlay.
+        case closeStory
     }
 
     static func parse(_ name: String) -> (target: Target, needsSandbox: Bool)? {
         switch name {
         case "root": return (.root, false)
         case "dismiss": return (.dismiss, false)
+        case "continueStory": return (.continueStory, false)
+        case "closeStory": return (.closeStory, false)
         case "train": return (.tab(.train), false)
+        case "home": return (.tab(.train), false)
         case "routines": return (.tab(.routines), false)
         case "progress": return (.tab(.progress), false)
         case "posture": return (.tab(.posture), false)
@@ -30,7 +37,7 @@ enum AgentRouteName {
         }
     }
 
-    static let names = ["root", "dismiss", "train", "routines", "progress", "posture", "library", "history",
+    static let names = ["root", "dismiss", "continueStory", "closeStory", "train", "home", "routines", "progress", "posture", "library", "history",
                         "postureHistory", "settings", "calibration", "livePostureCheck"]
 }
 
@@ -43,9 +50,6 @@ final class AgentCommandHandler {
     let paths: AgentPaths
     let frames: AgentFrameMonitor
     private let window: () -> UIWindow?
-
-    /// Package 5b sets this to report the audio director's snapshot (track, level, session, last error).
-    static var audioSnapshot: (@MainActor () -> [String: AgentJSON])?
 
     private static let sandboxRequired = ["action", "animation", "story", "setNow"]
 
@@ -95,6 +99,9 @@ final class AgentCommandHandler {
             "tab": .string(router.selectedTab.rawValue),
             "paths": .object(paths),
             "fullScreen": router.presentedFullScreenRoute.map { .string(String(describing: $0)) } ?? .null,
+            "storyOpen": .bool(router.isStoryOpen),
+            "opening": .string(String(describing: environment.opening.phase).prefix(7).description),
+            "openingActive": .bool(environment.opening.isActive),
             "now": .string(ISO8601DateFormatter().string(from: clock.now())),
             "clockFrozen": .bool(clock.frozen != nil),
             "reduceMotion": .bool(config.reduceMotion),
@@ -173,6 +180,12 @@ final class AgentCommandHandler {
         case .route(let route): router.open(route)
         case .root: router.showTrainRoot()
         case .dismiss: router.dismissFullScreen()
+        case .continueStory:
+            router.dismissFullScreen()
+            router.selectedTab = .train
+            router.setPath([], for: .train)
+            router.openStory()
+        case .closeStory: router.closeStory()
         }
     }
 
@@ -191,9 +204,15 @@ final class AgentCommandHandler {
             router.setPath([], for: tab)
         case "dismissFullScreen":
             router.dismissFullScreen()
+        case "continueStory":
+            apply(.continueStory)
+        case "closeStory":
+            router.closeStory()
+        case "skipOpening":
+            environment.opening.skip()
         default:
             return .failure(n: n, command: "action",
-                            "Unknown action. Use selectTab, popToRoot or dismissFullScreen.")
+                            "Unknown action. Use selectTab, popToRoot, dismissFullScreen, continueStory, closeStory or skipOpening.")
         }
         return state(n: n).with(command: "action")
     }
@@ -206,10 +225,22 @@ final class AgentCommandHandler {
     // MARK: audio and frames
 
     private func audio(n: String) -> AgentResponse {
-        guard let snapshot = Self.audioSnapshot else {
-            return .unsupported(n: n, command: "audio", note: "AudioDirector is not in this build yet.")
-        }
-        return .success(n: n, command: "audio", data: snapshot())
+        return .success(n: n, command: "audio", data: Self.audioData(environment.audioDirector.snapshot, gain: config.audioGain))
+    }
+
+    /// The director's snapshot as bridge JSON: track, level, session, silence reasons and the last error.
+    static func audioData(_ snapshot: AudioDirectorSnapshot, gain: Double) -> [String: AgentJSON] {
+        [
+            "track": snapshot.currentTrack.map(AgentJSON.string) ?? .null,
+            "area": snapshot.area.map(AgentJSON.string) ?? .null,
+            "level": .double(Double(snapshot.level)),
+            "sessionCategory": .string(snapshot.sessionCategory),
+            "silenceReasons": .array(snapshot.silenceReasons.map(AgentJSON.string)),
+            "engineRunning": .bool(snapshot.isEngineRunning),
+            "inWorkout": .bool(snapshot.isInWorkout),
+            "lastError": snapshot.lastError.map(AgentJSON.string) ?? .null,
+            "launchGain": .double(gain)
+        ]
     }
 
     private func framesReply(_ command: AgentCommand, n: String) -> AgentResponse {

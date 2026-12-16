@@ -18,6 +18,7 @@ This file records current behaviour and coverage for behaviour-preserving change
 Other checks:
 
 - `make design-snapshots` runs the fixed-window snapshots (393×852). Position tests were retired by issue 204. See [design.md](design.md).
+- Home matrix (package 6): `HomeViewModelTests`, `OpeningModelTests`, `ContinueStoryOverlayTests` and `HomeLayoutTests` cover Home states, the opening skip rules, Continue Story and the layout at standard, largest and iPhone SE sizes. They write PNGs under `build/agents/<name>/snapshots`. See [presentation.md](presentation.md).
 - `make replay-sessions` replays local recordings in `diagnostics/sessions` or `SESSION_DIR`. See [diagnostics.md](diagnostics.md); recordings stay local.
 - `make notification-character-check` checks generated character assets and runs their Python tests.
 - `make adaptive-replay FILE="export.json"` replays an adaptive-training export; optional parameters use `PARAMS`.

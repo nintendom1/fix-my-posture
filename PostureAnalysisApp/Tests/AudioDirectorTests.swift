@@ -135,6 +135,43 @@ final class AudioDirectorTests: XCTestCase {
         XCTAssertEqual(backend.played[1].gain, 0.6 * AudioGate.otherAudioEffectsFactor, accuracy: 1e-6)
     }
 
+    func testTheLaunchOutputGainScalesMusicAndEffectsAndSurvivesPreferenceChangesAndRebuilds() throws {
+        let director = try makeDirector()
+        director.outputGain = 0.5
+        director.setArea(.home)
+        director.refreshExternalAudio()
+        XCTAssertEqual(backend.startVolumes.last ?? -1, 0.3, accuracy: 1e-6, "0.6 music volume times 0.5")
+        XCTAssertEqual(try XCTUnwrap(backend.musicVolume), 0.3, accuracy: 1e-6)
+        XCTAssertEqual(try XCTUnwrap(backend.effectsGain), 0.3, accuracy: 1e-6)
+        XCTAssertEqual(director.snapshot.level, AudioLevel.linear(fromDb: -5.6) * 0.3, accuracy: 1e-6)
+        director.play(.menuSelect)
+        XCTAssertEqual(backend.played[0].gain, 0.3, accuracy: 1e-6)
+
+        preferences.musicVolume = 0.5
+        preferences.effectsVolume = 0.4
+        director.preferencesChanged()
+        XCTAssertEqual(try XCTUnwrap(backend.musicVolume), 0.25, accuracy: 1e-6)
+        XCTAssertEqual(try XCTUnwrap(backend.effectsGain), 0.2, accuracy: 1e-6)
+
+        backend.onNeedsRebuild?()
+        XCTAssertEqual(backend.rebuildCount, 1)
+        XCTAssertEqual(try XCTUnwrap(backend.musicVolume), 0.25, accuracy: 1e-6)
+        XCTAssertEqual(try XCTUnwrap(backend.effectsGain), 0.2, accuracy: 1e-6)
+        XCTAssertEqual(backend.startVolumes.last ?? -1, 0.25, accuracy: 1e-6)
+    }
+
+    func testAnOutputGainOfZeroIsSilentForMusicAndEffects() throws {
+        let director = try makeDirector()
+        director.outputGain = 0
+        director.setArea(.home)
+        director.refreshExternalAudio()
+        director.play(.menuSelect)
+        XCTAssertTrue(backend.played.isEmpty)
+        XCTAssertEqual(backend.startVolumes.last ?? -1, 0, accuracy: 1e-9)
+        XCTAssertEqual(backend.musicVolume, 0)
+        XCTAssertEqual(director.snapshot.level, 0, accuracy: 1e-9)
+    }
+
     func testEffectsOffMeansNoEffects() throws {
         preferences.effectsEnabled = false
         let director = try makeDirector()

@@ -66,7 +66,11 @@ enum SnapshotHost {
         _ content: Content,
         frameId: String,
         testCase: XCTestCase? = nil,
-        markerAnchor: String? = nil
+        markerAnchor: String? = nil,
+        size: CGSize = DesignWindow.fixedSize,
+        dynamicTypeSize: DynamicTypeSize = .large,
+        motionPolicy: MotionPolicy = .reduced,
+        settleSeconds: TimeInterval = 0
     ) throws -> SnapshotResult {
         UIView.setAnimationsEnabled(false)
         CATransaction.setDisableActions(true)
@@ -74,12 +78,12 @@ enum SnapshotHost {
 
         let hostedContent = content
             .transaction { $0.disablesAnimations = true }
-            .environment(\.dynamicTypeSize, .large)
-            .environment(\.motionPolicy, .reduced)
+            .environment(\.dynamicTypeSize, dynamicTypeSize)
+            .environment(\.motionPolicy, motionPolicy)
             .environment(\.designAnchorMarkerName, markerAnchor)
             .preferredColorScheme(.dark)
         let controller = UIHostingController(rootView: hostedContent)
-        let window = DesignWindow()
+        let window = DesignWindow(size: size)
         let previousKeyWindow = UIApplication.shared.windows.first(where: \.isKeyWindow)
         window.rootViewController = controller
         controller.view.backgroundColor = .clear
@@ -93,14 +97,36 @@ enum SnapshotHost {
             controller.view.layoutIfNeeded()
             _ = RunLoop.main.run(mode: .default, before: Date(timeIntervalSinceNow: 0.002))
         }
+        // Layouts that depend on a measurement (a safe-area inset, a preference) settle over several passes. Keep
+        // going until the measured frames stop changing for three passes, so a capture is never mid-settle.
+        var lastFrames = DesignAnchorRegistry.shared.frames
+        var stablePasses = 0
+        for _ in 0..<80 where stablePasses < 8 {
+            window.setNeedsLayout()
+            window.layoutIfNeeded()
+            controller.view.setNeedsLayout()
+            controller.view.layoutIfNeeded()
+            _ = RunLoop.main.run(mode: .default, before: Date(timeIntervalSinceNow: 0.02))
+            let frames = DesignAnchorRegistry.shared.frames
+            stablePasses = frames == lastFrames ? stablePasses + 1 : 0
+            lastFrames = frames
+        }
 
+        if settleSeconds > 0 {
+            // Wall-clock time for a layout that is still easing into place (Home at the largest text size).
+            let end = Date(timeIntervalSinceNow: settleSeconds)
+            while Date() < end {
+                window.layoutIfNeeded()
+                _ = RunLoop.main.run(mode: .default, before: Date(timeIntervalSinceNow: 0.02))
+            }
+        }
         let anchorsAtCapture = DesignAnchorRegistry.shared.frames
         let hostSafeAreaInsets = controller.view.safeAreaInsets
         let hostFrameInWindow = controller.view.convert(controller.view.bounds, to: window)
         let format = UIGraphicsImageRendererFormat()
         format.scale = 3
         format.opaque = true
-        let renderer = UIGraphicsImageRenderer(size: DesignWindow.fixedSize, format: format)
+        let renderer = UIGraphicsImageRenderer(size: size, format: format)
         let image = renderer.image { _ in
             window.drawHierarchy(in: window.bounds, afterScreenUpdates: true)
         }

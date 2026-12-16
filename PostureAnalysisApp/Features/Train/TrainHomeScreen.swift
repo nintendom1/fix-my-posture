@@ -6,39 +6,57 @@ struct TrainHomeScreen: View {
     var initialScrollOffset: CGFloat? = nil
 
     @Environment(\.motionPolicy) private var motionPolicy
+    @Environment(\.dynamicTypeSize) var dynamicTypeSize
     @State private var tabRootScrollOffset: CGFloat = 0
     @State private var tabRootTitleFrame: CGRect = .zero
 
-    private let horizontalMargin: CGFloat = 20
-    let heroHeight: CGFloat = 303.5
-    let tileHeight: CGFloat = 158.5
-
-    let tileColumns = [
-        GridItem(.flexible(), spacing: 10),
-        GridItem(.flexible(), spacing: 10)
-    ]
-
+    /// The seven opening layers, in order: heading, hero, training, cycle, Quick Start title, exercises, tab bar.
+    /// The heading (0), hero picture and button (1) and cycle record (3) now live in the hero; the tab bar (layer 6)
+    /// belongs to the shell. Once the opening has settled no layer carries a transform, blur or opacity modifier.
     var body: some View {
+        screen
+        .onPreferenceChange(TabRootScrollOffsetPreferenceKey.self) { tabRootScrollOffset = $0 }
+        .onPreferenceChange(TabRootTitleFramePreferenceKey.self) { tabRootTitleFrame = $0 }
+        .animation(motionPolicy == .reduced ? nil : .easeInOut(duration: 0.18), value: isTabRootHeaderCollapsed)
+        .toolbar(.hidden, for: .navigationBar)
+        .sheet(isPresented: routinePickerBinding) {
+            routinePickerSheet
+        }
+        .preferredColorScheme(.light)
+        .onAppear { send(.appeared) }
+    }
+
+    private var screen: some View {
         ZStack(alignment: .top) {
             ScrollView {
-                VStack(alignment: .leading, spacing: 22) {
-                        tabRootHeader(compact: false)
+                VStack(alignment: .leading, spacing: 0) {
+                    companionHero
+                    VStack(alignment: .leading, spacing: HomeStyle.sectionSpacing) {
                         if state.showsPersonaIntro {
                             PersonaIntroCard(
                                 onDismiss: { send(.dismissPersonaIntro) },
-                                onOpenSettings: { send(.openPersonaSettings) }
+                                onOpenSettings: { send(.openPersonaSettings) },
+                                appearance: .light
                             )
                         }
-                        hero
-                        quickStart
-                        if let lastWorkout = state.lastWorkout {
-                            lastWorkoutCard(lastWorkout)
+                        adaptiveTraining
+                            .openingLayer(2)
+                        quickStartHeader
+                            .openingLayer(4)
+                        VStack(alignment: .leading, spacing: HomeStyle.tightSpacing) {
+                            quickStartGrid
+                            if let lastWorkout = state.lastWorkout {
+                                lastWorkoutCard(lastWorkout)
+                            }
                         }
+                        .openingLayer(5)
+                    }
+                    .padding(.horizontal, HomeStyle.margin)
+                    .padding(.top, HomeStyle.sectionSpacing)
+                    .padding(.bottom, 20)
                 }
-                .padding(.horizontal, horizontalMargin)
-                .padding(.top, 4)
-                .padding(.bottom, 20)
-                .offset(y: -(initialScrollOffset ?? 0))
+                .storyDissolve()
+                .offsetIfNeeded(y: initialScrollOffset.map { -$0 })
                 .coordinateSpace(name: "train.content")
                 .background {
                     GeometryReader { proxy in
@@ -58,14 +76,6 @@ struct TrainHomeScreen: View {
                     .zIndex(1)
             }
         }
-        .onPreferenceChange(TabRootScrollOffsetPreferenceKey.self) { tabRootScrollOffset = $0 }
-        .onPreferenceChange(TabRootTitleFramePreferenceKey.self) { tabRootTitleFrame = $0 }
-        .animation(motionPolicy == .reduced ? nil : .easeInOut(duration: 0.18), value: isTabRootHeaderCollapsed)
-        .toolbar(.hidden, for: .navigationBar)
-        .sheet(isPresented: routinePickerBinding) {
-            routinePickerSheet
-        }
-        .onAppear { send(.appeared) }
     }
 
     private var isTabRootHeaderCollapsed: Bool {
@@ -82,31 +92,33 @@ struct TrainHomeScreen: View {
                     Button { send(.selectRoutine(routine.id)) } label: {
                         VStack(alignment: .leading, spacing: 4) {
                             Text(routine.name)
-                                .font(.headline)
-                                .foregroundStyle(ColorTokens.palette().textPrimary)
+                                .font(HomeStyle.serif(.headline))
+                                .foregroundStyle(HomeStyle.ink)
                             Text(routine.summaryWithEstimate)
-                                .font(.subheadline)
-                                .foregroundStyle(ColorTokens.palette().textSecondary)
+                                .font(HomeStyle.sans(.subheadline))
+                                .foregroundStyle(HomeStyle.muted)
                         }
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .contentShape(Rectangle())
                     }
-                    .listRowBackground(Color.white.opacity(0.06))
+                    .listRowBackground(Color.white.opacity(0.7))
                 }
             }
             .scrollContentBackground(.hidden)
-            .background(Color(hex: 0x1A1526))
+            .background(RePhaseColors.porcelain)
             .navigationTitle("Pick another routine")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
                     Button("Done") { send(.dismissRoutinePicker) }
+                        .foregroundStyle(RePhaseColors.navSelected)
                 }
             }
         }
+        .preferredColorScheme(.light)
         .presentationDetents([.medium, .large])
         .presentationCornerRadius(28)
-        .presentationBackground(Color(hex: 0x1A1526))
+        .presentationBackground(RePhaseColors.porcelain)
     }
 
     private var routinePickerBinding: Binding<Bool> {

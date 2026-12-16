@@ -43,6 +43,7 @@ final class AgentBridge {
             let clock = AgentClock(frozen: config.now)
             let configuration = try AgentSandbox.configuration(for: config, paths: paths, clock: clock)
             let environment = AppEnvironment(inMemory: false, configuration: configuration)
+            applyLaunchAudio(config, to: environment)
             let handler = AgentCommandHandler(config: config, environment: environment, clock: clock, paths: paths)
             let transport = AgentFileTransport(paths: paths) { [handler] command, n in handler.handle(command, n: n) }
             try transport.start(readyInfo: ["sandbox": .bool(config.sandbox)])
@@ -54,6 +55,11 @@ final class AgentBridge {
             NSLog("AgentBridge: could not start (\(error)).")
             return .failed("The test bridge could not start, so no data was opened. (\(error))")
         }
+    }
+
+    /// The launch's audio gain (never saved) scales every sound the director makes.
+    static func applyLaunchAudio(_ config: AgentLaunchConfig, to environment: AppEnvironment) {
+        environment.audioDirector.outputGain = Float(config.audioGain)
     }
 
     /// Opens the launch route once the first screen is up. A route that needs a sandbox is skipped without one.

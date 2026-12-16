@@ -63,7 +63,7 @@ enum AppTab: String, CaseIterable, Identifiable {
 
     var title: String {
         switch self {
-        case .train: return "Train"
+        case .train: return "Home"
         case .routines: return "Routines"
         case .progress: return "Progress"
         case .posture: return "Posture"

@@ -21,7 +21,7 @@ struct TabBarColor: Equatable {
 }
 
 struct TabBarTitleFont: Equatable {
-    enum Weight: Equatable { case heavy }
+    enum Weight: Equatable { case medium, heavy }
 
     let pointSize: Double
     let weight: Weight
@@ -30,7 +30,10 @@ struct TabBarTitleFont: Equatable {
 
 /// UIKit-independent tab bar values so the visual contract can be tested directly.
 struct TabBarStyle: Equatable {
-    enum Blur: Equatable { case darkMaterial }
+    enum Blur: Equatable {
+        case darkMaterial
+        case lightMaterial
+    }
 
     let background: TabBarColor
     let backgroundBlur: Blur
@@ -38,15 +41,32 @@ struct TabBarStyle: Equatable {
     let inactiveColor: TabBarColor
     let titleFont: TabBarTitleFont
 
+    /// The shell's light Re:Phase tab bar: porcelain glass, muted ink for the inactive items.
     static let design = TabBarStyle(
-        background: TabBarColor(hex: 0x120E1C, alpha: 0.84),
-        backgroundBlur: .darkMaterial,
-        hairlineColor: TabBarColor(hex: 0xFFFFFF, alpha: 0.06),
-        inactiveColor: TabBarColor(hex: 0x7D758C),
-        titleFont: TabBarTitleFont(pointSize: 11, weight: .heavy, rounded: true)
+        background: TabBarColor(hex: RePhaseColors.Hex.porcelain, alpha: 0.88),
+        backgroundBlur: .lightMaterial,
+        hairlineColor: TabBarColor(hex: RePhaseColors.Hex.mutedInk, alpha: 0.18),
+        inactiveColor: TabBarColor(hex: RePhaseColors.Hex.mutedInk),
+        titleFont: TabBarTitleFont(pointSize: 11, weight: .medium, rounded: true)
     )
 
+    /// The selected item's tint. Posture keeps its own blue; every other tab uses the navigation teal.
     func tintHex(for tab: AppTab) -> UInt32 {
-        tab == .posture ? 0x9FB0FF : 0xC9B3FF
+        tab == .posture ? RePhaseColors.Hex.buttonStart : RePhaseColors.Hex.navSelected
+    }
+}
+
+/// Animation the shell uses when the selected tab changes. A tab change takes 0.1 s: the incoming tab fades in and
+/// slides `tabChangeOffset` points from the side of the chosen tab. It is interruptible: a new selection replaces the
+/// running change instead of waiting behind it. Reduce Motion fades only.
+enum ShellMotion {
+    static let tabChangeDuration = 0.1
+    static let tabChangeOffset: Double = 12
+
+    /// The horizontal start offset of the incoming tab: it slides in from the side the chosen tab sits on, so
+    /// choosing a tab to the right brings the screen in from the right. Zero with Reduce Motion, or when nothing changes.
+    static func incomingOffset(from previous: Int, to next: Int, reduced: Bool) -> Double {
+        guard !reduced, previous != next else { return 0 }
+        return next > previous ? tabChangeOffset : -tabChangeOffset
     }
 }

@@ -7,7 +7,10 @@ enum TabBarAppearance {
         let style = TabBarStyle.design
         let appearance = UITabBarAppearance()
         appearance.configureWithDefaultBackground()
-        appearance.backgroundEffect = UIBlurEffect(style: .systemMaterialDark)
+        switch style.backgroundBlur {
+        case .darkMaterial: appearance.backgroundEffect = UIBlurEffect(style: .systemMaterialDark)
+        case .lightMaterial: appearance.backgroundEffect = UIBlurEffect(style: .systemMaterialLight)
+        }
         appearance.backgroundColor = UIColor(
             red: style.background.red,
             green: style.background.green,
@@ -21,7 +24,10 @@ enum TabBarAppearance {
             alpha: style.hairlineColor.alpha
         )
 
-        let titleFont = UIFont.systemFont(ofSize: style.titleFont.pointSize, weight: .heavy)
+        let titleFont = UIFont.systemFont(
+            ofSize: style.titleFont.pointSize,
+            weight: style.titleFont.weight == .heavy ? .heavy : .medium
+        )
         let roundedDescriptor = titleFont.fontDescriptor.withDesign(.rounded) ?? titleFont.fontDescriptor
         let roundedTitleFont = UIFont(descriptor: roundedDescriptor, size: style.titleFont.pointSize)
         let itemAppearance = UITabBarItemAppearance()

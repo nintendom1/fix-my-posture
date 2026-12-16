@@ -426,7 +426,7 @@ final class AgentBridgeSandboxTests: XCTestCase {
                                   paths: AgentPaths(root: root))
         XCTAssertEqual(try run(handler, "{\"command\":\"animation\"}").supported, false)
         XCTAssertEqual(try run(handler, "{\"command\":\"story\"}").supported, false)
-        XCTAssertEqual(try run(handler, "{\"command\":\"audio\"}").supported, false)
+        XCTAssertNil(try run(handler, "{\"command\":\"audio\"}").supported, "audio is wired to the environment's director")
         let fixed = try XCTUnwrap(ISO8601DateFormatter().date(from: "2026-12-15T08:30:00Z"))
         XCTAssertTrue(try run(handler, "{\"command\":\"setNow\",\"date\":\"2026-12-15T08:30:00Z\"}").ok)
         XCTAssertEqual(clock.now(), fixed)
@@ -438,15 +438,27 @@ final class AgentBridgeSandboxTests: XCTestCase {
         XCTAssertEqual(environment.router.presentedFullScreenRoute, .calibration)
     }
 
-    func testAudioReportsTheDirectorSnapshotWhenOneIsRegistered() throws {
+    func testAudioReportsTheEnvironmentDirectorSnapshotSoItIsSupportedInTheRunningApp() throws {
         let environment = AppEnvironment(inMemory: true)
-        let handler = try handler(config: AgentLaunchConfig(), environment: environment, clock: AgentClock(),
-                                  paths: AgentPaths(root: root))
-        AgentCommandHandler.audioSnapshot = { ["track": "none"] }
-        defer { AgentCommandHandler.audioSnapshot = nil }
+        let handler = try handler(config: AgentLaunchConfig(audioGain: 0.4), environment: environment,
+                                  clock: AgentClock(), paths: AgentPaths(root: root))
         let response = try run(handler, "{\"command\":\"audio\"}")
+        XCTAssertTrue(response.ok)
         XCTAssertNil(response.supported)
-        XCTAssertEqual(response.data?["track"], "none")
+        let data = try XCTUnwrap(response.data)
+        XCTAssertEqual(data["track"], .null)
+        XCTAssertEqual(data["launchGain"], .double(0.4))
+        XCTAssertEqual(data["sessionCategory"], .string(environment.audioDirector.snapshot.sessionCategory))
+        XCTAssertEqual(data["inWorkout"], .bool(false))
+        XCTAssertNotNil(data["silenceReasons"])
+    }
+
+    func testTheLaunchAudioGainReachesTheEnvironmentDirector() throws {
+        let environment = AppEnvironment(inMemory: true)
+        AgentBridge.applyLaunchAudio(AgentLaunchConfig(audioGain: 0), to: environment)
+        XCTAssertEqual(environment.audioDirector.outputGain, 0)
+        AgentBridge.applyLaunchAudio(AgentLaunchConfig(), to: environment)
+        XCTAssertEqual(environment.audioDirector.outputGain, 0.15, accuracy: 1e-6)
     }
 
     // MARK: F3 – @AppStorage follows the sandbox suite

@@ -1,44 +1,51 @@
 import SwiftUI
 
 extension TrainHomeScreen {
+    /// "Home" with the cycle and day. The internal tab stays `.train`; only the visible title changed.
     @ViewBuilder
     func tabRootHeader(compact: Bool) -> some View {
         let header = TabRootHeader(
-            title: "Train",
-            height: 64,
+            title: "Home",
+            height: dynamicTypeSize.isAccessibilitySize ? nil : 56,
             alignment: .top,
             compactBarAnchor: "train.compactBar",
+            appearance: .light,
             leading: {
-                VStack(alignment: .leading, spacing: 0) {
+                VStack(alignment: .leading, spacing: 2) {
                     Text(state.dateLabel)
-                        .font(.system(size: 15, weight: .bold, design: .rounded))
-                        .foregroundStyle(ColorTokens.palette().textSecondary)
-                    Text("Train")
-                        .textStyle(.largeTitle)
-                        .foregroundStyle(ColorTokens.palette().textPrimary)
-                        .scaleEffect(x: 1.16, y: 1, anchor: .leading)
-                        .frame(width: 98.5, height: 40, alignment: .leading)
-                        .designAnchor("train.title")
-                        .tabRootTitleFrame(in: "train.content")
+                        .font(HomeStyle.metadata)
+                        .foregroundStyle(HomeStyle.ink.opacity(0.7))
+                    titleRow
                 }
             },
-            largeTrailing: { settingsButton(anchor: "train.settings").padding(.top, 20) },
+            largeTrailing: { settingsButton(anchor: "train.settings") },
             compactTrailing: { settingsButton(anchor: "train.compactBar.settings") }
         )
         if compact { header.compactBar } else { header }
     }
 
+    /// The title alone: the cycle and day moved into the hero's cycle record.
+    private var titleRow: some View {
+        Text("Home")
+            .font(HomeStyle.homeTitle)
+            .foregroundStyle(HomeStyle.ink)
+            .accessibilityAddTraits(.isHeader)
+            .designAnchor("train.title")
+            .tabRootTitleFrame(in: "train.content")
+    }
+
     func settingsButton(anchor: String) -> some View {
         Button { send(.openSettings) } label: {
             Image(material: "settings")
-                .font(.system(size: 22, weight: .bold, design: .rounded))
-                .foregroundStyle(ColorTokens.palette().textPrimary)
+                .font(.system(size: 22, weight: .medium, design: .rounded))
+                .foregroundStyle(HomeStyle.ink)
                 .frame(width: 44, height: 44)
-                .background(Color.white.opacity(0.08), in: Circle())
+                .background(Color.white.opacity(0.7), in: Circle())
+                .overlay(Circle().strokeBorder(Color.white, lineWidth: 1))
                 .contentShape(Circle())
                 .designAnchor(anchor)
         }
         .buttonStyle(.plain)
-        .accessibilityLabel("Settings")
+        .accessibilityLabel(HomeAccessibility.settings)
     }
 }

@@ -569,6 +569,19 @@
 		A10000012B00000000000577 /* AgentProtocol.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000012B00000000000577 /* AgentProtocol.swift */; };
 		A10000012B00000000000578 /* AgentSandbox.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000012B00000000000578 /* AgentSandbox.swift */; };
 		A10000012B00000000000579 /* AgentBridgeReleaseSafetyTests.swift in TestSources */ = {isa = PBXBuildFile; fileRef = B10000012B00000000000579 /* AgentBridgeReleaseSafetyTests.swift */; };
+		A10000012B00000000000580 /* StoryHomeState.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000012B00000000000580 /* StoryHomeState.swift */; };
+		A10000012B00000000000581 /* OpeningModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000012B00000000000581 /* OpeningModel.swift */; };
+		A10000012B00000000000582 /* HomeAccessibility.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000012B00000000000582 /* HomeAccessibility.swift */; };
+		A10000012B00000000000583 /* HomeStyle.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000012B00000000000583 /* HomeStyle.swift */; };
+		A10000012B00000000000584 /* HomeCompanionHero.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000012B00000000000584 /* HomeCompanionHero.swift */; };
+		A10000012B00000000000585 /* HomeCycleRecord.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000012B00000000000585 /* HomeCycleRecord.swift */; };
+		A10000012B00000000000586 /* OpeningOverlay.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000012B00000000000586 /* OpeningOverlay.swift */; };
+		A10000012B00000000000587 /* ContinueStoryOverlay.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000012B00000000000587 /* ContinueStoryOverlay.swift */; };
+		A10000012B00000000000588 /* HomeTestSupport.swift in TestSources */ = {isa = PBXBuildFile; fileRef = B10000012B00000000000588 /* HomeTestSupport.swift */; };
+		A10000012B00000000000589 /* HomeViewModelTests.swift in TestSources */ = {isa = PBXBuildFile; fileRef = B10000012B00000000000589 /* HomeViewModelTests.swift */; };
+		A10000012B00000000000590 /* OpeningModelTests.swift in TestSources */ = {isa = PBXBuildFile; fileRef = B10000012B00000000000590 /* OpeningModelTests.swift */; };
+		A10000012B00000000000591 /* ContinueStoryOverlayTests.swift in TestSources */ = {isa = PBXBuildFile; fileRef = B10000012B00000000000591 /* ContinueStoryOverlayTests.swift */; };
+		A10000012B00000000000592 /* HomeLayoutTests.swift in TestSources */ = {isa = PBXBuildFile; fileRef = B10000012B00000000000592 /* HomeLayoutTests.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -1146,6 +1159,19 @@
 		B10000012B00000000000577 /* AgentProtocol.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AgentProtocol.swift; sourceTree = "<group>"; };
 		B10000012B00000000000578 /* AgentSandbox.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AgentSandbox.swift; sourceTree = "<group>"; };
 		B10000012B00000000000579 /* AgentBridgeReleaseSafetyTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AgentBridgeReleaseSafetyTests.swift; sourceTree = "<group>"; };
+		B10000012B00000000000580 /* StoryHomeState.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StoryHomeState.swift; sourceTree = "<group>"; };
+		B10000012B00000000000581 /* OpeningModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OpeningModel.swift; sourceTree = "<group>"; };
+		B10000012B00000000000582 /* HomeAccessibility.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HomeAccessibility.swift; sourceTree = "<group>"; };
+		B10000012B00000000000583 /* HomeStyle.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HomeStyle.swift; sourceTree = "<group>"; };
+		B10000012B00000000000584 /* HomeCompanionHero.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HomeCompanionHero.swift; sourceTree = "<group>"; };
+		B10000012B00000000000585 /* HomeCycleRecord.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HomeCycleRecord.swift; sourceTree = "<group>"; };
+		B10000012B00000000000586 /* OpeningOverlay.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OpeningOverlay.swift; sourceTree = "<group>"; };
+		B10000012B00000000000587 /* ContinueStoryOverlay.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ContinueStoryOverlay.swift; sourceTree = "<group>"; };
+		B10000012B00000000000588 /* HomeTestSupport.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HomeTestSupport.swift; sourceTree = "<group>"; };
+		B10000012B00000000000589 /* HomeViewModelTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HomeViewModelTests.swift; sourceTree = "<group>"; };
+		B10000012B00000000000590 /* OpeningModelTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OpeningModelTests.swift; sourceTree = "<group>"; };
+		B10000012B00000000000591 /* ContinueStoryOverlayTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ContinueStoryOverlayTests.swift; sourceTree = "<group>"; };
+		B10000012B00000000000592 /* HomeLayoutTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HomeLayoutTests.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -1475,6 +1501,11 @@
 				B10000012B00000000000571 /* AudioEngineBackendTests.swift */,
 				B10000012B00000000000572 /* AgentBridgeTests.swift */,
 				B10000012B00000000000579 /* AgentBridgeReleaseSafetyTests.swift */,
+				B10000012B00000000000588 /* HomeTestSupport.swift */,
+				B10000012B00000000000589 /* HomeViewModelTests.swift */,
+				B10000012B00000000000590 /* OpeningModelTests.swift */,
+				B10000012B00000000000591 /* ContinueStoryOverlayTests.swift */,
+				B10000012B00000000000592 /* HomeLayoutTests.swift */,
 			);
 			path = Tests;
 			sourceTree = "<group>";
@@ -1853,6 +1884,8 @@
 				B10000012B00000000000214 /* StickyCTA.swift */,
 				B10000012B00000000000311 /* WorkoutReminderScheduling.swift */,
 				B10000012B00000000000312 /* WorkoutReminderCoordinator.swift */,
+				B10000012B00000000000580 /* StoryHomeState.swift */,
+				B10000012B00000000000581 /* OpeningModel.swift */,
 			);
 			path = App;
 			sourceTree = "<group>";
@@ -1895,6 +1928,12 @@
 				B10000012B00000000000535 /* TrainHomeHero.swift */,
 				B10000012B00000000000536 /* TrainHomeQuickStart.swift */,
 				B10000012B00000000000537 /* TrainHomeLastWorkout.swift */,
+				B10000012B00000000000582 /* HomeAccessibility.swift */,
+				B10000012B00000000000583 /* HomeStyle.swift */,
+				B10000012B00000000000584 /* HomeCompanionHero.swift */,
+				B10000012B00000000000585 /* HomeCycleRecord.swift */,
+				B10000012B00000000000586 /* OpeningOverlay.swift */,
+				B10000012B00000000000587 /* ContinueStoryOverlay.swift */,
 			);
 			path = Train;
 			sourceTree = "<group>";
@@ -2798,6 +2837,14 @@
 				A10000012B00000000000576 /* AgentLayout.swift in Sources */,
 				A10000012B00000000000577 /* AgentProtocol.swift in Sources */,
 				A10000012B00000000000578 /* AgentSandbox.swift in Sources */,
+				A10000012B00000000000580 /* StoryHomeState.swift in Sources */,
+				A10000012B00000000000581 /* OpeningModel.swift in Sources */,
+				A10000012B00000000000582 /* HomeAccessibility.swift in Sources */,
+				A10000012B00000000000583 /* HomeStyle.swift in Sources */,
+				A10000012B00000000000584 /* HomeCompanionHero.swift in Sources */,
+				A10000012B00000000000585 /* HomeCycleRecord.swift in Sources */,
+				A10000012B00000000000586 /* OpeningOverlay.swift in Sources */,
+				A10000012B00000000000587 /* ContinueStoryOverlay.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -3006,6 +3053,11 @@
 				A10000012B00000000000571 /* AudioEngineBackendTests.swift in TestSources */,
 				A10000012B00000000000572 /* AgentBridgeTests.swift in TestSources */,
 				A10000012B00000000000579 /* AgentBridgeReleaseSafetyTests.swift in TestSources */,
+				A10000012B00000000000588 /* HomeTestSupport.swift in TestSources */,
+				A10000012B00000000000589 /* HomeViewModelTests.swift in TestSources */,
+				A10000012B00000000000590 /* OpeningModelTests.swift in TestSources */,
+				A10000012B00000000000591 /* ContinueStoryOverlayTests.swift in TestSources */,
+				A10000012B00000000000592 /* HomeLayoutTests.swift in TestSources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

@@ -1,243 +1,235 @@
 import SwiftUI
 
 extension TrainHomeScreen {
-    var hero: some View {
-        Group {
-            if let todayHero = state.todayHero {
-                todayHeroCard(todayHero, routine: state.heroRoutine)
-            } else if let routine = state.heroRoutine {
-                routineHero(routine)
-            } else if state.showsCreateRoutineEmptyState {
-                EmptyStateTile(
-                    title: "Create a routine",
-                    message: "Save a few exercises together and start them here.",
-                    icon: "list.number",
-                    actionTitle: "Create Routine",
-                    action: { send(.createRoutine) }
-                )
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
-            } else {
-                Color.clear
-            }
-        }
-        .frame(maxWidth: .infinity)
-        .frame(height: heroHeight)
-        .background {
-            if state.heroRoutine != nil || state.todayHero != nil {
-                RoundedRectangle(cornerRadius: 28, style: .continuous)
-                    .fill(GradientTokens.trainHero)
-            }
-        }
-        .clipShape(RoundedRectangle(cornerRadius: 28, style: .continuous))
-        .shadow(color: Color(hex: 0x7C4DFF, alpha: 0.32), radius: 20, x: 0, y: 10)
+    /// The story hero with the heading, the cycle record and Continue Story. It is story only: nothing below it
+    /// needs a scene.
+    var companionHero: some View {
+        HomeCompanionHeroView(
+            story: state.story,
+            header: tabRootHeader(compact: false).openingLayer(0),
+            onContinue: { send(.continueStory) }
+        )
         .designAnchor("train.hero")
+    }
+
+    /// Adaptive training (Today's Session or the starting-point invitation) with the alternative workout, or the
+    /// routine card when no adaptive session is offered.
+    @ViewBuilder
+    var adaptiveTraining: some View {
+        if let todayHero = state.todayHero {
+            todayHeroCard(todayHero, routine: state.heroRoutine)
+        } else if let routine = state.heroRoutine {
+            routineHero(routine)
+        } else if state.showsCreateRoutineEmptyState {
+            createRoutineTile
+        }
     }
 
     func todayHeroCard(_ hero: TrainTodayHeroPresentation,
                        routine: TrainHomeRoutinePresentation?) -> some View {
-        VStack(alignment: .leading, spacing: 12) {
-            Text(hero.eyebrow)
-                .font(.system(size: 13, weight: .black, design: .rounded))
-                .tracking(1)
-                .foregroundStyle(.white.opacity(0.9))
-                .frame(height: 16, alignment: .leading)
+        VStack(alignment: .leading, spacing: 6) {
+            eyebrow(hero.eyebrow)
+            Text(hero.title)
+                .font(HomeStyle.sectionHeading)
+                .foregroundStyle(HomeStyle.ink)
+                .lineLimit(2)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .accessibilityAddTraits(.isHeader)
+            Text(hero.subtitle)
+                .font(HomeStyle.body)
+                .foregroundStyle(HomeStyle.muted)
+                .lineLimit(3)
+                .fixedSize(horizontal: false, vertical: true)
+                .frame(maxWidth: .infinity, alignment: .leading)
 
-            VStack(alignment: .leading, spacing: 6) {
-                Text(hero.title)
-                    .font(Typography.title)
-                    .foregroundStyle(.white)
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.8)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-
-                Text(hero.subtitle)
-                    .font(Typography.body)
-                    .foregroundStyle(.white.opacity(0.92))
-                    .lineLimit(2)
-                    .minimumScaleFactor(0.8)
-                    .frame(maxWidth: .infinity, alignment: .leading)
+            VStack(spacing: 2) {
+                mainAction(hero: hero, routine: routine)
+                if hero.kind != .completed, let routine {
+                    alternativeLink(routine)
+                }
             }
+            .padding(.top, 8)
 
-            Spacer(minLength: 0)
-
-            if let action = hero.action, let actionTitle = hero.actionTitle {
-                PrimaryButton(
-                    title: actionTitle,
-                    icon: action == .startTodaySession ? "play.fill" : "arrow.right",
-                    iconFontSize: 22,
-                    contentSpacing: 6,
-                    variant: .white
-                ) {
-                    switch action {
-                    case .startTodaySession: send(.startTodaySession)
-                    case .findStartingPoint: send(.findStartingPoint)
-                    }
-                }
-                .frame(maxWidth: .infinity)
-
-                if let startProblem = hero.startProblem {
-                    Text(startProblem)
-                        .font(.system(size: 12, weight: .heavy, design: .rounded))
-                        .foregroundStyle(.white)
-                        .lineLimit(2)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .accessibilityIdentifier("trainTodayStartProblem")
-                }
-            } else if hero.kind == .completed, let routine {
-                PrimaryButton(
-                    title: "Start \(routine.name)",
-                    icon: "play.fill",
-                    iconFontSize: 22,
-                    contentSpacing: 6,
-                    variant: .white
-                ) {
-                    send(.startRoutine)
-                }
-                .frame(maxWidth: .infinity)
-                .disabled(!routine.canStart)
-                .opacity(routine.canStart ? 1 : 0.55)
-            }
-
-            if hero.kind != .completed, let routine {
-                Button("Or start \(routine.name)") { send(.startRoutine) }
-                    .font(.system(size: 12, weight: .heavy, design: .rounded))
-                    .foregroundStyle(.white)
-                    .buttonStyle(.plain)
+            if let startProblem = hero.startProblem {
+                Text(startProblem)
+                    .font(HomeStyle.metadata)
+                    .foregroundStyle(ColorTokens.palette(for: .light).danger)
+                    .lineLimit(3)
                     .frame(maxWidth: .infinity, alignment: .leading)
-                    .frame(minHeight: 16, alignment: .leading)
-                    .disabled(!routine.canStart)
-                    .opacity(routine.canStart ? 1 : 0.55)
+                    .accessibilityIdentifier("trainTodayStartProblem")
             }
         }
-        .padding(22)
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-        .background(alignment: .topTrailing) {
-            Circle()
-                .fill(.white.opacity(0.12))
-                .frame(width: 200, height: 200)
-                .offset(x: 60, y: -70)
-                .allowsHitTesting(false)
+        .padding(HomeStyle.tightSpacing + 2)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .homeGlass(opacity: 0.6)
+        .designAnchor("train.adaptive")
+    }
+
+    /// The short label the main button shows. The control's accessibility label stays the presentation's full title.
+    static func shortActionTitle(for action: TrainTodayHeroAction) -> String {
+        switch action {
+        case .startTodaySession: return "Start"
+        case .findStartingPoint: return "Start Calibration"
         }
+    }
+
+    /// The main action: one full-width button, 50 pt, on its own row.
+    @ViewBuilder
+    private func mainAction(hero: TrainTodayHeroPresentation, routine: TrainHomeRoutinePresentation?) -> some View {
+        if let action = hero.action, let actionTitle = hero.actionTitle {
+            Button {
+                switch action {
+                case .startTodaySession: send(.startTodaySession)
+                case .findStartingPoint: send(.findStartingPoint)
+                }
+            } label: {
+                primaryLabel(Self.shortActionTitle(for: action))
+            }
+            .buttonStyle(.rePhaseStart)
+            .accessibilityLabel(actionTitle)
+            .accessibilityIdentifier("train.hero.primary")
+            .designAnchor("train.hero.primary")
+        } else if hero.kind == .completed, let routine {
+            Button { send(.startRoutine) } label: {
+                primaryLabel(HomeAccessibility.startNamedRoutine(routine.name))
+            }
+            .buttonStyle(.rePhaseStart)
+            .disabled(!routine.canStart)
+            .opacity(routine.canStart ? 1 : 0.55)
+            .designAnchor("train.hero.primary")
+        }
+    }
+
+    /// One line at standard sizes; it wraps only at accessibility sizes, where the button grows.
+    private func primaryLabel(_ title: String) -> some View {
+        Text(title)
+            .lineLimit(dynamicTypeSize.isAccessibilitySize ? nil : 1)
+            .minimumScaleFactor(dynamicTypeSize.isAccessibilitySize ? 1 : 0.8)
+            .multilineTextAlignment(.center)
+            .frame(minHeight: HomeStyle.primaryButtonHeight)
+    }
+
+    /// "Or start <routine>" on its own row, at least 44 pt.
+    private func alternativeLink(_ routine: TrainHomeRoutinePresentation) -> some View {
+        Button { send(.startRoutine) } label: {
+            Text(HomeAccessibility.orStartNamedRoutine(routine.name))
+                .font(HomeStyle.sans(.subheadline, weight: .medium))
+                .foregroundStyle(RePhaseColors.navSelected)
+                .multilineTextAlignment(.center)
+                .frame(maxWidth: .infinity, minHeight: HomeStyle.minimumTouchTarget)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .disabled(!routine.canStart)
+        .opacity(routine.canStart ? 1 : 0.55)
+        .designAnchor("train.hero.alternative")
     }
 
     func routineHero(_ routine: TrainHomeRoutinePresentation) -> some View {
-        VStack(alignment: .leading, spacing: 14) {
-            Text("READY TO TRAIN?")
-                .font(.system(size: 13, weight: .black, design: .rounded))
-                .tracking(1)
-                .foregroundStyle(.white.opacity(0.9))
-                .frame(height: 16, alignment: .leading)
+        VStack(alignment: .leading, spacing: 6) {
+            routineEyebrow(routine)
+            Text(routine.name)
+                .font(HomeStyle.sectionHeading)
+                .foregroundStyle(HomeStyle.ink)
+                .lineLimit(2)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .accessibilityAddTraits(.isHeader)
+                .designAnchor("train.hero.title")
 
-            VStack(alignment: .leading, spacing: 6) {
-                Text(routine.name)
-                    .font(Typography.title)
-                    .foregroundStyle(.white)
+            Text(routine.summaryWithEstimate)
+                .font(HomeStyle.body)
+                .foregroundStyle(HomeStyle.muted)
+                .lineLimit(2)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .designAnchor("train.hero.subtitle")
+
+            if !routine.chips.isEmpty {
+                Text(routine.chips.joined(separator: " · "))
+                    .font(HomeStyle.metadata)
+                    .foregroundStyle(HomeStyle.ink)
+                    .lineLimit(2)
                     .frame(maxWidth: .infinity, alignment: .leading)
-                    .frame(height: 31.5, alignment: .leading)
-                    .designAnchor("train.hero.title")
-
-                Text(routine.summaryWithEstimate)
-                    .font(Typography.body)
-                    .foregroundStyle(.white.opacity(0.92))
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.8)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .frame(height: 18, alignment: .leading)
-                    .designAnchor("train.hero.subtitle")
             }
 
-            ChipFlowLayout(horizontalSpacing: 6, verticalSpacing: 6) {
-                ForEach(Array(routine.chips.enumerated()), id: \.offset) { _, chip in
-                    Text(chip)
-                        .font(.system(size: 12, weight: .heavy, design: .rounded))
-                        .foregroundStyle(.white)
-                        .padding(.horizontal, 10)
-                        .padding(.vertical, 5)
-                        .background(.white.opacity(0.2), in: Capsule())
-                }
+            VStack(spacing: 2) {
+                startRoutineButton(routine)
+                pickAnotherButton
             }
-            .frame(maxWidth: .infinity)
-            .frame(height: 56, alignment: .topLeading)
+            .padding(.top, 8)
+        }
+        .padding(HomeStyle.tightSpacing + 2)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .homeGlass(opacity: 0.6)
+        .designAnchor("train.adaptive")
+    }
 
-            PrimaryButton(
-                title: "Start Routine",
-                icon: "play.fill",
-                iconFontSize: 22,
-                contentSpacing: 6,
-                variant: .white
-            ) {
-                send(.startRoutine)
-            }
-            .frame(maxWidth: .infinity)
-            .designAnchor("train.hero.cta")
-            .padding(.top, 4)
-            .disabled(!routine.canStart)
-            .opacity(routine.canStart ? 1 : 0.55)
+    private func startRoutineButton(_ routine: TrainHomeRoutinePresentation) -> some View {
+        Button { send(.startRoutine) } label: {
+            primaryLabel(HomeAccessibility.startRoutine)
+        }
+        .buttonStyle(.rePhaseStart)
+        .designAnchor("train.hero.cta")
+        .disabled(!routine.canStart)
+        .opacity(routine.canStart ? 1 : 0.55)
+    }
 
-            HStack(spacing: 0) {
-                if let lastDoneLabel = routine.lastDoneLabel {
-                    Text("Last done \(lastDoneLabel) · ")
-                        .foregroundStyle(.white.opacity(0.86))
-                }
-                Button("Pick another") { send(.pickAnother) }
-                    .foregroundStyle(.white)
-                    .buttonStyle(.plain)
+    private var pickAnotherButton: some View {
+        Button { send(.pickAnother) } label: {
+            Text(HomeAccessibility.pickAnother)
+                .font(HomeStyle.sans(.subheadline, weight: .medium))
+                .foregroundStyle(RePhaseColors.navSelected)
+                .frame(maxWidth: .infinity, minHeight: HomeStyle.minimumTouchTarget)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+    }
+
+    private var createRoutineTile: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text("Create a routine")
+                .font(HomeStyle.sectionHeading)
+                .foregroundStyle(HomeStyle.ink)
+            Text("Save a few exercises together and start them here.")
+                .font(HomeStyle.body)
+                .foregroundStyle(HomeStyle.muted)
+                .fixedSize(horizontal: false, vertical: true)
+            Button { send(.createRoutine) } label: {
+                primaryLabel(HomeAccessibility.createRoutine)
             }
-            .font(.system(size: 12, weight: .heavy, design: .rounded))
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .frame(height: 16)
+            .buttonStyle(.rePhaseStart)
+            .padding(.top, 8)
+        }
+        .padding(HomeStyle.tightSpacing + 2)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .homeGlass(opacity: 0.6)
+        .designAnchor("train.adaptive")
+    }
+
+    /// "READY TO TRAIN?" with the last-done day beside it, so the card stays a few lines shorter.
+    @ViewBuilder
+    private func routineEyebrow(_ routine: TrainHomeRoutinePresentation) -> some View {
+        let lastDone = Text(routine.lastDoneLabel.map { "Last done \($0)" } ?? "")
+            .font(HomeStyle.caption)
+            .foregroundStyle(HomeStyle.muted)
             .designAnchor("train.hero.lastDone")
-        }
-        .padding(22)
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-        .background(alignment: .topTrailing) {
-            Circle()
-                .fill(.white.opacity(0.12))
-                .frame(width: 200, height: 200)
-                .offset(x: 60, y: -70)
-                .allowsHitTesting(false)
+        if dynamicTypeSize.isAccessibilitySize {
+            VStack(alignment: .leading, spacing: 2) {
+                eyebrow("READY TO TRAIN?")
+                lastDone
+            }
+        } else {
+            HStack(alignment: .firstTextBaseline) {
+                eyebrow("READY TO TRAIN?")
+                lastDone
+            }
         }
     }
-}
 
-private struct ChipFlowLayout: Layout {
-    let horizontalSpacing: CGFloat
-    let verticalSpacing: CGFloat
-
-    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
-        let width = proposal.width ?? .infinity
-        var x: CGFloat = 0
-        var y: CGFloat = 0
-        var rowHeight: CGFloat = 0
-
-        for subview in subviews {
-            let size = subview.sizeThatFits(.unspecified)
-            if x > 0, x + size.width > width {
-                x = 0
-                y += rowHeight + verticalSpacing
-                rowHeight = 0
-            }
-            x += size.width + horizontalSpacing
-            rowHeight = max(rowHeight, size.height)
-        }
-        return CGSize(width: proposal.width ?? x, height: y + rowHeight)
-    }
-
-    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
-        var x = bounds.minX
-        var y = bounds.minY
-        var rowHeight: CGFloat = 0
-
-        for subview in subviews {
-            let size = subview.sizeThatFits(.unspecified)
-            if x > bounds.minX, x + size.width > bounds.maxX {
-                x = bounds.minX
-                y += rowHeight + verticalSpacing
-                rowHeight = 0
-            }
-            subview.place(at: CGPoint(x: x, y: y), proposal: ProposedViewSize(size))
-            x += size.width + horizontalSpacing
-            rowHeight = max(rowHeight, size.height)
-        }
+    private func eyebrow(_ text: String) -> some View {
+        Text(text)
+            .font(HomeStyle.caption)
+            .tracking(1)
+            .foregroundStyle(HomeStyle.muted)
+            .frame(maxWidth: .infinity, alignment: .leading)
     }
 }

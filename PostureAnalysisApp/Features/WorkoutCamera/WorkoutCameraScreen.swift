@@ -36,7 +36,7 @@ struct WorkoutCameraScreen: View {
     }
 
     private var micChip: (title: String, icon: String, tint: Color) {
-        let palette = ColorTokens.palette()
+        let palette = ColorTokens.palette(for: .dark)
         if state.isMicMuted {
             return ("Voice commands off", "mic.slash.fill", Color(hex: 0xFF9AA6))
         }
@@ -101,7 +101,7 @@ struct WorkoutCameraScreen: View {
                         .animation(reduceMotion ? nil : .easeOut(duration: 0.16), value: state.visual.isRepFlashing)
                 }
 
-                EdgeGlow(tint: state.visual.isRepFlashing ? ColorTokens.palette().success : colors.tint,
+                EdgeGlow(tint: state.visual.isRepFlashing ? ColorTokens.palette(for: .dark).success : colors.tint,
                          glow: state.visual.isRepFlashing ? Color(hex: 0x3CDC96, alpha: 0.55) : colors.glow)
                     .ignoresSafeArea()
             }
@@ -163,7 +163,7 @@ struct WorkoutCameraScreen: View {
 
             if let heardPhrase = state.heardPhrase {
                 StatusChip(title: "Heard: “\(heardPhrase)”", icon: "waveform",
-                           tint: ColorTokens.palette().textPrimary)
+                           tint: ColorTokens.palette(for: .dark).textPrimary)
                     .frame(maxWidth: .infinity, alignment: .trailing)
                     .padding(.horizontal, 16)
                     .padding(.top, 6)
@@ -272,7 +272,7 @@ struct WorkoutCameraScreen: View {
         VStack(spacing: 1) {
             Text(state.exercise?.displayName ?? "Workout Coach")
                 .font(.system(size: 16, weight: .heavy, design: .rounded))
-                .foregroundStyle(ColorTokens.palette().textPrimary)
+                .foregroundStyle(ColorTokens.palette(for: .dark).textPrimary)
                 .lineLimit(1)
                 .truncationMode(.tail)
                 .frame(width: 202)
@@ -281,7 +281,7 @@ struct WorkoutCameraScreen: View {
             if let subtitle = state.presentation.subtitle {
                 Text(subtitle)
                     .font(.system(size: 12, weight: .semibold, design: .rounded))
-                    .foregroundStyle(ColorTokens.palette().textSecondary)
+                    .foregroundStyle(ColorTokens.palette(for: .dark).textSecondary)
                     .lineLimit(1)
                     .minimumScaleFactor(0.7)
                     .frame(width: 202)
@@ -306,7 +306,7 @@ struct WorkoutCameraScreen: View {
 
     /// Large and labelled, for a user mid-set. Tapping it flags the item and opens the offer; the set keeps going.
     private var tooHardButton: some View {
-        let palette = ColorTokens.palette()
+        let palette = ColorTokens.palette(for: .dark)
         return Button {
             toolbarVisibility.interact()
             onIntent(.tooHard)
@@ -338,7 +338,7 @@ struct WorkoutCameraScreen: View {
         } label: {
             cameraMicChip(title: recording.confirmation ?? (recording.markerCount > 0 ? "REC · \(recording.markerCount)" : "REC"),
                           icon: recording.confirmation == nil ? "record.circle" : "checkmark.circle.fill",
-                          tint: recording.confirmation == nil ? Color(hex: 0xFF9AA6) : ColorTokens.palette().success)
+                          tint: recording.confirmation == nil ? Color(hex: 0xFF9AA6) : ColorTokens.palette(for: .dark).success)
         }
         .buttonStyle(.plain)
         .accessibilityLabel(recording.confirmation ?? "Recording. Mark this moment")
@@ -357,7 +357,7 @@ struct WorkoutCameraScreen: View {
         .padding(.horizontal, 9.5)
         .padding(.vertical, 4)
         .frame(minHeight: Metrics.Size.statusChip)
-        .background(ColorTokens.palette().backgroundPrimary.opacity(0.6), in: Capsule())
+        .background(ColorTokens.palette(for: .dark).backgroundPrimary.opacity(0.6), in: Capsule())
         .accessibilityElement(children: .combine)
     }
 
@@ -389,20 +389,20 @@ struct WorkoutCameraScreen: View {
             HStack(alignment: .firstTextBaseline, spacing: 8) {
                 Text(state.presentation.setSummary ?? "")
                     .font(.system(size: 13, weight: .heavy, design: .rounded))
-                    .foregroundStyle(ColorTokens.palette().textPrimary)
+                    .foregroundStyle(ColorTokens.palette(for: .dark).textPrimary)
                     .lineLimit(1)
                     .minimumScaleFactor(0.72)
                 if let exercise = state.exercise, exercise.countsArmsIndependently {
                     Text("L \(state.sideReps[.left] ?? 0) · R \(state.sideReps[.right] ?? 0)")
                         .font(.system(size: 12, weight: .medium, design: .monospaced))
-                        .foregroundStyle(ColorTokens.palette().textSecondary)
+                        .foregroundStyle(ColorTokens.palette(for: .dark).textSecondary)
                         .lineLimit(1)
                 }
                 if let exercise = state.exercise,
                    let weight = state.currentWeights[exercise.id] {
                     Label(weight.label, systemImage: exercise.equipment == .band ? "lasso" : "scalemass")
                         .font(.system(size: 12, weight: .medium, design: .rounded))
-                        .foregroundStyle(ColorTokens.palette().textSecondary)
+                        .foregroundStyle(ColorTokens.palette(for: .dark).textSecondary)
                         .lineLimit(1)
                         .accessibilityLabel("Weight \(weight.spokenLabel)")
                 }
@@ -410,7 +410,7 @@ struct WorkoutCameraScreen: View {
                 if let nextLine = state.presentation.nextLine {
                     Text(nextLine)
                         .font(.system(size: 13, weight: .heavy, design: .rounded))
-                        .foregroundStyle(ColorTokens.palette().textSecondary)
+                        .foregroundStyle(ColorTokens.palette(for: .dark).textSecondary)
                         .lineLimit(1)
                         .minimumScaleFactor(0.65)
                         .multilineTextAlignment(.trailing)
@@ -435,7 +435,7 @@ struct WorkoutCameraScreen: View {
         Button { sendControl(.primary) } label: {
             Image(material: state.presentation.primaryActionIcon ?? "check_circle")
                 .font(.system(size: 30, weight: .heavy, design: .rounded))
-                .foregroundStyle(ColorTokens.palette().textPrimary)
+                .foregroundStyle(ColorTokens.palette(for: .dark).textPrimary)
                 .frame(width: Metrics.Size.cameraPrimary, height: Metrics.Size.cameraPrimary)
                 .background {
                     Circle().fill(primaryGradient)
@@ -481,7 +481,7 @@ struct WorkoutCameraScreen: View {
             }
         }
         .font(.system(size: 11, weight: .medium, design: .monospaced))
-        .foregroundStyle(ColorTokens.palette().textSecondary)
+        .foregroundStyle(ColorTokens.palette(for: .dark).textSecondary)
         .accessibilityElement(children: .combine)
     }
 
@@ -501,20 +501,20 @@ struct WorkoutCameraScreen: View {
         VStack(spacing: 5) {
             Image(material: "check_circle")
                 .font(.system(size: 36, weight: .heavy, design: .rounded))
-                .foregroundStyle(ColorTokens.palette().success)
+                .foregroundStyle(ColorTokens.palette(for: .dark).success)
             Text("Rep counted")
                 .font(.system(size: 18, weight: .heavy, design: .rounded))
-                .foregroundStyle(ColorTokens.palette().success)
+                .foregroundStyle(ColorTokens.palette(for: .dark).success)
             Text("Nice one!")
                 .font(.system(size: 14, weight: .semibold, design: .rounded))
-                .foregroundStyle(ColorTokens.palette().textPrimary)
+                .foregroundStyle(ColorTokens.palette(for: .dark).textPrimary)
         }
         .padding(.horizontal, 24)
         .padding(.vertical, 18)
         .background(Color.black.opacity(0.78), in: RoundedRectangle(cornerRadius: 20, style: .continuous))
         .overlay(RoundedRectangle(cornerRadius: 20, style: .continuous)
-            .strokeBorder(ColorTokens.palette().success.opacity(0.8), lineWidth: 2))
-        .shadow(color: ColorTokens.palette().success.opacity(0.55), radius: 24)
+            .strokeBorder(ColorTokens.palette(for: .dark).success.opacity(0.8), lineWidth: 2))
+        .shadow(color: ColorTokens.palette(for: .dark).success.opacity(0.55), radius: 24)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .allowsHitTesting(false)
         .accessibilityElement(children: .combine)
@@ -532,7 +532,7 @@ private struct EndWorkoutConfirmationSheet: View {
     let onEndWorkout: () -> Void
     let onKeepGoing: () -> Void
 
-    private var palette: ColorPalette { ColorTokens.palette() }
+    private var palette: ColorPalette { ColorTokens.palette(for: .dark) }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {

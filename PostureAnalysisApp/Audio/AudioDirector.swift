@@ -128,6 +128,17 @@ final class AudioDirector: AudioDirecting, WorkoutAudioHandover {
     private var graphNeedsRebuild = false
     private var handover: Handover?
 
+    /// Scales both music and effects on top of the user's volumes. 1 in the app; the developer bridge lowers it for a
+    /// launch. Never persisted, and applied on every path that sets a level, so rebuilds and preference changes keep it.
+    var outputGain: Float = 1 {
+        didSet {
+            outputGain = max(0, min(1, outputGain))
+            if started || backend.isRunning { evaluate() }
+        }
+    }
+
+    private var scaledMusicVolume: Float { gate.musicVolume * outputGain }
+
     /// One workout handover: every `prepareForWorkout` caller waits on the same stop and deactivation.
     private final class Handover {
         var completions: [@MainActor () -> Void] = []
@@ -221,7 +232,7 @@ final class AudioDirector: AudioDirecting, WorkoutAudioHandover {
         // A failed start must not silence effects for good: try again before reading the gain.
         // A successful retry also reconciles music, which stayed suspended while the engine was down.
         if gate.engineFailed, ensureEngine() { evaluate() }
-        let gain = gate.effectsGain
+        let gain = gate.effectsGain * outputGain
         guard gain > 0 else { return }
         guard ensureEngine() else { return }
         backend.play(cue, gain: gain)
@@ -248,7 +259,7 @@ final class AudioDirector: AudioDirecting, WorkoutAudioHandover {
         return AudioDirectorSnapshot(
             currentTrack: track,
             area: (scheduler?.committedArea ?? area)?.rawValue,
-            level: audible ? gainDb.map { AudioLevel.musicLevel(gainDb: $0, userVolume: gate.musicVolume) } ?? 0 : 0,
+            level: audible ? gainDb.map { AudioLevel.musicLevel(gainDb: $0, userVolume: scaledMusicVolume) } ?? 0 : 0,
             sessionCategory: session.category,
             silenceReasons: gate.musicSilence.names,
             isEngineRunning: backend.isRunning,
@@ -347,8 +358,8 @@ final class AudioDirector: AudioDirecting, WorkoutAudioHandover {
             }
         }
         if backend.isRunning {
-            backend.setMusicVolume(gate.musicVolume)
-            backend.setEffectsGain(gate.effectsGain)
+            backend.setMusicVolume(scaledMusicVolume)
+            backend.setEffectsGain(gate.effectsGain * outputGain)
         }
         scheduleWake()
     }
@@ -410,7 +421,7 @@ final class AudioDirector: AudioDirecting, WorkoutAudioHandover {
         for action in actions {
             switch action {
             case .start:
-                backend.startMusic(action, userVolume: gate.musicVolume)
+                backend.startMusic(action, userVolume: scaledMusicVolume)
             case .fadeOut(let node, let duration):
                 backend.fadeOutMusic(node: node, duration: duration)
             }
