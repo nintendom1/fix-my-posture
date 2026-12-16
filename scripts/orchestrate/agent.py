@@ -25,6 +25,10 @@ NAME_RE = re.compile(r"^[a-z][a-z0-9_-]{0,31}$")
 NOTE_TOPIC_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$")
 OVERFLOW_RE = re.compile(r"^Agent(?: (\d+))?$")
 SCRIPT_TAB_RE = re.compile(r"^Scripts(?: (\d+))?$")
+# Main holds the Orchestrator plus three agents side by side; overflow tabs stay at three.
+MAIN_PANE_LIMIT = 4
+MAIN_AGENT_LIMIT = MAIN_PANE_LIMIT - 1
+OVERFLOW_PANE_LIMIT = 3
 IMPLEMENTER_TOOLS = (
     "Bash(scripts/agent-build.sh:*) Bash(scripts/orchestrate/test.sh:*) Bash(swift test:*) Bash(swift build:*) "
     "Bash(xcodebuild:*) Bash(git diff:*) Bash(git status:*) Bash(git log:*) "
@@ -826,6 +830,10 @@ def _tab_by_label(snapshot: dict[str, Any], label: str) -> dict[str, Any] | None
     return next((tab for tab in snapshot["tabs"] if tab.get("label") == label), None)
 
 
+def _pane_limit(tab: dict[str, Any]) -> int:
+    return MAIN_PANE_LIMIT if tab.get("label") == "Main" else OVERFLOW_PANE_LIMIT
+
+
 def _orchestrator_pane_id(snapshot: dict[str, Any]) -> str | None:
     main = _tab_by_label(snapshot, "Main")
     if not main:
@@ -975,7 +983,7 @@ def _main_agent_slots(ctx: Context, snapshot: dict[str, Any]) -> int:
     agent_ids = set(_pane_agents(snapshot, ctx.state)) & pane_ids
     script_ids = _script_pane_ids(ctx.state) & pane_ids
     fixed_ids = pane_ids - agent_ids - script_ids
-    return min(2, max(0, 3 - len(fixed_ids)))
+    return min(MAIN_AGENT_LIMIT, max(0, MAIN_PANE_LIMIT - len(fixed_ids)))
 
 
 def _assert_unique_purpose(
@@ -1129,8 +1137,8 @@ def _layout_for(tab: dict[str, Any], panes: list[dict[str, Any]]) -> dict[str, A
 def _equalize(tab: dict[str, Any], panes: list[dict[str, Any]]) -> None:
     if len(panes) < 2:
         return
-    if len(panes) > 3:
-        raise OrchestrationError(f"{tab.get('label', 'tab')} has more than three panes")
+    if len(panes) > _pane_limit(tab):
+        raise OrchestrationError(f"{tab.get('label', 'tab')} has more than {_pane_limit(tab)} panes")
     layout = _layout_for(tab, panes)
     ordered = _panes_by_x(panes, layout)
     area = layout.get("area", {})
@@ -1322,7 +1330,7 @@ def _target_tab(ctx: Context, kind: str, snapshot: dict[str, Any]) -> dict[str, 
     for tab in _tab_sequence(snapshot["tabs"], kind):
         tab_id = str(tab.get("tab_id", ""))
         panes = _managed_panes_in_tab(ctx, snapshot, tab_id)
-        if tab_id in safe_tabs and panes and len(panes) < 3:
+        if tab_id in safe_tabs and panes and len(panes) < OVERFLOW_PANE_LIMIT:
             return tab
     return None
 
@@ -1344,7 +1352,7 @@ def _available_pane(
     panes = _managed_panes_in_tab(ctx, snapshot, tab_id)
     if not panes:
         raise OrchestrationError(f"tab {tab.get('label')} has no available pane")
-    if len(_tab_panes(snapshot, tab_id)) >= 3:
+    if len(_tab_panes(snapshot, tab_id)) >= _pane_limit(tab):
         raise OrchestrationError(f"tab {tab.get('label')} is full")
     layout = _layout_for(tab, panes)
     ordered = _panes_by_x(panes, layout)
@@ -1472,7 +1480,7 @@ def _destination_overflow(ctx: Context, agent: dict[str, Any], touched: set[str]
             _move_pane(ctx, current, target, touched)
             return
     if current_tab and OVERFLOW_RE.match(str(current_tab.get("label", ""))):
-        if len(_managed_panes_in_tab(ctx, snapshot, str(current_tab["tab_id"]))) <= 3:
+        if len(_managed_panes_in_tab(ctx, snapshot, str(current_tab["tab_id"]))) <= OVERFLOW_PANE_LIMIT:
             return
     label = _next_tab_label(snapshot["tabs"], "Agent")
     _move_to_new_tab(ctx, current, label, touched)
@@ -1489,12 +1497,12 @@ def _move_agent_to_main(ctx: Context, agent: dict[str, Any], touched: set[str]) 
     if not pane or pane.get("tab_id") == main.get("tab_id"):
         return
     main_panes = _tab_panes(snapshot, str(main["tab_id"]))
-    if len(main_panes) >= 3:
+    if len(main_panes) >= MAIN_PANE_LIMIT:
         _move_main_scripts(ctx, snapshot, touched)
         snapshot = ctx.snapshot()
         main = _main(snapshot)
         main_panes = _tab_panes(snapshot, str(main["tab_id"]))
-    if len(main_panes) >= 3:
+    if len(main_panes) >= MAIN_PANE_LIMIT:
         raise OrchestrationError("Main is full and contains no movable script pane")
     _move_pane(ctx, pane, main, touched)
 
@@ -1528,7 +1536,7 @@ def _layout(ctx: Context) -> str:
     desired_main = agents[:main_agent_slots]
 
     # Main agents always take priority over scripts.
-    if len(_tab_panes(snapshot, str(main["tab_id"]))) > 3 or any(
+    if len(_tab_panes(snapshot, str(main["tab_id"]))) > MAIN_PANE_LIMIT or any(
         agent.get("tab_id") != main.get("tab_id") for agent in desired_main
     ):
         _move_main_scripts(ctx, snapshot, touched)
@@ -1565,7 +1573,7 @@ def _layout(ctx: Context) -> str:
         if agent.get("tab_id") != main.get("tab_id")
     ]
     main_panes = _tab_panes(snapshot, str(main["tab_id"]))
-    while not overflow_agents and len(main_panes) < 3:
+    while not overflow_agents and len(main_panes) < MAIN_PANE_LIMIT:
         script_tabs = _tab_sequence(snapshot["tabs"], "Scripts")
         candidate_pane = None
         for script_tab in script_tabs:
@@ -1621,7 +1629,7 @@ def _place_start_pane(
     agents_by_pane = _pane_agents(snapshot, ctx.state)
     scripts = [pane for pane in managed_main_panes if str(pane.get("pane_id", "")) in _script_pane_ids(ctx.state)]
     agents_in_main = [pane for pane in managed_main_panes if str(pane.get("pane_id", "")) in agents_by_pane]
-    if scripts and (len(main_panes) >= 3 or len(agents_in_main) < 2):
+    if scripts and (len(main_panes) >= MAIN_PANE_LIMIT or len(agents_in_main) < MAIN_AGENT_LIMIT):
         _move_main_scripts(ctx, snapshot, touched)
         snapshot = ctx.snapshot()
         main = _main(snapshot)
@@ -1629,7 +1637,7 @@ def _place_start_pane(
         main_panes = _tab_panes(snapshot, main_id)
         managed_main_panes = _managed_panes_in_tab(ctx, snapshot, main_id)
         agents_in_main = [pane for pane in managed_main_panes if str(pane.get("pane_id", "")) in _pane_agents(snapshot, ctx.state)]
-    if len(agents_in_main) < 2 and len(main_panes) < 3:
+    if len(agents_in_main) < MAIN_AGENT_LIMIT and len(main_panes) < MAIN_PANE_LIMIT:
         pane = _available_pane(ctx, main, snapshot, cwd)
         touched.add(main_id)
         return main, pane
@@ -1933,7 +1941,7 @@ def _close_agent(name: str, ctx: Context) -> None:
     main = _main(snapshot)
     main_panes = _tab_panes(snapshot, str(main["tab_id"]))
     promoted: list[str] = []
-    while len(main_panes) < 3:
+    while len(main_panes) < MAIN_PANE_LIMIT:
         candidate = _oldest_waiting(ctx, snapshot, str(main["tab_id"]))
         if not candidate:
             break
@@ -1946,7 +1954,7 @@ def _close_agent(name: str, ctx: Context) -> None:
     snapshot = ctx.snapshot()
     main = _main(snapshot)
     main_panes = _tab_panes(snapshot, str(main["tab_id"]))
-    while len(main_panes) < 3:
+    while len(main_panes) < MAIN_PANE_LIMIT:
         scripts = _tab_sequence(snapshot["tabs"], "Scripts")
         candidate_pane = None
         for tab in scripts:
@@ -1988,7 +1996,7 @@ def _script_command(args: argparse.Namespace, ctx: Context) -> None:
     live_agents = _live_agents(ctx, snapshot)
     waiting = any(agent.get("tab_id") != main.get("tab_id") for agent in live_agents)
     touched: set[str] = set()
-    if not waiting and len(_tab_panes(snapshot, str(main["tab_id"]))) < 3:
+    if not waiting and len(_tab_panes(snapshot, str(main["tab_id"]))) < MAIN_PANE_LIMIT:
         tab = main
         pane = _available_pane(ctx, tab, snapshot, ctx.root)
     else:
