@@ -107,12 +107,12 @@ Writes need the header `X-Story-Editor: 1`.
 | Route | Does |
 |---|---|
 | `GET /api/scenes` | `[{"id","title","kind","played": bool}]`; `played` is true for the five scenes the app picks (`first-run`, `wipe-first`, `wipe-again`, `daily`, `day-7`) |
-| `GET /api/scenes/:id` | `{"text", "version": content hash, "nodeLines"}` |
-| `PUT /api/scenes/:id` | `{"text", "version"}` → writes the file (atomic); returns `{"problems", "version"}`; never refuses for scene errors. 409 `{"error", "version"}` when the file's hash is not `version` (`null`: deleted; sending `null` recreates it) |
+| `GET /api/scenes/:id` | `{"text", "version": content hash, "nodeLines"}`; `nodeLines` is `null` when the tool fails |
+| `PUT /api/scenes/:id` | `{"text", "version"}` → writes the file (atomic); returns `{"problems", "version"}`; never refuses for scene errors. 409 `{"error", "version"}` when the file's hash is not `version` (`null`: deleted; sending `null` recreates it, 404 unless the id is in `story.json` `order`) |
 | `POST /api/scenes` | `{"id","kind","title"}` → new file from a template and appends to `story.json` `order` |
 | `POST /api/parse`, `POST /api/play` | body `{"text", "facts", "picks", "line"}` → the tool's output |
 | `GET /api/music` | `{"version": content hash of music-map.json, "moods": {mood: file|null}, "usage": {mood: [scene ids]}, "tracks": [{"key","file","gainDb","loops","seconds","url"}], "unused": [{"file","url"}]}` |
-| `PUT /api/music` | `{"version","mood","file"}` → gives the mood that track, adding a new mood. Only the `storyMoods` object is rewritten (atomic). `file` must be in `tracks`; `silence` and `keep` are refused. 409 when the hash is not `version`. Returns the `GET` output |
+| `PUT /api/music` | `{"version","mood","file"}` → gives the mood that track, adding a new mood. Only the `storyMoods` object is rewritten (atomic). `file` must be in `tracks`; `silence` and `keep` are refused. 409 when the hash is not `version`. Returns the `GET` output (`{"saved": true}` if the map was written but cannot be read back) |
 | `GET /api/syntax` | the tool's `syntax` output plus `"expressions"`, `"moods"`, `"cues"` from the app's assets |
 | `GET /api/assets` | `{"presentation", "speakerNames", "moods": {mood: url|null}, "moodGains": {mood: dB}, "cues": {cue: url|null}, "sprites", "backdrops"}` |
 | `GET /art/…`, `GET /music/…` | files under `Resources/Art` and `Resources/Music` |

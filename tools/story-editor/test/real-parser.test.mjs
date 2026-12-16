@@ -6,6 +6,7 @@ import { spawnSync } from "node:child_process";
 import test from "node:test";
 import { buildTool } from "../lib/tool.mjs";
 import { SceneDocument } from "../public/lines.mjs";
+import { checkedMusicEdit } from "../public/music.mjs";
 import { REPOSITORY_ROOT } from "../server.mjs";
 
 const TAG_LIKE = /#[a-z0-9._-]*-[a-z0-9._-]*/;
@@ -43,4 +44,24 @@ test("no syntax example ends up with an id in its text", { skip, timeout: 900_00
     const reopened = new SceneDocument(saved, { sceneID: "x", nodeLines });
     assert.doesNotMatch(reopened.text, TAG_LIKE, name);
   }
+});
+
+test("Use here is a node line to the parser, or is refused", { skip, timeout: 900_000 }, async () => {
+  const tool = await buildTool(REPOSITORY_ROOT);
+  const nodeLinesOf = async (text) => (await tool("parse", [], text)).nodeLines;
+  for (const marked of [
+    "random:\n  a\n|\n  b",
+    "if rough:\n  random:\n    a\n    b\nel|se:\n  C.",
+    "if rough:\n  if rough:\n    Hi.\nel|if streak_milestone > 0:\n  C.",
+  ]) {
+    const source = `${HEADER}\n\n${marked}\n`;
+    const edit = await checkedMusicEdit(source.replace("|", ""), source.indexOf("|"), "unease", nodeLinesOf);
+    const result = source.replace("|", "").slice(0, edit.start) + edit.text + source.replace("|", "").slice(edit.end);
+    const { scene, problems } = await tool("parse", [], result);
+    assert.ok(scene, JSON.stringify(problems));
+    for (const text of texts(scene)) assert.doesNotMatch(text, /\[music/, result);
+  }
+  // A direction already among the texts is not rewritten as if it were one.
+  const bad = `${HEADER}\n\nrandom:\n  a\n  [music keep]\n`;
+  await assert.rejects(checkedMusicEdit(bad, bad.indexOf("[music"), "unease", nodeLinesOf), /was not added/);
 });

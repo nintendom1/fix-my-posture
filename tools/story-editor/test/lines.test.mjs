@@ -146,3 +146,15 @@ test("the prefix is the scene's most common one, or made from its name", () => {
 test("visible text round-trips", () => {
   assert.equal(visibleText(parseFile("a  #a-1\n\n", [1])), "a\n\n");
 });
+
+test("without nodeLines the tags are hidden, and a reload keeps the replaced text's ids", () => {
+  const blind = new SceneDocument("// see  #a-note\nA.  #x-aaaaa", { nodeLines: null });
+  assert.equal(blind.text, "// see  #a-note\nA.");
+  assert.equal(blind.compose(null), "// see  #a-note\nA.  #x-aaaaa");
+
+  const typed = new SceneDocument("A.  #x-aaaaa\nMine.  #x-bbbbb", { nodeLines: [1, 2] });
+  const reloaded = new SceneDocument("A.  #x-aaaaa", { nodeLines: [1] });
+  reloaded.inherit(typed);
+  reloaded.update("A.\nMine.");
+  assert.equal(reloaded.compose([1, 2]), "A.  #x-aaaaa\nMine.  #x-bbbbb");
+});

@@ -227,7 +227,12 @@ export function createServer({ root = REPOSITORY_ROOT, tool }) {
     if (!Object.values(JSON.parse(text).tracks ?? {}).some((track) => track.file === file)) {
       throw new HTTPError(400, "Not a track in music-map.json.");
     }
-    await writeAtomic(musicFile, withStoryMood(text, mood, file));
+    const next = withStoryMood(text, mood, file);
+    // A repeated `storyMoods` key would leave the rewritten one ignored by every reader.
+    if (JSON.parse(next).storyMoods?.[mood] !== file) {
+      throw new HTTPError(500, "music-map.json was not changed: it has more than one storyMoods.");
+    }
+    await writeAtomic(musicFile, next);
   }
 
   async function syntax() {
@@ -318,8 +323,9 @@ export function createServer({ root = REPOSITORY_ROOT, tool }) {
     }
     if (sceneRoute && request.method === "GET") {
       const text = await fs.readFile(await sceneFile(sceneRoute[1]), "utf8");
-      const parsed = await parseScene(text.replace(/\r\n?/g, "\n"));
-      return send(response, { text, version: versionOf(text), nodeLines: parsed.nodeLines ?? [] });
+      // A scene opens even when the tool fails.
+      const parsed = await parseScene(text.replace(/\r\n?/g, "\n")).catch(() => null);
+      return send(response, { text, version: versionOf(text), nodeLines: parsed?.nodeLines ?? null });
     }
     if (sceneRoute && request.method === "PUT") {
       const input = await jsonBody(request);
@@ -331,6 +337,10 @@ export function createServer({ root = REPOSITORY_ROOT, tool }) {
         const onDisk = exists ? versionOf(await fs.readFile(file, "utf8")) : null;
         // `null` says the writer knows the file is gone and wants it back.
         if (onDisk !== input.version) return { version: onDisk };
+        // Only a listed scene is brought back; a new one goes through POST.
+        if (!exists && !(await readJSON("Story/story.json")).order?.includes(sceneRoute[1])) {
+          throw new HTTPError(404, "No such scene in story.json's order.");
+        }
         await writeAtomic(file, content);
         return null;
       });
@@ -354,7 +364,8 @@ export function createServer({ root = REPOSITORY_ROOT, tool }) {
     if (route === "PUT /api/music") {
       const input = await jsonBody(request);
       await inTurn(() => setMood(input));
-      return send(response, await music());
+      // The map is written by now, so failing to read it back is not a failed save.
+      return send(response, await music().catch(() => ({ saved: true })));
     }
     if (route === "GET /api/syntax") return send(response, await syntax());
     if (route === "GET /api/assets") return send(response, await assets());

@@ -1,6 +1,6 @@
 import { highlight } from "./highlight.mjs";
 import { SceneDocument } from "./lines.mjs";
-import { drawMusic, musicEdit, suggestMoodName } from "./music.mjs";
+import { checkedMusicEdit, drawMusic, suggestMoodName } from "./music.mjs";
 import { Preview } from "./preview.mjs";
 import { Sound } from "./audio.mjs";
 
@@ -291,7 +291,9 @@ async function reload() {
   try {
     const file = await api(sceneURL(id));
     if (id !== current) return;
+    const typed = scene;
     const text = adopt(id, file);
+    scene.inherit(typed);
     source.focus({ preventScroll: true });
     source.select();
     if (!document.execCommand("insertText", false, text)) source.setRangeText(text, 0, source.value.length, "end");
@@ -360,6 +362,7 @@ async function loadMusic() {
 }
 
 function audition(item) {
+  if (!sound) return report(new Error("The sound is not loaded yet."));
   if (auditioning === item.file) return sound.stopAudition();
   sound.audition(item.url, item.gainDb ?? 0, item.loops ?? false, () => {
     auditioning = null;
@@ -371,9 +374,18 @@ function audition(item) {
 }
 
 /** Writes the direction through the browser's editing, so Cmd-Z takes it back and ids stay with their lines. */
-function useMood(mood) {
+async function useMood(mood) {
   if (current === null) return;
-  const edit = musicEdit(source.value, source.selectionStart, mood);
+  const id = current;
+  const shown = source.value;
+  let edit;
+  try {
+    edit = await checkedMusicEdit(shown, source.selectionStart, mood,
+      (text) => api("/api/parse", "POST", { text }).then((result) => result.nodeLines));
+  } catch (error) { return report(error); }
+  if (id !== current || source.value !== shown) {
+    return report(new Error(`[music ${mood}] was not added: the text changed meanwhile.`));
+  }
   source.focus({ preventScroll: true });
   source.setSelectionRange(edit.start, edit.end);
   if (!document.execCommand("insertText", false, edit.text)) {
@@ -389,15 +401,18 @@ function useMood(mood) {
 async function setMood(mood, file) {
   try {
     await api("/api/music", "PUT", { version: music.version, mood, file });
-    Object.assign(assets, await api("/api/assets"));
-    await loadMusic();
-    api("/api/syntax").then(fillSyntax).catch(report);
-    return true;
   } catch (error) {
     if (error.status === 409) await loadMusic().catch(report);
     report(error.status === 409 ? new Error(`${error.message} The list is reloaded; try again.`) : error);
     return false;
   }
+  // Written by now, so a failed reload is only reported.
+  try {
+    Object.assign(assets, await api("/api/assets"));
+    await loadMusic();
+    api("/api/syntax").then(fillSyntax).catch(report);
+  } catch (error) { report(new Error(`music-map.json is saved, but reloading failed: ${error.message}`)); }
+  return true;
 }
 
 async function assign(mood, file) {
@@ -413,10 +428,10 @@ async function assign(mood, file) {
 
 async function addMood(track) {
   const name = prompt(`No mood plays ${track.key} yet. Name one (a-z, 0-9, . _ -):`,
-    suggestMoodName(track.key, music.moods))?.trim();
+    suggestMoodName(track.key, music.moods))?.trim().toLowerCase();
   if (!name) return;
-  if (name in music.moods) return report(new Error(`"${name}" is already a mood.`));
-  if (await setMood(name, track.file)) useMood(name);
+  if (Object.hasOwn(music.moods, name)) return report(new Error(`"${name}" is already a mood.`));
+  if (await setMood(name, track.file)) await useMood(name);
 }
 
 function togglePanel(panel, toggle) {

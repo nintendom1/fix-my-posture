@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { promises as fs } from "node:fs";
 import test from "node:test";
 import { moodsIn, validMoodName, withStoryMood } from "../lib/music-map.mjs";
-import { musicEdit, suggestMoodName } from "../public/music.mjs";
+import { checkedMusicEdit, musicEdit, suggestMoodName } from "../public/music.mjs";
 
 const real = await fs.readFile(new URL(
   "../../../PostureAnalysisApp/Resources/Music/music-map.json", import.meta.url), "utf8");
@@ -61,4 +61,21 @@ test("it never lands above the header, inside random, or between a block and its
   assert.equal(use(`|${header}[music arrival]\nA.`), `${header}[music unease]\nA.`);
   assert.equal(use('random Her:\n  "one"\n  "tw|o"'), '[music unease]\nrandom Her:\n  "one"\n  "two"');
   assert.equal(use("if rough:\n  A.\nel|se:\n  B."), "if rough:\n  A.\n  [music unease]\nelse:\n  B.");
+});
+
+test("it never lands among random texts, from a blank line or an else", () => {
+  assert.equal(use("random:\n  a\n|\n  b"), "[music unease]\nrandom:\n  a\n\n  b");
+  assert.equal(use("if rough:\n  random:\n    a\n    b\nel|se:\n  C."),
+    "if rough:\n  random:\n    a\n    b\n  [music unease]\nelse:\n  C.");
+});
+
+test("before elif after a nested if, it joins the outer block", () => {
+  assert.equal(use("if a:\n  if b:\n    Hi.\nel|if c:\n  C."),
+    "if a:\n  if b:\n    Hi.\n  [music unease]\nelif c:\n  C.");
+});
+
+test("an edit the parser does not read as a node line is refused", async () => {
+  await assert.rejects(checkedMusicEdit("A.", 0, "unease", async () => [2]), /was not added/);
+  await assert.rejects(checkedMusicEdit("A.", 0, "unease", async () => undefined), /was not added/);
+  assert.equal((await checkedMusicEdit("A.", 0, "unease", async () => [1, 2])).text, "[music unease]\n");
 });

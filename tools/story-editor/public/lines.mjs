@@ -7,11 +7,15 @@
 const TAG = /[ \t]*(?:  |\t)#([a-z0-9._-]*-[a-z0-9._-]*)[ \t]*$/;
 const ALPHABET = "0123456789abcdefghijklmnopqrstuvwxyz";
 
-/** Reads a scene file into `{text, id}` entries, with the tags taken off the 1-based `nodeLines`. */
+/**
+ * Reads a scene file into `{text, id}` entries, with the tags taken off the 1-based `nodeLines`. `null` (the parser
+ * could not be asked) takes them off every line but comments.
+ */
 export function parseFile(source, nodeLines = []) {
-  const isNode = new Set(nodeLines);
+  const isNode = new Set(nodeLines ?? []);
   return source.replace(/\r\n?/g, "\n").split("\n").map((line, index) => {
-    const match = isNode.has(index + 1) ? TAG.exec(line) : null;
+    const node = nodeLines ? isNode.has(index + 1) : !line.trimStart().startsWith("//");
+    const match = node ? TAG.exec(line) : null;
     return match ? { text: line.slice(0, match.index), id: match[1] } : { text: line, id: null };
   });
 }
@@ -69,6 +73,13 @@ export class SceneDocument {
   }
 
   get text() { return visibleText(this.entries); }
+
+  /** Keeps the ids of the document this one replaces, so bringing its text back brings its ids back too. */
+  inherit(previous) {
+    const lost = [...previous.removed].flatMap(([text, list]) => list.map((item) => [text, item]));
+    previous.entries.forEach(({ text, id }, index) => { if (id) lost.push([text, { id, index }]); });
+    for (const [text, item] of lost) this.removed.set(text, [...(this.removed.get(text) ?? []), { ...item }]);
+  }
 
   /** Takes the textarea's new value and carries each id to the line it now belongs to. */
   update(value) {

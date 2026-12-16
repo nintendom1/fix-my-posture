@@ -26,21 +26,30 @@ export function musicEdit(source, cursor, mood) {
     return { start, end: start + found[0].length, text: direction, caret: start + direction.length };
   }
 
-  // A `random` block holds only texts, so the direction goes above the whole block.
-  for (let i = at - 1, depth = indentOf(lines[at] ?? "").length; i >= 0 && depth > 0; i -= 1) {
-    if (!lines[i].trim() || indentOf(lines[i]).length >= depth) continue;
-    depth = indentOf(lines[i]).length;
-    if (/^random\b.*:$/.test(lines[i].trim().replace(/\s{2,}#\S+$/, ""))) { at = i; break; }
+  // The indentation comes from the next line of the script; blank lines and comments have none of their own.
+  const silent = (index) => /^\s*(\/\/.*)?$/.test(lines[index] ?? "");
+  const code = (index) => (lines[index] ?? "").trim().replace(/\s{2,}#\S+$/, "");
+  let like = at;
+  while (like < lines.length && silent(like)) like += 1;
+  let indent = indentOf(lines[like] ?? "");
+  // Above `else`/`elif` the new line ends the block before them, at the indentation that block started with.
+  if (/^(else:?$|elif\s)/.test(code(like))) {
+    let opening = like - 1;
+    while (opening >= 0 && (silent(opening) || indentOf(lines[opening]).length > indent.length
+      || !/^(if|elif)\s/.test(code(opening)))) opening -= 1;
+    let first = opening + 1;
+    while (first < like && silent(first)) first += 1;
+    indent = opening >= 0 && first < like ? indentOf(lines[first]) : `${indent}  `;
   }
 
-  // A blank line takes the next line's indentation; above `else`/`elif` the new line ends the block before them.
-  let like = at;
-  while (like < lines.length && !lines[like].trim()) like += 1;
-  if (/^(else:?$|elif\s)/.test((lines[like] ?? "").trim())) {
-    like -= 1;
-    while (like > 0 && !lines[like].trim()) like -= 1;
+  // A `random` block holds only texts, so a spot inside one moves above the whole block.
+  for (let i = at - 1, depth = indent.length; i >= 0 && depth > 0; i -= 1) {
+    if (silent(i) || indentOf(lines[i]).length >= depth) continue;
+    depth = indentOf(lines[i]).length;
+    if (/^random\b.*:$/.test(code(i))) { at = i; indent = indentOf(lines[i]); break; }
   }
-  const line = `${indentOf(lines[like] ?? "")}${direction}`;
+
+  const line = `${indent}${direction}`;
   if (at >= lines.length) {
     const lead = source === "" || source.endsWith("\n") ? "" : "\n";
     return { start: source.length, end: source.length, text: `${lead}${line}`,
@@ -50,11 +59,25 @@ export function musicEdit(source, cursor, mood) {
   return { start, end: start, text: `${line}\n`, caret: start + line.length };
 }
 
+/**
+ * `musicEdit`, refused unless the parser reads the new direction as a node line: anywhere else it would be said or
+ * ignored. `nodeLinesOf(text)` asks the parser.
+ */
+export async function checkedMusicEdit(source, cursor, mood, nodeLinesOf) {
+  const edit = musicEdit(source, cursor, mood);
+  const result = source.slice(0, edit.start) + edit.text + source.slice(edit.end);
+  const line = result.slice(0, edit.caret).split("\n").length;
+  if (!(await nodeLinesOf(result))?.includes(line)) {
+    throw new Error(`[music ${mood}] was not added: the parser would not read it as a direction at line ${line}.`);
+  }
+  return edit;
+}
+
 /** A name for a track's new mood: the track's key, numbered when taken. */
 export function suggestMoodName(key, moods) {
   const base = key.toLowerCase().replace(/[^a-z0-9._-]+/g, "-").replace(/^-+|-+$/g, "") || "mood";
   let name = base;
-  for (let n = 2; name in moods || name === "silence" || name === "keep"; n += 1) name = `${base}-${n}`;
+  for (let n = 2; Object.hasOwn(moods, name) || name === "silence" || name === "keep"; n += 1) name = `${base}-${n}`;
   return name;
 }
 

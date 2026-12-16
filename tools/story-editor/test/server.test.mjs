@@ -205,3 +205,21 @@ test("refuses other hosts, origins and cross-site writes", async (t) => {
   assert.equal((await call("/api/parse", { method: "POST", body: "nope" })).status, 400);
   assert.equal((await call("/api/parse", { method: "POST", body: { text: "a".repeat(1100000) } })).status, 413);
 });
+
+test("a scene opens without the tool, and only a listed one is recreated", async (t) => {
+  const { call, resources } = await start(t, { parse: () => { throw new Error("boom"); } });
+  const read = await call("/api/scenes/daily");
+  assert.deepEqual([read.status, read.json.nodeLines], [200, null]);
+  const stray = await call("/api/scenes/stray", { method: "PUT", body: { text: "A.\n", version: null } });
+  assert.equal(stray.status, 404);
+  await assert.rejects(fs.stat(path.join(resources, "Story/scenes/stray.scene")));
+});
+
+test("a map with two storyMoods is left alone", async (t) => {
+  const { call, file, resources } = await start(t);
+  const map = '{"storyMoods": {}, "storyMoods": {}, "tracks": {"a": {"file": "a.mp3"}}}\n';
+  await fs.writeFile(path.join(resources, "Music/music-map.json"), map);
+  const answer = await call("/api/music", { method: "PUT", body: { version: hash(map), mood: "m", file: "a.mp3" } });
+  assert.equal(answer.status, 500);
+  assert.equal(await file("Music/music-map.json"), map);
+});
