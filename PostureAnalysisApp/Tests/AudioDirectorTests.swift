@@ -1,0 +1,449 @@
+import AVFoundation
+import XCTest
+@testable import PostureAnalysisApp
+
+@MainActor
+final class AudioDirectorTests: XCTestCase {
+    private var preferences = InMemoryPreferences()
+    private var session = FakeAmbientSession()
+    private var backend = FakeAudioBackend()
+    private var now = 0.0
+    private var delayed: [@MainActor () -> Void] = []
+    private var delays: [Double] = []
+
+    override func setUp() async throws {
+        preferences = InMemoryPreferences()
+        session = FakeAmbientSession()
+        backend = FakeAudioBackend()
+        now = 0
+        delayed = []
+        delays = []
+    }
+
+    private func makeDirector(map: MusicMap? = nil) throws -> AudioDirector {
+        AudioDirector(
+            preferences: preferences, session: session, backend: backend,
+            map: try map ?? AudioTestMap.load(),
+            clock: { [unowned self] in self.now },
+            notificationCenter: NotificationCenter(),
+            usesTimer: false,
+            afterDelay: { [unowned self] seconds, work in
+                self.delays.append(seconds)
+                self.delayed.append(work)
+            }
+        )
+    }
+
+    private func fireDelayed() {
+        let work = delayed
+        delayed = []
+        work.forEach { $0() }
+    }
+
+    func testMusicStartsOnTheAreaOnceTheSessionIsReady() throws {
+        let director = try makeDirector()
+        director.setArea(.home)
+        XCTAssertTrue(backend.log.isEmpty, "nothing plays before the first check")
+        director.refreshExternalAudio()
+        XCTAssertEqual(backend.startedKeys, ["sparkling-twilight"])
+        XCTAssertEqual(session.activateCount, 1)
+        let snapshot = director.snapshot
+        XCTAssertEqual(snapshot.currentTrack, "sparkling-twilight")
+        XCTAssertEqual(snapshot.area, "home")
+        XCTAssertEqual(snapshot.sessionCategory, "AVAudioSessionCategoryAmbient")
+        XCTAssertEqual(snapshot.silenceReasons, [])
+        XCTAssertEqual(snapshot.level, AudioLevel.linear(fromDb: -5.6) * 0.6, accuracy: 1e-6)
+        XCTAssertNil(snapshot.lastError)
+    }
+
+    func testAreaChangesGoThroughTheDwellRule() throws {
+        let director = try makeDirector()
+        director.setArea(.home)
+        director.refreshExternalAudio()
+        now = 10
+        director.setArea(.routines)
+        XCTAssertEqual(backend.startedKeys, ["sparkling-twilight"])
+        now = 11.5
+        director.tick()
+        XCTAssertEqual(backend.startedKeys, ["sparkling-twilight", "loading"])
+        XCTAssertEqual(director.snapshot.currentTrack, "loading")
+    }
+
+    func testMusicStaysSilentWhileAnotherAppPlaysAudio() throws {
+        session.isOtherAudioPlaying = true
+        let director = try makeDirector()
+        director.setArea(.home)
+        director.refreshExternalAudio()
+        XCTAssertTrue(backend.startedKeys.isEmpty)
+        XCTAssertEqual(director.snapshot.silenceReasons, ["otherAudio"])
+        XCTAssertEqual(director.snapshot.level, 0)
+
+        session.isOtherAudioPlaying = false
+        director.refreshExternalAudio()
+        XCTAssertEqual(backend.startedKeys, ["sparkling-twilight"])
+    }
+
+    func testTheSilenceHintAloneSilencesMusic() throws {
+        let director = try makeDirector()
+        director.setArea(.home)
+        director.refreshExternalAudio()
+        session.secondaryAudioShouldBeSilenced = true
+        director.refreshExternalAudio()
+        XCTAssertEqual(director.snapshot.silenceReasons, ["otherAudio"])
+        XCTAssertTrue(backend.log.contains("fadeOut a 0.8"))
+        session.secondaryAudioShouldBeSilenced = false
+        director.refreshExternalAudio()
+        XCTAssertEqual(backend.startedKeys, ["sparkling-twilight", "sparkling-twilight"])
+    }
+
+    func testTurningMusicOffAndOnAppliesAtOnce() throws {
+        let director = try makeDirector()
+        director.setArea(.home)
+        director.refreshExternalAudio()
+        preferences.musicEnabled = false
+        director.preferencesChanged()
+        XCTAssertEqual(director.snapshot.silenceReasons, ["musicOff"])
+        XCTAssertTrue(backend.log.contains("fadeOut a 0.8"))
+        preferences.musicEnabled = true
+        director.preferencesChanged()
+        XCTAssertEqual(backend.startedKeys.count, 2)
+        XCTAssertEqual(director.snapshot.silenceReasons, [])
+    }
+
+    func testZeroMusicVolumeIsSilenceAndAVolumeChangeReachesTheEngine() throws {
+        let director = try makeDirector()
+        director.setArea(.home)
+        director.refreshExternalAudio()
+        preferences.musicVolume = 0.25
+        director.preferencesChanged()
+        XCTAssertEqual(backend.musicVolume, 0.25)
+        preferences.musicVolume = 0
+        director.preferencesChanged()
+        XCTAssertEqual(director.snapshot.silenceReasons, ["volumeZero"])
+    }
+
+    func testEffectsPlayAtTheUserVolumeAndQuieterWhileAnotherAppPlays() throws {
+        let director = try makeDirector()
+        director.refreshExternalAudio()
+        director.play(.menuSelect)
+        XCTAssertEqual(backend.played.map(\.cue), [.menuSelect])
+        XCTAssertEqual(backend.played[0].gain, 0.6, accuracy: 1e-6)
+
+        session.isOtherAudioPlaying = true
+        director.refreshExternalAudio()
+        director.play(.menuBack)
+        XCTAssertEqual(backend.played[1].gain, 0.6 * AudioGate.otherAudioEffectsFactor, accuracy: 1e-6)
+    }
+
+    func testEffectsOffMeansNoEffects() throws {
+        preferences.effectsEnabled = false
+        let director = try makeDirector()
+        director.refreshExternalAudio()
+        director.play(.menuSelect)
+        XCTAssertTrue(backend.played.isEmpty)
+    }
+
+    func testAnEngineThatCannotStartIsReportedNotHidden() throws {
+        backend.failsToStart = true
+        let director = try makeDirector()
+        director.setArea(.home)
+        director.refreshExternalAudio()
+        XCTAssertNotNil(director.snapshot.lastError)
+        XCTAssertEqual(director.snapshot.silenceReasons, ["engineFailure"])
+    }
+
+    func testAMissingMusicMapIsReported() throws {
+        let director = AudioDirector(preferences: preferences, session: session, backend: backend, map: nil,
+                                     usesTimer: false)
+        director.setArea(.home)
+        director.refreshExternalAudio()
+        XCTAssertEqual(director.snapshot.lastError, "Music map missing")
+        XCTAssertNil(director.snapshot.currentTrack)
+    }
+
+    func testRebuildingTheEngineBringsTheSameTrackBackWhereItWas() throws {
+        let director = try makeDirector()
+        director.setArea(.home)
+        director.refreshExternalAudio()
+        now = 42
+        backend.onNeedsRebuild?()
+        XCTAssertEqual(backend.rebuildCount, 1)
+        XCTAssertEqual(backend.log.last, "start sparkling-twilight a offset=42.0 fadeIn=0.8")
+        XCTAssertEqual(director.snapshot.currentTrack, "sparkling-twilight")
+    }
+
+    func testInterruptionsSilenceMusicUntilTheyEnd() throws {
+        let director = try makeDirector()
+        director.setArea(.home)
+        director.refreshExternalAudio()
+        director.handleInterruption(Notification(
+            name: AVAudioSession.interruptionNotification, object: nil,
+            userInfo: [AVAudioSessionInterruptionTypeKey: AVAudioSession.InterruptionType.began.rawValue]))
+        XCTAssertEqual(director.snapshot.silenceReasons, ["interruption"])
+        director.handleInterruption(Notification(
+            name: AVAudioSession.interruptionNotification, object: nil,
+            userInfo: [AVAudioSessionInterruptionTypeKey: AVAudioSession.InterruptionType.ended.rawValue]))
+        XCTAssertEqual(director.snapshot.silenceReasons, [])
+        XCTAssertEqual(backend.startedKeys.count, 2)
+    }
+
+    func testFanfaresPlayOnlyWhileMusicIsAudible() throws {
+        let director = try makeDirector()
+        director.setArea(.home)
+        director.playFanfare(.workoutResults)
+        XCTAssertTrue(backend.startedKeys.isEmpty)
+        director.refreshExternalAudio()
+        director.playFanfare(.workoutResults)
+        XCTAssertEqual(backend.startedKeys, ["sparkling-twilight", "castle-grounds"])
+    }
+
+    // MARK: - Workout handover
+
+    func testWorkoutHandoverFadesOverFourTenthsThenStopsTheEngineThenReleasesTheSession() throws {
+        let director = try makeDirector()
+        director.setArea(.home)
+        director.refreshExternalAudio()
+        var order: [String] = []
+        director.prepareForWorkout { order.append("completion") }
+        XCTAssertTrue(order.isEmpty, "the workout session must wait for the fade")
+        XCTAssertEqual(delays, [0.4])
+        XCTAssertTrue(backend.log.contains("fadeOut a 0.4"))
+        XCTAssertFalse(backend.log.contains("stop"))
+        XCTAssertTrue(director.snapshot.isInWorkout)
+
+        fireDelayed()
+        XCTAssertEqual(backend.log.last, "stop")
+        XCTAssertEqual(session.deactivateCount, 1)
+        XCTAssertEqual(order, ["completion"])
+        XCTAssertEqual(director.snapshot.silenceReasons, ["workout"])
+    }
+
+    func testWorkoutHandoverWithSilentMusicStopsTheEngineAtOnce() throws {
+        preferences.musicEnabled = false
+        let director = try makeDirector()
+        director.setArea(.home)
+        director.refreshExternalAudio()
+        director.play(.toggle)
+        var completed = false
+        director.prepareForWorkout { completed = true }
+        XCTAssertTrue(completed)
+        XCTAssertTrue(delays.isEmpty)
+        XCTAssertEqual(backend.log.last, "stop")
+    }
+
+    func testWorkoutsAreSilentEvenWithMusicDuringWorkoutsOn() throws {
+        XCTAssertTrue(preferences.musicDuringWorkouts)
+        let director = try makeDirector()
+        director.setArea(.home)
+        director.refreshExternalAudio()
+        director.prepareForWorkout {}
+        fireDelayed()
+        let started = backend.startedKeys.count
+        director.setArea(.workout)
+        director.play(.setCompleted)
+        director.playFanfare(.workoutResults)
+        XCTAssertEqual(backend.startedKeys.count, started)
+        XCTAssertTrue(backend.played.isEmpty)
+        XCTAssertEqual(director.snapshot.area, "workout")
+    }
+
+    func testMusicComesBackWhereItWasAfterTheWorkoutSessionDeactivates() throws {
+        let director = try makeDirector()
+        director.setArea(.home)
+        director.refreshExternalAudio()
+        now = 20
+        director.prepareForWorkout {}
+        fireDelayed()
+        now = 620
+        director.workoutDidEnd()
+        XCTAssertFalse(director.snapshot.isInWorkout)
+        XCTAssertEqual(backend.log.last, "start sparkling-twilight a offset=20.0 fadeIn=0.8")
+        XCTAssertEqual(session.activateCount, 2)
+    }
+
+    func testBackToBackWorkoutsHandOverOnce() throws {
+        let director = try makeDirector()
+        director.setArea(.home)
+        director.refreshExternalAudio()
+        var firstCompleted = false
+        director.prepareForWorkout { firstCompleted = true }
+        var secondCompleted = false
+        director.prepareForWorkout { secondCompleted = true }
+        XCTAssertFalse(secondCompleted, "the second workout waits for the same fade, stop and deactivation")
+        XCTAssertEqual(delays, [0.4], "one handover, one fade")
+        fireDelayed()
+        XCTAssertTrue(firstCompleted)
+        XCTAssertTrue(secondCompleted)
+        XCTAssertEqual(session.deactivateCount, 1)
+        director.workoutDidEnd()
+        XCTAssertTrue(director.snapshot.isInWorkout, "one workout is still open")
+        director.workoutDidEnd()
+        XCTAssertFalse(director.snapshot.isInWorkout)
+    }
+
+    func testTwoWorkoutSessionsPreparedWithinTheFadeConfigureNothingBeforeTheEngineStops() throws {
+        let director = try makeDirector()
+        director.setArea(.home)
+        director.refreshExternalAudio()
+        let firstOwner = FakeAudioSession()
+        let secondOwner = FakeAudioSession()
+        let first = DirectedWorkoutAudioSession(owner: firstOwner, handover: director)
+        let second = DirectedWorkoutAudioSession(owner: secondOwner, handover: director)
+
+        first.configureBaseCategory()
+        second.configureBaseCategory()
+        XCTAssertTrue(backend.isRunning, "the ambient engine is still fading out")
+        XCTAssertTrue(firstOwner.calls.isEmpty)
+        XCTAssertTrue(secondOwner.calls.isEmpty, "the second session must not configure while the engine runs")
+
+        fireDelayed()
+        XCTAssertFalse(backend.isRunning)
+        XCTAssertEqual(firstOwner.calls, [.configureBaseCategory])
+        XCTAssertEqual(secondOwner.calls, [.configureBaseCategory])
+    }
+
+    // MARK: - Recovery
+
+    func testAFailedStartIsRetriedWhenTheAppReturnsToTheForeground() throws {
+        backend.failsToStart = true
+        let director = try makeDirector()
+        director.setArea(.home)
+        director.refreshExternalAudio()
+        XCTAssertEqual(director.snapshot.silenceReasons, ["engineFailure"])
+        XCTAssertTrue(backend.startedKeys.isEmpty)
+
+        backend.failsToStart = false
+        director.refreshExternalAudio()
+        XCTAssertEqual(director.snapshot.silenceReasons, [])
+        XCTAssertNil(director.snapshot.lastError)
+        XCTAssertEqual(backend.startedKeys, ["sparkling-twilight"])
+        director.play(.menuSelect)
+        XCTAssertEqual(backend.played.count, 1, "effects come back with the engine")
+    }
+
+    func testAFailedStartIsAlsoRetriedByAPreferenceChangeAnAreaChangeAndAnEffect() throws {
+        backend.failsToStart = true
+        let director = try makeDirector()
+        director.setArea(.home)
+        director.refreshExternalAudio()
+        backend.failsToStart = false
+        preferences.musicVolume = 0.5
+        director.preferencesChanged()
+        XCTAssertEqual(backend.startedKeys, ["sparkling-twilight"])
+
+        // An effect alone retries too.
+        let effectsOnly = try makeDirector()
+        backend.failsToStart = true
+        preferences.musicEnabled = false
+        effectsOnly.preferencesChanged()
+        effectsOnly.play(.menuSelect)
+        XCTAssertTrue(backend.played.isEmpty)
+        backend.failsToStart = false
+        effectsOnly.play(.menuSelect)
+        XCTAssertEqual(backend.played.count, 1)
+    }
+
+    func testAnEffectThatRecoversTheEngineAlsoBringsMusicBackAndNavigationThenWorks() throws {
+        backend.failsToStart = true
+        let director = try makeDirector()
+        director.setArea(.home)
+        director.refreshExternalAudio()
+        XCTAssertEqual(director.snapshot.silenceReasons, ["engineFailure"])
+        XCTAssertTrue(backend.startedKeys.isEmpty)
+
+        // Startup succeeds again, and only an effect notices.
+        backend.failsToStart = false
+        director.play(.menuSelect)
+        XCTAssertEqual(backend.played.count, 1)
+        XCTAssertEqual(backend.startedKeys, ["sparkling-twilight"], "recovery resumes the selected music")
+        XCTAssertEqual(director.snapshot.silenceReasons, [])
+        XCTAssertEqual(director.snapshot.currentTrack, "sparkling-twilight")
+
+        // Navigation afterwards behaves normally.
+        director.setArea(.routines)
+        now = 2
+        director.tick()
+        XCTAssertEqual(backend.startedKeys, ["sparkling-twilight", "loading"])
+    }
+
+    // MARK: - Fanfare timing through the director
+
+    private func playFanfareWithDelayedDecode() throws -> AudioDirector {
+        let director = try makeDirector()
+        director.setArea(.home)
+        director.refreshExternalAudio()
+        director.playFanfare(.workoutResults)   // requested at time 0; the decode finishes at time 2
+        now = 2
+        backend.onFanfareStarted?()
+        return director
+    }
+
+    func testADelayedDecodeDoesNotLetTheTimeoutCutTheFanfareShortAndTheReportEndsIt() throws {
+        let director = try playFanfareWithDelayedDecode()
+        // Castle Grounds really ends at 2 + 14.775556 = 16.776; the request-time deadline was 15.776.
+        now = 15.9
+        director.tick()
+        XCTAssertEqual(backend.startedKeys, ["sparkling-twilight", "castle-grounds"])
+        XCTAssertFalse(backend.log.contains("fadeOut b 0.0"))
+
+        now = 16.78
+        backend.onFanfareFinished?()
+        XCTAssertEqual(backend.startedKeys, ["sparkling-twilight", "castle-grounds", "sparkling-twilight"])
+        XCTAssertFalse(backend.log.contains("fadeOut b 0.0"), "a reported finish needs no explicit stop")
+    }
+
+    func testALostFanfareReportEndsAfterTheExactEndPlusGraceAndStopsItsNodeFirst() throws {
+        let director = try playFanfareWithDelayedDecode()
+        now = 2 + 2.0 * 325_801 / 44_100 + MusicTiming.fanfareGrace - 0.01
+        director.tick()
+        XCTAssertEqual(backend.startedKeys, ["sparkling-twilight", "castle-grounds"])
+        now += 0.02
+        director.tick()
+        XCTAssertEqual(backend.startedKeys.last, "sparkling-twilight")
+        let stop = try XCTUnwrap(backend.log.firstIndex(of: "fadeOut b 0.0"))
+        let follow = try XCTUnwrap(backend.log.lastIndex { $0.hasPrefix("start sparkling-twilight") })
+        XCTAssertLessThan(stop, follow)
+    }
+
+    func testAResetDuringAWorkoutRebuildsTheGraphBeforeTheNextAmbientStart() throws {
+        let director = try makeDirector()
+        director.setArea(.home)
+        director.refreshExternalAudio()
+        director.prepareForWorkout {}
+        fireDelayed()
+        backend.onNeedsRebuild?()
+        XCTAssertEqual(backend.rebuildCount, 0, "the workout owns the session; nothing is touched now")
+        director.workoutDidEnd()
+        XCTAssertEqual(backend.rebuildCount, 1)
+        XCTAssertEqual(backend.startedKeys.count, 2)
+        XCTAssertEqual(director.snapshot.silenceReasons, [])
+    }
+
+    func testAResetDuringTheHandoverFadeAlsoRebuildsAfterDeactivation() throws {
+        let director = try makeDirector()
+        director.setArea(.home)
+        director.refreshExternalAudio()
+        director.prepareForWorkout {}
+        backend.onNeedsRebuild?()
+        fireDelayed()
+        director.workoutDidEnd()
+        XCTAssertEqual(backend.rebuildCount, 1)
+        // The flag is spent: a later ordinary workout cycle only starts the engine.
+        director.prepareForWorkout {}
+        fireDelayed()
+        director.workoutDidEnd()
+        XCTAssertEqual(backend.rebuildCount, 1)
+    }
+
+    func testEndingAWorkoutBeforeTheFadeFinishesStillCompletes() throws {
+        let director = try makeDirector()
+        director.setArea(.home)
+        director.refreshExternalAudio()
+        var completed = false
+        director.prepareForWorkout { completed = true }
+        director.workoutDidEnd()
+        fireDelayed()
+        XCTAssertTrue(completed)
+        XCTAssertFalse(director.snapshot.isInWorkout)
+    }
+}

@@ -56,6 +56,7 @@ struct SettingsScreen: View {
                         adaptiveTrainingGroup(adaptiveTraining)
                     }
                     coachGroup
+                    soundGroup
                     workoutGroup
                     cameraPostureGroup
                     aboutGroup
@@ -114,6 +115,55 @@ struct SettingsScreen: View {
                 action: { viewModel.navigate(to: .restPolicy) }
             )
             .designAnchor("settings.restBetweenSets")
+        }
+    }
+
+    private var soundGroup: some View {
+        settingsGroup(
+            title: "Sound",
+            titleAnchor: nil,
+            footer: "Music is quiet by default and stays silent while another app plays audio. "
+                + "Workouts are silent for now."
+        ) {
+            SettingsRow(
+                icon: "volume_up",
+                title: "Music",
+                iconColor: coachPurple,
+                toggle: binding(\.musicEnabled)
+            )
+            .accessibilityIdentifier("settingsMusicToggle")
+
+            SettingsVolumeRow(
+                title: "Music volume",
+                value: binding(\.musicVolume),
+                isDisabled: !viewModel.musicEnabled,
+                identifier: "settingsMusicVolume"
+            )
+
+            SettingsRow(
+                icon: "graphic_eq",
+                title: "Effects",
+                iconColor: coachPurple,
+                toggle: binding(\.effectsEnabled),
+                showsSeparator: true
+            )
+            .accessibilityIdentifier("settingsEffectsToggle")
+
+            SettingsVolumeRow(
+                title: "Effects volume",
+                value: binding(\.effectsVolume),
+                isDisabled: !viewModel.effectsEnabled,
+                identifier: "settingsEffectsVolume"
+            )
+
+            SettingsRow(
+                icon: "fitness_center",
+                title: "Music during workouts",
+                iconColor: coachPurple,
+                toggle: binding(\.musicDuringWorkouts),
+                showsSeparator: true
+            )
+            .accessibilityIdentifier("settingsMusicDuringWorkoutsToggle")
         }
     }
 

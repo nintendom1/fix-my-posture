@@ -54,6 +54,8 @@ final class AppEnvironment {
     let personaTraceStore: (any PersonaTraceStoring)?
     /// Developer workout session recordings. Nil for in-memory environments, so previews and tests never record.
     let workoutRecordings: (any WorkoutRecordingStoring)?
+    /// Music and interface sounds for the whole app. It stays silent until the shell starts it.
+    let audioDirector: AudioDirector
 
     /// The clock the app reads the current time from.
     let now: () -> Date
@@ -65,6 +67,14 @@ final class AppEnvironment {
             ? InMemoryPreferences()
             : UserDefaultsPreferences(suiteName: configuration.preferencesSuiteName)
         exerciseCatalog = LiveExerciseCatalog()
+        let musicMap = try? MusicMap.load()
+        let director = AudioDirector(
+            preferences: preferences,
+            session: SystemAmbientAudioSession(),
+            backend: AudioEngineBackend(map: musicMap),
+            map: musicMap
+        )
+        audioDirector = director
         do {
             notificationScenarioCatalog = try NotificationScenarioCatalog.bundled()
             notificationScenarioError = nil
@@ -137,7 +147,8 @@ final class AppEnvironment {
                 exerciseCatalog: exerciseCatalog,
                 routines: repositories.routines,
                 recordings: workoutRecordings,
-                adaptive: coordinator
+                adaptive: coordinator,
+                audioHandover: director
             )
             trainHomeViewModel = TrainHomeViewModel(
                 routines: repositories.routines,
@@ -204,7 +215,8 @@ final class AppEnvironment {
                 preferences: preferences,
                 exerciseCatalog: exerciseCatalog,
                 routines: nil,
-                recordings: workoutRecordings
+                recordings: workoutRecordings,
+                audioHandover: director
             )
             trainHomeViewModel = TrainHomeViewModel(
                 routines: nil,

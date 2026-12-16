@@ -28,6 +28,8 @@
   "schemaVersion": 1,
   "tracks": {
     "castle-grounds": {
+      "decodedFrames": 325801,
+      "decodedSampleRate": 44100,
       "file": "castle grounds (juanjo_sound).mp3",
       "gainDb": -6.9,
       "loops": false,
@@ -63,6 +65,8 @@
       "sha256": "de8c3a73b9acb4be9ce469a5fe8a9703d24993f372129ee23d8ce4f79d6e34e2"
     },
     "random-house-joint": {
+      "decodedFrames": 333865,
+      "decodedSampleRate": 44100,
       "file": "random house joint (juanjo_sound).mp3",
       "gainDb": -12.7,
       "loops": false,
