@@ -624,6 +624,7 @@
 		A10000012B00000000013040 /* TapFeedback.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000012B00000000013040 /* TapFeedback.swift */; };
 		A10000012B00000000013041 /* WorkoutAudioHandover.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000012B00000000013041 /* WorkoutAudioHandover.swift */; };
 		A10000012B00000000013042 /* TapFeedbackTests.swift in TestSources */ = {isa = PBXBuildFile; fileRef = B10000012B00000000013042 /* TapFeedbackTests.swift */; };
+		A10000012B00000000013043 /* StoryVoiceProviding.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000012B00000000013043 /* StoryVoiceProviding.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -1256,6 +1257,7 @@
 		B10000012B00000000013040 /* TapFeedback.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TapFeedback.swift; sourceTree = "<group>"; };
 		B10000012B00000000013041 /* WorkoutAudioHandover.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WorkoutAudioHandover.swift; sourceTree = "<group>"; };
 		B10000012B00000000013042 /* TapFeedbackTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TapFeedbackTests.swift; sourceTree = "<group>"; };
+		B10000012B00000000013043 /* StoryVoiceProviding.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StoryVoiceProviding.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -2514,6 +2516,7 @@
 				B10000012B00000000013015 /* StoryWorkoutLauncher.swift */,
 				B10000012B00000000013022 /* StoryRatingView.swift */,
 				B10000012B00000000013035 /* StoryCloseNotice.swift */,
+				B10000012B00000000013043 /* StoryVoiceProviding.swift */,
 			);
 			path = Story;
 			sourceTree = "<group>";
@@ -3013,6 +3016,7 @@
 				A10000012B00000000013039 /* Motion.swift in Sources */,
 				A10000012B00000000013040 /* TapFeedback.swift in Sources */,
 				A10000012B00000000013041 /* WorkoutAudioHandover.swift in Sources */,
+				A10000012B00000000013043 /* StoryVoiceProviding.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

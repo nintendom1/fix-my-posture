@@ -25,10 +25,13 @@ protocol WorkoutReminderScheduling {
 protocol WorkoutReminderReconciliation: AnyObject {
     func reconcile()
     func workoutSaved(_ record: WorkoutRecord)
+    /// `fromStory` is true for a workout a story scene started: the scene reacts, so no message is sent about it.
+    func workoutSaved(_ record: WorkoutRecord, fromStory: Bool)
 }
 
 extension WorkoutReminderReconciliation {
     func workoutSaved(_ record: WorkoutRecord) {}
+    func workoutSaved(_ record: WorkoutRecord, fromStory: Bool) { workoutSaved(record) }
 }
 
 @MainActor

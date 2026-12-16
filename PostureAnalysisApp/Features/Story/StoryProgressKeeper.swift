@@ -7,7 +7,7 @@ import StoryProgress
 /// every event, credits saved workouts, and tells Home when something changed.
 @MainActor
 @Observable
-final class StoryProgressKeeper: StoryWorkoutSink {
+final class StoryProgressKeeper: StoryWorkoutSink, StoryVoiceProviding {
     private(set) var state: StoryState
     let config: StoryConfig
     @ObservationIgnored let now: () -> Date
@@ -22,6 +22,10 @@ final class StoryProgressKeeper: StoryWorkoutSink {
     @ObservationIgnored var onChange: (() -> Void)?
     /// Called after a workout was credited, so an open story visit can take it.
     @ObservationIgnored var onWorkoutSaved: ((StoryWorkoutRecord, StoryWorkoutResult) -> Void)?
+    /// Called when something her voice depends on changed, so scheduled messages can be replanned.
+    @ObservationIgnored var onVoiceInputsChanged: (() -> Void)?
+    /// Set by the story host while a scene's own workout is on screen.
+    @ObservationIgnored var isStoryWorkoutRunning = false
     /// False after a load that failed outright. The story then takes no events and saves nothing, so nothing is shown
     /// as progress only to be lost, and the unread file is never overwritten.
     @ObservationIgnored private(set) var isAvailable = true
@@ -101,6 +105,10 @@ final class StoryProgressKeeper: StoryWorkoutSink {
 
     // MARK: Reading
 
+    func voiceSnapshot(on date: Date) -> StoryVoiceSnapshot {
+        StoryVoice.snapshot(state, on: date, calendar: calendar, config: config)
+    }
+
     func homeSnapshot(asOf date: Date) -> StoryHomeSnapshot {
         StoryProgress.homeSnapshot(state: state, now: date, calendar: calendar, config: config)
     }
@@ -151,6 +159,7 @@ final class StoryProgressKeeper: StoryWorkoutSink {
             }
         }
         if state != previous { onChange?() }
+        if state.voiceInputs != previous.voiceInputs { onVoiceInputsChanged?() }
     }
 
     /// Stores highlights with a week when it is archived, and again if a late workout adds sets to it, so a later

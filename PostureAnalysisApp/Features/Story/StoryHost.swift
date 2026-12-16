@@ -44,7 +44,9 @@ final class StoryHost {
     /// A developer scene or a replay: it changes no story state.
     @ObservationIgnored private var isReadOnly = false
     /// True from the chooser starting a workout until its screen closes. Only that workout finishes the visit.
-    @ObservationIgnored private(set) var isRunningWorkout = false
+    @ObservationIgnored private(set) var isRunningWorkout = false {
+        didSet { keeper.isStoryWorkoutRunning = isRunningWorkout }
+    }
 
     init(content: StoryContent? = StoryContent.bundled(), keeper: StoryProgressKeeper,
          audio: (any AudioDirecting)? = nil) {

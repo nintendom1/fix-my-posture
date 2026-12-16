@@ -173,8 +173,10 @@ final class AppEnvironment {
                 assessments: repositories.assessments,
                 personaCatalog: personaContentCatalog,
                 personaTraces: personaTraceStore,
-                isAppActive: isAppActive
+                isAppActive: isAppActive,
+                storyVoice: storyKeeper
             )
+            storyKeeper.onVoiceInputsChanged = { [weak reminderCoordinator] in reminderCoordinator?.reconcile() }
             modelContainer = container
             self.repositories = repositories
             let adaptiveEngine = AdaptiveTrainingEngine(
@@ -263,8 +265,10 @@ final class AppEnvironment {
                 now: configuration.clock,
                 personaCatalog: personaContentCatalog,
                 personaTraces: personaTraceStore,
-                isAppActive: isAppActive
+                isAppActive: isAppActive,
+                storyVoice: storyKeeper
             )
+            storyKeeper.onVoiceInputsChanged = { [weak reminderCoordinator] in reminderCoordinator?.reconcile() }
             workoutReminderCoordinator = reminderCoordinator
             workoutCoachFactory = WorkoutCoachFactory(
                 preferences: preferences,

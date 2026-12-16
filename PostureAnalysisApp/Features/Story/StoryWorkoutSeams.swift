@@ -53,4 +53,10 @@ struct WeeklyStoryHighlighting: StoryHighlighting {
 @MainActor
 protocol StoryWorkoutSink: AnyObject {
     func workoutSaved(_ facts: StoryWorkoutFacts)
+    /// True while the workout on screen was started by a story scene, which then reacts to it itself.
+    var isStoryWorkoutRunning: Bool { get }
+}
+
+extension StoryWorkoutSink {
+    var isStoryWorkoutRunning: Bool { false }
 }

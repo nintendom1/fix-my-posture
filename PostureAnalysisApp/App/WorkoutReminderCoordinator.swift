@@ -62,6 +62,7 @@ enum WorkoutReminderRecommendationSelector {
 @MainActor
 final class WorkoutReminderCoordinator: WorkoutReminderManaging, WorkoutObserving {
     private let preferences: any AppPreferencesStoring
+    private let storyVoice: (any StoryVoiceProviding)?
     private let routines: (any RoutineRepository)?
     private let workoutHistory: (any WorkoutHistoryRepository)?
     private let exerciseCatalog: any ExerciseCatalogProviding
@@ -99,8 +100,10 @@ final class WorkoutReminderCoordinator: WorkoutReminderManaging, WorkoutObservin
         personaTraces: (any PersonaTraceStoring)? = nil,
         quietHours: any QuietHoursProviding = FixedQuietHours(),
         personaPolicy: PersonaPolicy = .standard,
-        isAppActive: @escaping () -> Bool = { true }
+        isAppActive: @escaping () -> Bool = { true },
+        storyVoice: (any StoryVoiceProviding)? = nil
     ) {
+        self.storyVoice = storyVoice
         self.preferences = preferences
         self.routines = routines
         self.workoutHistory = workoutHistory
