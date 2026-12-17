@@ -1,0 +1,29 @@
+scene camera-demo (postWorkout) "Camera demo (developer only)"
+note: Developer-only camera and staging demo. Never part of the story plan.
+
+[gym focus 1]  #cd-001
+[gym zoom 1.25; her size 1.6; zoom-to-face 1s]  #cd-002
+\[Demo: zoom to face]  #cd-003
+[gym focus 0 blur 12 zoom 1; her size 1; 0.8s]  #cd-004
+\[Demo: blurred gym]  #cd-005
+[gym focus 1 blur 0; her blur 10; 0.8s]  #cd-006
+\[Demo: blurred sprite]  #cd-007
+[her hidden blur 0; dissolve 0.6s]  #cd-008
+[her shown; flare 1s]  #cd-009
+\[Demo: dissolve with flare]  #cd-010
+(angry) [Demo: angry]  #cd-011
+(annoyed) [Demo: annoyed]  #cd-012
+(delighted) [Demo: delighted]  #cd-013
+(laugh) [Demo: laugh]  #cd-014
+(normal) [Demo: normal]  #cd-015
+(sad) [Demo: sad]  #cd-016
+(shocked) [Demo: shocked]  #cd-017
+(sleepy) [Demo: sleepy]  #cd-018
+(smile) [Demo: smile]  #cd-019
+(smile2) [Demo: smile2]  #cd-020
+(smug) [Demo: smug]  #cd-021
+[her shocked; jolt 0.3s]  #cd-022
+\[Demo: jolt]  #cd-023
+[her smile chibi; dissolve 0.6s]  #cd-024
+\[Demo: chibi cut]  #cd-025
+[end]  #cd-026

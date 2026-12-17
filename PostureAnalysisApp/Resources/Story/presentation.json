@@ -1,0 +1,19 @@
+{
+  "screen": {"width": 393, "height": 852, "safeTop": 59, "safeBottom": 34},
+  "sprite": {
+    "faceAnchor": {"x": 0.5, "y": 0.43},
+    "heightShare": 0.66,
+    "horizontalTravelShare": 0.35,
+    "cutOverlap": 32,
+    "zoomToFaceMinimumScale": 1.6,
+    "presenceSeconds": 0.3,
+    "presenceSlide": 18,
+    "hiddenExtra": 24
+  },
+  "dialogue": {"baseHeight": 170, "maximumShare": 0.4, "floorTopPadding": 12, "floorBottomMinimum": 12, "floorBottomExtra": 8},
+  "stage": {"minimumSeconds": 0.05, "dissolveMinimumSeconds": 0.6, "zoomToFaceMinimumSeconds": 0.8, "reducedFadeSeconds": 0.2},
+  "backdrop": {"fullyBlurredAt": 12},
+  "text": {"charactersPerSecond": {"slow": 24, "normal": 45, "fast": 90}},
+  "music": {"crossfadeSeconds": 0.5},
+  "soundCues": []
+}

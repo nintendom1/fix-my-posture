@@ -43,3 +43,6 @@ FMP *.json
 
 # Third-party full-body sprite PSD: owner keeps it locally, never committed
 /Female Sprite by Sutemo*.psd
+
+# A story script kept beside the repository, never committed
+/dialogue.txt

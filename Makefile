@@ -1,4 +1,4 @@
-.PHONY: ios ios-devices diagnostics viewer replay-sessions lab design-reference design-snapshots notification-character notification-character-check adaptive-replay
+.PHONY: ios ios-devices diagnostics viewer replay-sessions lab design-reference design-snapshots notification-character notification-character-check adaptive-replay story
 
 DESIGN_BUNDLE := fix-my-posture-mobile-app-design/project/Fix My Posture Redesign.dc.html
 DESIGN_DESTINATION ?= platform=iOS Simulator,name=iPhone 15 Pro
@@ -20,6 +20,10 @@ diagnostics:
 # Opens the session replay viewer for those recordings at http://127.0.0.1:4317 (Ctrl-C stops it).
 viewer:
 	@node tools/session-replay/server.mjs --open
+
+# Opens the story editor at http://127.0.0.1:4318 (builds narrative-tool first; Ctrl-C stops it).
+story:
+	@node tools/story-editor/server.mjs --open
 
 # Replays pulled recordings through the current pipeline: each must reproduce the reps the phone counted, and
 # build/replay-report.txt lists every attempt the analyzers let go. SESSION_DIR defaults to diagnostics/sessions.

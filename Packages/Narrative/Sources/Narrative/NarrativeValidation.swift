@@ -61,6 +61,9 @@ public struct NarrativeIssue: Codable, Equatable, Sendable {
 public struct NarrativeValidatedScript: Equatable, Sendable {
     public let script: NarrativeScript
     fileprivate init(script: NarrativeScript) { self.script = script }
+    /// For the authoring preview only, which plays a draft that still has errors. The runtime reports a missing
+    /// target as a failed step.
+    init(previewing script: NarrativeScript) { self.script = script }
 }
 
 public struct NarrativeValidationResult: Equatable, Sendable {

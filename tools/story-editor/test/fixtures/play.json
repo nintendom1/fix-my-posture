@@ -1,0 +1,192 @@
+{
+ "boxes": [
+  {
+   "choice": 0,
+   "choices": [
+    "\"You're here! Go ahead and take the lead.\"",
+    "\"Hello. Ready to get started?\""
+   ],
+   "endLine": 8,
+   "expression": "smile",
+   "kind": "random",
+   "line": 6,
+   "mood": "meeting",
+   "nodeID": "dy-003",
+   "seconds": null,
+   "sounds": [],
+   "speaker": "companion",
+   "stage": {
+    "backdrop": {
+     "blur": 0,
+     "focus": 1,
+     "scale": 1,
+     "visible": true
+    },
+    "sprite": {
+     "art": "full",
+     "blur": 0,
+     "expression": "smile",
+     "scale": 1,
+     "visible": true,
+     "x": 0,
+     "y": 0
+    }
+   },
+   "text": "\"You're here! Go ahead and take the lead.\"",
+   "transitions": [
+    {
+     "backdrop": {
+      "blur": 0,
+      "focus": 1,
+      "scale": 1,
+      "visible": true
+     },
+     "duration": 0,
+     "effect": "none",
+     "line": 5,
+     "sprite": {
+      "art": "full",
+      "blur": 0,
+      "expression": "normal",
+      "scale": 1,
+      "visible": true,
+      "x": 0,
+      "y": 0
+     }
+    }
+   ]
+  },
+  {
+   "choice": null,
+   "choices": [],
+   "endLine": 9,
+   "expression": null,
+   "kind": "workout",
+   "line": 9,
+   "mood": "meeting",
+   "nodeID": "dy-004",
+   "seconds": null,
+   "sounds": [],
+   "speaker": null,
+   "stage": {
+    "backdrop": {
+     "blur": 0,
+     "focus": 1,
+     "scale": 1,
+     "visible": true
+    },
+    "sprite": {
+     "art": "full",
+     "blur": 0,
+     "expression": "smile",
+     "scale": 1,
+     "visible": true,
+     "x": 0,
+     "y": 0
+    }
+   },
+   "text": null,
+   "transitions": []
+  },
+  {
+   "choice": null,
+   "choices": [],
+   "endLine": 13,
+   "expression": "delighted",
+   "kind": "line",
+   "line": 13,
+   "mood": "meeting",
+   "nodeID": "dy-007",
+   "seconds": null,
+   "sounds": [],
+   "speaker": "companion",
+   "stage": {
+    "backdrop": {
+     "blur": 0,
+     "focus": 1,
+     "scale": 1,
+     "visible": true
+    },
+    "sprite": {
+     "art": "full",
+     "blur": 0,
+     "expression": "delighted",
+     "scale": 1,
+     "visible": true,
+     "x": 0,
+     "y": 0
+    }
+   },
+   "text": "\"Nice work!\"",
+   "transitions": []
+  },
+  {
+   "choice": null,
+   "choices": [],
+   "endLine": 14,
+   "expression": null,
+   "kind": "line",
+   "line": 14,
+   "mood": "meeting",
+   "nodeID": "dy-008",
+   "seconds": null,
+   "sounds": [],
+   "speaker": "me",
+   "stage": {
+    "backdrop": {
+     "blur": 0,
+     "focus": 1,
+     "scale": 1,
+     "visible": true
+    },
+    "sprite": {
+     "art": "full",
+     "blur": 0,
+     "expression": "delighted",
+     "scale": 1,
+     "visible": true,
+     "x": 0,
+     "y": 0
+    }
+   },
+   "text": "Thanks.",
+   "transitions": []
+  },
+  {
+   "choice": null,
+   "choices": [],
+   "endLine": 15,
+   "expression": null,
+   "kind": "end",
+   "line": 15,
+   "mood": "meeting",
+   "nodeID": "dy-009",
+   "seconds": null,
+   "sounds": [],
+   "speaker": null,
+   "stage": {
+    "backdrop": {
+     "blur": 0,
+     "focus": 1,
+     "scale": 1,
+     "visible": true
+    },
+    "sprite": {
+     "art": "full",
+     "blur": 0,
+     "expression": "delighted",
+     "scale": 1,
+     "visible": true,
+     "x": 0,
+     "y": 0
+    }
+   },
+   "text": null,
+   "transitions": []
+  }
+ ],
+ "forced": {},
+ "ok": true,
+ "problems": [],
+ "target": null
+}

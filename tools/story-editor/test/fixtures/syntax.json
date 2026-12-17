@@ -1,0 +1,341 @@
+{
+ "constructs": [
+  {
+   "example": "scene daily (repeatable) \"Daily visit\"",
+   "explanation": "First statement. Kind is intro, progression, amnesia, repeatable, postWorkout or ending.",
+   "group": "Header",
+   "id": "scene",
+   "name": "Scene",
+   "pattern": "scene id (kind) \"Title\""
+  },
+  {
+   "example": "order 2",
+   "explanation": "Optional place among scenes of the same kind. 0 when left out.",
+   "group": "Header",
+   "id": "order",
+   "name": "Order",
+   "pattern": "order N"
+  },
+  {
+   "example": "note: Owner draft, 2026-12-15",
+   "explanation": "Optional. Marks the scene as a placeholder.",
+   "group": "Header",
+   "id": "note",
+   "name": "Draft note",
+   "pattern": "note: text"
+  },
+  {
+   "example": "when workouts_this_week >= 3",
+   "explanation": "Optional. When the scene may play.",
+   "group": "Header",
+   "id": "when",
+   "name": "Scene condition",
+   "pattern": "when condition"
+  },
+  {
+   "example": "// Rework this greeting.",
+   "explanation": "A whole line that is ignored. Formatting drops it.",
+   "group": "Header",
+   "id": "comment",
+   "name": "Comment",
+   "pattern": "// text"
+  },
+  {
+   "example": "The gym is quiet.",
+   "explanation": "A line with no speaker.",
+   "group": "Lines",
+   "id": "narration",
+   "name": "Narration",
+   "pattern": "text"
+  },
+  {
+   "example": "(shocked) She turns her head.",
+   "explanation": "Narration that changes her face.",
+   "group": "Lines",
+   "id": "narration-face",
+   "name": "Narration with a face",
+   "pattern": "(expression) text"
+  },
+  {
+   "example": "Her: \"Oof\"",
+   "explanation": "She speaks. Everything after \": \" is the text, quotes included.",
+   "group": "Lines",
+   "id": "her",
+   "name": "Her line",
+   "pattern": "Her: \"text\""
+  },
+  {
+   "example": "Her (sad): \"Sorry.\"",
+   "explanation": "She speaks and changes her face.",
+   "group": "Lines",
+   "id": "her-face",
+   "name": "Her line with a face",
+   "pattern": "Her (expression): \"text\""
+  },
+  {
+   "example": "Me: Wait huh?",
+   "explanation": "The player speaks.",
+   "group": "Lines",
+   "id": "me",
+   "name": "Your line",
+   "pattern": "Me: text"
+  },
+  {
+   "example": "random Her (smile):\n  \"Hello.\"\n  \"Welcome back.\"",
+   "explanation": "One of the indented texts, picked once per visit. The speaker and face are optional.",
+   "group": "Lines",
+   "id": "random",
+   "name": "Random line",
+   "pattern": "random Her (expression):\n  text\n  text"
+  },
+  {
+   "example": "\\Her: not a speaker",
+   "explanation": "A leading \\ makes the rest narration.",
+   "group": "Lines",
+   "id": "escape",
+   "name": "Literal narration",
+   "pattern": "\\text"
+  },
+  {
+   "example": "Me: I've been here {story_workouts}.",
+   "explanation": "Replaced when the line shows. story_workouts reads \"once\" or \"5 times\".",
+   "group": "Lines",
+   "id": "placeholders",
+   "name": "Filled-in numbers",
+   "pattern": "{story_workouts} {workout_milestone} {streak_milestone}"
+  },
+  {
+   "example": "Me: Wait huh?  #wf-048",
+   "explanation": "Two spaces, then an id with a hyphen. Saved visits point at it.",
+   "group": "Lines",
+   "id": "tag",
+   "name": "Node id",
+   "pattern": "text  #id"
+  },
+  {
+   "example": "[workout]",
+   "explanation": "The scene pauses while you work out. One per scene, never inside a branch.",
+   "group": "Directions",
+   "id": "workout",
+   "name": "Workout",
+   "pattern": "[workout]"
+  },
+  {
+   "example": "[end]",
+   "explanation": "The scene ends here.",
+   "group": "Directions",
+   "id": "end",
+   "name": "End",
+   "pattern": "[end]"
+  },
+  {
+   "example": "[music meeting]",
+   "explanation": "Crossfades to a mood. The mood silence fades the music out.",
+   "group": "Directions",
+   "id": "music",
+   "name": "Music",
+   "pattern": "[music mood]"
+  },
+  {
+   "example": "[music keep]",
+   "explanation": "Names no mood; whatever is playing carries on.",
+   "group": "Directions",
+   "id": "music-keep",
+   "name": "Keep the music",
+   "pattern": "[music keep]"
+  },
+  {
+   "example": "[sound door]",
+   "explanation": "Plays a sound once.",
+   "group": "Directions",
+   "id": "sound",
+   "name": "Sound",
+   "pattern": "[sound cue]"
+  },
+  {
+   "example": "[wait 1.5s]",
+   "explanation": "Pauses, up to 5 seconds.",
+   "group": "Directions",
+   "id": "wait",
+   "name": "Wait",
+   "pattern": "[wait 1.5s]"
+  },
+  {
+   "example": "[set met_her]",
+   "explanation": "Remembers a flag declared in story.json.",
+   "group": "Directions",
+   "id": "set",
+   "name": "Set a flag",
+   "pattern": "[set flag]"
+  },
+  {
+   "example": "[unset met_her]",
+   "explanation": "Clears a flag.",
+   "group": "Directions",
+   "id": "unset",
+   "name": "Clear a flag",
+   "pattern": "[unset flag]"
+  },
+  {
+   "example": "[checkpoint after_workout]",
+   "explanation": "A named point the scene can be restored to.",
+   "group": "Directions",
+   "id": "checkpoint",
+   "name": "Checkpoint",
+   "pattern": "[checkpoint name]"
+  },
+  {
+   "example": "[gym shown focus 1 blur 0 zoom 1.12]",
+   "explanation": "focus 0 to 1, blur 0 to 20. Anything not named stays as it was.",
+   "group": "Staging",
+   "id": "gym",
+   "name": "Backdrop",
+   "pattern": "[gym shown|hidden focus N blur N zoom N]"
+  },
+  {
+   "example": "[her shown smile x 0.3 y 0 size 1.6 blur 0 full outfit none]",
+   "explanation": "x -1 to 1, y 0 to 1 (1 is out of view), size 0.5 to 3, blur 0 to 20. outfit none removes an outfit.",
+   "group": "Staging",
+   "id": "her-stage",
+   "name": "Her on screen",
+   "pattern": "[her shown|hidden expression x N y N size N blur N chibi|full outfit NAME]"
+  },
+  {
+   "example": "[gym zoom 1.25; her size 1.6; zoom-to-face 1s]",
+   "explanation": "dissolve, flare, jolt or zoom-to-face, and a time up to 5s. They never carry over.",
+   "group": "Staging",
+   "id": "effect",
+   "name": "Transition",
+   "pattern": "[gym …; her …; effect time]"
+  },
+  {
+   "example": "if rough:\n  Her (sad): \"Take it easy.\"",
+   "explanation": "Indented lines play only when the condition holds. Stage changes inside stay inside.",
+   "group": "Branches",
+   "id": "if",
+   "name": "Condition",
+   "pattern": "if condition:\n  lines"
+  },
+  {
+   "example": "if rough:\n  Take it easy.\nelif streak_milestone > 0 and first_workout_today:\n  Wow.",
+   "explanation": "Tried when the conditions above did not hold.",
+   "group": "Branches",
+   "id": "elif",
+   "name": "Otherwise if",
+   "pattern": "elif condition:\n  lines"
+  },
+  {
+   "example": "if rough:\n  Take it easy.\nelse:\n  Nice work!",
+   "explanation": "Plays when no condition above held.",
+   "group": "Branches",
+   "id": "else",
+   "name": "Otherwise",
+   "pattern": "else:\n  lines"
+  },
+  {
+   "example": "if not rough and workout_milestone >= 10:\n  Nice.",
+   "explanation": "A fact alone means it is 1; not fact means 0. Also =, !=, <, <=, >=. rough is short for workout_rough.",
+   "group": "Branches",
+   "id": "fact",
+   "name": "Fact test",
+   "pattern": "fact, not fact, fact > 2"
+  },
+  {
+   "example": "if flag met_her or no flag met_her:\n  Hi.",
+   "explanation": "Reads a flag.",
+   "group": "Branches",
+   "id": "flag",
+   "name": "Flag test",
+   "pattern": "flag name, no flag name"
+  },
+  {
+   "example": "if (pr_weight or pr_reps) and not (rough):\n  Strong.",
+   "explanation": "Mixing and with or needs parentheses.",
+   "group": "Branches",
+   "id": "join",
+   "name": "Combining",
+   "pattern": "a and b, a or b, not (…)"
+  },
+  {
+   "example": "== bye\nBye.",
+   "explanation": "Names the next statement.",
+   "group": "Branches",
+   "id": "label",
+   "name": "Label",
+   "pattern": "== name"
+  },
+  {
+   "example": "-> bye\n== bye\nBye.",
+   "explanation": "Goes to a label.",
+   "group": "Branches",
+   "id": "jump",
+   "name": "Jump",
+   "pattern": "-> name"
+  },
+  {
+   "example": "-> daily dy-006",
+   "explanation": "Goes to a node id in another scene.",
+   "group": "Branches",
+   "id": "jump-scene",
+   "name": "Jump to a scene",
+   "pattern": "-> scene-id node-id"
+  }
+ ],
+ "facts": [
+  {
+   "explanation": "1 after a rough workout. rough is short for it.",
+   "id": "workout_rough",
+   "sample": "if rough:"
+  },
+  {
+   "explanation": "Workouts since the story began.",
+   "id": "story_workouts",
+   "sample": "if story_workouts > 5:"
+  },
+  {
+   "explanation": "Workouts this week.",
+   "id": "workouts_this_week",
+   "sample": "if workouts_this_week >= 3:"
+  },
+  {
+   "explanation": "The workout count when it hits a milestone, else 0.",
+   "id": "workout_milestone",
+   "sample": "if workout_milestone > 0:"
+  },
+  {
+   "explanation": "1 when that milestone is also the story's workout count.",
+   "id": "milestone_is_story_count",
+   "sample": "if milestone_is_story_count:"
+  },
+  {
+   "explanation": "The streak length when it reaches a milestone, else 0.",
+   "id": "streak_milestone",
+   "sample": "if streak_milestone > 0:"
+  },
+  {
+   "explanation": "1 when the streak beats an earlier record.",
+   "id": "best_streak",
+   "sample": "if best_streak:"
+  },
+  {
+   "explanation": "1 for a weight record.",
+   "id": "pr_weight",
+   "sample": "if pr_weight:"
+  },
+  {
+   "explanation": "1 for a rep record.",
+   "id": "pr_reps",
+   "sample": "if pr_reps:"
+  },
+  {
+   "explanation": "1 when every planned day since Monday is done.",
+   "id": "perfect_week",
+   "sample": "if perfect_week:"
+  },
+  {
+   "explanation": "1 when this is today's first workout.",
+   "id": "first_workout_today",
+   "sample": "if first_workout_today:"
+  }
+ ]
+}

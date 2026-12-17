@@ -1,0 +1,67 @@
+scene wipe-first (amnesia) "First memory wipe"
+note: Owner draft, 2026-12-15
+
+[music meeting]  #wf-001
+[gym focus 1; her sleepy]  #wf-002
+Her (sleepy): "I'm sore…but I'm here…"  #wf-003
+Me: Hey!  #wf-004
+[music silence]  #wf-005
+[her shocked; jolt 0.3s]  #wf-006
+Her (shocked): "Eek!"  #wf-007
+[music unease]  #wf-008
+The woman jumps from the bench press machine.  #wf-009
+Me: Woah, hey. Sorry, I didn't mean to scare you…  #wf-010
+Her (sad): "Sorry. I didn't mean to be loud. Umm… yeah. Welcome in."  #wf-011
+Me: Yeah, I'm back.  #wf-012
+Her (normal): "Back? I'll admit I haven't seen you before-"  #wf-013
+Her (sad): "Oh, maybe I just didn't notice you-"  #wf-014
+Her (sad): "Or, maybe, I forgot…"  #wf-015
+Her eyes dart back and forth.  #wf-016
+Her: "I'm sorry, I'm being rude aren't I?"  #wf-017
+[gym zoom 1.1; her sad; 5s]  #wf-018
+Me: What's going on?  #wf-019
+Her: "Umm…how many times have you been here?"  #wf-020
+Me: I've been here {story_workouts} already.  #wf-021
+Her: "So you've been here already…"  #wf-022
+(normal) I pull out my phone.  #wf-023
+Me: We've been messaging, right?  #wf-024
+She gently lifts the phone from my hands and scrolls.  #wf-025
+[gym focus 0 blur 8; her shocked; 0.6s]  #wf-026
+Her (shocked): "Oh…oh…"  #wf-027
+Her (sad): "I'm so sorry."  #wf-028
+Her: "But…I'm sorry."  #wf-029
+[music warmth]  #wf-030
+[gym focus 1 blur 0 zoom 1; her normal; 0.8s]  #wf-031
+Her (normal): "In any case, it looks like you're here and you've been here before, so…"  #wf-032
+Her (smile): "Show me how to exercise."  #wf-033
+A test again.  #wf-034
+[workout]  #wf-035
+[music warmth]  #wf-036
+if rough:  #wf-037
+  Her (smile2): "Pff…"  #wf-038
+  She holds her laugh back.  #wf-039
+  Her: "I thought you-"  #wf-040
+  Her (sad): "I'm sorry. I'm being rude."  #wf-041
+else:
+  Her (smile): "Mmm…as expected"  #wf-043
+  She seems to have gotten her bearings while I did my exercise.  #wf-044
+  if workout_milestone > 0 and not rough:  #wf-x1
+    if milestone_is_story_count:  #wf-x1count
+      Her (shocked): "Your log says that makes {workout_milestone} workouts. That’s… a lot."  #wf-x1a-line
+    else:
+      Her (shocked): "Your log says {workout_milestone} in all… even before here? That’s… a lot."  #wf-x1b-line
+  elif streak_milestone > 0 and first_workout_today and not rough:  #wf-x2
+    Her (smile): "Your log says that’s {streak_milestone} in a row. Wow…"  #wf-x2-line
+  elif best_streak and first_workout_today and not rough:  #wf-x3
+    Her (smile): "Your log says that’s a new best streak for you."  #wf-x3-line
+  elif pr_weight and not rough:  #wf-x4
+    Her (shocked): "Umm… your log says that’s the heaviest you’ve gone. Wow."  #wf-x4-line
+  elif pr_reps and not pr_weight and not rough:  #wf-x5
+    Her (smile): "Your log says that’s more reps than you’ve done before."  #wf-x5-line
+  elif perfect_week and first_workout_today and not rough:  #wf-x6
+    Her (smile): "Your log says you did every day you planned since Monday."  #wf-x6-line
+Her (smile2): "I gotta go now, but let's exercise again together. Please."  #wf-046
+[her hidden smile2; 0.4s]  #wf-047
+Me: Wait huh?  #wf-048
+I turn my head only to see her briskly exit the gym like the wind.  #wf-049
+[end]  #wf-050

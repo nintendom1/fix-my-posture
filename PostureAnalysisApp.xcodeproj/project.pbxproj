@@ -633,6 +633,7 @@
 		A10000012B00000000013049 /* StoryExtraLinesTests.swift in TestSources */ = {isa = PBXBuildFile; fileRef = B10000012B00000000013049 /* StoryExtraLinesTests.swift */; };
 		A10000012B00000000013050 /* ActiveSleep.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000012B00000000013050 /* ActiveSleep.swift */; };
 		A10000012B00000000013051 /* ActiveSleepTests.swift in TestSources */ = {isa = PBXBuildFile; fileRef = B10000012B00000000013051 /* ActiveSleepTests.swift */; };
+		A10000012B00000000013052 /* StoryPresentation.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000012B00000000013052 /* StoryPresentation.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -1274,6 +1275,7 @@
 		B10000012B00000000013049 /* StoryExtraLinesTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StoryExtraLinesTests.swift; sourceTree = "<group>"; };
 		B10000012B00000000013050 /* ActiveSleep.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ActiveSleep.swift; sourceTree = "<group>"; };
 		B10000012B00000000013051 /* ActiveSleepTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ActiveSleepTests.swift; sourceTree = "<group>"; };
+		B10000012B00000000013052 /* StoryPresentation.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StoryPresentation.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -2541,6 +2543,7 @@
 				B10000012B00000000013035 /* StoryCloseNotice.swift */,
 				B10000012B00000000013043 /* StoryVoiceProviding.swift */,
 				B10000012B00000000013048 /* StoryExtraFacts.swift */,
+				B10000012B00000000013052 /* StoryPresentation.swift */,
 			);
 			path = Story;
 			sourceTree = "<group>";
@@ -3045,6 +3048,7 @@
 				A10000012B00000000013045 /* DeliveredReminderReading.swift in Sources */,
 				A10000012B00000000013048 /* StoryExtraFacts.swift in Sources */,
 				A10000012B00000000013050 /* ActiveSleep.swift in Sources */,
+				A10000012B00000000013052 /* StoryPresentation.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

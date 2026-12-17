@@ -1,0 +1,35 @@
+scene daily (repeatable) "Daily visit"
+note: Owner draft, 2026-12-15
+
+[music meeting]  #dy-001
+[gym focus 1]  #dy-002
+random Her (smile):  #dy-003
+  "You're here! Go ahead and take the lead."
+  "Hello. Ready to get started?"
+  "Hello. You're back"
+  "Hello. I see you're ready to go."
+  "Hello. Welcome back"
+[workout]  #dy-004
+[music meeting]  #dy-005
+if workout_milestone > 0 and not rough:  #dy-x1
+  Her (shocked): "Your log says that makes {workout_milestone} workouts. That’s… a lot."  #dy-x1a-line
+elif streak_milestone > 0 and first_workout_today and not rough:  #dy-x2
+  Her (smile): "Your log says that’s {streak_milestone} in a row. Wow…"  #dy-x2-line
+elif best_streak and first_workout_today and not rough:  #dy-x3
+  Her (smile): "Your log says that’s a new best streak for you."  #dy-x3-line
+elif pr_weight and not rough:  #dy-x4
+  Her (shocked): "Umm… your log says that’s the heaviest you’ve gone. Wow."  #dy-x4-line
+elif pr_reps and not pr_weight and not rough:  #dy-x5
+  Her (smile): "Your log says that’s more reps than you’ve done before."  #dy-x5-line
+elif perfect_week and first_workout_today and not rough:  #dy-x6
+  Her (smile): "Your log says you did every day you planned since Monday."  #dy-x6-line
+elif first_workout_today and not rough:  #dy-x7
+  Her (smile): "You did today’s. Good job."  #dy-x7-line
+random Her (smile2):  #dy-006
+  "Okay, that's all for now."
+  "Okay, time to go."
+  "Nice, time to go."
+  "It's a time to a go!"
+  "Yeah…time to go."
+[her smile2 y 1; 0.8s]  #dy-007
+[end]  #dy-008

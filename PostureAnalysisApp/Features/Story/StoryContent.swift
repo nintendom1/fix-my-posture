@@ -69,14 +69,14 @@ struct StoryContent {
         )
     }
 
-    /// Reads `story.json` and `scenes/*.json` from the `Story` folder of the app bundle. Nil when it is not there.
+    /// Reads `story.json` and `scenes/*.scene` from the `Story` folder of the app bundle. Nil when it is not there.
     static func bundled(bundle: Bundle = .main) -> StoryContent? {
         let folder = bundle.bundleURL.appendingPathComponent("Story", isDirectory: true)
         guard let storyData = try? Data(contentsOf: folder.appendingPathComponent("story.json")) else { return nil }
         let scenesFolder = folder.appendingPathComponent("scenes", isDirectory: true)
         let names = (try? FileManager.default.contentsOfDirectory(atPath: scenesFolder.path)) ?? []
         var sceneData: [String: Data] = [:]
-        for name in names where name.hasSuffix(".json") {
+        for name in names where name.hasSuffix(".scene") {
             sceneData[name] = try? Data(contentsOf: scenesFolder.appendingPathComponent(name))
         }
         return make(sceneData: sceneData, storyData: storyData)

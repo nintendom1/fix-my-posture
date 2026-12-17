@@ -28,26 +28,31 @@ struct StoryEntrance: Equatable {
 
 /// The pure staging rules the player view draws from, so tests can check them without rendering.
 enum StoryStagingMath {
+    /// The numbers, shared with the story editor's preview.
+    private static var numbers: StoryPresentation { .shared }
+
     /// Where the face sits in the art, for zooming in on it (fractions of the sprite's frame).
-    static let faceAnchor = UnitPoint(x: 0.5, y: 0.43)
+    static var faceAnchor: UnitPoint { UnitPoint(x: numbers.sprite.faceAnchor.x, y: numbers.sprite.faceAnchor.y) }
     /// The zoom a `zoomToFace` stage reaches when its sprite scale is too small to read as a zoom.
-    static let zoomToFaceMinimumScale: CGFloat = 1.6
+    static var zoomToFaceMinimumScale: CGFloat { numbers.sprite.zoomToFaceMinimumScale }
     /// The sprite's tallest height as a share of the screen.
-    static let spriteHeightShare: CGFloat = 0.66
+    static var spriteHeightShare: CGFloat { numbers.sprite.heightShare }
     /// How far across the stage `x = ±1` moves her, as a share of the screen width.
-    static let horizontalTravelShare: CGFloat = 0.35
+    static var horizontalTravelShare: CGFloat { numbers.sprite.horizontalTravelShare }
     /// How far below the top of the text area her cut bottom edge sits, so it never shows.
-    static let cutOverlap: CGFloat = 32
+    static var cutOverlap: CGFloat { numbers.sprite.cutOverlap }
     /// The text box's height at the standard text size, and the most of the screen it ever takes.
-    static let dialogueBaseHeight: CGFloat = 170
-    static let dialogueMaximumShare: CGFloat = 0.4
+    static var dialogueBaseHeight: CGFloat { numbers.dialogue.baseHeight }
+    static var dialogueMaximumShare: CGFloat { numbers.dialogue.maximumShare }
     /// The fade with a small slide whenever she appears or disappears.
-    static let presenceSeconds = 0.3
-    static let presenceSlide: CGFloat = 18
+    static var presenceSeconds: Double { numbers.sprite.presenceSeconds }
+    static var presenceSlide: CGFloat { numbers.sprite.presenceSlide }
 
     /// Space above and below the text box inside the floor it stands on.
-    static let floorTopPadding: CGFloat = 12
-    static func floorBottomPadding(safeBottom: CGFloat) -> CGFloat { max(safeBottom, 12) + 8 }
+    static var floorTopPadding: CGFloat { numbers.dialogue.floorTopPadding }
+    static func floorBottomPadding(safeBottom: CGFloat) -> CGFloat {
+        max(safeBottom, numbers.dialogue.floorBottomMinimum) + numbers.dialogue.floorBottomExtra
+    }
 
     /// The text box's height: fixed for a screen and text size, so nothing moves while lines type or change.
     static func dialogueHeight(scaled: CGFloat, screenHeight: CGFloat) -> CGFloat {
@@ -87,13 +92,14 @@ enum StoryStagingMath {
     /// How long the fade in or out takes: about 0.3 s, longer when the stage itself dissolves or slides longer.
     static func presenceDuration(for staging: StoryStaging, reduceMotion: Bool) -> Double {
         guard !reduceMotion else { return presenceSeconds }
-        return max(presenceSeconds, staging.duration, staging.effect == .dissolve ? 0.6 : 0)
+        return max(presenceSeconds, staging.duration,
+                   staging.effect == .dissolve ? numbers.stage.dissolveMinimumSeconds : 0)
     }
 
-    /// How sharply the gym photo is drawn: the stage's focus, reduced by its blur (0...20, so 12 or more is fully
-    /// blurred). Crossfading two photos does this without blurring live.
+    /// How sharply the gym photo is drawn: the stage's focus, reduced by its blur (0...20; `fullyBlurredAt` or more
+    /// is fully blurred). Crossfading two photos does this without blurring live.
     static func effectiveFocus(_ backdrop: NarrativeBackdrop) -> Double {
-        min(max(backdrop.focus, 0), 1) * (1 - min(max(backdrop.blur / 12, 0), 1))
+        min(max(backdrop.focus, 0), 1) * (1 - min(max(backdrop.blur / numbers.backdrop.fullyBlurredAt, 0), 1))
     }
 
     /// The sprite's zoom about her face. Under Reduce Motion the scale is as authored, with no forced zoom.
@@ -109,12 +115,12 @@ enum StoryStagingMath {
         let height = size.height * spriteHeightShare
         return CGSize(
             width: CGFloat(min(max(sprite.x, -1), 1)) * size.width * horizontalTravelShare,
-            height: CGFloat(min(max(sprite.y, 0), 1)) * (height + 24)
+            height: CGFloat(min(max(sprite.y, 0), 1)) * (height + numbers.sprite.hiddenExtra)
         )
     }
 
     /// The shortest a queued stage stays: long enough to be drawn before the next one starts from it.
-    static let minimumStageSeconds = 0.05
+    static var minimumStageSeconds: Double { numbers.stage.minimumSeconds }
 
     /// How long a stage takes before the next queued one may start: as long as its animation.
     static func playSeconds(for staging: StoryStaging, reduceMotion: Bool) -> Double {
@@ -123,8 +129,8 @@ enum StoryStagingMath {
             seconds = TimelineMath.reducedFadeDuration
         } else {
             switch staging.effect {
-            case .dissolve: seconds = max(staging.duration, 0.6)
-            case .zoomToFace: seconds = max(staging.duration, 0.8)
+            case .dissolve: seconds = max(staging.duration, numbers.stage.dissolveMinimumSeconds)
+            case .zoomToFace: seconds = max(staging.duration, numbers.stage.zoomToFaceMinimumSeconds)
             case .none, .flare, .jolt: seconds = staging.duration
             }
         }
@@ -146,8 +152,10 @@ enum StoryStagingMath {
         guard isReady else { return nil }
         if reduceMotion { return .easeOut(duration: TimelineMath.reducedFadeDuration) }
         switch staging.effect {
-        case .dissolve: return .easeInOut(duration: max(staging.duration, 0.6))
-        case .zoomToFace: return .easeInOut(duration: max(staging.duration, 0.8))
+        case .dissolve:
+            return .easeInOut(duration: max(staging.duration, numbers.stage.dissolveMinimumSeconds))
+        case .zoomToFace:
+            return .easeInOut(duration: max(staging.duration, numbers.stage.zoomToFaceMinimumSeconds))
         case .none, .flare, .jolt:
             return staging.duration > 0 ? .easeOut(duration: staging.duration) : nil
         }
@@ -294,7 +302,8 @@ struct StoryPlayerView<WorkoutStep: View>: View {
         let base = RePhaseArt.image(at: RePhaseArt.spriteBaseURL(art))
         let floorTop = StoryStagingMath.floorTop(screenHeight: size.height, safeBottom: safeInsets.bottom,
                                                  dialogueHeight: dialogueHeight(size.height))
-        let frame = StoryStagingMath.spriteFrame(in: size, safeTop: max(safeInsets.top, 12), floorTop: floorTop,
+        let frame = StoryStagingMath.spriteFrame(in: size, safeTop: max(safeInsets.top, 12),
+                                                 floorTop: floorTop,
                                                  aspect: base.map { $0.size.width / $0.size.height } ?? 1)
         let present = StoryStagingMath.isPresent(shown.sprite) && !isLeaving
         let place = StoryStagingMath.placement(shown.sprite, reduceMotion: reduceMotion, in: size)

@@ -24,6 +24,7 @@ Packages/StoryProgress/         Foundation-only story scene selection and weekly
 scripts/design/                 Design reference extraction and pixel diff
 scripts/diagnostics/            Local workout recording pull tools
 tools/session-replay/           Replay viewer, Movement Lab (`make lab`), `fmp-replay` MCP
+tools/story-editor/             Local story scene editor and preview (`make story`)
 diagnostics/                    Gitignored recordings and Movement Lab runs
 Design/                         App icon, notification character, and metrics sources
 ```

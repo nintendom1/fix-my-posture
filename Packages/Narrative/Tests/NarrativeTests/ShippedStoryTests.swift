@@ -2,8 +2,8 @@ import Foundation
 import XCTest
 @testable import Narrative
 
-/// Loads the story the app ships (`PostureAnalysisApp/Resources/Story`) through `SceneLibrary`. The app project
-/// does not link this package yet (`PackageBoundaryTests`), so the check runs here, on the files in the repository.
+/// Loads the story the app ships (`PostureAnalysisApp/Resources/Story`) through `SceneLibrary`,
+/// from the files in the repository.
 final class ShippedStoryTests: XCTestCase {
     private var repositoryRoot: URL {
         URL(fileURLWithPath: #filePath)
@@ -20,8 +20,8 @@ final class ShippedStoryTests: XCTestCase {
     private func load() throws -> SceneLibraryLoadResult {
         let scenesFolder = storyFolder.appendingPathComponent("scenes")
         var scenes: [String: Data] = [:]
-        for file in try FileManager.default.contentsOfDirectory(atPath: scenesFolder.path) where file.hasSuffix(".json") {
-            scenes[String(file.dropLast(".json".count))] = try Data(contentsOf: scenesFolder.appendingPathComponent(file))
+        for file in try FileManager.default.contentsOfDirectory(atPath: scenesFolder.path) where file.hasSuffix(".scene") {
+            scenes[file] = try Data(contentsOf: scenesFolder.appendingPathComponent(file))
         }
         return SceneLibrary.load(sceneDataByName: scenes, storyData: try Data(contentsOf: storyFolder.appendingPathComponent("story.json")))
     }
@@ -40,6 +40,13 @@ final class ShippedStoryTests: XCTestCase {
             Set(result.library.scenes.map(\.id.rawValue)),
             ["first-run", "wipe-first", "wipe-again", "daily", "day-7", "camera-demo"]
         )
+    }
+
+    /// A generated id moves with its line number, so a saved visit would lose its place.
+    func testEveryShippedNodeHasARealID() throws {
+        for scene in try load().library.scenes {
+            XCTAssertEqual(scene.nodes.map(\.id.rawValue).filter { $0.contains("auto-") }, [], scene.id.rawValue)
+        }
     }
 
     func testEverySceneIsAnOwnerDraftPlaceholder() throws {
@@ -62,7 +69,8 @@ final class ShippedStoryTests: XCTestCase {
             guard let file else { continue }
             XCTAssertTrue(FileManager.default.fileExists(atPath: musicFolder.appendingPathComponent(file).path), "\(mood) names a missing file: \(file)")
         }
-        XCTAssertEqual(try storyMoods().keys.sorted(), ["arrival", "meeting", "silence", "unease", "warmth"])
+        // The story editor may add moods.
+        XCTAssertTrue(Set(try storyMoods().keys).isSuperset(of: ["arrival", "meeting", "silence", "unease", "warmth"]))
         XCTAssertNil(try XCTUnwrap(storyMoods()["silence"]))
     }
 
@@ -78,24 +86,6 @@ final class ShippedStoryTests: XCTestCase {
         }
         let daily = try XCTUnwrap(library.scene(SceneID(rawValue: "daily")))
         XCTAssertEqual(daily.nodes.filter { if case .random = $0 { true } else { false } }.count, 2)
-    }
-
-    /// The app's own lines are marked `extra` so the fidelity check can leave them out. They sit only in `daily` and
-    /// the wipe scenes, and every node that reads or shows one of their facts is marked.
-    func testExtraNodesAreMarkedAndSitOnlyInTheDailyAndWipeScenes() throws {
-        let extraFacts = NarrativeFacts.extraFactIDs.map(\.rawValue)
-        for scene in try load().library.scenes {
-            let id = scene.id.rawValue
-            let data = try Data(contentsOf: storyFolder.appendingPathComponent("scenes/\(id).json"))
-            let root = try XCTUnwrap(JSONSerialization.jsonObject(with: data) as? [String: Any])
-            let nodes = try XCTUnwrap(root["nodes"] as? [[String: Any]])
-            let extra = nodes.filter { $0["extra"] as? Bool == true }
-            XCTAssertEqual(!extra.isEmpty, ["daily", "wipe-first", "wipe-again"].contains(id), id)
-            for node in nodes where node["extra"] as? Bool != true {
-                let text = String(decoding: try JSONSerialization.data(withJSONObject: node), as: UTF8.self)
-                XCTAssertFalse(extraFacts.contains { text.contains($0) }, "\(id) \(node["id"] ?? "?") is not marked")
-            }
-        }
     }
 
     func testThePlayerLinesUseTheMeSpeakerAndHerLinesTheCompanion() throws {

@@ -1,8 +1,28 @@
 # Story scenes
 
-The story the player reads lives in `PostureAnalysisApp/Resources/Story/`: `story.json` (scene order, grades, speaker names) and one file per scene in `scenes/`. The format is Narrative format v3 (see `docs/narrative.md`). Every scene is marked `placeholder: true` with the note "Owner draft, 2026-12-15" until the owner signs the text off.
+The story the player reads lives in `PostureAnalysisApp/Resources/Story/`: `story.json` (scene order, grades, speaker names) and one screenplay file per scene, `scenes/<id>.scene` (the format is at the end of this page; the model it parses into is in `docs/narrative.md`). Every scene is marked `placeholder: true` with the note "Owner draft, 2026-12-15" until the owner signs the text off.
 
-The owner's script is kept outside the repository and is never committed, copied into a tracked folder or quoted in PRs, issues or commits. The scene files carry its words (the app ships them); the words match it exactly, including unusual phrasing. Lines may be split into boxes but never merged, reworded, dropped or reordered.
+**The scene files are the only source of the story.** Write them in the [story editor](#editing-the-story) or in any text editor. A script kept elsewhere (`dialogue.txt` in the repository root is ignored by Git) is not checked against them.
+
+## Editing the story
+
+```bash
+make story
+```
+
+opens the editor at `http://127.0.0.1:4318` (it binds to this Mac only; Node 20+ and Swift are needed). Pick a scene, type, and press Cmd-S.
+
+- The phone on the right renders the line under the cursor: **live** as the cursor moves, or on **Render** / Cmd-Enter, and either **played into** (the staging move, then the typewriter) or as a **still frame** (Settings).
+- The switches under the phone set the facts `if` blocks read, such as a rough workout or a streak. When the cursor is inside a branch the switches don't reach, the editor shows it anyway and says what it assumed.
+- **Music** lists each mood with its track, and every track, with Play/Stop to hear it at the app's volume. **Use here** writes `[music <mood>]` at the cursor (it replaces a music line, otherwise goes above the current one, or above a whole `random` block; a place the parser would not read as a direction is refused with a message); `keep` and `silence` are there too. For a track no mood plays it asks for a new mood name. Changing a mood's track changes every scene that uses the mood (the editor names them and asks first) and saves `music-map.json` at once. Files with no measured volume can only be listened to.
+- As in VS Code, with nothing selected Cmd-C / Ctrl-C copies the whole line and Cmd-X / Ctrl-X cuts it; Cmd-V / Ctrl-V then inserts it as a new line above the cursor's line. A cut line keeps its hidden id when pasted back into the same scene; a copy gets a new one. With a selection, or once something else is on the clipboard, they copy, cut and paste as usual. On a Mac, Ctrl-V asks the browser to read the clipboard (it may ask you first).
+- **Syntax** opens every statement with an example to copy or insert.
+- Each box keeps a hidden id, so a visit left mid-scene resumes at the right line. The editor adds and keeps them; a line typed in another editor without one gets it on the next save from the story editor.
+- **New scene…** creates a file, but no scene plays until the app's plan picks its id: it is badged "not played yet".
+
+If the file changes or is deleted outside the editor, saving does not overwrite it: the editor offers **Reload from disk** (Cmd-Z brings your text back) or **Overwrite**.
+
+Problems are listed under the script and never block a save. The tests below catch a scene left broken.
 
 ## Scenes
 
@@ -23,21 +43,21 @@ Every scene with a workout has exactly one `workout` node. In `first-run` and `w
 
 The staging is a first pass from the owner's directions; the owner will revise it. Highlights:
 
-- `first-run`: no backdrop for the first two paragraphs (`backdrop.visible: false`), then the blurred gym sharpens with a slow push-in. "Oof" has no sprite on screen. She fades in from blur, a small side-to-side move on "Machine's aren't my style", the push-up is `sprite.y` down to 1 and back (twice), a zoom to her face for the glance up, and she slides out at the end with the last line over the slightly blurred empty gym.
-- `wipe-first`: both "Eek!" lines have a `jolt`. A slow push-in on "What's going on?", the backdrop blurs when she reads the phone and refocuses at "In any case…". She is hidden one line after the script's `[hide woman]`, at the player's "Wait huh?", because she is still speaking.
+- `first-run`: no backdrop for the first two paragraphs (`[gym hidden]`), then the blurred gym sharpens with a slow push-in. "Oof" has no sprite on screen. She fades in from blur, a small side-to-side move on "Machine's aren't my style", the push-up is `her y 1` and back (twice), a zoom to her face for the glance up, and she slides out at the end with the last line over the slightly blurred empty gym.
+- `wipe-first`: both "Eek!" lines have a `jolt`. A slow push-in on "What's going on?", the backdrop blurs when she reads the phone and refocuses at "In any case…". She is hidden at the player's "Wait huh?", after her last line.
 - `wipe-again`: she moves aside on the look-away, slides out after "Gotta go!", and the last line plays over the empty gym.
-- `daily`: two `random` nodes (greeting `smile`, closing `smile2`). The pick is saved with the visit.
-- Expressions: `angry`, `annoyed`, `delighted`, `laugh`, `normal`, `sad`, `shocked`, `sleepy`, `smile`, `smile2`, `smug`.
+- `daily`: two `random` blocks (greeting `smile`, closing `smile2`). The pick is saved with the visit.
+- Expressions: `angry`, `annoyed`, `delighted`, `laugh`, `normal`, `sad`, `shocked`, `sleepy`, `smile`, `smile2`, `smug`. The app's tests refuse `angry`, `annoyed`, `delighted`, `laugh` and `smug` in the scenes a player sees, because she is timid.
 - Speakers: `me` for the player's lines, `companion` for hers (her lines keep their quotation marks), no speaker for narration. Labels come from `speakerNames` in `story.json` (`"me": "Me"`, `"companion": null`, so she has no label for now; set a name there to add one).
 - `{story_workouts}` in the count line reads "once" or "5 times".
 
 ## Extra lines
 
-`daily`, `wipe-first` and `wipe-again` also hold the app's own lines about the workout just done. They are not the owner's words, and every node that adds them is marked `"extra": true` (lines, branches and jumps). `first-run` and `day-7` have none, and no owner node is changed: the extra nodes sit after the workout and any reaction, just before the goodbye. In `wipe-first` the rough path still jumps straight to the goodbye.
+`daily`, `wipe-first` and `wipe-again` also hold lines about the workout just done: an `if` / `elif` block after the workout and any reaction, just before the goodbye. `first-run` and `day-7` have none.
 
 At most one plays in a visit, the first row whose condition holds, and none after a rough workout.
 
-| Row (node) | Says | Plays when |
+| Row | Says | Plays when |
 | --- | --- | --- |
 | `x1a`, `x1b` | the workout count milestone | `workout_milestone` above 0. The wipe scenes use `x1a` when it equals the workouts since the story began and `x1b` when not; `daily` always uses `x1a` |
 | `x2` | a streak milestone (7, 14, 30, 50, each 100) | `streak_milestone` above 0, first workout today |
@@ -62,21 +82,94 @@ Scenes name a **mood**, never a file.
 | `warmth` | hopeful flute eventually | `first-run` closing; `wipe-first` from "In any case…"; `wipe-again` from "nice to see you again!"; both wipe closings |
 
 - To change which track a mood uses, edit `storyMoods` in `PostureAnalysisApp/Resources/Music/music-map.json`. Each entry is the mood id and a shipped music file name (or `null` for silence). One edit changes every scene that uses the mood.
-- To change where a mood starts, edit that scene's `music` node (`{"type": "music", "id": "...", "mood": "warmth"}`). A `music` node with no `mood` keeps the current track. The mood `silence` fades the music out.
+- To change where a mood starts, move that scene's `[music warmth]` line. `[music keep]` keeps the current track. The mood `silence` fades the music out.
 - Keep the table and the scenes in step: `StoryScenesTests` (app) and `ShippedStoryTests` (Narrative package) fail when a scene plays a mood that is not in `storyMoods`, or a mood names a file that is not shipped.
-
-## Checking the words
-
-The fidelity check compares every scene with the owner's script, word for word:
-
-```bash
-python3 scripts/story/check_dialogue.py --source <path to the owner's script>
-```
-
-It strips conditions, stage directions, `Me:`, double quotation marks and the placeholder note, maps the count marker to `{story_workouts}`, and compares the words of each scene in play order, once for a rough workout and once for a complete one. Nodes marked `"extra": true` add no words; every way through the extra branches is walked, so no combination of extra lines may drop or add an owner word. Any added, missing or changed word fails with a diff and a non-zero exit. Run it before a PR and before the final install. CI does not run it, because the script is not in the repository. Its tests (`python3 -m unittest scripts/story/test_check_dialogue.py`) use made-up text only.
 
 ## Tests
 
-- `swift test --package-path Packages/Narrative`: `ShippedStoryTests` loads the shipped story through `SceneLibrary` with zero problems and checks moods and speakers.
+- `swift test --package-path Packages/Narrative`: `ShippedStoryTests` loads the shipped story through `SceneLibrary` with zero problems and checks moods, speakers and scene structure; `ScreenplayTests` checks the parser, the preview walker and that the syntax section below matches the code.
+- `node --test tools/story-editor/test/*.test.mjs`: the editor's server, hidden ids, colouring and layout; the preview follows `presentation.json`.
 - `swift test --package-path Packages/StoryProgress`: `ShippedSceneIDTests` checks that each scene file is named for a `StorySceneID` (except `camera-demo`).
-- App test `StoryScenesTests`: the files and the mood table are in the bundle, with no top-level `Resources` folder.
+- App test `StoryScenesTests`: the scene files, the mood table and `presentation.json` are in the bundle, with no top-level `Resources` folder; every scene parses with no problems, plays only listed moods and gives her no confident face; the file's shared numbers match the code.
+
+<!-- syntax:begin -->
+## Screenplay syntax
+
+Generated from `ScreenplaySyntax`; do not edit by hand.
+
+### Header
+
+| Write | What it does | Example |
+| --- | --- | --- |
+| `scene id (kind) "Title"` | First statement. Kind is intro, progression, amnesia, repeatable, postWorkout or ending. | `scene daily (repeatable) "Daily visit"` |
+| `order N` | Optional place among scenes of the same kind. 0 when left out. | `order 2` |
+| `note: text` | Optional. Marks the scene as a placeholder. | `note: Owner draft, 2026-12-15` |
+| `when condition` | Optional. When the scene may play. | `when workouts_this_week >= 3` |
+| `// text` | A whole line that is ignored. Formatting drops it. | `// Rework this greeting.` |
+
+### Lines
+
+| Write | What it does | Example |
+| --- | --- | --- |
+| `text` | A line with no speaker. | `The gym is quiet.` |
+| `(expression) text` | Narration that changes her face. | `(shocked) She turns her head.` |
+| `Her: "text"` | She speaks. Everything after ": " is the text, quotes included. | `Her: "Oof"` |
+| `Her (expression): "text"` | She speaks and changes her face. | `Her (sad): "Sorry."` |
+| `Me: text` | The player speaks. | `Me: Wait huh?` |
+| `random Her (expression):`<br>`  text`<br>`  text` | One of the indented texts, picked once per visit. The speaker and face are optional. | `random Her (smile):`<br>`  "Hello."`<br>`  "Welcome back."` |
+| `\text` | A leading \ makes the rest narration. | `\Her: not a speaker` |
+| `{story_workouts} {workout_milestone} {streak_milestone}` | Replaced when the line shows. story_workouts reads "once" or "5 times". | `Me: I've been here {story_workouts}.` |
+| `text  #id` | Two spaces, then an id with a hyphen. Saved visits point at it. | `Me: Wait huh?  #wf-048` |
+
+### Directions
+
+| Write | What it does | Example |
+| --- | --- | --- |
+| `[workout]` | The scene pauses while you work out. One per scene, never inside a branch. | `[workout]` |
+| `[end]` | The scene ends here. | `[end]` |
+| `[music mood]` | Crossfades to a mood. The mood silence fades the music out. | `[music meeting]` |
+| `[music keep]` | Names no mood; whatever is playing carries on. | `[music keep]` |
+| `[sound cue]` | Plays a sound once. | `[sound door]` |
+| `[wait 1.5s]` | Pauses, up to 5 seconds. | `[wait 1.5s]` |
+| `[set flag]` | Remembers a flag declared in story.json. | `[set met_her]` |
+| `[unset flag]` | Clears a flag. | `[unset met_her]` |
+| `[checkpoint name]` | A named point the scene can be restored to. | `[checkpoint after_workout]` |
+
+### Staging
+
+| Write | What it does | Example |
+| --- | --- | --- |
+| `[gym shown\|hidden focus N blur N zoom N]` | focus 0 to 1, blur 0 to 20. Anything not named stays as it was. | `[gym shown focus 1 blur 0 zoom 1.12]` |
+| `[her shown\|hidden expression x N y N size N blur N chibi\|full outfit NAME]` | x -1 to 1, y 0 to 1 (1 is out of view), size 0.5 to 3, blur 0 to 20. outfit none removes an outfit. | `[her shown smile x 0.3 y 0 size 1.6 blur 0 full outfit none]` |
+| `[gym …; her …; effect time]` | dissolve, flare, jolt or zoom-to-face, and a time up to 5s. They never carry over. | `[gym zoom 1.25; her size 1.6; zoom-to-face 1s]` |
+
+### Branches
+
+| Write | What it does | Example |
+| --- | --- | --- |
+| `if condition:`<br>`  lines` | Indented lines play only when the condition holds. Stage changes inside stay inside. | `if rough:`<br>`  Her (sad): "Take it easy."` |
+| `elif condition:`<br>`  lines` | Tried when the conditions above did not hold. | `if rough:`<br>`  Take it easy.`<br>`elif streak_milestone > 0 and first_workout_today:`<br>`  Wow.` |
+| `else:`<br>`  lines` | Plays when no condition above held. | `if rough:`<br>`  Take it easy.`<br>`else:`<br>`  Nice work!` |
+| `fact, not fact, fact > 2` | A fact alone means it is 1; not fact means 0. Also =, !=, <, <=, >=. rough is short for workout_rough. | `if not rough and workout_milestone >= 10:`<br>`  Nice.` |
+| `flag name, no flag name` | Reads a flag. | `if flag met_her or no flag met_her:`<br>`  Hi.` |
+| `a and b, a or b, not (…)` | Mixing and with or needs parentheses. | `if (pr_weight or pr_reps) and not (rough):`<br>`  Strong.` |
+| `== name` | Names the next statement. | `== bye`<br>`Bye.` |
+| `-> name` | Goes to a label. | `-> bye`<br>`== bye`<br>`Bye.` |
+| `-> scene-id node-id` | Goes to a node id in another scene. | `-> daily dy-006` |
+
+### Facts
+
+| Fact | Meaning |
+| --- | --- |
+| `workout_rough` | 1 after a rough workout. rough is short for it. |
+| `story_workouts` | Workouts since the story began. |
+| `workouts_this_week` | Workouts this week. |
+| `workout_milestone` | The workout count when it hits a milestone, else 0. |
+| `milestone_is_story_count` | 1 when that milestone is also the story's workout count. |
+| `streak_milestone` | The streak length when it reaches a milestone, else 0. |
+| `best_streak` | 1 when the streak beats an earlier record. |
+| `pr_weight` | 1 for a weight record. |
+| `pr_reps` | 1 for a rep record. |
+| `perfect_week` | 1 when every planned day since Monday is done. |
+| `first_workout_today` | 1 when this is today's first workout. |
+<!-- syntax:end -->

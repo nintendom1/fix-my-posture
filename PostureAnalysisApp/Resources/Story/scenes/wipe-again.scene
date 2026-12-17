@@ -1,0 +1,49 @@
+scene wipe-again (amnesia) "Later memory wipes"
+order 1
+note: Owner draft, 2026-12-15
+
+[music meeting]  #wa-001
+[gym focus 1; her sleepy]  #wa-002
+Her (sleepy): "I'm sore…"  #wa-003
+Me: Hey!  #wa-004
+[music silence]  #wa-005
+[her shocked; jolt 0.3s]  #wa-006
+Her (shocked): "Eek!"  #wa-007
+[music unease]  #wa-008
+The woman jumps from the bench press machine.  #wa-009
+Me: Woah again?  #wa-010
+Her (normal): "Again?"  #wa-011
+Me: Again, yes. This happened last week.  #wa-012
+Her (sad): "Oh…"  #wa-013
+[her sad x 0.3; 0.8s]  #wa-014
+The woman looks away in thought.  #wa-015
+Her (sad): "I see…"  #wa-016
+[her normal x 0; 0.8s]  #wa-017
+I open our texts and hand my phone to her.  #wa-018
+Me: We've pretty much messaged each other for a while.  #wa-019
+Her (normal): "So that means we know each other for sure."  #wa-020
+(sleepy) She takes my phone and scrolls past our conversations, and takes a deep breath.  #wa-021
+[music warmth]  #wa-022
+Her (smile): "Well, it's nice to see you again! Let's do another workout!"  #wa-023
+[workout]  #wa-024
+[music warmth]  #wa-025
+if workout_milestone > 0 and not rough:  #wa-x1
+  if milestone_is_story_count:  #wa-x1count
+    Her (shocked): "Your log says that makes {workout_milestone} workouts. That’s… a lot."  #wa-x1a-line
+  else:
+    Her (shocked): "Your log says that makes {workout_milestone} workouts. That’s… a lot."  #wa-x1b-line
+elif streak_milestone > 0 and first_workout_today and not rough:  #wa-x2
+  Her (smile): "Your log says that’s {streak_milestone} in a row. Wow…"  #wa-x2-line
+elif best_streak and first_workout_today and not rough:  #wa-x3
+  Her (smile): "Your log says that’s a new best streak for you."  #wa-x3-line
+elif pr_weight and not rough:  #wa-x4
+  Her (shocked): "Umm… your log says that’s the heaviest you’ve gone. Wow."  #wa-x4-line
+elif pr_reps and not pr_weight and not rough:  #wa-x5
+  Her (smile): "Your log says that’s more reps than you’ve done before."  #wa-x5-line
+elif perfect_week and first_workout_today and not rough:  #wa-x6
+  Her (smile): "Your log says you did every day you planned since Monday."  #wa-x6-line
+Her (smile2): "I want to work out more, so let's work out more! Tomorrow though! Gotta go!"  #wa-026
+This time I give her the space to leave.  #wa-027
+[gym blur 4; her smile2 y 1; 0.8s]  #wa-028
+It'll probably be like before; she'll do her silly messages and then the next time we see each other, we'll work out.  #wa-029
+[end]  #wa-030

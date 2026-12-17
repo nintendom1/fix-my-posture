@@ -1,0 +1,82 @@
+scene first-run (intro) "First run"
+note: Owner draft, 2026-12-15
+
+[music arrival]  #fr-001
+[gym hidden; her hidden]  #fr-002
+I'm finally going to the gym.  #fr-003
+I searched forever and found this gym that's just opened.  #fr-004
+The location is close to me but out of the way for most people.  #fr-005
+It is a no-fuss kind of gym.  #fr-006
+Registration was completely online.  #fr-007
+I perused the big ol' Terms and Conditions and it shows that everyone needs to take care of the equipment as a community.  #fr-008
+This gym is quite trusting.  #fr-009
+The prices were reasonable and I didn't have to go through the whole circus that other gyms have to pitch you into different services.  #fr-010
+[gym shown blur 14]  #fr-011
+[gym focus 1 blur 0; 2s]  #fr-012
+[gym zoom 1.12; 5s]  #fr-013
+I open the glass door.  #fr-014
+There are no attendants.  #fr-015
+The entire gym was empty; my footsteps echo as I approach the unmanned counter.  #fr-016
+I stop in front and pause, turning my head slowly and scanning the place.  #fr-017
+Behind the counter was a vast array of weight equipment on top of wood planks.  #fr-018
+Usually, the equipment would sit on top of rubber; let the place get dented.  #fr-019
+As of now, there's not a single dent.  #fr-020
+Perhaps I am actually the very first customer.  #fr-021
+[music silence]  #fr-022
+Her: "Oof"  #fr-023
+a light whine comes from somewhere  #fr-024
+[music meeting]  #fr-025
+[her shown blur 10; dissolve 0.6s]  #fr-026
+[her blur 0; 0.8s]  #fr-027
+(normal) A woman with white long hair completes a rep from the bench press.  #fr-028
+She's slender.  #fr-029
+Must've started hitting the gym recently.  #fr-030
+(shocked) She turns her head and we make eye contact.  #fr-031
+Her (sad): "Umm…Machine's aren't my style"  #fr-032
+[her sad x 0.08; 0.25s]  #fr-033
+[her x -0.08; 0.35s]  #fr-034
+[her x 0; 0.25s]  #fr-035
+she says defensively, her eyes darting back and forth.  #fr-036
+She raises herself upright and gets off the bench press.  #fr-037
+(sleepy) With a deep breath, she closes her eyes and tilts herself towards the wood plank floor,  #fr-038
+her form straight as gravity pulls her all the way down.  #fr-039
+[her sleepy y 1; 0.8s]  #fr-040
+At the last moment, she pushes her arms outward and catches the floor  #fr-041
+[her y 0; 0.6s]  #fr-042
+and in a fluid motion bends her elbows 90 degrees, then back straight.  #fr-043
+[her y 1; 0.5s]  #fr-044
+[her y 0; 0.5s]  #fr-045
+One push up.  #fr-046
+[gym zoom 1.25; her normal size 1.6; zoom-to-face 1s]  #fr-047
+(normal) Her white hair covers her head in a bundle; she flicks some of the hair away to glance up at me.  #fr-048
+I'm still balking at what I'm seeing.  #fr-049
+She suddenly brings her knees down to the floor and then props herself up.  #fr-050
+Her (sad): "One…I guess…"  #fr-051
+Me: Pretty good  #fr-052
+I tell her.  #fr-053
+Her (smile): "Heh, thanks."  #fr-054
+She does a small smirk, then asks  #fr-055
+Her (smile): "What can you do?"  #fr-056
+Me: I'll show you.  #fr-057
+Time to begin the exercise  #fr-058
+[workout]  #fr-059
+[gym zoom 1; her size 1; 0.6s]  #fr-060
+[music warmth]  #fr-061
+if rough:  #fr-062
+  Her (smile2): "Heh, you're just like me. I'm glad we're a little bit on the same foot."  #fr-063
+else:
+  Her (smile): "Heh, that's pretty good!"  #fr-065
+(smile) She smiles a bit.  #fr-066
+Her (shocked): "Oh, sorry! I didn't mean to be rude!"  #fr-067
+Her (smile2): "Nobody goes to this gym, it'll be fun if you come more often. Here, have this."  #fr-068
+She gives me a business card, or so I thought.  #fr-069
+It's simply a phone number.  #fr-070
+No name, or anything like that.  #fr-071
+Her (smile): "What's your number? We'll keep in touch!"  #fr-072
+I give her my number.  #fr-073
+Why not.  #fr-074
+Her (smile2): "Well, one push is good enough for me!"  #fr-075
+She briskly leaves.  #fr-076
+[gym blur 4; her smile2 y 1; 0.8s]  #fr-077
+Did I scare her?  #fr-078
+[end]  #fr-079

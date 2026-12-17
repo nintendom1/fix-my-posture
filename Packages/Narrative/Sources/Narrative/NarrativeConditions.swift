@@ -50,6 +50,23 @@ public indirect enum NarrativeCondition: Equatable, Sendable {
     case not(NarrativeCondition)
 }
 
+extension NarrativeCondition {
+    /// Missing and unknown facts make a comparison false.
+    func holds(facts: NarrativeFacts, flags: [FlagID: Bool]) -> Bool {
+        switch self {
+        case let .flagIsSet(flag): return flags[flag] == true
+        case let .flagIsUnset(flag): return flags[flag] != true
+        case let .flagEquals(flag, value): return (flags[flag] ?? false) == value
+        case let .fact(comparison):
+            guard facts.knownFactIDs.contains(comparison.fact), let value = facts.value(for: comparison.fact) else { return false }
+            return comparison.comparison.evaluate(value, comparison.value)
+        case let .all(conditions): return conditions.allSatisfy { $0.holds(facts: facts, flags: flags) }
+        case let .any(conditions): return conditions.contains { $0.holds(facts: facts, flags: flags) }
+        case let .not(nested): return !nested.holds(facts: facts, flags: flags)
+        }
+    }
+}
+
 extension NarrativeCondition: Codable {
     private enum CodingKeys: String, CodingKey { case type, flag, value, comparison, fact, conditions, condition }
 
