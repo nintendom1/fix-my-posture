@@ -314,7 +314,7 @@ struct StoryPlayerView<WorkoutStep: View>: View {
                 .frame(width: frame.width, height: frame.height)
                 .scaleEffect(zoom, anchor: StoryStagingMath.faceAnchor)
                 .designAnchor("story.sprite")
-                .animation(presence) { $0.opacity(present ? 1 : 0).offset(y: shift) }
+                .animation(presence.freezingWhenInactive) { $0.opacity(present ? 1 : 0).offset(y: shift) }
                 .opacity(entrance.companionOpacity)
                 .padding(.leading, frame.minX)
                 .padding(.top, frame.minY)
@@ -476,7 +476,7 @@ struct StoryPlayerView<WorkoutStep: View>: View {
             return
         }
         while !model.isFullyRevealed {
-            try? await Task.sleep(nanoseconds: UInt64(1_000_000_000 / speed))
+            try? await ActiveSleep.sleep(seconds: 1 / speed)
             if Task.isCancelled { return }
             model.reveal(upTo: model.revealedCount + 1)
         }
@@ -484,14 +484,14 @@ struct StoryPlayerView<WorkoutStep: View>: View {
 
     private func autoAdvance() async {
         guard entrance.isReady, !showsHistory, let delay = model.autoAdvanceDelay, let id = model.line?.id else { return }
-        try? await Task.sleep(nanoseconds: UInt64(delay * 1_000_000_000))
+        try? await ActiveSleep.sleep(seconds: delay)
         if Task.isCancelled { return }
         model.autoAdvance(lineID: id)
     }
 
     private func waitIfNeeded() async {
         guard case .waiting(let seconds) = model.phase else { return }
-        try? await Task.sleep(nanoseconds: UInt64(max(0, seconds) * 1_000_000_000))
+        try? await ActiveSleep.sleep(seconds: seconds)
         if Task.isCancelled { return }
         model.waitFinished()
     }
@@ -511,20 +511,22 @@ struct StoryPlayerView<WorkoutStep: View>: View {
     private func playStages() async {
         guard entrance.isReady else { return }
         await StoryStagingMath.playStages(of: model, reduceMotion: reduceMotion, sleep: {
-            try await Task.sleep(nanoseconds: UInt64($0 * 1_000_000_000))
+            try await ActiveSleep.sleep(seconds: $0)
         }, apply: applyStaging)
     }
 
     /// Moves the drawn staging to the stage node's, over its duration, and plays its effect.
     private func applyStaging(_ staging: StoryStaging) {
         let animation = StoryStagingMath.animation(for: staging, reduceMotion: reduceMotion, isReady: entrance.isReady)
-        withAnimation(animation) { shown = staging }
+        withAnimation(animation?.freezingWhenInactive) { shown = staging }
         guard entrance.isReady, !reduceMotion else { return }
         switch staging.effect {
         case .flare:
             let length = max(staging.duration, 0.8)
-            withAnimation(.easeOut(duration: length * 0.4)) { flare = 0.9 }
-            withAnimation(.easeIn(duration: length * 0.6).delay(length * 0.4)) { flare = 0 }
+            withAnimation(.easeOut(duration: length * 0.4).freezingWhenInactive) { flare = 0.9 }
+            withAnimation(.easeIn(duration: length * 0.6).delay(length * 0.4).freezingWhenInactive) {
+                flare = 0
+            }
         case .jolt:
             joltTrigger += 1
         case .none, .dissolve, .zoomToFace:

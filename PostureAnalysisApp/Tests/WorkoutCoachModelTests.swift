@@ -35,6 +35,69 @@ final class WorkoutCoachModelTests: XCTestCase {
         XCTAssertEqual(harness.model.session.phase, .paused(.interruption))
     }
 
+    func testInactiveKeepsTheCameraAndSilencesTheCoachThenResumes() {
+        let harness = WorkoutCoachHarness.make(preferences: InMemoryPreferences())
+        harness.model.onAppear(isApplicationActive: true)
+        harness.camera.emit(.running)
+        harness.model.send(.start)
+        let stops = harness.camera.stops
+
+        harness.model.setApplicationActivity(.inactive)
+        XCTAssertEqual(harness.model.session.phase, .paused(.inactive))
+        XCTAssertEqual(harness.camera.stops, stops)
+        let spoken = harness.speech.utterances.count
+        harness.voice.onCommand?(.resume)
+        XCTAssertEqual(harness.model.session.phase, .paused(.inactive))
+        XCTAssertEqual(harness.speech.utterances.count, spoken)
+
+        harness.model.setApplicationActivity(.active)
+        XCTAssertEqual(harness.model.session.phase, .exercising)
+    }
+
+    func testBackgroundAfterInactiveWaitsForResumeAndStopsTheCamera() {
+        let harness = WorkoutCoachHarness.make(preferences: InMemoryPreferences())
+        harness.model.onAppear(isApplicationActive: true)
+        harness.camera.emit(.running)
+        harness.model.send(.start)
+        let stops = harness.camera.stops
+        let starts = harness.camera.starts
+
+        harness.model.setApplicationActivity(.inactive)
+        harness.model.setApplicationActivity(.background)
+        XCTAssertEqual(harness.camera.stops, stops + 1)
+        harness.model.setApplicationActivity(.inactive)
+        XCTAssertEqual(harness.camera.starts, starts, "Returning stays in the background until active.")
+        harness.model.setApplicationActivity(.active)
+        XCTAssertEqual(harness.camera.starts, starts + 1)
+        XCTAssertEqual(harness.model.session.phase, .paused(.background))
+    }
+
+    func testTheIntroductionWaitsOutAPermissionPrompt() {
+        let harness = WorkoutCoachHarness.make(preferences: InMemoryPreferences())
+        harness.model.onAppear(isApplicationActive: true)
+        harness.model.setApplicationActivity(.inactive)
+        harness.camera.emit(.running)
+        XCTAssertFalse(harness.model.hasOpened)
+        harness.model.setApplicationActivity(.active)
+        XCTAssertTrue(harness.model.hasOpened)
+        XCTAssertTrue(harness.speech.utterances.contains { $0.text.hasPrefix("Workout coach ready.") })
+    }
+
+    func testTheIntroductionWaitsOutBothVoicePrompts() {
+        let harness = WorkoutCoachHarness.make(preferences: InMemoryPreferences())
+        harness.model.onAppear(isApplicationActive: true)
+        harness.voice.status = .requestingPermission
+        harness.model.setApplicationActivity(.inactive)
+        harness.camera.emit(.running)
+        harness.model.setApplicationActivity(.active)   // microphone answered, speech prompt not yet shown
+        XCTAssertFalse(harness.model.hasOpened)
+        harness.model.setApplicationActivity(.inactive)
+        harness.model.setApplicationActivity(.active)
+        harness.voice.status = .listening
+        XCTAssertTrue(harness.model.hasOpened)
+        XCTAssertEqual(harness.speech.utterances.filter { $0.text.hasPrefix("Workout coach ready.") }.count, 1)
+    }
+
     func testMidSetCameraViewSelectionDoesNotSpeakAConfirmation() {
         let harness = WorkoutCoachHarness.make(
             preferences: InMemoryPreferences(),

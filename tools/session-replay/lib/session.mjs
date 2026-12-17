@@ -260,10 +260,10 @@ export class Session {
             add(event.t, "warn", "Main thread blocked", `${Math.round(event.ms)} ms · ${event.step}`);
           }
           break;
-        case "camera.interrupted": case "camera.failed": case "app.background": case "interruptionBegan":
+        case "camera.interrupted": case "camera.failed": case "app.background": case "app.inactive": case "interruptionBegan":
           add(event.t, "warn", event.type, event.message ?? "");
           break;
-        case "camera.running": case "app.foreground": case "interruptionEnded": case "opened":
+        case "camera.running": case "app.foreground": case "app.active": case "interruptionEnded": case "opened":
           add(event.t, "info", event.type);
           break;
         case "stance":

@@ -805,6 +805,115 @@ final class WorkoutSessionTests: XCTestCase {
         XCTAssertEqual(session.planRecords.values.filter { $0.outcome == .skipped }.count, 3)
     }
 
+    // MARK: - Inactive
+
+    func testInactivePausesAnExercisingSetAndResumesItWithoutACountdown() {
+        var session = readySession()
+        _ = session.handle(.command(.start), at: 2)
+
+        let pause = session.handle(.appInactivated, at: 3)
+        XCTAssertEqual(session.phase, .paused(.inactive))
+        XCTAssertTrue(pause.contains(.setCounting(false)))
+        XCTAssertTrue(spoken(pause).isEmpty)
+        _ = session.handle(.repCompleted(rep(epoch: session.analyzerEpoch)), at: 4)
+        XCTAssertEqual(session.repCount, 0)
+
+        let resume = session.handle(.appActivated, at: 8)
+        XCTAssertEqual(session.phase, .exercising)
+        XCTAssertTrue(resume.contains(.setCounting(true)))
+    }
+
+    func testInactiveFreezesATimedHold() {
+        var hold = press
+        hold.doseUnit = .seconds
+        hold.autoCompleteReps = 30
+        var session = readySession(exercise: hold)
+        _ = session.handle(.command(.start), at: 2)
+
+        _ = session.handle(.appInactivated, at: 12)
+        _ = session.handle(.tick, at: 100)
+        XCTAssertEqual(session.holdRemaining(at: 100), 20)
+        _ = session.handle(.appActivated, at: 100)
+        XCTAssertEqual(session.holdRemaining(at: 105), 15)
+    }
+
+    func testInactiveFreezesARunningRestButNotAFinishedOne() {
+        var session = readySession()
+        _ = session.handle(.command(.start), at: 2)
+        _ = session.handle(.command(.nextSet), at: 10)
+        XCTAssertEqual(session.restEndsAt, 100)
+
+        _ = session.handle(.appInactivated, at: 40)
+        _ = session.handle(.startPositionChanged(true), at: 50)
+        XCTAssertTrue(session.handle(.tick, at: 200).isEmpty)
+        XCTAssertEqual(session.phase, .resting)
+        XCTAssertEqual(session.restRemaining(at: 200), 60)
+        XCTAssertNil(session.startHoldProgress(at: 200))
+        _ = session.handle(.appActivated, at: 200)
+        XCTAssertEqual(session.restEndsAt, 260)
+
+        _ = session.handle(.appInactivated, at: 270)
+        _ = session.handle(.appActivated, at: 300)
+        XCTAssertEqual(session.restEndsAt, 260, "A rest already over stays over.")
+    }
+
+    func testAStartPositionMustBeHeldAgainAfterInactivity() {
+        var session = readySession()
+        _ = session.handle(.startPositionChanged(true), at: 2)
+        _ = session.handle(.appInactivated, at: 2.5)
+        _ = session.handle(.tick, at: 9)
+        XCTAssertEqual(session.phase, .ready)
+        _ = session.handle(.appActivated, at: 10)
+        _ = session.handle(.tick, at: 10.5)
+        XCTAssertEqual(session.phase, .ready)
+        _ = session.handle(.tick, at: 11)
+        XCTAssertEqual(session.phase, .exercising)
+    }
+
+    func testAUserPauseStaysAUserPauseThroughInactivity() {
+        var session = readySession()
+        _ = session.handle(.command(.start), at: 2)
+        _ = session.handle(.command(.pause), at: 3)
+        _ = session.handle(.appInactivated, at: 4)
+        XCTAssertEqual(session.phase, .paused(.user))
+        XCTAssertTrue(spoken(session.handle(.appActivated, at: 5)).isEmpty)
+        XCTAssertEqual(session.phase, .paused(.user))
+    }
+
+    func testBackgroundOrInterruptionReplacesAnInactivePause() {
+        for (event, reason) in [(WorkoutEvent.appBackgrounded, PauseReason.background),
+                                (.interruptionBegan, .interruption)] {
+            var session = readySession()
+            _ = session.handle(.command(.start), at: 2)
+            _ = session.handle(.appInactivated, at: 3)
+            _ = session.handle(event, at: 4)
+            XCTAssertEqual(session.phase, .paused(reason))
+            _ = session.handle(event == .appBackgrounded ? .appForegrounded : .appActivated, at: 9)
+            XCTAssertEqual(session.phase, .paused(reason), "It waits for resume.")
+        }
+    }
+
+    func testOnlyTheInactiveTimeIsGivenBackToARestThatGoesToTheBackground() {
+        var session = readySession()
+        _ = session.handle(.command(.start), at: 2)
+        _ = session.handle(.command(.nextSet), at: 10)
+        _ = session.handle(.appInactivated, at: 40)
+        _ = session.handle(.appBackgrounded, at: 41)
+        XCTAssertEqual(session.restEndsAt, 101)
+        XCTAssertEqual(session.restRemaining(at: 90), 11)
+    }
+
+    func testTheChooserOverASetKeepsItAcrossInactivity() {
+        var session = WorkoutSession(exercises: [press, HammerCurlExercise.definition()], initialExercise: press.id)
+        _ = session.handle(.framingChanged(FramingStatus(isReliable: true, guidance: nil)), at: 1)
+        _ = session.handle(.command(.start), at: 2)
+        _ = session.handle(.command(.changeExercise), at: 3)
+        _ = session.handle(.appInactivated, at: 4)
+        XCTAssertEqual(session.phase, .changingExercise(previous: .paused(.inactive)))
+        _ = session.handle(.appActivated, at: 5)
+        XCTAssertEqual(session.phase, .changingExercise(previous: .exercising))
+    }
+
     /// Opened and reliably framed, waiting in ready at t = 1.
     private func readySession(
         exercise: ExerciseDefinition? = nil,

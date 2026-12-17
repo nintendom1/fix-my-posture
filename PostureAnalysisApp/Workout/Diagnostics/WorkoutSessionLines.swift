@@ -488,6 +488,8 @@ enum WorkoutSessionLines {
         case .phoneTiltChanged(let tilted): return [("type", "tilt"), ("tilted", .bool(tilted))]
         case .appBackgrounded: return [("type", "app.background")]
         case .appForegrounded: return [("type", "app.foreground")]
+        case .appInactivated: return [("type", "app.inactive")]
+        case .appActivated: return [("type", "app.active")]
         case .interruptionBegan: return [("type", "interruptionBegan")]
         case .interruptionEnded: return [("type", "interruptionEnded")]
         case .voiceControlChanged(let active): return [("type", "voiceControl"), ("active", .bool(active))]

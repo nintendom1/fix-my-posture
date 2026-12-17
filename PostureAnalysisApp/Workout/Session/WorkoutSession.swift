@@ -4,6 +4,9 @@ enum PauseReason: Equatable {
     case user
     case background
     case interruption
+    /// The app is on screen but not active (Control Center, the app switcher, Siri, a permission prompt). The set
+    /// resumes by itself.
+    case inactive
 }
 
 enum WorkoutPhase: Equatable {
@@ -86,6 +89,10 @@ enum WorkoutEvent: Equatable {
     case tick
     case appBackgrounded
     case appForegrounded
+    /// The app stopped being active without going to the background.
+    case appInactivated
+    /// The app is active again after `appInactivated`.
+    case appActivated
     case interruptionBegan
     case interruptionEnded
     /// Voice control availability changes how prompts are worded.
@@ -212,6 +219,10 @@ struct WorkoutSession {
     /// What was left of a timed hold when it was paused or the exercise menu opened.
     private var holdRemainingWhenStopped: TimeInterval?
     private var holdCountdownAnnounced = false
+    /// When the app became inactive; rest and start holds don't advance while it is set.
+    private var inactiveSince: TimeInterval?
+    /// A background or interruption pause took over from an inactive one, so it waits for "resume".
+    private var systemPauseReplacedInactive = false
 
     private var guidanceChangedAt: TimeInterval?
     private var lastSpokenGuidance: FramingGuidance?
@@ -396,7 +407,8 @@ struct WorkoutSession {
         default:
             return nil
         }
-        guard effectiveStartsByHolding, framing.isReliable, let held = startPositionSince else { return nil }
+        guard inactiveSince == nil, effectiveStartsByHolding, framing.isReliable,
+              let held = startPositionSince else { return nil }
         // Holding is only known up to the latest analyzed frame. Without frames (reducer tests), the clock decides.
         let observed = lastPoseObservedAt.map { min(now, $0) } ?? now
         return max(0, min(1, (observed - max(held, phaseStart)) / Self.startHoldDuration))
@@ -404,7 +416,7 @@ struct WorkoutSession {
 
     func restRemaining(at now: TimeInterval) -> TimeInterval? {
         guard phase == .resting, let restEndsAt else { return nil }
-        return max(0, restEndsAt - now)
+        return max(0, restEndsAt - (inactiveSince ?? now))
     }
 
     mutating func handle(_ event: WorkoutEvent, at now: TimeInterval) -> [WorkoutEffect] {
@@ -427,16 +439,24 @@ struct WorkoutSession {
             lastTiltWarningAt = now
             return [.speak(Utterance(text: "Your phone is tilted. Stand it upright so your reps are measured accurately."))]
         case .tick:
-            return tick(at: now)
+            return inactiveSince == nil ? tick(at: now) : []
         case .appBackgrounded:
+            // The background counts by the clock, so only the time inactive before it is given back to a rest.
+            endInactivity(at: now)
             return pauseForSystem(.background, at: now)
         case .interruptionBegan:
             return pauseForSystem(.interruption, at: now)
         case .appForegrounded, .interruptionEnded:
-            if case .paused(let reason) = phase, reason != .user {
-                return [.speak(Utterance(text: "Paused. \(prompt("resume")) when ready."))]
+            if case .paused(let reason) = phase, reason != .user, reason != .inactive {
+                return [waitingToResume]
             }
             return []
+        case .appInactivated:
+            inactiveSince = inactiveSince ?? now
+            systemPauseReplacedInactive = false
+            return pauseForSystem(.inactive, at: now)
+        case .appActivated:
+            return activate(at: now)
         case .voiceControlChanged(let active):
             voiceControlActive = active
             return []
@@ -488,6 +508,10 @@ struct WorkoutSession {
                 phase = .paused(.user)
                 suspendHold(at: now)
                 return setCounting(false) + [.speak(Utterance(text: "Paused. \(prompt("resume")) when ready.", interrupts: true))]
+            case .paused(.inactive):
+                // Asked for, so it no longer resumes by itself.
+                phase = .paused(.user)
+                return []
             case .paused: return hint("Already paused.")
             case .resting: return hint("You're resting. \(prompt("start")) for the next set.")
             case .framing, .ready: return hint("The set hasn't started. \(prompt("start")) to begin.")
@@ -1052,9 +1076,50 @@ struct WorkoutSession {
         case .changingExercise(previous: .exercising):
             phase = .changingExercise(previous: .paused(reason))
             return setCounting(false)
+        // A background or interruption pause is stronger than an inactive one: it must not resume by itself.
+        case .paused(.inactive) where reason != .inactive:
+            phase = .paused(reason)
+            systemPauseReplacedInactive = true
+            return []
+        case .changingExercise(previous: .paused(.inactive)) where reason != .inactive:
+            phase = .changingExercise(previous: .paused(reason))
+            systemPauseReplacedInactive = true
+            return []
         default:
             return []
         }
+    }
+
+    /// Resumes what only inactivity paused.
+    private mutating func activate(at now: TimeInterval) -> [WorkoutEffect] {
+        endInactivity(at: now)
+        let replaced = systemPauseReplacedInactive
+        systemPauseReplacedInactive = false
+        switch phase {
+        case .paused(.inactive):
+            return resumeSet(at: now)
+        case .changingExercise(previous: .paused(.inactive)):
+            // The set stays held by the chooser; closing it returns to the set.
+            phase = .changingExercise(previous: .exercising)
+            return []
+        case .paused(let reason) where replaced && reason != .user:
+            return [waitingToResume]
+        default:
+            return []
+        }
+    }
+
+    private mutating func endInactivity(at now: TimeInterval) {
+        guard let since = inactiveSince else { return }
+        inactiveSince = nil
+        // A rest still running when the app went inactive gets that time back; one already over stays over.
+        if let end = restEndsAt, end > since { restEndsAt = end + (now - since) }
+        // A start position has to be held again from now.
+        if startPositionSince != nil { startPositionSince = now }
+    }
+
+    private var waitingToResume: WorkoutEffect {
+        .speak(Utterance(text: "Paused. \(prompt("resume")) when ready."))
     }
 
     private mutating func endWorkout(at now: TimeInterval) -> [WorkoutEffect] {

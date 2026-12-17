@@ -1,4 +1,5 @@
 import AVFoundation
+import UIKit
 import XCTest
 @testable import PostureAnalysisApp
 
@@ -507,6 +508,39 @@ final class AudioDirectorTests: XCTestCase {
         fireDelayed()
         director.workoutDidEnd()
         XCTAssertEqual(backend.rebuildCount, 1)
+    }
+
+    func testAnInactiveGateSilencesMusicAndEffects() {
+        var gate = AudioGate()
+        gate.isInactive = true
+        XCTAssertEqual(gate.musicSilence, .inactive)
+        XCTAssertEqual(gate.effectsGain, 0)
+    }
+
+    func testResigningActiveFadesMusicQuicklyAndBlocksEffectsUntilActiveAgain() throws {
+        let center = NotificationCenter()
+        let director = AudioDirector(preferences: preferences, session: session, backend: backend,
+                                     map: try AudioTestMap.load(), clock: { [unowned self] in self.now },
+                                     notificationCenter: center, usesTimer: false)
+        director.start()
+        director.setArea(.home)
+        XCTAssertEqual(backend.startedKeys, ["sparkling-twilight"])
+
+        now = 20
+        center.post(name: UIApplication.willResignActiveNotification, object: nil)
+        XCTAssertTrue(backend.log.contains("fadeOut a \(AudioDirector.inactiveFade)"))
+        XCTAssertEqual(director.snapshot.silenceReasons, ["inactive"])
+        director.play(.menuSelect)
+        director.playFanfare(.gradeReveal)
+        XCTAssertTrue(backend.played.isEmpty)
+        XCTAssertEqual(backend.startedKeys.count, 1)
+
+        now = 30
+        center.post(name: UIApplication.didBecomeActiveNotification, object: nil)
+        XCTAssertEqual(director.snapshot.silenceReasons, [])
+        XCTAssertEqual(backend.startedKeys, ["sparkling-twilight", "sparkling-twilight"])
+        guard case let .start(_, _, _, offset, _, _) = backend.started.last else { return XCTFail("no restart") }
+        XCTAssertEqual(offset, 20, accuracy: 1e-6, "Music resumes where it was.")
     }
 
     func testEndingAWorkoutBeforeTheFadeFinishesStillCompletes() throws {

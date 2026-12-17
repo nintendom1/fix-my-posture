@@ -23,9 +23,10 @@ private struct StoryDissolveModifier: ViewModifier {
         // bare, so Home carries no transform, blur or opacity modifier that could disturb hit testing.
         Group {
             if let openedAt, !hasDissolved {
-                TimelineView(.animation) { context in
+                TimelineView(.animation(minimumInterval: nil, paused: !AppActivity.shared.isActive)) { context in
                     let frame = StoryTransitionTimeline.frame(
-                        at: max(0, context.date.timeIntervalSince(openedAt)), reduced: reduced
+                        at: max(0, AppActivity.shared.activeElapsed(since: openedAt, at: context.date)),
+                        reduced: reduced
                     )
                     content
                         .opacity(frame.homeOpacity)
@@ -66,8 +67,10 @@ struct ContinueStoryOverlay: View {
         let reduced = motionPolicy == .reduced
         // The outer reader keeps the real safe area, which the full-bleed art below ignores.
         GeometryReader { outer in
-            TimelineView(.animation(minimumInterval: nil, paused: isReady)) { context in
-                let t = isReady ? StoryTransitionTimeline.readyAt : max(0, context.date.timeIntervalSince(openedAt))
+            let paused = isReady || !AppActivity.shared.isActive
+            TimelineView(.animation(minimumInterval: nil, paused: paused)) { context in
+                let elapsed = max(0, AppActivity.shared.activeElapsed(since: openedAt, at: context.date))
+                let t = isReady ? StoryTransitionTimeline.readyAt : elapsed
                 let frame = StoryTransitionTimeline.frame(at: t, reduced: reduced)
                 ContinueStoryFrameView(frame: frame) { entrance in
                     StoryOverlayScene(host: host, entrance: entrance, safeInsets: outer.safeAreaInsets,
@@ -112,9 +115,9 @@ struct ContinueStoryOverlay: View {
     private func leave(after delay: Double, then finish: @escaping () -> Void) {
         guard !isLeaving else { return }
         Task { @MainActor in
-            try? await Task.sleep(for: .seconds(delay))
+            try? await ActiveSleep.sleep(seconds: delay)
             isLeaving = true
-            try? await Task.sleep(for: .seconds(StoryStagingMath.presenceSeconds))
+            try? await ActiveSleep.sleep(seconds: StoryStagingMath.presenceSeconds)
             finish()
         }
     }
@@ -134,7 +137,7 @@ private struct StoryOverlayScene: View {
     var body: some View {
         // A new scene or the rating screen fades over the last one, so she never cuts in or out.
         ZStack { scene }
-            .animation(.easeInOut(duration: StoryStagingMath.presenceSeconds), value: sceneIdentity)
+            .animation(.easeInOut(duration: StoryStagingMath.presenceSeconds).freezingWhenInactive, value: sceneIdentity)
     }
 
     private var sceneIdentity: String {
@@ -152,7 +155,8 @@ private struct StoryOverlayScene: View {
                     .safeAreaPadding(.top, safeInsets.top)
                     .safeAreaPadding(.bottom, safeInsets.bottom)
                     .opacity(isLeaving ? 0 : entrance.dialogueOpacity)
-                    .animation(.easeOut(duration: StoryStagingMath.presenceSeconds), value: isLeaving)
+                    .animation(.easeOut(duration: StoryStagingMath.presenceSeconds).freezingWhenInactive,
+                               value: isLeaving)
                     .onAppear { host.ratingAppeared() }
                     .id(request.rating.cycleNumber)
                     .transition(.blurFade)

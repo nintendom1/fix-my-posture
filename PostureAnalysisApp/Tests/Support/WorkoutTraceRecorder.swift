@@ -255,6 +255,8 @@ final class WorkoutTraceRecorder: WorkoutSessionRecording {
         case .tick: return "tick"
         case .appBackgrounded: return "appBackgrounded"
         case .appForegrounded: return "appForegrounded"
+        case .appInactivated: return "appInactivated"
+        case .appActivated: return "appActivated"
         case .interruptionBegan: return "interruptionBegan"
         case .interruptionEnded: return "interruptionEnded"
         case .voiceControlChanged(let usable): return "voiceControl \(usable)"

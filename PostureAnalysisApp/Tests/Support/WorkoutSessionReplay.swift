@@ -311,6 +311,7 @@ struct WorkoutSessionReplayer {
         case "paused(user)": return .paused(.user)
         case "paused(background)": return .paused(.background)
         case "paused(interruption)": return .paused(.interruption)
+        case "paused(inactive)": return .paused(.inactive)
         default:
             guard label.hasPrefix("changingExercise("), label.hasSuffix(")"),
                   let previous = phase(String(label.dropFirst("changingExercise(".count).dropLast())) else { return nil }
