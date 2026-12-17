@@ -70,6 +70,31 @@ final class AudioEngineBackendTests: XCTestCase {
         XCTAssertEqual(try XCTUnwrap(backend.debugNodeVolume(.a)), 0, accuracy: 1e-6)
     }
 
+    func testTheFadeCurveKeepsEqualPower() {
+        let fadeIn = AudioEngineBackend.fadeEnvelope(from: 0, to: 1, progress: 0.5)
+        let fadeOut = AudioEngineBackend.fadeEnvelope(from: 1, to: 0, progress: 0.5)
+        XCTAssertEqual(fadeIn, 0.707, accuracy: 0.001)
+        XCTAssertEqual(1 - fadeOut, 0.293, accuracy: 0.001, "halfway out it has only fallen this far")
+        XCTAssertEqual(fadeIn * fadeIn + fadeOut * fadeOut, 1, accuracy: 0.001, "equal power")
+        XCTAssertEqual(AudioEngineBackend.fadeEnvelope(from: 0.4, to: 1, progress: 0), 0.4, accuracy: 1e-6)
+        XCTAssertEqual(AudioEngineBackend.fadeEnvelope(from: 0.4, to: 1, progress: 1), 1, accuracy: 1e-6)
+        XCTAssertEqual(AudioEngineBackend.fadeEnvelope(from: 0.4, to: 0, progress: 1), 0, accuracy: 1e-6)
+    }
+
+    // MARK: - Preload
+
+    func testPreloadDecodesWithoutPlaying() async throws {
+        let backend = try makeBackend()
+        backend.preload(keys: ["try-to-rebuild", "rom-hack"])
+        for _ in 0..<100 where !backend.debugHasDecoded("rom-hack") {
+            try await Task.sleep(nanoseconds: 100_000_000)
+        }
+        XCTAssertTrue(backend.debugHasDecoded("try-to-rebuild"))
+        XCTAssertTrue(backend.debugHasDecoded("rom-hack"))
+        XCTAssertFalse(backend.debugIsPlaying(.a))
+        XCTAssertFalse(backend.debugIsPlaying(.b))
+    }
+
     // MARK: - F3: a second request during a decode
 
     private func silentBuffer() throws -> AVAudioPCMBuffer {

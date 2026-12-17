@@ -4,7 +4,6 @@ struct RoutineDetailScreen: View {
     let state: RoutineDetailState
     let send: (RoutineDetailIntent) -> Void
 
-    @Environment(\.playCue) private var playCue
 
     private var palette: ColorPalette { ColorTokens.palette(for: .light) }
 
@@ -61,10 +60,7 @@ struct RoutineDetailScreen: View {
 
     private var navigationHeader: some View {
         HStack {
-            Button {
-                playCue(.menuBack)
-                send(.back)
-            } label: {
+            TapButton(cue: .menuBack, action: { send(.back) }) {
                 HStack(spacing: 4) {
                     Image(material: "chevron_left")
                         .font(.system(size: 28, weight: .bold, design: .rounded))
@@ -76,20 +72,20 @@ struct RoutineDetailScreen: View {
                 .contentShape(Rectangle())
                 .designAnchor("routine.back")
             }
-            .buttonStyle(.plain)
+            .buttonStyle(.tap(.control))
             .padding(.leading, -6)
 
             Spacer()
 
             if state.routine?.showsEditButton == true {
-                Button { send(.edit) } label: {
+                TapButton(action: { send(.edit) }) {
                     Text("Edit")
                         .font(HomeStyle.button)
                         .foregroundStyle(palette.tabActive)
                         .fixedSize()
                         .designAnchor("routine.edit")
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(.tap(.control))
                 .accessibilityLabel("Edit routine")
             }
         }
@@ -258,7 +254,7 @@ private struct RoutineActionButton: View {
     let action: () -> Void
 
     var body: some View {
-        Button(action: action) {
+        TapButton(action: action) {
             VStack(spacing: 2) {
                 Image(material: icon)
                     .font(.system(size: 22, weight: .bold))
@@ -271,7 +267,7 @@ private struct RoutineActionButton: View {
             .homeGlass(opacity: 0.6)
             .contentShape(RePhasePanelShape())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.tap(.card))
     }
 }
 

@@ -60,6 +60,8 @@ protocol AudioBackend: AnyObject {
     /// Drops the whole graph and starts it again.
     func rebuild() throws
     func stop()
+    /// Decodes these looping tracks in the background, one at a time, so their first play does not wait.
+    func preload(keys: [String])
     func startMusic(_ action: MusicScheduler.Action, userVolume: Float)
     func fadeOutMusic(node: MusicNode, duration: Double)
     func setMusicVolume(_ volume: Float)
@@ -109,8 +111,7 @@ final class AudioDirector: AudioDirecting, WorkoutAudioHandover {
     private let backend: any AudioBackend
     private let clock: () -> Double
     private let notificationCenter: NotificationCenter
-    /// Runs `work` after the delay. Tests replace it to fire by hand.
-    private let afterDelay: (Double, @escaping @MainActor () -> Void) -> Void
+    private let workoutHandover: WorkoutHandoverCoordinator
     private let usesTimer: Bool
 
     private var scheduler: MusicScheduler?
@@ -118,8 +119,7 @@ final class AudioDirector: AudioDirecting, WorkoutAudioHandover {
     private var wasAudible = false
     private var area: MusicArea?
     private var started = false
-    private var workoutDepth = 0
-    private var handoverToken = 0
+    private var hasPreloaded = false
     private var wakeTask: Task<Void, Never>?
     private var observers: [NSObjectProtocol] = []
     private var lastError: String?
@@ -129,7 +129,6 @@ final class AudioDirector: AudioDirecting, WorkoutAudioHandover {
     /// A configuration change or media-services reset arrived while the workout owned the session, so the graph must
     /// be rebuilt, not just restarted, before the next ambient start.
     private var graphNeedsRebuild = false
-    private var handover: Handover?
 
     /// Scales both music and effects on top of the user's volumes. 1 in the app; the developer bridge lowers it for a
     /// launch. Never persisted, and applied on every path that sets a level, so rebuilds and preference changes keep it.
@@ -142,12 +141,7 @@ final class AudioDirector: AudioDirecting, WorkoutAudioHandover {
 
     private var scaledMusicVolume: Float { gate.musicVolume * outputGain }
 
-    /// One workout handover: every `prepareForWorkout` caller waits on the same stop and deactivation.
-    private final class Handover {
-        var completions: [@MainActor () -> Void] = []
-        var isFinished = false
-    }
-
+    /// `afterDelay` runs work after a delay; tests replace it to fire by hand.
     init(preferences: any AppPreferencesStoring,
          session: any AmbientAudioSession,
          backend: any AudioBackend,
@@ -162,12 +156,12 @@ final class AudioDirector: AudioDirecting, WorkoutAudioHandover {
         self.clock = clock
         self.notificationCenter = notificationCenter
         self.usesTimer = usesTimer
-        self.afterDelay = afterDelay ?? { seconds, work in
+        workoutHandover = WorkoutHandoverCoordinator(afterDelay: afterDelay ?? { seconds, work in
             Task { @MainActor in
                 try? await Task.sleep(nanoseconds: UInt64(max(0, seconds) * 1_000_000_000))
                 work()
             }
-        }
+        })
         // Starts suspended: nothing plays until the gate says music is audible.
         scheduler = map.map { MusicScheduler(map: $0, suspended: true) }
         mapError = map == nil ? "Music map missing" : nil
@@ -283,22 +277,24 @@ final class AudioDirector: AudioDirecting, WorkoutAudioHandover {
     // MARK: - Workout handover
 
     func prepareForWorkout(completion: @escaping @MainActor () -> Void) {
-        workoutDepth += 1
-        guard workoutDepth == 1 else {
-            // A later workout waits for the same stop and deactivation as the first.
-            if let handover, !handover.isFinished {
-                handover.completions.append(completion)
-            } else {
-                completion()
-            }
-            return
-        }
-        let handover = Handover()
-        handover.completions = [completion]
-        self.handover = handover
+        workoutHandover.begin(
+            fadeOut: { fadeOutForWorkout() },
+            release: { [weak self] in self?.releaseForWorkout() },
+            completion: completion
+        )
+    }
+
+    func workoutDidEnd() {
+        guard workoutHandover.end() else { return }
+        gate.isInWorkout = false
+        evaluate()
+    }
+
+    // MARK: - Private
+
+    /// Silences music for a workout. True when something is fading out.
+    private func fadeOutForWorkout() -> Bool {
         gate.isInWorkout = true
-        handoverToken += 1
-        let token = handoverToken
         var fading = false
         if var scheduler {
             let actions = scheduler.suspend(now: clock(), fade: MusicTiming.workoutFade)
@@ -308,36 +304,16 @@ final class AudioDirector: AudioDirecting, WorkoutAudioHandover {
         }
         wasAudible = false
         wakeTask?.cancel()
-        let release: @MainActor () -> Void = { [weak self] in
-            if let self, token == self.handoverToken, self.workoutDepth > 0 {
-                self.backend.stop()
-                if self.sessionActive {
-                    self.session.deactivate()
-                    self.sessionActive = false
-                }
-            }
-            // Whether or not the workout is still open, everyone who asked for this handover is released together.
-            handover.isFinished = true
-            let waiting = handover.completions
-            handover.completions = []
-            waiting.forEach { $0() }
-        }
-        if fading {
-            afterDelay(MusicTiming.workoutFade, release)
-        } else {
-            release()
-        }
+        return fading
     }
 
-    func workoutDidEnd() {
-        workoutDepth = max(0, workoutDepth - 1)
-        guard workoutDepth == 0 else { return }
-        handoverToken += 1
-        gate.isInWorkout = false
-        evaluate()
+    private func releaseForWorkout() {
+        backend.stop()
+        if sessionActive {
+            session.deactivate()
+            sessionActive = false
+        }
     }
-
-    // MARK: - Private
 
     private func readPreferences() {
         gate.musicEnabled = preferences.musicEnabled
@@ -380,9 +356,19 @@ final class AudioDirector: AudioDirecting, WorkoutAudioHandover {
         if gate.isMusicAudible { _ = ensureEngine() }
     }
 
-    /// Activates the ambient session and starts the engine. False in a workout or when either fails.
+    /// Activates the ambient session and starts the engine. False in a workout or when either fails. The first time
+    /// this succeeds with music audible, the menu loops start decoding.
     @discardableResult
     private func ensureEngine() -> Bool {
+        guard startEngineIfNeeded() else { return false }
+        if !hasPreloaded, gate.isMusicAudible, let map = scheduler?.map {
+            hasPreloaded = true
+            backend.preload(keys: map.preloadKeys)
+        }
+        return true
+    }
+
+    private func startEngineIfNeeded() -> Bool {
         guard !gate.isInWorkout else { return false }
         if backend.isRunning, sessionActive, !graphNeedsRebuild, !gate.engineFailed { return true }
         do {

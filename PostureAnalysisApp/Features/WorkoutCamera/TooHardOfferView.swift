@@ -47,14 +47,14 @@ struct TooHardOfferView: View {
                     .foregroundStyle(palette.textSecondary)
                     .accessibilityAddTraits(.isHeader)
                 Spacer(minLength: 8)
-                Button(action: onDismiss) {
+                TapButton(cue: .menuBack, action: onDismiss) {
                     Image(systemName: "xmark")
                         .font(.system(size: 14, weight: .black, design: .rounded))
                         .foregroundStyle(palette.textSecondary)
                         .frame(width: 44, height: 44)
                         .contentShape(Rectangle())
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(.tap(.icon))
                 .accessibilityLabel("Close")
                 .accessibilityHint("Closes this offer. Your set keeps going.")
                 .accessibilityIdentifier("tooHardDismissButton")
@@ -90,7 +90,7 @@ struct TooHardOfferView: View {
 
     private func optionButton(_ title: String, detail: String, tint: Color, hint: String, identifier: String,
                               action: @escaping () -> Void) -> some View {
-        Button(action: action) {
+        TapButton(action: action) {
             VStack(spacing: 2) {
                 Text(title)
                     .font(.system(size: 16, weight: .black, design: .rounded))
@@ -111,7 +111,7 @@ struct TooHardOfferView: View {
             .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous).strokeBorder(tint, lineWidth: 2))
             .contentShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.tap(.card))
         .accessibilityLabel(title)
         .accessibilityHint(hint)
         .accessibilityIdentifier(identifier)

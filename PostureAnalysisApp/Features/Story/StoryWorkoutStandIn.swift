@@ -44,14 +44,14 @@ struct StoryWorkoutChooser: View {
         VStack(alignment: .leading, spacing: 12) {
             HStack(spacing: 10) {
                 if page != .root {
-                    Button { page = .root } label: {
+                    TapButton(cue: .menuBack, action: { page = .root }) {
                         Label("Back", systemImage: "chevron.left")
                             .font(HomeStyle.body.weight(.semibold))
                             .foregroundStyle(HomeStyle.ink)
                             .frame(minWidth: HomeStyle.minimumTouchTarget, minHeight: HomeStyle.minimumTouchTarget)
                             .contentShape(Rectangle())
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(.tap(.control))
                     .accessibilityIdentifier("story.workout.back")
                     .designAnchor("story.workout.back")
                 }
@@ -127,7 +127,7 @@ struct StoryWorkoutChooser: View {
     }
 
     private func button(_ label: String, id: String, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
+        TapButton(cue: id == "neverMind" ? .menuBack : .menuSelect, action: action) {
             Text(label)
                 .multilineTextAlignment(.center)
                 .frame(maxWidth: .infinity, minHeight: HomeStyle.minimumTouchTarget)

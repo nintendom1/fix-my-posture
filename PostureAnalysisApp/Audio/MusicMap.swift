@@ -130,6 +130,18 @@ struct MusicMap: Codable, Equatable {
         trackKey(for: area).flatMap { tracks[$0] }
     }
 
+    /// The looping tracks worth decoding ahead: those any area or story mood plays. The workout area does not count,
+    /// because music is suspended there, but its track stays if another area or a mood plays it.
+    var preloadKeys: [String] {
+        let areaKeys = areas.filter { $0.key != MusicArea.workout.rawValue }.values
+        let moodKeys = storyMoods.values.compactMap { mood in
+            tracks.first { $0.value.file == mood.file }?.key
+        }
+        return Set(areaKeys).union(moodKeys)
+            .filter { tracks[$0]?.loops == true }
+            .sorted()
+    }
+
     static func decode(from data: Data) throws -> MusicMap {
         try JSONDecoder().decode(MusicMap.self, from: data)
     }

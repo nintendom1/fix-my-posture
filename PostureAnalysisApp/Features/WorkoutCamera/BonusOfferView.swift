@@ -79,7 +79,7 @@ struct BonusOfferView: View {
 
     private func answerButton(_ title: String, tint: Color, action: @escaping () -> Void, hint: String,
                               identifier: String) -> some View {
-        Button(action: action) {
+        TapButton(action: action) {
             Text(title)
                 .font(.system(size: 17, weight: .black, design: .rounded))
                 .foregroundStyle(palette.textPrimary)
@@ -90,7 +90,7 @@ struct BonusOfferView: View {
                 .overlay(RoundedRectangle(cornerRadius: 20, style: .continuous).strokeBorder(tint, lineWidth: 2))
                 .contentShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.tap(.card))
         .accessibilityLabel(title)
         .accessibilityHint(hint)
         .accessibilityIdentifier(identifier)

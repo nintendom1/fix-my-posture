@@ -39,7 +39,7 @@ struct HistoryWorkoutDetailScreen: View {
                                 .monospacedDigit()
                                 .foregroundStyle(palette.textMuted)
                             if equipment != .bodyweight {
-                                Button(set.weight?.label ?? "Add weight") {
+                                TapButton(set.weight?.label ?? "Add weight") {
                                     editing = WeightEditTarget(entryID: entry.id, setIndex: index, equipment: equipment)
                                 }
                                 .font(HomeStyle.sans(.subheadline, weight: .semibold))
@@ -164,7 +164,7 @@ private struct WeightEditorView: View {
                     Text(equipment == .band ? "The band used for this set." : "The weight of each dumbbell.")
                 }
                 Section {
-                    Button("Remove Weight", role: .destructive) {
+                    TapButton("Remove Weight", role: .destructive) {
                         onSave(nil, applyToLater)
                         dismiss()
                     }
@@ -175,10 +175,10 @@ private struct WeightEditorView: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button("Cancel") { dismiss() }
+                    TapButton("Cancel", cue: .menuBack) { dismiss() }
                 }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("Save") {
+                    TapButton("Save") {
                         onSave(newWeight, applyToLater)
                         dismiss()
                     }

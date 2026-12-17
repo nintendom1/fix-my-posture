@@ -2,7 +2,6 @@ import SwiftUI
 
 struct SettingsScreen: View {
     @State private var viewModel: SettingsViewModel
-    @Environment(\.playCue) private var playCue
 
     private let coachPurple = RePhaseColors.buttonStart
     private let workoutOrange = RePhaseColors.navSelected
@@ -31,10 +30,7 @@ struct SettingsScreen: View {
                 VStack(alignment: .leading, spacing: 0) {
                     HStack {
                         Spacer()
-                        Button {
-                            playCue(.menuBack)
-                            viewModel.done()
-                        } label: {
+                        TapButton(cue: .menuBack, action: { viewModel.done() }) {
                             Text("Done")
                                 .font(HomeStyle.button)
                                 .foregroundStyle(ColorTokens.palette(for: .light).tabActive)
@@ -44,6 +40,7 @@ struct SettingsScreen: View {
                                 .designAnchor("settings.done")
                         }
                         .frame(minWidth: 44, minHeight: 44)
+                        .buttonStyle(.tap(.control))
                         .accessibilityIdentifier("settingsDoneButton")
                     }
 
@@ -454,7 +451,7 @@ private struct WorkoutRemindersSettingsPage: View {
                                 Text("Notifications are turned off for Fix My Posture.")
                                     .font(HomeStyle.metadata)
                                     .foregroundStyle(ColorTokens.palette(for: .light).textMuted)
-                                Button("Open Notification Settings", action: viewModel.openNotificationSettings)
+                                TapButton("Open Notification Settings", action: viewModel.openNotificationSettings)
                                     .font(HomeStyle.button)
                                     .foregroundStyle(ColorTokens.palette(for: .light).tabActive)
                             }
@@ -594,7 +591,7 @@ private struct WorkoutRemindersSettingsPage: View {
                 ForEach(1...7, id: \.self) { weekday in
                     let selected = viewModel.workoutReminderSettings.weekdays.contains(weekday)
                     let label = shortWeekdayLabels[weekday - 1]
-                    Button {
+                    TapButton(action: {
                         viewModel.updateReminderSettings { settings in
                             if settings.weekdays.contains(weekday) {
                                 guard settings.weekdays.count > 1 else { return }
@@ -603,7 +600,7 @@ private struct WorkoutRemindersSettingsPage: View {
                                 settings.weekdays.insert(weekday)
                             }
                         }
-                    } label: {
+                    }) {
                         Text(label)
                             .font(HomeStyle.sans(.subheadline, weight: .medium))
                             .foregroundStyle(selected ? Color.white : ColorTokens.palette(for: .light).textMuted)
@@ -613,7 +610,7 @@ private struct WorkoutRemindersSettingsPage: View {
                                 in: Circle()
                             )
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(.tap(.icon))
                     .accessibilityLabel(weekdayNames[weekday - 1])
                     .accessibilityValue(selected ? "Selected" : "Not selected")
                     .accessibilityIdentifier("workoutReminderWeekday\(weekday)")

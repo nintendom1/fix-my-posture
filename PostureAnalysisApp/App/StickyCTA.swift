@@ -22,7 +22,8 @@ struct StickyCTALayoutFixture: View {
             NavigationStack {
                 Color.clear
                     .stickyCTA {
-                        Button("Continue") {}
+                        TapButton("Continue") {}
+                            .buttonStyle(.tap(.control))
                             .frame(maxWidth: .infinity)
                             .frame(height: Metrics.Size.stickyCTA)
                             .background(Color.accentColor)

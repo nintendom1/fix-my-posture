@@ -155,7 +155,7 @@ public struct PostureReportView: View {
                         .pickerStyle(.segmented)
                         .accessibilityIdentifier("referenceStylePicker")
 
-                        Button(action: startReplayAnimation) {
+                        TapButton(action: startReplayAnimation) {
                             Label("Replay", systemImage: "play.circle.fill")
                                 .bold()
                         }

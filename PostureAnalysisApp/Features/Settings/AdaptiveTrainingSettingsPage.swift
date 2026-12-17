@@ -70,7 +70,7 @@ struct AdaptiveTrainingSettingsPage: View {
                                 .frame(maxWidth: .infinity, alignment: .leading)
                                 .accessibilityIdentifier("adaptiveSettingsArea-\(line.family.rawValue)")
                             if canRemove {
-                                Button("Remove") { viewModel.requestRemoval(of: line.family) }
+                                TapButton("Remove") { viewModel.requestRemoval(of: line.family) }
                                     .font(HomeStyle.metadata)
                                     .foregroundStyle(ColorTokens.palette(for: .light).textMuted)
                                     .accessibilityIdentifier("adaptiveSettingsRemove-\(line.family.rawValue)")
@@ -151,14 +151,14 @@ struct AdaptiveTrainingSettingsPage: View {
     }
 
     private func primaryButton(_ title: String, identifier: String, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
+        TapButton(action: action) {
             Text(title)
                 .font(HomeStyle.button)
                 .foregroundStyle(Color.white)
                 .frame(maxWidth: .infinity, minHeight: 52)
                 .background(RePhaseColors.buttonGradient, in: RePhaseButtonShape())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.tap(.card))
         .accessibilityIdentifier(identifier)
     }
 

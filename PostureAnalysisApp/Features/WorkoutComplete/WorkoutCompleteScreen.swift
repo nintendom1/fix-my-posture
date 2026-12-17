@@ -5,7 +5,6 @@ struct WorkoutCompleteScreen: View {
     let onDone: () -> Void
 
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
-    @Environment(\.playCue) private var playCue
 
     private let palette = ColorTokens.palette(for: .light)
 
@@ -31,10 +30,7 @@ struct WorkoutCompleteScreen: View {
     private var header: some View {
         HStack {
             Spacer(minLength: 0)
-            Button {
-                playCue(.menuBack)
-                finish()
-            } label: {
+            TapButton(cue: .menuBack, action: { finish() }) {
                 Image(material: "close")
                     .font(.system(size: 22, weight: .bold, design: .rounded))
                     .foregroundStyle(palette.textPrimary)
@@ -42,7 +38,7 @@ struct WorkoutCompleteScreen: View {
                     .background(RePhaseColors.controlFill, in: Circle())
                     .contentShape(Circle())
             }
-            .buttonStyle(.plain)
+            .buttonStyle(.tap(.icon))
             .accessibilityLabel("Close")
             .accessibilityIdentifier("completeCloseButton")
             .designAnchor("complete.close")
@@ -158,10 +154,7 @@ struct WorkoutCompleteScreen: View {
     }
 
     private var doneButton: some View {
-        Button {
-            playCue(.menuSelect)
-            finish()
-        } label: {
+        TapButton(action: { finish() }) {
             Text("Done")
                 .font(HomeStyle.button)
                 .foregroundStyle(Color.white)
@@ -169,17 +162,16 @@ struct WorkoutCompleteScreen: View {
                 .frame(height: Metrics.Size.primaryCTA)
                 .background(RePhaseColors.buttonGradient, in: RePhaseButtonShape())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.tap(.card))
         .accessibilityIdentifier("workoutCompleteDoneButton")
         .designAnchor("complete.done")
     }
 
     private var historyButton: some View {
-        Button {
-            playCue(.menuSelect)
+        TapButton(action: {
             onDone()
             viewModel.viewHistory()
-        } label: {
+        }) {
             Text("View in history")
                 .font(HomeStyle.button)
                 .foregroundStyle(palette.tabActive)
@@ -188,7 +180,7 @@ struct WorkoutCompleteScreen: View {
                 .contentShape(Rectangle())
                 .designAnchor("complete.history")
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.tap(.control))
         .accessibilityIdentifier("workoutCompleteHistoryButton")
         .padding(.top, -4)
     }

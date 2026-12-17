@@ -72,7 +72,7 @@ struct TrainHomeScreen: View {
 
             if isTabRootHeaderCollapsed {
                 tabRootHeader(compact: true)
-                    .transition(.opacity)
+                    .transition(.blurFade)
                     .zIndex(1)
             }
         }
@@ -89,7 +89,7 @@ struct TrainHomeScreen: View {
         NavigationStack {
             List {
                 ForEach(state.routineChoices, id: \.id) { routine in
-                    Button { send(.selectRoutine(routine.id)) } label: {
+                    TapButton(action: { send(.selectRoutine(routine.id)) }) {
                         VStack(alignment: .leading, spacing: 4) {
                             Text(routine.name)
                                 .font(HomeStyle.serif(.headline))
@@ -110,7 +110,7 @@ struct TrainHomeScreen: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
-                    Button("Done") { send(.dismissRoutinePicker) }
+                    TapButton("Done", cue: .menuBack) { send(.dismissRoutinePicker) }
                         .foregroundStyle(RePhaseColors.navSelected)
                 }
             }

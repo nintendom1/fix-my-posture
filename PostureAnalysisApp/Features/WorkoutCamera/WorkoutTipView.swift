@@ -65,6 +65,7 @@ struct WorkoutTipOverlayView: View {
                     WorkoutTipBubble(cue: tip.cue, compact: placed.isCompact, borderTint: borderTint)
                         .frame(width: placed.frame.width, height: placed.frame.height)
                         .position(x: placed.frame.midX, y: placed.frame.midY)
+                        // Opacity, not blur: this sits over the live preview.
                         .transition(.opacity)
                         .accessibilityElement(children: .combine)
                         .accessibilityLabel("Tip: \(tip.cue.text)")

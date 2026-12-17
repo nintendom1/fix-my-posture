@@ -54,7 +54,7 @@ struct PostureHomeScreen: View {
 
             if isHeaderCollapsed {
                 tabRootHeader(compact: true)
-                    .transition(.opacity)
+                    .transition(.blurFade)
                     .zIndex(1)
             }
         }
@@ -111,7 +111,7 @@ struct PostureHomeScreen: View {
                 .fixedSize(horizontal: false, vertical: true)
                 .designAnchor("posture.liveDescription")
 
-            Button { send(.startLiveCheck) } label: {
+            TapButton(action: { send(.startLiveCheck) }) {
                 HStack(spacing: 6) {
                     Image(material: "videocam")
                         .font(.system(size: 22, weight: .bold))
@@ -185,7 +185,7 @@ struct PostureHomeScreen: View {
         anchor: String,
         action: @escaping () -> Void
     ) -> some View {
-        Button(action: action) {
+        TapButton(action: action) {
             VStack(alignment: .leading, spacing: 6) {
                 Image(material: icon)
                     .font(.system(size: 26, weight: .medium))
@@ -203,7 +203,7 @@ struct PostureHomeScreen: View {
             .contentShape(RePhasePanelShape())
             .designAnchor(anchor)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.tap(.card))
     }
 
     private var assessmentsSection: some View {
@@ -214,10 +214,10 @@ struct PostureHomeScreen: View {
                     .foregroundStyle(palette.textPrimary)
                     .designAnchor("posture.assessments")
                 Spacer()
-                Button("See all") { send(.openHistory) }
+                TapButton("See all") { send(.openHistory) }
                     .font(HomeStyle.button)
                     .foregroundStyle(palette.tabPostureActive)
-                    .buttonStyle(.plain)
+                    .buttonStyle(.tap(.control))
                     .accessibilityIdentifier("postureSeeAllButton")
             }
 
@@ -243,7 +243,7 @@ struct PostureHomeScreen: View {
     }
 
     private func assessmentRow(_ row: PostureHomeAssessmentRow, anchor: String?) -> some View {
-        Button { send(.openAssessment(row.id)) } label: {
+        TapButton(action: { send(.openAssessment(row.id)) }) {
             HStack(spacing: 12) {
                 ZStack {
                     RoundedRectangle(cornerRadius: 12, style: .continuous)
@@ -281,7 +281,7 @@ struct PostureHomeScreen: View {
             .contentShape(RePhasePanelShape())
             .modifier(OptionalPostureAnchor(name: anchor))
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.tap(.card))
         .contextMenu {
             Button {
                 send(.setBaseline(id: row.id, isBaseline: !row.isBaseline))
@@ -331,12 +331,12 @@ struct PostureHistoryScreen: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 14) {
-                Button(action: { dismiss() }) {
+                TapButton(cue: .menuBack, action: { dismiss() }) {
                     Label("Posture", systemImage: "chevron.left")
                         .font(HomeStyle.button)
                         .foregroundStyle(palette.tabPostureActive)
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(.tap(.control))
                 .frame(minHeight: 44, alignment: .leading)
 
                 Text("Assessments")
@@ -362,7 +362,7 @@ struct PostureHistoryScreen: View {
     }
 
     private func historyRow(_ row: PostureHomeAssessmentRow) -> some View {
-        Button { send(.openAssessment(row.id)) } label: {
+        TapButton(action: { send(.openAssessment(row.id)) }) {
             HStack(spacing: 12) {
                 StripedThumbnail()
                     .frame(width: 48, height: 60)
@@ -380,7 +380,7 @@ struct PostureHistoryScreen: View {
             .homeGlass(opacity: 0.6)
             .contentShape(RePhasePanelShape())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.tap(.card))
         .contextMenu {
             Button { send(.setBaseline(id: row.id, isBaseline: !row.isBaseline)) } label: {
                 Label(row.isBaseline ? "Remove Baseline" : "Set as Baseline", systemImage: row.isBaseline ? "star.slash" : "star")

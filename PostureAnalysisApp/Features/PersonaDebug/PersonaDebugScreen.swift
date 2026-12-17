@@ -59,7 +59,7 @@ struct PersonaDebugScreen: View {
                 }
 
                 HStack(spacing: 12) {
-                    Button("Run detectors now") {
+                    TapButton("Run detectors now") {
                         Task { await viewModel.runDetectorsNow() }
                     }
                     .font(HomeStyle.metadata)
@@ -68,7 +68,7 @@ struct PersonaDebugScreen: View {
 
                     Spacer(minLength: 4)
 
-                    Button("Reset Persona…") {
+                    TapButton("Reset Persona…") {
                         isResetConfirmationPresented = true
                     }
                     .font(HomeStyle.metadata)
@@ -94,12 +94,10 @@ struct PersonaDebugScreen: View {
             } else {
                 VStack(spacing: 0) {
                     ForEach(Array(viewModel.sent.enumerated()), id: \.element.id) { index, trace in
-                        Button {
-                            viewModel.selectTrace(trace)
-                        } label: {
+                        TapButton(action: { viewModel.selectTrace(trace) }) {
                             sentRow(trace)
                         }
-                        .buttonStyle(.plain)
+                        .buttonStyle(.tap(.card))
                         .accessibilityLabel("\(trace.title ?? trace.observation.contentKey), \(PersonaDebugViewModel.deliveryDescription(trace.delivery))")
                         if index < viewModel.sent.count - 1 { rowDivider }
                     }
@@ -116,12 +114,10 @@ struct PersonaDebugScreen: View {
             } else {
                 VStack(spacing: 0) {
                     ForEach(Array(viewModel.suppressed.enumerated()), id: \.element.id) { index, trace in
-                        Button {
-                            viewModel.selectTrace(trace)
-                        } label: {
+                        TapButton(action: { viewModel.selectTrace(trace) }) {
                             suppressedRow(trace)
                         }
-                        .buttonStyle(.plain)
+                        .buttonStyle(.tap(.card))
                         if index < viewModel.suppressed.count - 1 { rowDivider }
                     }
                 }
@@ -152,9 +148,7 @@ struct PersonaDebugScreen: View {
                     emptyMessage("No copy is available for these selections.")
                 }
 
-                Button {
-                    Task { await viewModel.send() }
-                } label: {
+                TapButton(action: { Task { await viewModel.send() } }) {
                     Text(viewModel.isSending ? "Scheduling…" : "Send")
                         .font(HomeStyle.button)
                         .foregroundStyle(.white)
@@ -164,7 +158,7 @@ struct PersonaDebugScreen: View {
                             in: RePhaseButtonShape()
                         )
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(.tap(.card))
                 .disabled(viewModel.isSending || viewModel.preview == nil)
                 .accessibilityIdentifier("personaDebugSend")
 
@@ -212,15 +206,13 @@ struct PersonaDebugScreen: View {
 
     private var variantStepper: some View {
         HStack(spacing: 12) {
-            Button {
-                viewModel.stepVariant(by: -1)
-            } label: {
+            TapButton(action: { viewModel.stepVariant(by: -1) }) {
                 Image(systemName: "chevron.left")
                     .foregroundStyle(ColorTokens.palette(for: .light).tabActive)
                     .frame(width: 42, height: 36)
                     .background(RePhaseColors.controlFill, in: Capsule())
             }
-            .buttonStyle(.plain)
+            .buttonStyle(.tap(.icon))
             .accessibilityLabel("Previous variant")
 
             Text("Variant \(viewModel.variantIndex + 1) of \(viewModel.variantCount)")
@@ -229,15 +221,13 @@ struct PersonaDebugScreen: View {
                 .frame(maxWidth: .infinity)
                 .accessibilityIdentifier("personaDebugVariant")
 
-            Button {
-                viewModel.stepVariant(by: 1)
-            } label: {
+            TapButton(action: { viewModel.stepVariant(by: 1) }) {
                 Image(systemName: "chevron.right")
                     .foregroundStyle(ColorTokens.palette(for: .light).tabActive)
                     .frame(width: 42, height: 36)
                     .background(RePhaseColors.controlFill, in: Capsule())
             }
-            .buttonStyle(.plain)
+            .buttonStyle(.tap(.icon))
             .accessibilityLabel("Next variant")
         }
     }
@@ -554,7 +544,7 @@ private struct PersonaDecisionTraceDetailView: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
-                    Button("Done") { dismiss() }
+                    TapButton("Done", cue: .menuBack) { dismiss() }
                         .font(HomeStyle.sans(.subheadline, weight: .medium))
                 }
             }

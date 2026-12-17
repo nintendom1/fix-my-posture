@@ -187,7 +187,7 @@ struct SettingsDeveloperDiagnosticsPage: View {
                 .homeGlass(opacity: 0.6)
 
             if viewModel.latestAssessmentID != nil {
-                Button("Open latest assessment", action: viewModel.openLatestAssessment)
+                TapButton("Open latest assessment", action: viewModel.openLatestAssessment)
                     .font(HomeStyle.sans(.body, weight: .medium))
                     .foregroundStyle(ColorTokens.palette(for: .light).tabActive)
                     .frame(maxWidth: .infinity, minHeight: 52)
@@ -195,7 +195,7 @@ struct SettingsDeveloperDiagnosticsPage: View {
             }
 
             if viewModel.notificationPreview != nil {
-                Button("Notification preview") { viewModel.navigate(to: .notificationPreview) }
+                TapButton("Notification preview") { viewModel.navigate(to: .notificationPreview) }
                     .font(HomeStyle.sans(.body, weight: .medium))
                     .foregroundStyle(ColorTokens.palette(for: .light).tabActive)
                     .frame(maxWidth: .infinity, minHeight: 52)
@@ -204,7 +204,7 @@ struct SettingsDeveloperDiagnosticsPage: View {
             }
 
             if viewModel.personaDebug != nil {
-                Button("Persona debug") { viewModel.navigate(to: .personaDebug) }
+                TapButton("Persona debug") { viewModel.navigate(to: .personaDebug) }
                     .font(HomeStyle.sans(.body, weight: .medium))
                     .foregroundStyle(ColorTokens.palette(for: .light).tabActive)
                     .frame(maxWidth: .infinity, minHeight: 52)
@@ -213,7 +213,7 @@ struct SettingsDeveloperDiagnosticsPage: View {
             }
 
             if viewModel.adaptiveDebug != nil {
-                Button("Adaptive training") { viewModel.navigate(to: .adaptiveDebug) }
+                TapButton("Adaptive training") { viewModel.navigate(to: .adaptiveDebug) }
                     .font(HomeStyle.sans(.body, weight: .medium))
                     .foregroundStyle(ColorTokens.palette(for: .light).tabActive)
                     .frame(maxWidth: .infinity, minHeight: 52)
@@ -222,7 +222,7 @@ struct SettingsDeveloperDiagnosticsPage: View {
             }
 
             if viewModel.workoutRecordings != nil {
-                Button("Workout recordings") { viewModel.navigate(to: .workoutRecordings) }
+                TapButton("Workout recordings") { viewModel.navigate(to: .workoutRecordings) }
                     .font(HomeStyle.sans(.body, weight: .medium))
                     .foregroundStyle(ColorTokens.palette(for: .light).tabActive)
                     .frame(maxWidth: .infinity, minHeight: 52)
@@ -231,7 +231,7 @@ struct SettingsDeveloperDiagnosticsPage: View {
             }
 
             if viewModel.canResetWeek {
-                Button("Reset week", action: viewModel.requestWeekReset)
+                TapButton("Reset week", action: viewModel.requestWeekReset)
                     .font(HomeStyle.sans(.body, weight: .medium))
                     .foregroundStyle(ColorTokens.palette(for: .light).tabActive)
                     .frame(maxWidth: .infinity, minHeight: 52)
@@ -308,13 +308,8 @@ private struct SettingsChoiceRow: View {
     var showsSeparator = false
     let action: () -> Void
 
-    @Environment(\.playCue) private var playCue
-
     var body: some View {
-        Button {
-            playCue(.menuSelect)
-            action()
-        } label: {
+        TapButton(action: action) {
             HStack(spacing: 12) {
                 VStack(alignment: .leading, spacing: 3) {
                     Text(title)
@@ -341,7 +336,7 @@ private struct SettingsChoiceRow: View {
             }
             .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.tap(.card))
     }
 }
 

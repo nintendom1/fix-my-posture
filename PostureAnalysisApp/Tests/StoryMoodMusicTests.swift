@@ -91,15 +91,15 @@ final class StoryMoodMusicTests: XCTestCase {
 
         let actions = scheduler.setStoryMood(.track("t-arrive"), now: 10.1)
 
-        XCTAssertEqual(scheduler.currentTrackKey, "t-arrive", "no 1.5 s dwell")
+        XCTAssertEqual(scheduler.currentTrackKey, "t-arrive", "no dwell")
         XCTAssertNil(scheduler.pending)
         XCTAssertEqual(scheduler.committedArea, .story)
         XCTAssertEqual(actions.count, 2)
         guard case .fadeOut(_, let out) = actions[0], case .start(let key, _, _, _, let fadeIn, _) = actions[1] else {
             return XCTFail("expected a fade-out then a start: \(actions)")
         }
-        XCTAssertEqual(out, 0.8)
-        XCTAssertEqual(fadeIn, 0.8)
+        XCTAssertEqual(out, 0.5)
+        XCTAssertEqual(fadeIn, 0.5)
         XCTAssertEqual(key, "t-arrive")
     }
 
@@ -112,7 +112,7 @@ final class StoryMoodMusicTests: XCTestCase {
         XCTAssertTrue(scheduler.setStoryMood(.track("t-meet"), now: 21).isEmpty, "the same mood again changes nothing")
     }
 
-    func testSilenceFadesOutOverEightTenthsAndStaysQuiet() {
+    func testSilenceFadesOutOverHalfASecondAndStaysQuiet() {
         var scheduler = playingStory()
         _ = scheduler.setStoryMood(.track("t-arrive"), now: 10.1)
 
@@ -120,7 +120,7 @@ final class StoryMoodMusicTests: XCTestCase {
 
         XCTAssertEqual(actions.count, 1)
         guard case .fadeOut(_, let duration) = actions[0] else { return XCTFail("expected a fade-out") }
-        XCTAssertEqual(duration, 0.8)
+        XCTAssertEqual(duration, 0.5)
         XCTAssertNil(scheduler.currentTrackKey)
         XCTAssertTrue(scheduler.tick(now: 60).isEmpty, "silence does not restart on its own")
         XCTAssertNil(scheduler.currentTrackKey)
@@ -199,7 +199,7 @@ final class StoryMoodMusicTests: XCTestCase {
 
         director.setStoryMood("silence")
         XCTAssertNil(director.snapshot.currentTrack)
-        XCTAssertEqual(backend.log.last, "fadeOut \(MusicNode.b) 0.8")
+        XCTAssertEqual(backend.log.last, "fadeOut \(MusicNode.b) 0.5")
 
         director.setStoryMood("broken")
         XCTAssertNil(director.snapshot.currentTrack, "an unknown mood changes nothing")

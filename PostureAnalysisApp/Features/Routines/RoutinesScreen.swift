@@ -5,7 +5,6 @@ struct RoutinesScreen: View {
     let send: (RoutinesIntent) -> Void
 
     @Environment(\.motionPolicy) private var motionPolicy
-    @Environment(\.playCue) private var playCue
     @State private var tabRootScrollOffset: CGFloat = 0
     @State private var tabRootTitleFrame: CGRect = .zero
 
@@ -56,7 +55,7 @@ struct RoutinesScreen: View {
 
             if isTabRootHeaderCollapsed {
                 tabRootHeader(compact: true)
-                    .transition(.opacity)
+                    .transition(.blurFade)
                     .zIndex(1)
             }
         }
@@ -107,10 +106,7 @@ struct RoutinesScreen: View {
     }
 
     private func createRoutineButton(anchor: String) -> some View {
-        Button {
-            playCue(.menuSelect)
-            send(.createRoutine)
-        } label: {
+        TapButton(action: { send(.createRoutine) }) {
             Image(material: "add")
                 .font(.system(size: 24, weight: .bold, design: .rounded))
                 .foregroundStyle(.white)
@@ -119,15 +115,12 @@ struct RoutinesScreen: View {
                 .contentShape(Circle())
                 .designAnchor(anchor)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.tap(.icon))
         .accessibilityLabel("New routine")
     }
 
     private var createRoutineTile: some View {
-        Button {
-            playCue(.menuSelect)
-            send(.createRoutine)
-        } label: {
+        TapButton(action: { send(.createRoutine) }) {
             VStack(spacing: 4) {
                 Image(material: "add_circle")
                     .font(.system(size: 28, weight: .regular, design: .rounded))
@@ -150,7 +143,7 @@ struct RoutinesScreen: View {
             .contentShape(RePhasePanelShape())
             .designAnchor("routines.emptyState")
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.tap(.card))
         .accessibilityLabel("Create Routine")
     }
 
@@ -182,14 +175,8 @@ struct RoutinesScreen: View {
         RoutineCardView(
             routine: routine,
             anchor: cardAnchor(for: routine, index: index),
-            open: {
-                playCue(.menuSelect)
-                send(.open(routine.id))
-            },
-            start: {
-                playCue(.menuSelect)
-                send(.start(routine.id))
-            },
+            open: { send(.open(routine.id)) },
+            start: { send(.start(routine.id)) },
             edit: { send(.edit(routine.id)) },
             duplicate: { send(.duplicate(routine.id)) },
             delete: { send(.requestDelete(routine.id)) }
@@ -222,7 +209,7 @@ private struct RoutineCardView: View {
     }
 
     var body: some View {
-        Button(action: open) {
+        TapButton(action: open) {
             VStack(spacing: 10) {
                 HStack {
                     Text(routine.name)
@@ -278,7 +265,7 @@ private struct RoutineCardView: View {
             .contentShape(RePhasePanelShape())
             .designAnchor(anchor)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.tap(.card))
         .overlay(alignment: .topTrailing) {
             Menu {
                 ForEach(routine.menuActions, id: \.self) { action in
@@ -333,8 +320,8 @@ private struct RoutineStartButton: View {
     let action: () -> Void
 
     var body: some View {
-        Button(action: action) { RoutineStartLabel() }
-            .buttonStyle(.plain)
+        TapButton(action: action) { RoutineStartLabel() }
+            .buttonStyle(.tap(.control))
             .accessibilityLabel("Start routine")
     }
 }

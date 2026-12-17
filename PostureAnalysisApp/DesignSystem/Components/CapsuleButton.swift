@@ -6,6 +6,7 @@ struct CapsuleButton: View {
     /// nil uses the appearance's primary text color.
     var tint: Color? = nil
     var appearance: ColorAppearance = .dark
+    var cue: SynthCue? = .menuSelect
     let action: () -> Void
 
     private var palette: ColorPalette { ColorTokens.palette(for: appearance) }
@@ -15,7 +16,7 @@ struct CapsuleButton: View {
     }
 
     var body: some View {
-        Button(action: action) {
+        TapButton(cue: cue, action: action) {
             HStack(spacing: Metrics.Spacing.xSmall) {
                 if let icon {
                     Image(systemName: icon)
@@ -34,7 +35,7 @@ struct CapsuleButton: View {
             .frame(minHeight: Metrics.Size.tapTarget)
             .contentShape(shape)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.tap(.control))
     }
 }
 

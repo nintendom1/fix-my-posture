@@ -11,8 +11,7 @@ struct RePhasePrimaryButtonStyle: ButtonStyle {
             .padding(.horizontal, Metrics.Spacing.large)
             .frame(maxWidth: .infinity, minHeight: Self.minimumHeight)
             .background(RePhaseButtonShape().fill(RePhaseColors.buttonGradient))
-            .overlay(RePhaseButtonShape().fill(Color.black.opacity(configuration.isPressed ? 0.14 : 0)))
-            .scaleEffect(configuration.isPressed ? 0.98 : 1)
+            .modifier(PressFeedback(size: .card, isPressed: configuration.isPressed))
             .contentShape(RePhaseButtonShape())
     }
 }
@@ -28,8 +27,7 @@ struct RePhaseStartButtonStyle: ButtonStyle {
             .padding(.horizontal, Metrics.Spacing.large)
             .frame(maxWidth: .infinity, minHeight: Self.minimumHeight)
             .background(RePhaseButtonShape().fill(RePhaseColors.startButtonGradient))
-            .overlay(RePhaseButtonShape().fill(Color.black.opacity(configuration.isPressed ? 0.08 : 0)))
-            .scaleEffect(configuration.isPressed ? 0.98 : 1)
+            .modifier(PressFeedback(size: .card, isPressed: configuration.isPressed))
             .contentShape(RePhaseButtonShape())
     }
 }

@@ -40,7 +40,7 @@ struct ExerciseChooserOverlay: View {
                     .multilineTextAlignment(.center)
             }
             ForEach(session.exercises) { exercise in
-                Button { onSelect(exercise.id) } label: {
+                TapButton(action: { onSelect(exercise.id) }) {
                     HStack {
                         ExerciseSummaryLabel(exercise: exercise, detail: detail(for: exercise))
                         Spacer()
@@ -56,7 +56,7 @@ struct ExerciseChooserOverlay: View {
                         .strokeBorder(exercise.id == session.exerciseID ? palette.tabActive.opacity(0.3) : palette.borderCard, lineWidth: 1))
                     .contentShape(RoundedRectangle(cornerRadius: Metrics.Radius.row, style: .continuous))
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(.tap(.card))
                 .accessibilityIdentifier("chooseExercise_\(exercise.id.rawValue)")
             }
             if voiceActive {
@@ -64,7 +64,7 @@ struct ExerciseChooserOverlay: View {
                     .textStyle(.caption1)
                     .foregroundStyle(palette.textMuted)
             }
-            CapsuleButton(title: "Cancel", tint: palette.textPrimary, appearance: .light, action: onCancel)
+            CapsuleButton(title: "Cancel", tint: palette.textPrimary, appearance: .light, cue: .menuBack, action: onCancel)
                 .accessibilityIdentifier("cancelChooseExerciseButton")
         }
         .padding(20)

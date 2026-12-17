@@ -40,6 +40,10 @@ final class FakeAudioBackend: AudioBackend {
     private(set) var effectsGain: Float?
     private(set) var startVolumes: [Float] = []
 
+    private(set) var preloads: [[String]] = []
+
+    func preload(keys: [String]) { preloads.append(keys) }
+
     func startMusic(_ action: MusicScheduler.Action, userVolume: Float) {
         started.append(action)
         startVolumes.append(userVolume)

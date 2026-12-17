@@ -97,14 +97,14 @@ struct NotificationPreviewScreen: View {
     }
 
     private func stepButton(systemName: String, label: String, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
+        TapButton(action: action) {
             Image(systemName: systemName)
                 .font(.system(size: 15, weight: .heavy))
                 .foregroundStyle(ColorTokens.palette(for: .light).tabActive)
                 .frame(width: 44, height: 36)
                 .background(RePhaseColors.controlFill, in: Capsule())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.tap(.icon))
         .accessibilityLabel(label)
     }
 
@@ -138,7 +138,7 @@ struct NotificationPreviewScreen: View {
                         .font(HomeStyle.sans(.body, weight: .medium))
                         .foregroundStyle(ColorTokens.palette(for: .light).textPrimary)
                     Spacer(minLength: 8)
-                    Button("Refresh") { Task { await viewModel.refreshDiagnostics() } }
+                    TapButton("Refresh") { Task { await viewModel.refreshDiagnostics() } }
                         .font(HomeStyle.metadata)
                         .foregroundStyle(ColorTokens.palette(for: .light).tabActive)
                         .accessibilityIdentifier("notificationDiagnosticsRefreshButton")
@@ -263,9 +263,7 @@ struct NotificationPreviewScreen: View {
         showsSeparator: Bool
     ) -> some View {
         let isSelected = viewModel.selectedID == id
-        return Button {
-            viewModel.select(id)
-        } label: {
+        return TapButton(action: { viewModel.select(id) }) {
             HStack(spacing: 12) {
                 Image(imageAssetName)
                     .resizable()
@@ -297,7 +295,7 @@ struct NotificationPreviewScreen: View {
                 if showsSeparator { Rectangle().fill(RePhaseColors.separator).frame(height: 1) }
             }
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.tap(.card))
         .accessibilityIdentifier("notificationPreviewScenario.\(id)")
         .accessibilityAddTraits(isSelected ? .isSelected : [])
     }
@@ -307,13 +305,11 @@ struct NotificationPreviewScreen: View {
     private var sendBar: some View {
         VStack(spacing: 8) {
             if viewModel.authorization == .denied {
-                Button("Open Notification Settings", action: viewModel.openNotificationSettings)
+                TapButton("Open Notification Settings", action: viewModel.openNotificationSettings)
                     .font(HomeStyle.metadata)
                     .foregroundStyle(ColorTokens.palette(for: .light).tabActive)
             }
-            Button {
-                Task { await viewModel.send() }
-            } label: {
+            TapButton(action: { Task { await viewModel.send() } }) {
                 Text(sendTitle)
                     .font(HomeStyle.button)
                     .foregroundStyle(Color.white)
@@ -323,7 +319,7 @@ struct NotificationPreviewScreen: View {
                         in: RePhaseButtonShape()
                     )
             }
-            .buttonStyle(.plain)
+            .buttonStyle(.tap(.card))
             .disabled(viewModel.isBusy || viewModel.preview == nil)
             .accessibilityIdentifier("notificationPreviewSendButton")
             if case .failed(let message) = viewModel.sendState {

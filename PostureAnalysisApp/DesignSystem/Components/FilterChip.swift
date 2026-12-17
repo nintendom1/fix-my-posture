@@ -6,7 +6,7 @@ struct FilterChip: View {
     let action: () -> Void
 
     var body: some View {
-        Button(action: action) {
+        TapButton(action: action) {
             ZStack {
                 Capsule()
                     .fill(isSelected ? ColorTokens.palette().textPrimary : ColorTokens.palette().filterUnselectedBackground)
@@ -21,7 +21,7 @@ struct FilterChip: View {
             .frame(minHeight: Metrics.Size.tapTarget)
             .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.tap(.icon))
         .accessibilityAddTraits(isSelected ? .isSelected : [])
     }
 }

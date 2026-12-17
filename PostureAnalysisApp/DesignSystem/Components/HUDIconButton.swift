@@ -10,10 +10,11 @@ struct HUDIconButton: View {
     var iconSize: CGFloat = 22
     var accessibilityHint = ""
     var accessibilityIdentifier: String?
+    var cue: SynthCue? = .menuSelect
     let action: () -> Void
 
     var body: some View {
-        Button(action: action) {
+        TapButton(cue: cue, action: action) {
             Image(material: icon)
                 .font(.system(size: iconSize, weight: .bold, design: .rounded))
                 .foregroundStyle(isOff ? CameraGlass.danger : CameraGlass.ink)
@@ -24,7 +25,7 @@ struct HUDIconButton: View {
                                                lineWidth: 2))
                 .contentShape(Circle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.tap(.icon))
         .disabled(!isEnabled)
         .accessibilityLabel(label)
         .accessibilityHint(accessibilityHint)

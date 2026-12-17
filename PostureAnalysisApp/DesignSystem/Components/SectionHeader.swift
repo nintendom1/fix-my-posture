@@ -23,14 +23,14 @@ struct SectionHeader: View {
             Spacer(minLength: Metrics.Spacing.small)
 
             if let actionTitle, let action {
-                Button(action: action) {
+                TapButton(action: action) {
                     Text(actionTitle)
                         .font(appearance == .light ? HomeStyle.button : .system(size: 15, weight: .heavy, design: .rounded))
                         .foregroundStyle(palette.tabActive)
                         .frame(minHeight: Metrics.Size.tapTarget)
                         .contentShape(Rectangle())
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(.tap(.control))
                 .designAnchor("component.sectionHeader.action")
             }
         }

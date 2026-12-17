@@ -71,7 +71,7 @@ public struct LandmarkEditingView: View {
                 // Control bar
                 HStack(spacing: 20) {
                     if let selected = selectedLandmark {
-                        Button(action: {
+                        TapButton(action: {
                             if let orig = originalPose[selected] {
                                 pose[selected] = orig
                             }
@@ -82,7 +82,7 @@ public struct LandmarkEditingView: View {
                         .accessibilityIdentifier("resetSingleLandmarkButton")
                     }
 
-                    Button(role: .destructive, action: {
+                    TapButton(role: .destructive, action: {
                         pose = originalPose
                     }) {
                         Label("Reset All", systemImage: "arrow.counterclockwise.circle")
@@ -97,12 +97,12 @@ public struct LandmarkEditingView: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button("Cancel") {
+                    TapButton("Cancel", cue: .menuBack) {
                         if pose == originalPose { onCancel() } else { asksToDiscard = true }
                     }
                 }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("Done") {
+                    TapButton("Done") {
                         onSave(pose)
                     }
                     .bold()

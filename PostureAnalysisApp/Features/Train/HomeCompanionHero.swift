@@ -106,8 +106,8 @@ struct HomeCompanionHeroView<Header: View>: View {
                     .frame(width: width * 0.6, height: Self.spriteHeight)
                     // She never pops: a fade with a small slide, or only the fade with Reduce Motion.
                     .transition(reduceMotion
-                        ? .opacity
-                        : .opacity.combined(with: .offset(y: StoryStagingMath.presenceSlide)))
+                        ? .blurFade
+                        : .blurFade.combined(with: .offset(y: StoryStagingMath.presenceSlide)))
             }
         }
         .animation(.easeOut(duration: StoryStagingMath.presenceSeconds), value: story.isCompanionPresent)
@@ -150,7 +150,8 @@ struct HomeCompanionHeroView<Header: View>: View {
     }
 
     private var continueButton: some View {
-        Button(action: onContinue) {
+        // No cue of its own: the shell plays .storyContinue when the story opens.
+        TapButton(cue: nil, action: onContinue) {
             HStack(spacing: 8) {
                 Text(HomeAccessibility.continueStory)
                     .lineLimit(dynamicTypeSize.isAccessibilitySize ? nil : 1)

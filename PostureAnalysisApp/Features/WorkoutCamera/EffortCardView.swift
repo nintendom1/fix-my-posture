@@ -95,14 +95,14 @@ struct EffortCardView: View {
                     .multilineTextAlignment(.center)
             }
 
-            Button(action: onSkip) {
+            TapButton(action: onSkip) {
                 Text("Skip")
                     .font(.system(size: 15, weight: .heavy, design: .rounded))
                     .foregroundStyle(palette.textSecondary)
                     .frame(minWidth: 88, minHeight: 44)
                     .contentShape(Rectangle())
             }
-            .buttonStyle(.plain)
+            .buttonStyle(.tap(.control))
             .accessibilityLabel("Skip")
             .accessibilityHint("Closes this question without rating what you just did.")
             .accessibilityIdentifier("effortSkipButton")
@@ -142,7 +142,7 @@ struct EffortCardView: View {
     }
 
     private func adjustButton(systemImage: String, label: String, steps: Int, identifier: String) -> some View {
-        Button { onAdjust(steps) } label: {
+        TapButton(action: { onAdjust(steps) }) {
             Image(systemName: systemImage)
                 .font(.system(size: 20, weight: .black, design: .rounded))
                 .foregroundStyle(palette.textPrimary)
@@ -150,7 +150,7 @@ struct EffortCardView: View {
                 .background(CameraGlass.rowFill, in: Circle())
                 .contentShape(Circle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.tap(.icon))
         .accessibilityLabel(label)
         .accessibilityHint("Changes the amount by \(state.step) \(state.unit == .seconds ? "seconds" : state.step == 1 ? "rep" : "reps").")
         .accessibilityIdentifier(identifier)
@@ -159,7 +159,7 @@ struct EffortCardView: View {
     private func ratingButton(_ title: String, effort: EffortFeedback, tint: Color, hint: String,
                               identifier: String) -> some View {
         let isPreselected = state.preselected == effort
-        return Button { onRate(effort) } label: {
+        return TapButton(action: { onRate(effort) }) {
             Text(title)
                 .font(.system(size: 17, weight: .black, design: .rounded))
                 .foregroundStyle(palette.textPrimary)
@@ -173,7 +173,7 @@ struct EffortCardView: View {
                     .strokeBorder(tint, lineWidth: isPreselected ? 4 : 2))
                 .contentShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.tap(.card))
         .accessibilityLabel(title)
         .accessibilityHint(hint)
         .accessibilityAddTraits(isPreselected ? .isSelected : [])

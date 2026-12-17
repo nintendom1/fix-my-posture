@@ -63,10 +63,47 @@ final class AudioDirectorTests: XCTestCase {
         now = 10
         director.setArea(.routines)
         XCTAssertEqual(backend.startedKeys, ["sparkling-twilight"])
-        now = 11.5
+        now = 10.29
+        director.tick()
+        XCTAssertEqual(backend.startedKeys, ["sparkling-twilight"])
+        now = 10.31
         director.tick()
         XCTAssertEqual(backend.startedKeys, ["sparkling-twilight", "loading"])
         XCTAssertEqual(director.snapshot.currentTrack, "loading")
+    }
+
+    // MARK: - Preload
+
+    private let menuLoops = ["hopeful-flute", "loading", "loading-2", "low-fi", "rom-hack", "try-to-rebuild"]
+
+    func testTheMenuLoopsArePreloadedOnceWhenMusicFirstBecomesAudible() throws {
+        let director = try makeDirector()
+        director.setArea(.home)
+        XCTAssertTrue(backend.preloads.isEmpty)
+        director.refreshExternalAudio()
+        XCTAssertEqual(backend.preloads, [menuLoops])
+
+        director.setArea(.routines)
+        now = 1
+        director.tick()
+        backend.onNeedsRebuild?()
+        director.prepareForWorkout {}
+        fireDelayed()
+        director.workoutDidEnd()
+        XCTAssertEqual(backend.preloads.count, 1)
+    }
+
+    func testAnEngineStartedOnlyForEffectsPreloadsNothingUntilMusicIsAudible() throws {
+        preferences.musicEnabled = false
+        let director = try makeDirector()
+        director.refreshExternalAudio()
+        director.play(.menuSelect)
+        XCTAssertTrue(backend.isRunning)
+        XCTAssertTrue(backend.preloads.isEmpty)
+
+        preferences.musicEnabled = true
+        director.preferencesChanged()
+        XCTAssertEqual(backend.preloads, [menuLoops])
     }
 
     func testMusicStaysSilentWhileAnotherAppPlaysAudio() throws {
@@ -90,7 +127,7 @@ final class AudioDirectorTests: XCTestCase {
         session.secondaryAudioShouldBeSilenced = true
         director.refreshExternalAudio()
         XCTAssertEqual(director.snapshot.silenceReasons, ["otherAudio"])
-        XCTAssertTrue(backend.log.contains("fadeOut a 0.8"))
+        XCTAssertTrue(backend.log.contains("fadeOut a 0.5"))
         session.secondaryAudioShouldBeSilenced = false
         director.refreshExternalAudio()
         XCTAssertEqual(backend.startedKeys, ["sparkling-twilight", "sparkling-twilight"])
@@ -103,7 +140,7 @@ final class AudioDirectorTests: XCTestCase {
         preferences.musicEnabled = false
         director.preferencesChanged()
         XCTAssertEqual(director.snapshot.silenceReasons, ["musicOff"])
-        XCTAssertTrue(backend.log.contains("fadeOut a 0.8"))
+        XCTAssertTrue(backend.log.contains("fadeOut a 0.5"))
         preferences.musicEnabled = true
         director.preferencesChanged()
         XCTAssertEqual(backend.startedKeys.count, 2)
@@ -205,7 +242,7 @@ final class AudioDirectorTests: XCTestCase {
         now = 42
         backend.onNeedsRebuild?()
         XCTAssertEqual(backend.rebuildCount, 1)
-        XCTAssertEqual(backend.log.last, "start sparkling-twilight a offset=42.0 fadeIn=0.8")
+        XCTAssertEqual(backend.log.last, "start sparkling-twilight a offset=42.0 fadeIn=0.5")
         XCTAssertEqual(director.snapshot.currentTrack, "sparkling-twilight")
     }
 
@@ -294,7 +331,7 @@ final class AudioDirectorTests: XCTestCase {
         now = 620
         director.workoutDidEnd()
         XCTAssertFalse(director.snapshot.isInWorkout)
-        XCTAssertEqual(backend.log.last, "start sparkling-twilight a offset=20.0 fadeIn=0.8")
+        XCTAssertEqual(backend.log.last, "start sparkling-twilight a offset=20.0 fadeIn=0.5")
         XCTAssertEqual(session.activateCount, 2)
     }
 

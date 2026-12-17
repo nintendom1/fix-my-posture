@@ -46,7 +46,7 @@ struct ProgressScreen: View {
 
             if isHeaderCollapsed {
                 tabRootHeader(compact: true)
-                    .transition(.opacity)
+                    .transition(.blurFade)
                     .zIndex(1)
             }
         }
@@ -243,13 +243,13 @@ struct ProgressScreen: View {
                     .foregroundStyle(palette.textPrimary)
                     .designAnchor("progress.recent")
                 Spacer()
-                Button("See all") { viewModel.send(.openHistory) }
+                TapButton("See all") { viewModel.send(.openHistory) }
                     .font(HomeStyle.button)
                     .foregroundStyle(palette.tabActive)
-                    .buttonStyle(.plain)
+                    .buttonStyle(.tap(.control))
             }
             ForEach(Array(viewModel.state.recentWorkouts.enumerated()), id: \.element.id) { index, workout in
-                Button { viewModel.send(.openHistory) } label: {
+                TapButton(action: { viewModel.send(.openHistory) }) {
                     HStack(spacing: 12) {
                         VStack(alignment: .leading, spacing: 2) {
                             Text(workout.name)
@@ -275,7 +275,7 @@ struct ProgressScreen: View {
                     .homeGlass(opacity: 0.6)
                     .contentShape(RePhasePanelShape())
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(.tap(.card))
                 .designAnchor(index == 0 ? "progress.workout.upperBody" : index == 1 ? "progress.workout.quickStrength" : "progress.workout.recent\(index)")
             }
         }
@@ -293,7 +293,7 @@ struct ProgressScreen: View {
     }
 
     private var postureCard: some View {
-        Button { viewModel.send(.openPosture) } label: {
+        TapButton(action: { viewModel.send(.openPosture) }) {
             HStack(spacing: 12) {
                 Image(material: "accessibility_new")
                     .font(.system(size: 22, weight: .bold))
@@ -318,7 +318,7 @@ struct ProgressScreen: View {
             .homeGlass(opacity: 0.6)
             .contentShape(RePhasePanelShape())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.tap(.card))
     }
 
     /// Past weeks' grades and the scenes already seen. Each row opens a replay, which changes nothing.
@@ -344,7 +344,8 @@ struct ProgressScreen: View {
     }
 
     private func storyRow(title: String, detail: String, id: String, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
+        // No cue of its own: a row opens the story, and the shell plays .storyContinue.
+        TapButton(cue: nil, action: action) {
             HStack(spacing: 12) {
                 Text(title)
                     .font(HomeStyle.sans(.body, weight: .medium))
@@ -359,7 +360,7 @@ struct ProgressScreen: View {
             .homeGlass(opacity: 0.6)
             .contentShape(RePhasePanelShape())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.tap(.card))
         .accessibilityIdentifier(id)
     }
 }

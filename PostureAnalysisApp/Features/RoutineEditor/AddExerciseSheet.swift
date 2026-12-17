@@ -4,7 +4,6 @@ struct AddExerciseSheet: View {
     let state: RoutineEditorState
     let send: (RoutineEditorIntent) -> Void
 
-    @Environment(\.playCue) private var playCue
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     private var palette: ColorPalette { ColorTokens.palette(for: .light) }
@@ -49,10 +48,7 @@ struct AddExerciseSheet: View {
 
             HStack {
                 Spacer(minLength: 0)
-                Button {
-                    playCue(.menuBack)
-                    send(.dismissPicker)
-                } label: {
+                TapButton(cue: .menuBack, action: { send(.dismissPicker) }) {
                     Text("Done")
                         .font(HomeStyle.button)
                         .foregroundStyle(palette.tabActive)
@@ -60,7 +56,7 @@ struct AddExerciseSheet: View {
                         .contentShape(Rectangle())
                         .designAnchor("picker.done")
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(.tap(.control))
             }
             .padding(.horizontal, Metrics.Spacing.screenMargin)
         }
@@ -82,10 +78,7 @@ struct AddExerciseSheet: View {
 
             Menu {
                 ForEach(AddExerciseSortOption.allCases) { option in
-                    Button {
-                        playCue(.menuSelect)
-                        send(.sortPicker(option))
-                    } label: {
+                    TapButton(action: { send(.sortPicker(option)) }) {
                         if option == state.pickerSort {
                             Label(option.title, systemImage: "checkmark")
                         } else {
@@ -111,10 +104,7 @@ struct AddExerciseSheet: View {
     }
 
     private func exerciseRow(_ exercise: AddExercisePresentation) -> some View {
-        Button {
-            playCue(.menuSelect)
-            send(.addExercise(exercise.exerciseID))
-        } label: {
+        TapButton(action: { send(.addExercise(exercise.exerciseID)) }) {
             HStack(spacing: 12) {
                 ExerciseThumbnailView(exerciseID: exercise.exerciseID, cornerRadius: 13)
                     .frame(width: 48, height: 48)
@@ -145,7 +135,7 @@ struct AddExerciseSheet: View {
             .contentShape(RePhasePanelShape())
             .designAnchor(rowAnchor(for: exercise.exerciseID))
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.tap(.card))
         .accessibilityLabel("Add \(exercise.name), \(exercise.target)")
         .accessibilityHint(exercise.inRoutineCount > 0 ? "Already in this routine. Adds another occurrence." : "Adds this exercise to the routine.")
     }

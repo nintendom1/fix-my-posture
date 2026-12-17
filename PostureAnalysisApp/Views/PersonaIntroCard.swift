@@ -34,7 +34,7 @@ struct PersonaIntroCard: View {
             }
 
             HStack(spacing: 10) {
-                Button("Got it", action: onDismiss)
+                TapButton("Got it", action: onDismiss)
                     .font(.system(size: 14, weight: .heavy, design: .rounded))
                     .foregroundStyle(.white)
                     .padding(.horizontal, 16)
@@ -42,7 +42,7 @@ struct PersonaIntroCard: View {
                     .background(palette.brand, in: Capsule())
                     .accessibilityIdentifier("personaIntroDismiss")
 
-                Button("Settings", action: onOpenSettings)
+                TapButton("Settings", action: onOpenSettings)
                     .font(.system(size: 14, weight: .heavy, design: .rounded))
                     .foregroundStyle(palette.tabActive)
                     .padding(.horizontal, 12)

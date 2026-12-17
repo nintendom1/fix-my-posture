@@ -26,10 +26,11 @@ struct PrimaryButton: View {
     var contentSpacing: CGFloat = 6
     var variant: Variant = .gradient
     var size: Size = .standard
+    var cue: SynthCue? = .menuSelect
     let action: () -> Void
 
     var body: some View {
-        Button(action: action) {
+        TapButton(cue: cue, action: action) {
             HStack(spacing: contentSpacing) {
                 if let icon {
                     Image(systemName: icon)
@@ -45,7 +46,7 @@ struct PrimaryButton: View {
             .clipShape(shape)
             .shadow(color: shadowColor, radius: 14, x: 0, y: 7)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.tap(.card))
         // The button's height is fixed, so the scaling Re:Phase label stops at the first accessibility size.
         .dynamicTypeSize(...(variant == .rePhase ? DynamicTypeSize.accessibility1 : .accessibility5))
         .contentShape(shape)

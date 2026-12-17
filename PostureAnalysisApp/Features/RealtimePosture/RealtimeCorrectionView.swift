@@ -136,7 +136,7 @@ public struct RealtimeCorrectionView: View {
                 VStack {
                     // Top Control Bar
                     HStack {
-                        Button(action: {
+                        TapButton(cue: .menuBack, action: {
                             cameraModel.onDisappear()
                             dismiss()
                         }) {
@@ -145,6 +145,7 @@ public struct RealtimeCorrectionView: View {
                                 .foregroundColor(CameraGlass.ink)
                                 .background(Circle().fill(CameraGlass.fill).padding(-6))
                         }
+                        .buttonStyle(.tap(.icon))
                         .accessibilityIdentifier("closeRealtimeButton")
                         .accessibilityLabel("Close realtime correction")
 
@@ -179,12 +180,13 @@ public struct RealtimeCorrectionView: View {
                             .accessibilityLabel("Feedback settings")
                             .accessibilityIdentifier("realtimeFeedbackSettingsMenu")
 
-                            Button(action: { cameraModel.switchCamera() }) {
+                            TapButton(action: { cameraModel.switchCamera() }) {
                                 Image(systemName: "camera.rotate.fill")
                                     .font(.title)
                                     .foregroundColor(CameraGlass.ink)
                                     .background(Capsule().fill(CameraGlass.fill).padding(-6))
                             }
+                            .buttonStyle(.tap(.icon))
                             .accessibilityIdentifier("switchCameraButton")
                             .accessibilityLabel("Switch camera")
                         }
@@ -214,7 +216,7 @@ public struct RealtimeCorrectionView: View {
                             Spacer()
 
                             if case .tracking(_, let assessment) = cameraModel.state {
-                                Button("Details") {
+                                TapButton("Details") {
                                     detailsAssessment = assessment
                                     detailsTarget = cameraModel.target
                                     cameraModel.setDetailsPresented(true)
@@ -318,7 +320,7 @@ public struct RealtimeCorrectionView: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("Done") { showDetails = false }
+                    TapButton("Done", cue: .menuBack) { showDetails = false }
                 }
             }
         }
@@ -342,14 +344,14 @@ public struct RealtimeCorrectionView: View {
                 .padding(.horizontal)
 
             HStack(spacing: 16) {
-                Button("Open Settings") {
+                TapButton("Open Settings") {
                     if let url = URL(string: UIApplication.openSettingsURLString) {
                         UIApplication.shared.open(url)
                     }
                 }
                 .buttonStyle(.borderedProminent)
 
-                Button("Close") {
+                TapButton("Close", cue: .menuBack) {
                     dismiss()
                 }
                 .buttonStyle(.bordered)
@@ -375,7 +377,7 @@ public struct RealtimeCorrectionView: View {
                 .multilineTextAlignment(.center)
                 .padding(.horizontal)
 
-            Button("Close") {
+            TapButton("Close", cue: .menuBack) {
                 dismiss()
             }
             .buttonStyle(.borderedProminent)

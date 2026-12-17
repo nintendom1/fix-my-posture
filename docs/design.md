@@ -112,6 +112,16 @@ The 60 Material Symbols mappings used by `Image(material:)` live in [`IconMap.sw
 
 `Components/` contains previewed, value-driven building blocks: `PrimaryButton` (gradient or white, 56/58 pt, 18 pt Black label and 24 pt icon), `CapsuleButton`, `FilterChip`, `StatusChip`, `SectionHeader`, `ProgressBar`, `EmptyStateTile`, `SettingsRow`, and `TabRootHeader`. Workout camera components are `HUDPill`, `HUDIconButton`, `EdgeToolbar`, `RepCounter`, and `EdgeGlow`. Interactive chips keep a 44 pt hit target. The filter pill is 36 pt high, uses 14 pt Heavy text and the HTML's selected/unselected colors; the status chip is 24 pt high with a 12 pt Heavy label and green/red text tint. The HUD toggle button is 44 pt. The progress bar is 10 pt high with a 5 pt rounded end, 16% white track, and a gradient fill. The gallery preview shows the tokens, type ramp, icon map, and base components.
 
+### Taps and transitions
+
+Every button is a `TapButton` ([`TapFeedback.swift`](../PostureAnalysisApp/DesignSystem/Components/TapFeedback.swift)): its cue plays on release, before the action, so a cancelled press or a disabled button is silent. The default cue is `.menuSelect`; back, close, cancel, and dismiss-only Done buttons pass `cue: .menuBack`. Never call `playCue` for a menu cue beside a button (`TapFeedbackTests` scans for it). A button the shell already sounds for (opening the story) passes `cue: nil`. Advancing story dialogue keeps `dialogueAdvance` as its only sound.
+
+Plain buttons use `.buttonStyle(.tap(.card))`, `.control`, or `.icon` (the larger the control, the less it shrinks). The rePhase primary and Start styles share the same `PressFeedback`: a spring, a dim instead of scaling with Reduce Motion, and no response while disabled. Stock bordered and default styles keep their look and have no press animation of their own.
+
+During a workout the app's cue player is silent, so `WorkoutCoachView` overrides `playCue` to play taps as system sounds, scaled by the effects volume and never while the coach is speaking. System sounds leave the audio session alone, so coach ducking is unaffected; iOS leaves them out while the microphone is recording (voice commands) and with the silent switch on.
+
+Screens fade with `.transition(.blurFade)`. Small elements over the live camera preview (HUD chips, tips, the question cards, the edge toolbar) stay on `.opacity`.
+
 ## Anchors
 
 SwiftUI fixtures may still attach `.designAnchor("screen.element")` so the snapshot harness and scripts can find an element. Position and size comparisons against `Design/Metrics/design-metrics.json` were retired by issue 204, so no test fails when an anchor moves. Keep anchor names stable when moving a view between files, because the icon map and frame coverage tests still read them.
@@ -151,7 +161,7 @@ The native `TabView` order is Train, Routines, Progress, Posture. Each tab owns 
 
 Workout history and posture assessment history are distinct: `.history` is workout history with weight editing under Progress, while `.postureHistory` is the saved assessment list with baseline selection under Posture. The report's Developer Diagnostics button and assessment landmark editor remain in the Posture assessment flow.
 
-The tab bar uses a dark material blur with `rgba(18,14,28,.84)`, a white 6% top hairline, inactive `#7D758C` icons and labels, and 11 pt rounded Heavy labels. The selected tint is `#C9B3FF` for Train, Routines, and Progress, and `#9FB0FF` for Posture. `TabBarStyle` holds the testable values; `TabBarAppearance` applies the UIKit appearance once at launch.
+The tab bar is the native one over a light material blur with porcelain at 88% and a muted-ink 18% top hairline. The selected item is ink, with a semibold label and a mint rounded plate (76×46 pt) behind its icon and label; its symbol is filled where SF Symbols has a filled form, and bounces once on selection (not with Reduce Motion). The other items are muted ink at 45%. Labels are 11 pt rounded. `TabBarStyle` holds the testable values; `TabBarAppearance` applies the UIKit appearance once at launch.
 
 `View.stickyCTA { ... }` reserves a 58 pt button, 16 pt horizontal insets, and bottom spacing through a safe-area inset. Routine detail and exercise detail use it; `StickyCTALayoutFixture` also exercises the layout in DEBUG snapshots.
 

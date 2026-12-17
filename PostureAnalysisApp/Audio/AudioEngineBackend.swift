@@ -180,7 +180,15 @@ final class AudioEngineBackend: AudioBackend {
         return next
     }
 
-    /// Linear ramp of the node's envelope in 30 Hz steps. A newer start or fade on the node cancels this one.
+    /// The envelope at `progress` (0...1) of a fade. Equal power, so a crossfade keeps its loudness: rising follows
+    /// a quarter sine, falling a quarter cosine.
+    nonisolated static func fadeEnvelope(from start: Float, to target: Float, progress: Float) -> Float {
+        let angle = max(0, min(1, progress)) * .pi / 2
+        let shaped = target > start ? sin(angle) : 1 - cos(angle)
+        return start + (target - start) * shaped
+    }
+
+    /// Equal-power ramp of the node's envelope in 30 Hz steps. A newer start or fade on the node cancels this one.
     private func ramp(_ node: MusicNode, to target: Float, duration: Double, stopsAtEnd: Bool) {
         let generation = stopsAtEnd ? bumpGeneration(node) : (nodeGeneration[node] ?? 0)
         rampTasks[node]?.cancel()
@@ -198,7 +206,8 @@ final class AudioEngineBackend: AudioBackend {
             for step in 1...steps {
                 try? await Task.sleep(nanoseconds: UInt64(duration / Double(steps) * 1_000_000_000))
                 guard !Task.isCancelled, let self, self.nodeGeneration[node] == generation else { return }
-                self.nodeEnvelope[node] = startEnvelope + (target - startEnvelope) * Float(step) / Float(steps)
+                self.nodeEnvelope[node] = Self.fadeEnvelope(from: startEnvelope, to: target,
+                                                            progress: Float(step) / Float(steps))
                 self.applyVolume(node)
             }
             guard let self, self.nodeGeneration[node] == generation else { return }
@@ -243,18 +252,40 @@ final class AudioEngineBackend: AudioBackend {
         decoding.insert(key)
         Task.detached(priority: .userInitiated) { [weak self] in
             let decoded = Self.decodeTrimmed(url: url)
-            await MainActor.run {
+            await self?.finishDecode(key: key, url: url, buffer: decoded)
+        }
+    }
+
+    /// Decodes the tracks one after another into `loopBuffers`, playing nothing. A play request for the track being
+    /// decoded waits for it like for any other decode; one already decoded or decoding is skipped.
+    func preload(keys: [String]) {
+        let pending: [(key: String, url: URL)] = keys.compactMap { key in
+            guard let track = map?.tracks[key],
+                  let url = MusicLibrary.url(for: track, bundle: bundle) else { return nil }
+            return (key, url)
+        }
+        Task { @MainActor [weak self] in
+            for (key, url) in pending {
                 guard let self else { return }
-                self.decoding.remove(key)
-                guard let decoded else {
-                    self.waitingForDecode = self.waitingForDecode.filter { $0.value.key != key }
-                    self.onError?("Could not decode \(url.lastPathComponent)")
-                    return
-                }
-                self.loopBuffers[key] = decoded
-                self.playDecoded(key: key, buffer: decoded)
+                guard self.loopBuffers[key] == nil, !self.decoding.contains(key) else { continue }
+                self.decoding.insert(key)
+                // Below a play request's priority, so a workout started meanwhile keeps the processor.
+                let decoded = await Task.detached(priority: .utility) { Self.decodeTrimmed(url: url) }.value
+                self.finishDecode(key: key, url: url, buffer: decoded)
             }
         }
+    }
+
+    /// Keeps the decoded track and plays whatever waits for it; a failed decode drops the waiters.
+    private func finishDecode(key: String, url: URL, buffer: AVAudioPCMBuffer?) {
+        decoding.remove(key)
+        guard let buffer else {
+            waitingForDecode = waitingForDecode.filter { $0.value.key != key }
+            onError?("Could not decode \(url.lastPathComponent)")
+            return
+        }
+        loopBuffers[key] = buffer
+        playDecoded(key: key, buffer: buffer)
     }
 
     /// Schedules every waiting request for `key` that is still the newest on its node.
@@ -279,6 +310,7 @@ final class AudioEngineBackend: AudioBackend {
     func debugWaitingGeneration(_ node: MusicNode) -> Int? { waitingForDecode[node]?.generation }
     func debugCurrentGeneration(_ node: MusicNode) -> Int { nodeGeneration[node] ?? 0 }
     func debugMarkDecoding(_ key: String) { decoding.insert(key) }
+    func debugHasDecoded(_ key: String) -> Bool { loopBuffers[key] != nil }
     func debugIsPlaying(_ node: MusicNode) -> Bool {
         musicNodes.indices.contains(node.rawValue) && musicNodes[node.rawValue].isPlaying
     }

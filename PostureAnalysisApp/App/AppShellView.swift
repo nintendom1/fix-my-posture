@@ -20,28 +20,30 @@ struct AppShellView: View {
                     request: router.storyRequest,
                     onClose: { router.closeStory() }
                 )
-                    .transition(.opacity)
+                    .transition(.blurFade)
                     .zIndex(1)
             }
             if environment.opening.isActive {
                 OpeningOverlay(model: environment.opening)
-                    .transition(.opacity)
+                    .transition(.blurFade)
                     .zIndex(2)
             }
         }
+        // Above the whole stack, so the overlays' buttons sound too, not only the tab shell's.
+        .environment(\.playCue, PlayCueAction { [weak environment] in environment?.audioDirector.play($0) })
         .modifier(ShellMotionModifier())
         .environment(\.openingModel, environment.opening)
         .animation(overlayFade, value: router.isStoryOpen)
         .animation(overlayFade, value: environment.opening.isActive)
     }
 
-    /// Overlays fade in and out over a quarter second; Reduce Motion shortens that to 0.2 s.
+    /// Overlays blur in and out over a quarter second; Reduce Motion shortens that to 0.2 s.
     private var overlayFade: Animation {
-        .easeOut(duration: reduceMotion ? TimelineMath.reducedFadeDuration : 0.25)
+        .easeOut(duration: reduceMotion ? Motion.reducedDuration : Motion.overlayDuration)
     }
 
     private var tabShell: some View {
-        // The porcelain ground sits behind the tab view so nothing flashes while an incoming tab fades in.
+        // The porcelain ground sits behind the tab view so nothing flashes while an incoming tab blurs in.
         ZStack {
             RePhaseColors.porcelain.ignoresSafeArea()
             tabView
@@ -60,7 +62,9 @@ struct AppShellView: View {
                     Label {
                         Text(tab.title)
                     } icon: {
+                        // The tab bar fills every symbol by default; only the selected one should be filled.
                         Image(material: tab.materialIcon)
+                            .environment(\.symbolVariants, tab == router.selectedTab ? .fill : .none)
                     }
                 }
                 .tag(tab)
@@ -86,7 +90,6 @@ struct AppShellView: View {
         .environment(\.workoutReminderReconciliation, environment.workoutReminderCoordinator)
         .environment(\.appNow, environment.now)
         .environment(\.storyWorkoutSink, environment.storyKeeper)
-        .environment(\.playCue, PlayCueAction { [weak environment] in environment?.audioDirector.play($0) })
         .defaultAppStorage(environment.appStorageDefaults)
         .modelContainer(environment.modelContainer!)
         .task {
@@ -98,8 +101,10 @@ struct AppShellView: View {
         .onChange(of: router.currentMusicArea) { _, area in
             environment.audioDirector.setArea(area)
         }
-        .onChange(of: router.selectedTab) { _, _ in
-            environment.audioDirector.play(.tabSwitch)
+        .onChange(of: router.selectedTab) { _, tab in
+            guard !reduceMotion, let index = AppTab.allCases.firstIndex(of: tab) else { return }
+            // After this update, so the bar already shows the filled symbol.
+            Task { @MainActor in TabBarBounce.bounceItem(at: index) }
         }
         .onChange(of: router.isStoryOpen) { _, isOpen in
             if isOpen { environment.audioDirector.play(.storyContinue) }
@@ -121,31 +126,14 @@ struct AppShellView: View {
     private func tabRoot(_ tab: AppTab) -> some View {
         ZStack {
             HomeBackground()
-            switch tab {
-            case .train:
-                TrainHomeScreen(
-                    state: environment.trainHomeViewModel.state,
-                    send: environment.trainHomeViewModel.send
-                )
-            case .routines:
-                RoutinesScreen(
-                    state: environment.routinesViewModel.state,
-                    send: environment.routinesViewModel.send
-                )
-            case .progress:
-                ProgressRouteView(viewModel: environment.progressViewModel)
-            case .posture:
-                PostureHomeScreen(
-                    state: environment.postureHomeViewModel.state,
-                    send: environment.postureHomeViewModel.send
-                )
-            }
+            screen(for: tab)
         }
     }
 
+    /// A tab's screen, shared by the tab's root and the route that pushes the same screen.
     @ViewBuilder
-    private func destination(for route: AppRoute) -> some View {
-        switch route {
+    private func screen(for tab: AppTab) -> some View {
+        switch tab {
         case .train:
             TrainHomeScreen(
                 state: environment.trainHomeViewModel.state,
@@ -156,6 +144,23 @@ struct AppShellView: View {
                 state: environment.routinesViewModel.state,
                 send: environment.routinesViewModel.send
             )
+        case .progress:
+            ProgressRouteView(viewModel: environment.progressViewModel)
+        case .posture:
+            PostureHomeScreen(
+                state: environment.postureHomeViewModel.state,
+                send: environment.postureHomeViewModel.send
+            )
+        }
+    }
+
+    @ViewBuilder
+    private func destination(for route: AppRoute) -> some View {
+        switch route {
+        case .train:
+            screen(for: .train)
+        case .routines:
+            screen(for: .routines)
         case .routine(let id):
             RoutineDetailRouteView(viewModel: environment.makeRoutineDetailViewModel(id: id))
         case .routineEditor(let id):
@@ -173,14 +178,11 @@ struct AppShellView: View {
         case .workoutComplete:
             Text("Workout complete")
         case .progress:
-            ProgressRouteView(viewModel: environment.progressViewModel)
+            screen(for: .progress)
         case .history:
             HistoryRouteView(viewModel: environment.makeHistoryViewModel())
         case .posture:
-            PostureHomeScreen(
-                state: environment.postureHomeViewModel.state,
-                send: environment.postureHomeViewModel.send
-            )
+            screen(for: .posture)
         case .postureHistory:
             PostureHistoryScreen(
                 state: environment.postureHomeViewModel.state,
@@ -257,7 +259,11 @@ struct AppShellView: View {
     private var selectionBinding: Binding<AppTab> {
         Binding(
             get: { router.selectedTab },
-            set: { router.select($0) }
+            // Only a tap on the dock sounds. A button that changes the tab has already played its own cue.
+            set: { tab in
+                if tab != router.selectedTab { environment.audioDirector.play(.tabSwitch) }
+                router.select(tab)
+            }
         )
     }
 
@@ -288,13 +294,14 @@ struct AppShellView: View {
     }
 }
 
-/// The incoming tab's own change: it fades in over `ShellMotion.tabChangeDuration` and slides `tabChangeOffset` points
+/// The incoming tab's own change: it blurs in over `ShellMotion.tabChangeDuration` and slides `tabChangeOffset` points
 /// from the side of the chosen tab (fade only with Reduce Motion). The stock `TabView` animates nothing, and the tab is
 /// kept (not rebuilt), so scroll positions and open screens survive. The tab takes touches at once, a new selection
-/// restarts the keyframes, and at rest the values are exactly opacity 1 and offset 0, so nothing is left behind.
+/// restarts the keyframes, and at rest the values are exactly opacity 1, blur 0 and offset 0, so nothing is left behind.
 private struct TabChangeModifier: ViewModifier {
     struct Values {
         var opacity = 1.0
+        var blur = 0.0
         var xOffset = 0.0
     }
 
@@ -303,16 +310,22 @@ private struct TabChangeModifier: ViewModifier {
     @Environment(\.motionPolicy) private var motionPolicy
     @State private var token = 0
     @State private var startOffset = 0.0
+    @State private var startBlur = 0.0
 
     func body(content: Content) -> some View {
         let start = startOffset
+        let blur = startBlur
         content
             .keyframeAnimator(initialValue: Values(), trigger: token) { view, values in
-                view.opacity(values.opacity).offset(x: values.xOffset)
+                view.blur(radius: values.blur).opacity(values.opacity).offset(x: values.xOffset)
             } keyframes: { _ in
                 KeyframeTrack(\.opacity) {
                     MoveKeyframe(0)
                     LinearKeyframe(1, duration: ShellMotion.tabChangeDuration)
+                }
+                KeyframeTrack(\.blur) {
+                    MoveKeyframe(blur)
+                    LinearKeyframe(0, duration: ShellMotion.tabChangeDuration)
                 }
                 KeyframeTrack(\.xOffset) {
                     MoveKeyframe(start)
@@ -327,6 +340,7 @@ private struct TabChangeModifier: ViewModifier {
                     to: order.firstIndex(of: new) ?? 0,
                     reduced: motionPolicy == .reduced
                 )
+                startBlur = ShellMotion.incomingBlur(reduced: motionPolicy == .reduced)
                 token += 1
             }
     }
