@@ -171,6 +171,74 @@ class CheckTests(unittest.TestCase):
         self.assertEqual(check_with(plain, SECOND_SCENE), [])
 
 
+def extra_branch(node_id, fact, then_target, else_target):
+    return {"type": "branch", "id": node_id, "extra": True, "thenTarget": then_target, "elseTarget": else_target,
+            "condition": {"type": "fact", "fact": fact, "comparison": "equal", "value": 1}}
+
+
+def extra_line(node_id, text="Something the app adds."):
+    return {"type": "line", "id": node_id, "text": text, "extra": True}
+
+
+def extra_jump(node_id, target):
+    return {"type": "jump", "id": node_id, "extra": True, "target": {"scene": "s", "node": target}}
+
+
+def with_extras(scene_dict, before, extras):
+    """A copy of the scene with `extras` inserted before the node `before`."""
+    copy = json.loads(json.dumps(scene_dict))
+    at = next(i for i, node in enumerate(copy["nodes"]) if node["id"] == before)
+    copy["nodes"][at:at] = json.loads(json.dumps(extras))
+    return copy
+
+
+def extra_chain(end, mid="x-b"):
+    """Two made-up extra lines, at most one of which plays, then on to `end`."""
+    return [
+        extra_branch("x-a", "one", "x-a-line", mid),
+        extra_line("x-a-line"),
+        extra_jump("x-a-done", end),
+        extra_branch("x-b", "two", "x-b-line", end),
+        {"type": "random", "id": "x-b-line", "texts": ["Added one.", "Added two."], "extra": True},
+    ]
+
+
+class ExtraLineTests(unittest.TestCase):
+    def test_extra_words_are_not_compared_and_branches_over_any_fact_are_followed(self):
+        extended = with_extras(MAIN_SCENE, "n12", extra_chain("n12"))
+        self.assertEqual(check_with(extended, SECOND_SCENE), [])
+        self.assertEqual(len(cd.scene_word_variants(extended, False)), 1)
+
+    def test_a_scripted_line_only_one_extra_path_skips_is_caught(self):
+        # The second extra branch's "false" side jumps past the scripted line n12: only that way through drops words.
+        extras = extra_chain("n12")
+        extras[3]["elseTarget"] = "n13"
+        problems = check_with(with_extras(MAIN_SCENE, "n12", extras), SECOND_SCENE)
+        self.assertIn("MISSING", "\n".join(problems))
+        self.assertIn("sun", "\n".join(problems))
+
+    def test_a_scripted_line_one_extra_line_skips_is_caught(self):
+        extras = extra_chain("n12")
+        extras[2]["target"]["node"] = "n13"
+        self.assertIn("MISSING", "\n".join(check_with(with_extras(MAIN_SCENE, "n12", extras), SECOND_SCENE)))
+
+    def test_an_unmarked_line_among_the_extras_is_an_added_word(self):
+        extras = extra_chain("n12")
+        del extras[1]["extra"]
+        problems = check_with(with_extras(MAIN_SCENE, "n12", extras), SECOND_SCENE)
+        self.assertIn("ADDED", "\n".join(problems))
+
+    def test_extras_before_a_random_closing_keep_it(self):
+        extras = extra_chain("r3")
+        self.assertEqual(check_with(MAIN_SCENE, with_extras(SECOND_SCENE, "r3", extras)), [])
+
+    def test_an_unmarked_branch_over_another_fact_is_still_refused(self):
+        extras = extra_chain("n12")
+        del extras[0]["extra"]
+        with self.assertRaises(cd.CheckError):
+            check_with(with_extras(MAIN_SCENE, "n12", extras), SECOND_SCENE)
+
+
 class MainTests(unittest.TestCase):
     def test_exit_codes(self):
         with tempfile.TemporaryDirectory() as folder:

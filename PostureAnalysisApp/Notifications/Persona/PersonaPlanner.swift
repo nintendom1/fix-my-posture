@@ -1,12 +1,27 @@
 import Foundation
+import StoryProgress
 
 /// The single pure decision function for Extra Personable. Given a context it returns what to do now and
 /// which persona notifications to schedule for the coming days, plus a trace for every candidate considered.
 enum PersonaPlanner {
+    /// After a story workout only the adaptive prompts that point to a next step still speak; the rest would repeat
+    /// the scene.
+    private static let storyWorkoutContentKeys: Set<String> = [
+        "adaptive.progressed", "adaptive.regressed", "adaptive.bonusOffered",
+    ]
+
     typealias Detect = (_ context: PersonaContext, _ asOf: Date, _ projected: Bool) -> [PersonaObservation]
     typealias Compose = (_ catalog: PersonaContentCatalog, _ contentKey: String, _ tone: PersonaTone,
                          _ familiarity: PersonaFamiliarity, _ values: [String: String], _ variant: Int,
-                         _ intro: Bool) -> PersonaComposition?
+                         _ intro: Bool, _ stage: StoryVoiceStage?, _ remembered: Bool) -> PersonaComposition?
+
+    /// The shared copy composer as a `Compose`.
+    static let standardCompose: Compose = { catalog, key, tone, familiarity, values, variant, intro, stage, remembered in
+        PersonaCopyComposer.compose(
+            catalog: catalog, contentKey: key, tone: tone, familiarity: familiarity, values: values,
+            variant: variant, intro: intro, stage: stage, remembered: remembered
+        )
+    }
 
     /// Uses the registered detectors and the shared copy composer unless a caller supplies a detector.
     static func plan(
@@ -14,7 +29,9 @@ enum PersonaPlanner {
         quietHours: any QuietHoursProviding,
         catalog: PersonaContentCatalog,
         policy: PersonaPolicy = .standard,
-        detect: Detect? = nil
+        detect: Detect? = nil,
+        voice: NotificationVoiceProvider? = nil,
+        storyWorkout: Bool = false
     ) -> PersonaPlan {
         let detector = detect ?? { context, asOf, projected in
             PersonaDetectors.observations(context, asOf: asOf, projected: projected, policy: policy)
@@ -25,7 +42,9 @@ enum PersonaPlanner {
             catalog: catalog,
             policy: policy,
             detect: detector,
-            compose: PersonaCopyComposer.compose
+            compose: standardCompose,
+            voice: voice,
+            storyWorkout: storyWorkout
         )
     }
 
@@ -36,7 +55,9 @@ enum PersonaPlanner {
         catalog: PersonaContentCatalog,
         policy: PersonaPolicy = .standard,
         detect: Detect,
-        compose: @escaping Compose = PersonaCopyComposer.compose
+        compose: @escaping Compose = PersonaPlanner.standardCompose,
+        voice: NotificationVoiceProvider? = nil,
+        storyWorkout: Bool = false
     ) -> PersonaPlan {
         guard context.isActive else { return .empty }
 
@@ -72,6 +93,8 @@ enum PersonaPlanner {
                 catalog: catalog,
                 policy: policy,
                 compose: compose,
+                voice: voice,
+                storyWorkout: storyWorkout,
                 state: &state
             )
         }
@@ -96,6 +119,8 @@ enum PersonaPlanner {
                   ) else { continue }
 
             if quietHours.quietInterval(containing: slot, calendar: calendar) != nil { continue }
+            // The player said "Not today": nothing more from her that day.
+            if voice?(slot).isNotTodayDay == true { continue }
 
             let dayKey = calendar.startOfDay(for: day)
             if state.standaloneByDay[dayKey, default: 0] >= policy.dailyStandaloneCap { continue }
@@ -112,6 +137,8 @@ enum PersonaPlanner {
                 catalog: catalog,
                 policy: policy,
                 compose: compose,
+                voice: voice,
+                storyWorkout: storyWorkout,
                 state: &state
             )
         }
@@ -206,12 +233,43 @@ enum PersonaPlanner {
         catalog: PersonaContentCatalog,
         policy: PersonaPolicy,
         compose: Compose,
+        voice: NotificationVoiceProvider?,
+        storyWorkout: Bool,
         state: inout PlanningState
     ) {
         let calendar = context.calendar
         let slotDay = calendar.startOfDay(for: slot)
         let standaloneCountToday = state.standaloneByDay[slotDay, default: 0]
-        let sorted = candidates.enumerated().sorted { lhs, rhs in
+        // A story workout is answered in the scene; only a next-step adaptive prompt still goes out, in the app's plain
+        // voice. It stands in for a line folded into the acknowledgment, so the standalone limits (similar messages,
+        // cooling, low salience, daily cap) do not drop it. Silent observations are dropped here so they never outrank
+        // one that can speak.
+        let plainOnly = storyWorkout && isImmediate
+        let slotStage = plainOnly ? .neutral : voice?(slot).stage
+        var speakable: [PersonaObservation] = []
+        for candidate in candidates {
+            let skip: PersonaStorySkip?
+            if plainOnly && !storyWorkoutContentKeys.contains(candidate.contentKey) {
+                skip = .storyWorkout
+            } else if let slotStage, catalog.isSilent(candidate.contentKey, in: slotStage) {
+                skip = .silentBeforeMeeting
+            } else {
+                skip = nil
+            }
+            guard let skip else {
+                speakable.append(candidate)
+                continue
+            }
+            let count = state.traces.count
+            appendSuppressed(
+                candidate, salience: candidate.salience, reason: .noContent, delivery: .none,
+                tone: nil, recentSimilarCount: 0, standaloneCountToday: standaloneCountToday,
+                quietDeferred: false, decisionID: decisionID, context: context,
+                recordSuppressed: recordSuppressed, state: &state, why: skip.description
+            )
+            if state.traces.count > count { state.traces[count].storySkip = skip }
+        }
+        let sorted = speakable.enumerated().sorted { lhs, rhs in
             let left = lhs.element
             let right = rhs.element
             if left.salience != right.salience { return left.salience > right.salience }
@@ -246,11 +304,12 @@ enum PersonaPlanner {
                 continue
             }
 
-            let similarLowered = similarCount >= policy.similarDowngradeCount
+            let similarLowered = !plainOnly && similarCount >= policy.similarDowngradeCount
             let wasLoweredBySimilarRule = similarLowered && salience > .low
             if similarLowered { salience = salience.lowered }
 
-            guard let adjusted = PersonaCooling.adjusted(salience, for: candidate, level: state.cooling) else {
+            let cooling = plainOnly ? .none : state.cooling
+            guard let adjusted = PersonaCooling.adjusted(salience, for: candidate, level: cooling) else {
                 appendSuppressed(
                     candidate, salience: salience, reason: .cooling, delivery: .none,
                     tone: nil, recentSimilarCount: similarCount, standaloneCountToday: standaloneCountToday,
@@ -268,6 +327,7 @@ enum PersonaPlanner {
                 switch salience {
                 case .high: delivery = .active
                 case .medium: delivery = .passive
+                case .low where plainOnly: delivery = .passive
                 case .low:
                     let reason: PersonaSuppressionReason = wasLoweredBySimilarRule ? .similarDowngrade : .lowSalience
                     appendSuppressed(
@@ -291,7 +351,7 @@ enum PersonaPlanner {
             )
             let fireDate = fireDateAndTrigger.fireDate
             let quietDeferred = fireDateAndTrigger.quietDeferred
-            if delivery.isStandalone {
+            if delivery.isStandalone && !plainOnly {
                 let fireDay = calendar.startOfDay(for: fireDate)
                 let alreadyPlanned = state.standaloneByDay[fireDay, default: 0]
                 if alreadyPlanned >= policy.dailyStandaloneCap {
@@ -306,12 +366,17 @@ enum PersonaPlanner {
                 }
             }
 
+            let snapshot = plainOnly ? .neutral : voice?(fireDate)
+            let familiarity = snapshot.map {
+                NotificationVoiceRules.familiarity(context.familiarity, cappedFor: $0.stage)
+            } ?? context.familiarity
             let tone = PersonaToneSelector.tone(
                 for: candidate,
-                familiarity: context.familiarity,
+                familiarity: familiarity,
                 trajectory: context.trajectory,
                 recentTones: state.recentTones,
-                policy: policy
+                policy: policy,
+                allowed: snapshot.map { NotificationVoiceRules.allowedTones(in: $0.stage) }
             )
             let variant = NotificationCopyPicker.variant(
                 scenarioID: candidate.key.string,
@@ -319,8 +384,9 @@ enum PersonaPlanner {
                 slotIndex: 0
             )
             guard let composition = compose(
-                catalog, candidate.contentKey, tone, context.familiarity,
-                candidate.values, variant, state.introAvailable
+                catalog, candidate.contentKey, tone, familiarity,
+                candidate.values, variant, state.introAvailable, snapshot?.stage,
+                snapshot?.remembers(factStartedAt: candidate.factStartedAt, calendar: calendar) ?? true
             ) else {
                 appendSuppressed(
                     candidate, salience: salience, reason: .noContent, delivery: delivery,
@@ -374,7 +440,7 @@ enum PersonaPlanner {
             state.similarDates[candidate.key.familyKind, default: []].append(fireDate)
             state.recentTones.insert(tone, at: 0)
             state.recentTones = Array(state.recentTones.prefix(max(0, policy.recentToneLimit)))
-            state.introAvailable = false
+            if !composition.introDropped { state.introAvailable = false }
 
             let why = winnerExplanation(
                 observation: candidate,
@@ -383,7 +449,7 @@ enum PersonaPlanner {
                 standaloneCountToday: standaloneCountOnFireDay,
                 cap: policy.dailyStandaloneCap,
                 tone: tone,
-                familiarity: context.familiarity
+                familiarity: familiarity
             )
             state.traces.append(PersonaDecisionTrace(
                 id: winnerTraceID,
@@ -393,7 +459,7 @@ enum PersonaPlanner {
                 salience: salience,
                 delivery: delivery,
                 tone: tone,
-                familiarity: context.familiarity,
+                familiarity: familiarity,
                 trajectory: context.trajectory,
                 templateID: composition.templateID,
                 title: composition.content.title,
@@ -403,7 +469,9 @@ enum PersonaPlanner {
                 cooling: state.cooling,
                 recentSimilarCount: similarCount,
                 whyThisWon: why,
-                outcome: .sent(fireDate: fireDate, identifier: identifier)
+                outcome: .sent(fireDate: fireDate, identifier: identifier),
+                stage: snapshot?.stage,
+                leftIntroUnused: composition.introDropped ? true : nil
             ))
 
             for lowerCandidate in sorted.dropFirst(index + 1) {
@@ -497,7 +565,7 @@ enum PersonaPlanner {
             identifier: identifier,
             title: composition.content.title,
             body: composition.content.body,
-            imageAssetName: composition.content.imageAssetName,
+            imageAssetName: composition.content.artAssetName,
             categoryIdentifier: isAdaptive ? NotificationCategory.adaptive : NotificationCategory.persona,
             interruption: delivery == .active ? .active : .passive,
             trigger: trigger,

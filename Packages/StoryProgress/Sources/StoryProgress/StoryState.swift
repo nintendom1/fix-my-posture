@@ -148,6 +148,8 @@ public struct StoryVisit: Codable, Equatable, Sendable {
     public var workoutDayKey: String?
     /// The week the visit began in; nil for a `first-run` visit that has not reached its workout.
     public var cycleNumber: Int?
+    /// Facts the app computed for the scene's extra lines, kept so a resumed scene says the same things.
+    public var extraFacts: [String: Int]
 
     public init(
         sceneID: String,
@@ -156,7 +158,8 @@ public struct StoryVisit: Codable, Equatable, Sendable {
         workoutID: String? = nil,
         result: StoryWorkoutResult? = nil,
         workoutDayKey: String? = nil,
-        cycleNumber: Int? = nil
+        cycleNumber: Int? = nil,
+        extraFacts: [String: Int] = [:]
     ) {
         self.sceneID = sceneID
         self.node = node
@@ -165,10 +168,11 @@ public struct StoryVisit: Codable, Equatable, Sendable {
         self.result = result
         self.workoutDayKey = workoutDayKey
         self.cycleNumber = cycleNumber
+        self.extraFacts = extraFacts
     }
 
     private enum CodingKeys: String, CodingKey {
-        case sceneID, node, randomPicks, workoutID, result, workoutDayKey, cycleNumber
+        case sceneID, node, randomPicks, workoutID, result, workoutDayKey, cycleNumber, extraFacts
     }
 
     public init(from decoder: Decoder) throws {
@@ -180,6 +184,7 @@ public struct StoryVisit: Codable, Equatable, Sendable {
         result = try c.decodeIfPresent(StoryWorkoutResult.self, forKey: .result)
         workoutDayKey = try c.decodeIfPresent(String.self, forKey: .workoutDayKey)
         cycleNumber = try c.decodeIfPresent(Int.self, forKey: .cycleNumber)
+        extraFacts = try c.decodeIfPresent([String: Int].self, forKey: .extraFacts) ?? [:]
     }
 }
 
@@ -251,6 +256,16 @@ public struct StoryState: Codable, Equatable, Sendable {
     public var savedPicks: [String: [String: Int]]
     /// How each saved workout went, by id.
     public var workoutResults: [String: StoryWorkoutResult]
+    /// When she met the player: the first closing of an ordinary scene that used a real workout. Nil means neutral.
+    public var metAt: Date?
+    /// The week that meeting's visit belonged to. A day key could not tell two weeks sharing a reset day apart.
+    public var metCycleNumber: Int?
+    /// The last week in which a scene's closing showed her the player.
+    public var seenCycleNumber: Int?
+    /// The first day she saw the player in `seenCycleNumber`: where her memory of that week starts.
+    public var seenDayKey: String?
+    /// The last day the player chose "Not today".
+    public var notTodayDayKey: String?
 
     public init(
         schemaVersion: Int = StoryState.currentSchemaVersion,
@@ -274,8 +289,18 @@ public struct StoryState: Codable, Equatable, Sendable {
         preIntroWorkouts: [PreIntroWorkout] = [],
         workoutDayKeys: [String: String] = [:],
         savedPicks: [String: [String: Int]] = [:],
-        workoutResults: [String: StoryWorkoutResult] = [:]
+        workoutResults: [String: StoryWorkoutResult] = [:],
+        metAt: Date? = nil,
+        metCycleNumber: Int? = nil,
+        seenCycleNumber: Int? = nil,
+        seenDayKey: String? = nil,
+        notTodayDayKey: String? = nil
     ) {
+        self.metAt = metAt
+        self.metCycleNumber = metCycleNumber
+        self.seenCycleNumber = seenCycleNumber
+        self.seenDayKey = seenDayKey
+        self.notTodayDayKey = notTodayDayKey
         self.workoutResults = workoutResults
         self.schemaVersion = schemaVersion
         self.introDone = introDone
@@ -304,7 +329,7 @@ public struct StoryState: Codable, Equatable, Sendable {
         case schemaVersion, introDone, currentCycle, archivedCycles, creditedWorkoutIDs, pendingWipe, seenSceneIDs
         case daySevenUnlocked, storyWorkoutCount, ratedCycleNumbers, activeVisit, storyDoneDayKeys, usedWorkoutIDs
         case savedResults, totalCreditedDays, lastScore, storyFamiliarity, lastSeenDate, preIntroWorkouts, workoutDayKeys
-        case savedPicks, workoutResults
+        case savedPicks, workoutResults, metAt, metCycleNumber, seenCycleNumber, seenDayKey, notTodayDayKey
     }
 
     /// Every key is optional so a file missing any of them still loads.
@@ -332,5 +357,10 @@ public struct StoryState: Codable, Equatable, Sendable {
         workoutDayKeys = try c.decodeIfPresent([String: String].self, forKey: .workoutDayKeys) ?? [:]
         savedPicks = try c.decodeIfPresent([String: [String: Int]].self, forKey: .savedPicks) ?? [:]
         workoutResults = try c.decodeIfPresent([String: StoryWorkoutResult].self, forKey: .workoutResults) ?? [:]
+        metAt = try c.decodeIfPresent(Date.self, forKey: .metAt)
+        metCycleNumber = try c.decodeIfPresent(Int.self, forKey: .metCycleNumber)
+        seenCycleNumber = try c.decodeIfPresent(Int.self, forKey: .seenCycleNumber)
+        seenDayKey = try c.decodeIfPresent(String.self, forKey: .seenDayKey)
+        notTodayDayKey = try c.decodeIfPresent(String.self, forKey: .notTodayDayKey)
     }
 }

@@ -80,6 +80,24 @@ final class ShippedStoryTests: XCTestCase {
         XCTAssertEqual(daily.nodes.filter { if case .random = $0 { true } else { false } }.count, 2)
     }
 
+    /// The app's own lines are marked `extra` so the fidelity check can leave them out. They sit only in `daily` and
+    /// the wipe scenes, and every node that reads or shows one of their facts is marked.
+    func testExtraNodesAreMarkedAndSitOnlyInTheDailyAndWipeScenes() throws {
+        let extraFacts = NarrativeFacts.extraFactIDs.map(\.rawValue)
+        for scene in try load().library.scenes {
+            let id = scene.id.rawValue
+            let data = try Data(contentsOf: storyFolder.appendingPathComponent("scenes/\(id).json"))
+            let root = try XCTUnwrap(JSONSerialization.jsonObject(with: data) as? [String: Any])
+            let nodes = try XCTUnwrap(root["nodes"] as? [[String: Any]])
+            let extra = nodes.filter { $0["extra"] as? Bool == true }
+            XCTAssertEqual(!extra.isEmpty, ["daily", "wipe-first", "wipe-again"].contains(id), id)
+            for node in nodes where node["extra"] as? Bool != true {
+                let text = String(decoding: try JSONSerialization.data(withJSONObject: node), as: UTF8.self)
+                XCTAssertFalse(extraFacts.contains { text.contains($0) }, "\(id) \(node["id"] ?? "?") is not marked")
+            }
+        }
+    }
+
     func testThePlayerLinesUseTheMeSpeakerAndHerLinesTheCompanion() throws {
         for scene in try load().library.scenes {
             for case let .line(_, speaker?, _, _, _) in scene.nodes {

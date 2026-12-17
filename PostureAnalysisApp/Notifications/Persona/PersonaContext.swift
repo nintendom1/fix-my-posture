@@ -40,9 +40,9 @@ struct PersonaContext: Equatable {
     /// detectors through `context.history` without changing this type or the builder.
     var history = PersonaHistory()
 
-    /// Nothing has been sent or folded since the last reset (pending immediate and folded messages count), so the next
-    /// message introduces the feature. The planner gives the intro only to the first winner of a plan.
-    var isIntro: Bool { traceState.committed(asOf: now).isEmpty }
+    /// Nothing sent or folded since the last reset (pending immediate and folded messages count) has introduced the
+    /// feature, so the next message that can render the intro does. The planner offers it to one winner per plan.
+    var isIntro: Bool { !traceState.committed(asOf: now).contains { $0.leftIntroUnused != true } }
 }
 
 enum PersonaContextBuilder {

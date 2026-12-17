@@ -127,7 +127,33 @@ public struct NarrativeFacts: Codable, Equatable, Sendable {
     public static let storyWorkoutsID = FactID(rawValue: "story_workouts")
     /// 0 or 1, set when the scene's workout ends. A `branch` reads it to pick the reaction.
     public static let workoutRoughID = FactID(rawValue: "workout_rough")
-    public static let standardFactIDs: Set<FactID> = [workoutsThisWeekID, storyWorkoutsID, workoutRoughID]
+
+    // What a scene's extra lines read about the workout it just saw. The host works them out when that workout is
+    // saved and keeps them with the visit; a workout reused from earlier in the day has none, so no extra line shows.
+
+    /// The all-history workout count when this workout hits a milestone, else 0.
+    public static let workoutMilestoneID = FactID(rawValue: "workout_milestone")
+    /// 1 when `workout_milestone` is also the number of workouts since the story began.
+    public static let milestoneIsStoryCountID = FactID(rawValue: "milestone_is_story_count")
+    /// The streak length when this workout takes it to a milestone, else 0.
+    public static let streakMilestoneID = FactID(rawValue: "streak_milestone")
+    /// 1 when the streak has passed an earlier record worth mentioning.
+    public static let bestStreakID = FactID(rawValue: "best_streak")
+    /// 1 for a weight record.
+    public static let prWeightID = FactID(rawValue: "pr_weight")
+    /// 1 for a rep record.
+    public static let prRepsID = FactID(rawValue: "pr_reps")
+    /// 1 when every planned day from Monday to Sunday is done.
+    public static let perfectWeekID = FactID(rawValue: "perfect_week")
+    /// 1 when this workout is the first one saved today.
+    public static let firstWorkoutTodayID = FactID(rawValue: "first_workout_today")
+
+    public static let extraFactIDs: Set<FactID> = [
+        workoutMilestoneID, milestoneIsStoryCountID, streakMilestoneID, bestStreakID, prWeightID, prRepsID,
+        perfectWeekID, firstWorkoutTodayID
+    ]
+    public static let standardFactIDs: Set<FactID> =
+        extraFactIDs.union([workoutsThisWeekID, storyWorkoutsID, workoutRoughID])
 
     public func value(for id: FactID) -> Int? { values[id] }
 

@@ -9,6 +9,36 @@ A teammate who becomes a familiar companion over time. She is invested in the us
 dramatic flair: big reactions, short sentences, real feelings about what the user did. She lives in the
 notification and the app. She has no persistent life off-screen.
 
+## The four voice stages
+
+The story decides how well she knows the player, and every line is written for that. The registers below say what
+she talks about; the stage says how sure of herself she may sound.
+
+| Stage | When | How she sounds |
+|---|---|---|
+| Neutral | She has not met the player. | Not her: the app speaking. Plain, never "I", "me", or "we", and no art. |
+| Stranger | The week she met the player. | Polite and a little tentative: an invitation, not a claim on the player. |
+| Forgotten | A later week in which she has not seen the player yet. | Hesitant ("Umm…"). She goes by her phone and the log. |
+| This week | She has seen the player this week. | Familiar. The only stage with pride and fragments. |
+
+- She is timid. Her tones are warm, pleased, relieved, and concerned, plus proud in This week. Smug, competitive,
+  annoyed, and disappointed lines are never sent in any stage.
+- Familiarity is capped: new for Stranger and Forgotten, at most familiar in This week.
+- These limits override the tone and teasing guidance below, which still governs how the authored lines read.
+- Every scenario and persona entry has something to say in every stage. The exception is banter that stays silent
+  in Neutral: the weekday, routine-repeat, time-of-day, and lapse persona entries.
+
+### The memory rule
+
+She only states as her own memory what she saw this week.
+
+- A **week** line states the fact ("We're getting a streak going."). It is used only when the oldest workout behind
+  it *started* on a day inside her memory window. An unknown date never counts.
+- A **reported** line says where the fact came from ("Your log says…", "Our texts say…"). It is used when the fact
+  is older or its date is unknown. A reported body takes a reported title.
+- A line that claims no fact needs neither mark.
+- Neutral remembers nothing, so its lines are plain.
+
 ## Stakes register: reminders and acknowledgments
 
 Source: `notification-scenarios.json`.
@@ -104,8 +134,9 @@ Not in v1: challenges or bets.
 
 ## Length and composition
 
-- Titles: 36 characters at most. Bodies: 70 characters at most. Fragments: 18 characters at most, so a body with
-  an opener and a closer stays within 110 characters.
-- Persona copy is composed: a title, a body, and sometimes an opener ("Okay."), a closer ("Noted."), or, on the
-  first persona message, an intro line. Write bodies that read well alone and with a fragment.
+- Titles: 36 characters at most. Persona bodies: 70 characters at most. Openers and closers: 18 characters at most,
+  so a body with both stays within 110 characters. Intro lines: 23 at most, the length of "I notice little things…";
+  the app drops the opener if the whole body would pass 110.
+- Persona copy is composed: a title, a body, and sometimes, in This week only, an opener ("Oh."), a closer ("Heh,
+  nice."), or, on the first persona message, an intro line. Write bodies that read well alone and with a fragment.
 - Typography: curly apostrophes (’), no exclamation marks except for genuine celebration, no emoji.

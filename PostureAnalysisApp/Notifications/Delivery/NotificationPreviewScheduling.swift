@@ -86,7 +86,8 @@ final class UserNotificationPreviewScheduler: NotificationPreviewScheduling {
 
     func schedule(_ content: CharacterNotificationContent, after delay: TimeInterval) async throws -> String {
         let notification = Self.notificationContent(for: content, traceID: UUID())
-        if let attachment = NotificationAttachmentFactory.makeAttachment(assetName: content.imageAssetName) {
+        if let assetName = content.artAssetName,
+           let attachment = NotificationAttachmentFactory.makeAttachment(assetName: assetName) {
             notification.attachments = [attachment]
         }
         let identifier = Self.identifierPrefix + UUID().uuidString

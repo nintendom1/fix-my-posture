@@ -21,7 +21,8 @@ enum WorkoutCoachHistory {
         guard savesHistory, let history else { return record }
         do {
             try WorkoutHistorySaver.save(record, using: history, preferences: preferences)
-            reminders?.workoutSaved(record)
+            // Reminder work is queued, so it reads the story after the line below has counted this workout.
+            reminders?.workoutSaved(record, fromStory: story?.isStoryWorkoutRunning ?? false)
             story?.workoutSaved(StoryWorkoutFacts(record: record, items: items))
             onCommitted?(record)
         } catch {

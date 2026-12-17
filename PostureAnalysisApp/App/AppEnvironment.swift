@@ -173,8 +173,10 @@ final class AppEnvironment {
                 assessments: repositories.assessments,
                 personaCatalog: personaContentCatalog,
                 personaTraces: personaTraceStore,
-                isAppActive: isAppActive
+                isAppActive: isAppActive,
+                storyVoice: storyKeeper
             )
+            storyKeeper.onVoiceInputsChanged = { [weak reminderCoordinator] in reminderCoordinator?.reconcile() }
             modelContainer = container
             self.repositories = repositories
             let adaptiveEngine = AdaptiveTrainingEngine(
@@ -263,8 +265,10 @@ final class AppEnvironment {
                 now: configuration.clock,
                 personaCatalog: personaContentCatalog,
                 personaTraces: personaTraceStore,
-                isAppActive: isAppActive
+                isAppActive: isAppActive,
+                storyVoice: storyKeeper
             )
+            storyKeeper.onVoiceInputsChanged = { [weak reminderCoordinator] in reminderCoordinator?.reconcile() }
             workoutReminderCoordinator = reminderCoordinator
             workoutCoachFactory = WorkoutCoachFactory(
                 preferences: preferences,
@@ -341,6 +345,8 @@ final class AppEnvironment {
     /// Gives the story its history and workout launcher, credits anything saved since it last ran, and keeps Home
     /// and Progress in step with it.
     private func connectStory() {
+        let storyPreferences = preferences
+        story.reminderSettings = { storyPreferences.workoutReminderSettings }
         if let repositories {
             storyKeeper.history = { (try? repositories.workoutHistory.list()) ?? [] }
             story.launcher = StoryWorkoutLauncher(router: router, todaySession: adaptiveCoordinator,

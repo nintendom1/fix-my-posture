@@ -1,16 +1,22 @@
 import Foundation
+import StoryProgress
 
-/// One authored line: a title, a body, or a fragment. `tones` and `minFamiliarity` gate when it may be used;
-/// nil means any tone or any familiarity.
-struct PersonaCopyVariant: Codable, Equatable {
-    let text: String
+/// One authored row: a title, a body, or a fragment, with its wording per voice stage. `tones` and `minFamiliarity`
+/// gate when it may be used; nil means any tone or any familiarity.
+struct PersonaCopyVariant: Equatable {
+    let line: NotificationLine
     let tones: [PersonaTone]?
     let minFamiliarity: PersonaFamiliarity?
 
-    init(text: String, tones: [PersonaTone]? = nil, minFamiliarity: PersonaFamiliarity? = nil) {
-        self.text = text
+    init(line: NotificationLine, tones: [PersonaTone]? = nil, minFamiliarity: PersonaFamiliarity? = nil) {
+        self.line = line
         self.tones = tones
         self.minFamiliarity = minFamiliarity
+    }
+
+    /// The same text in every stage.
+    init(text: String, tones: [PersonaTone]? = nil, minFamiliarity: PersonaFamiliarity? = nil) {
+        self.init(line: NotificationLine(text), tones: tones, minFamiliarity: minFamiliarity)
     }
 
     /// Usable for this tone at this familiarity.
@@ -20,7 +26,7 @@ struct PersonaCopyVariant: Codable, Equatable {
 }
 
 /// Short reusable pieces composed around a body so a small authored set reads naturally.
-struct PersonaFragments: Codable, Equatable {
+struct PersonaFragments: Equatable {
     /// Placed before the body, such as "Okay."
     let openers: [PersonaCopyVariant]
     /// Placed after the body, such as "Noted."
@@ -98,7 +104,7 @@ struct PersonaContentCatalog: Equatable {
     }
 
     private struct RawVariant: Decodable {
-        let text: String
+        let text: NotificationLine
         let tones: [String]?
         let minFamiliarity: String?
     }
@@ -182,6 +188,7 @@ struct PersonaContentCatalog: Equatable {
                 body: try rawEntry.body.map { try Self.variant($0, context: "content[\(key)].body") },
                 art: decodedArt
             )
+            if let entry = decodedEntries[key] { try Self.checkVoices(entry) }
         }
 
         toneArt = decodedToneArt
@@ -213,7 +220,41 @@ struct PersonaContentCatalog: Equatable {
     private static func variant(_ rawVariant: RawVariant, context: String) throws -> PersonaCopyVariant {
         let tones = try rawVariant.tones?.map { try Self.tone($0, context: context) }
         let familiarity = try rawVariant.minFamiliarity.map { try Self.familiarity($0, context: context) }
-        return PersonaCopyVariant(text: rawVariant.text, tones: tones, minFamiliarity: familiarity)
+        guard rawVariant.text.isWellFormed else {
+            throw PersonaContentCatalogError.invalid("malformed line in \(context)")
+        }
+        return PersonaCopyVariant(line: rawVariant.text, tones: tones, minFamiliarity: familiarity)
+    }
+
+    /// Banter that says nothing until she has met the player.
+    static let silentInNeutral: Set<String> = [
+        "pattern.weekday", "pattern.weekday.established", "pattern.weekday.upcoming", "pattern.routineRepeat",
+        "pattern.timeOfDay", "lapse.skippedExercise", "lapse.skippedExercise.escalated", "lapse.neglectedRoutine",
+        "lapse.decliningWeeks", "lapse.comeback"
+    ]
+
+    /// Every stage needs a title and a body in one tone it allows, for a new user and facts older than her memory.
+    private static func checkVoices(_ entry: PersonaContentEntry) throws {
+        for stage in StoryVoiceStage.allCases {
+            if stage == .neutral && silentInNeutral.contains(entry.key) { continue }
+            let speaks = NotificationVoiceRules.allowedTones(in: stage).contains { tone in
+                [entry.title, entry.body].allSatisfy { rows in
+                    rows.contains {
+                        $0.isEligible(tone: tone, familiarity: .new)
+                            && $0.line.text(in: stage, remembered: false) != nil
+                    }
+                }
+            }
+            guard speaks else {
+                throw PersonaContentCatalogError.invalid("entry \(entry.key) has nothing to say in \(stage.rawValue)")
+            }
+        }
+    }
+
+    /// True for a known entry with no body at all in `stage`. Such observations are dropped before ranking.
+    func isSilent(_ contentKey: String, in stage: StoryVoiceStage) -> Bool {
+        guard let entry = entries[contentKey] else { return false }
+        return !entry.body.contains { $0.line.wordings[stage] != nil }
     }
 
     var contentKeys: [String] { entries.keys.sorted() }

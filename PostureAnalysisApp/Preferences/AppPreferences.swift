@@ -42,6 +42,7 @@ enum PreferenceKey {
     static let tiltWarningsEnabled = "settings.tiltWarningsEnabled"
     static let workoutReminders = "settings.workoutReminders"
     static let characterNotificationIntroDate = "reminders.characterIntroDate"
+    static let neutralNotificationIntroDate = "reminders.neutralIntroDate"
     static let extraPersonableEnabled = "settings.extraPersonable"
 
     /// Extra Personable state that cannot be rebuilt from history uses the persona. namespace.
@@ -136,6 +137,8 @@ protocol AppPreferencesStoring: AnyObject {
     var effectsVolume: Double { get set }
     var workoutReminderSettings: WorkoutReminderSettings { get set }
     var characterNotificationIntroDate: Date? { get set }
+    /// Delivery time of the plain first-ever reminder. Separate, so Neutral never uses up her introduction.
+    var neutralNotificationIntroDate: Date? { get set }
     var notificationPreviewDelaySeconds: Int { get set }
     /// Extra Personable follow-ups. On by default.
     var extraPersonableEnabled: Bool { get set }
@@ -329,6 +332,20 @@ final class UserDefaultsPreferences: AppPreferencesStoring {
         }
     }
 
+    var neutralNotificationIntroDate: Date? {
+        get {
+            (defaults.object(forKey: PreferenceKey.neutralNotificationIntroDate) as? Double)
+                .map(Date.init(timeIntervalSince1970:))
+        }
+        set {
+            guard let newValue else {
+                defaults.removeObject(forKey: PreferenceKey.neutralNotificationIntroDate)
+                return
+            }
+            defaults.set(newValue.timeIntervalSince1970, forKey: PreferenceKey.neutralNotificationIntroDate)
+        }
+    }
+
     var notificationPreviewDelaySeconds: Int {
         get {
             NotificationPreviewDelay.clamped(
@@ -442,6 +459,7 @@ final class InMemoryPreferences: AppPreferencesStoring {
     }
     var workoutReminderSettings = WorkoutReminderSettings()
     var characterNotificationIntroDate: Date?
+    var neutralNotificationIntroDate: Date?
     var extraPersonableEnabled = true
     var personaResetDate: Date?
     var personaIntroCardDismissed = false

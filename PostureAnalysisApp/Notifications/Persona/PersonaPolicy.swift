@@ -22,7 +22,8 @@ struct PersonaPolicy: Equatable {
 
     // MARK: Delivery
 
-    /// Standalone persona notifications per calendar day, active and passive together. Absolute.
+    /// Standalone persona notifications per calendar day, active and passive together. Only a next-step adaptive
+    /// prompt after a story workout may exceed it.
     var dailyStandaloneCap = 2
     /// Calendar days projected ahead (today plus this many days).
     var projectionHorizonDays = 7

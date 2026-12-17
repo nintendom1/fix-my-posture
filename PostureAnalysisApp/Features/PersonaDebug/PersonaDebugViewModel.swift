@@ -1,8 +1,15 @@
 import Foundation
 import Observation
+import StoryProgress
+
+/// The next day on which time alone moves the story to another voice stage.
+struct PersonaStageChange: Equatable {
+    let date: Date
+    let stage: StoryVoiceStage
+}
 
 /// Developer page state for Extra Personable: live status, the last sent and suppressed decisions, a trace
-/// detail, and a content preview that can send any configured variant without waiting for a detector.
+/// detail, and a content preview that can send any message in any voice stage without waiting for a detector.
 @MainActor
 @Observable
 final class PersonaDebugViewModel {
@@ -13,6 +20,13 @@ final class PersonaDebugViewModel {
         case failed(String)
     }
 
+    enum PreviewSource: CaseIterable {
+        case persona
+        case scenario
+    }
+
+    static let daysBackRange = 0...60
+
     private(set) var status: PersonaStatus = .inactive
     private(set) var sent: [PersonaDecisionTrace] = []
     private(set) var suppressed: [PersonaDecisionTrace] = []
@@ -20,19 +34,32 @@ final class PersonaDebugViewModel {
 
     let contentKeys: [String]
     let loadError: String?
+    let scenarios: [NotificationScenarioOption]
     private(set) var selectedContentKey: String?
+    private(set) var selectedScenarioID: String?
+    /// The real story voice, read on `refresh()`.
+    private(set) var voice = StoryVoiceSnapshot.neutral
+    /// Nil when only a story scene can change the stage.
+    private(set) var nextStageChange: PersonaStageChange?
+    /// Preview only; nil follows the real stage.
+    private var stageOverride: StoryVoiceStage?
+    private(set) var daysBack = 0
+    var source = PreviewSource.persona {
+        didSet {
+            guard source != oldValue else { return }
+            resetVariant()
+        }
+    }
     var tone: PersonaTone {
         didSet {
             guard tone != oldValue else { return }
-            variantIndex = 0
-            resetSendState()
+            resetVariant()
         }
     }
     var familiarity: PersonaFamiliarity {
         didSet {
             guard familiarity != oldValue else { return }
-            variantIndex = 0
-            resetSendState()
+            resetVariant()
         }
     }
     private(set) var variantIndex = 0
@@ -71,6 +98,8 @@ final class PersonaDebugViewModel {
         self.calendar = calendar
         contentKeys = catalog?.contentKeys ?? []
         selectedContentKey = catalog?.contentKeys.first
+        scenarios = provider?.previewScenarios() ?? []
+        selectedScenarioID = scenarios.first?.id
         tone = catalog?.contentKeys.first.flatMap { catalog?.entry($0)?.defaultTone } ?? .pleased
         familiarity = .new
         intro = false
@@ -80,30 +109,45 @@ final class PersonaDebugViewModel {
     /// The selected key, exposed as a concise label for the preview controls.
     var contentKey: String? { selectedContentKey }
 
-    /// Always at least one so the stepper remains stable while catalog copy is unavailable.
-    var variantCount: Int {
-        guard let catalog, let selectedContentKey else { return 1 }
-        return max(1, PersonaCopyComposer.variantCount(
-            catalog: catalog,
-            contentKey: selectedContentKey,
-            tone: tone,
-            familiarity: familiarity
-        ))
+    /// The stage the preview is written for: the picked one, else the real one.
+    var previewStage: StoryVoiceStage {
+        get { stageOverride ?? voice.stage }
+        set {
+            guard newValue != previewStage else { return }
+            stageOverride = newValue
+            resetVariant()
+        }
     }
 
-    /// The message that the Send button will schedule, if this selection composes successfully.
-    var preview: PersonaComposition? {
-        guard let catalog, let selectedContentKey,
-              let entry = catalog.entry(selectedContentKey) else { return nil }
-        return PersonaCopyComposer.compose(
-            catalog: catalog,
-            contentKey: selectedContentKey,
-            tone: tone,
-            familiarity: familiarity,
-            values: entry.sample,
-            variant: variantIndex,
-            intro: intro
-        )
+    /// Always at least one so the stepper remains stable while catalog copy is unavailable.
+    var variantCount: Int {
+        switch source {
+        case .persona:
+            guard let provider, let selectedContentKey else { return 1 }
+            return provider.personaPreviewVariantCount(
+                contentKey: selectedContentKey, tone: tone, familiarity: familiarity, stage: previewStage,
+                daysBack: daysBack
+            )
+        case .scenario:
+            return scenarios.first { $0.id == selectedScenarioID }?.variantCount(in: previewStage) ?? 1
+        }
+    }
+
+    /// The message that the Send button will schedule, if this stage has something to say for the selection.
+    var preview: NotificationVoicePreview? {
+        switch source {
+        case .persona:
+            guard let selectedContentKey else { return nil }
+            return provider?.personaPreview(
+                contentKey: selectedContentKey, tone: tone, familiarity: familiarity, stage: previewStage,
+                daysBack: daysBack, variant: variantIndex, intro: intro
+            )
+        case .scenario:
+            guard let selectedScenarioID else { return nil }
+            return provider?.scenarioPreview(
+                id: selectedScenarioID, stage: previewStage, daysBack: daysBack, variant: variantIndex
+            )
+        }
     }
 
     /// The category the sent preview will use, shown under the preview.
@@ -117,9 +161,11 @@ final class PersonaDebugViewModel {
         preview.map { NotificationPreviewDelivery.actionTitles(for: $0.content) } ?? []
     }
 
-    /// Reloads status and trace history from the provider, retaining only the requested recent entries.
+    /// Reloads status, story voice and trace history from the provider, retaining only the requested recent entries.
     func refresh() {
         status = provider?.personaStatus() ?? .inactive
+        voice = provider?.voiceSnapshot(on: now()) ?? .neutral
+        nextStageChange = findNextStageChange()
         let traces = provider?.personaTraceState() ?? .empty
         sent = Array(traces.sent.sorted(by: Self.sentNewestFirst).prefix(10))
         suppressed = Array(traces.suppressed.sorted(by: Self.suppressedNewestFirst).prefix(20))
@@ -144,8 +190,21 @@ final class PersonaDebugViewModel {
         guard contentKeys.contains(key), selectedContentKey != key else { return }
         selectedContentKey = key
         tone = catalog?.entry(key)?.defaultTone ?? .pleased
-        variantIndex = 0
-        resetSendState()
+        resetVariant()
+    }
+
+    func selectScenario(_ id: String) {
+        guard scenarios.contains(where: { $0.id == id }), selectedScenarioID != id else { return }
+        selectedScenarioID = id
+        resetVariant()
+    }
+
+    /// Changes how old the previewed facts are, within `daysBackRange`.
+    func stepDaysBack(by delta: Int) {
+        let stepped = min(Self.daysBackRange.upperBound, max(Self.daysBackRange.lowerBound, daysBack + delta))
+        guard stepped != daysBack else { return }
+        daysBack = stepped
+        resetVariant()
     }
 
     /// Advances or reverses through the current number of variants, wrapping at either end.
@@ -206,6 +265,17 @@ final class PersonaDebugViewModel {
         resetFormatter.string(from: date)
     }
 
+    /// The days she remembers, from the window start to the week end.
+    var memoryLabel: String {
+        guard let start = voice.windowStartDayKey, let end = voice.windowEndDayKey else { return "Nothing" }
+        return "\(start) to \(end)"
+    }
+
+    var nextStageChangeLabel: String {
+        guard let nextStageChange else { return "After a story scene" }
+        return "\(dayFormatter.string(from: nextStageChange.date)) · \(Self.stageLabel(nextStageChange.stage))"
+    }
+
     /// "Scheduled" for a sent trace that iOS has not delivered yet, otherwise the delivery mode.
     func sentRowLabel(_ trace: PersonaDecisionTrace) -> String {
         let delivery = Self.deliveryDescription(trace.delivery)
@@ -215,6 +285,7 @@ final class PersonaDebugViewModel {
     @ObservationIgnored private lazy var todayFormatter = makeFormatter("h:mm a")
     @ObservationIgnored private lazy var otherDayFormatter = makeFormatter("MMM d, h:mm a")
     @ObservationIgnored private lazy var resetFormatter = makeFormatter("MMM d, yyyy h:mm a")
+    @ObservationIgnored private lazy var dayFormatter = makeFormatter("MMM d, yyyy")
 
     private func makeFormatter(_ format: String) -> DateFormatter {
         let formatter = DateFormatter()
@@ -234,6 +305,20 @@ final class PersonaDebugViewModel {
         }
     }
 
+    static func stageLabel(_ stage: StoryVoiceStage) -> String {
+        switch stage {
+        case .neutral: "Neutral"
+        case .stranger: "Stranger"
+        case .forgotten: "Forgotten"
+        case .thisWeek: "This week"
+        }
+    }
+
+    /// Why a trace was skipped, preferring the story voice's reason; nil for a sent trace.
+    static func skipDescription(_ trace: PersonaDecisionTrace) -> String? {
+        trace.storySkip?.description ?? trace.suppressionReason.map(suppressionDescription)
+    }
+
     static func suppressionDescription(_ reason: PersonaSuppressionReason) -> String {
         switch reason {
         case .disabled: "Extra Personable, reminders, or Character style is off"
@@ -246,6 +331,23 @@ final class PersonaDebugViewModel {
         case .noContent: "No matching copy"
         case .lowerPriorityThanSelected: "Another observation was selected"
         }
+    }
+
+    /// Looks ahead two weeks: a week ending is the only change that needs no scene, and it comes within seven days.
+    private func findNextStageChange() -> PersonaStageChange? {
+        guard let provider else { return nil }
+        let today = now()
+        for days in 1...14 {
+            guard let date = calendar.date(byAdding: .day, value: days, to: today) else { continue }
+            let stage = provider.voiceSnapshot(on: date).stage
+            if stage != voice.stage { return PersonaStageChange(date: date, stage: stage) }
+        }
+        return nil
+    }
+
+    private func resetVariant() {
+        variantIndex = 0
+        resetSendState()
     }
 
     private func resetSendState() {

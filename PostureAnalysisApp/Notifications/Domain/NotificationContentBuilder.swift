@@ -1,4 +1,5 @@
 import Foundation
+import StoryProgress
 
 /// Fills `{token}` placeholders in a title or copy line.
 enum NotificationTemplate {
@@ -59,36 +60,88 @@ struct CharacterNotificationContent: Equatable {
     let kind: NotificationScenario.Kind
     let title: String
     let body: String
-    let imageAssetName: String
+    /// Nil for a message with no character art (Neutral).
+    let artAssetName: String?
     let artLabel: String
 
+    init(
+        scenarioID: String, kind: NotificationScenario.Kind, title: String, body: String,
+        imageAssetName: String?, artLabel: String
+    ) {
+        self.scenarioID = scenarioID
+        self.kind = kind
+        self.title = title
+        self.body = body
+        self.artAssetName = imageAssetName
+        self.artLabel = artLabel
+    }
+
+    /// For developer screens that only preview character lines; empty when there is no art.
+    var imageAssetName: String { artAssetName ?? "" }
+
     var categoryIdentifier: String { NotificationCategory.identifier(for: kind) }
+
+    static let noArtLabel = "no art"
 }
 
 enum NotificationContentBuilder {
     /// Shown when a title's token has no value, such as a missing suggestion.
     static let fallbackTitle = "Fix My Posture"
 
-    /// Picks the art and copy for a variant and fills their tokens. The variant wraps around, so any integer works.
-    /// Copy lines that cannot be filled are skipped; the result is nil only when none of them can.
+    /// A built notification and the memory its line needed.
+    struct Voiced: Equatable {
+        let content: CharacterNotificationContent
+        let tag: NotificationMemoryTag
+    }
+
+    /// Picks the art and copy for a variant in `stage` and fills their tokens. The variant wraps around, so any
+    /// integer works. Rows that say nothing in the stage, or cannot be filled, are skipped; the result is nil only
+    /// when none can. A nil `stage` is the developer preview: This week's lines.
     static func make(
         scenario: NotificationScenario,
         variant: Int,
-        values: NotificationValues
+        values: NotificationValues,
+        stage: StoryVoiceStage? = nil,
+        remembered: Bool = true,
+        isDailySchedule: Bool = true
     ) -> CharacterNotificationContent? {
-        let art = scenario.art[wrapped(variant, count: scenario.art.count)]
+        voiced(
+            scenario: scenario, variant: variant, values: values, stage: stage, remembered: remembered,
+            isDailySchedule: isDailySchedule
+        )?.content
+    }
+
+    /// `make` that also says which memory tag the chosen line has.
+    static func voiced(
+        scenario: NotificationScenario,
+        variant: Int,
+        values: NotificationValues,
+        stage: StoryVoiceStage? = nil,
+        remembered: Bool = true,
+        isDailySchedule: Bool = true
+    ) -> Voiced? {
+        let lineStage = stage ?? .thisWeek
+        let art = NotificationVoiceRules.hasArt(in: lineStage)
+            ? scenario.art[wrapped(variant, count: scenario.art.count)] : nil
         let copyStart = wrapped(variant, count: scenario.copy.count)
         for offset in 0..<scenario.copy.count {
-            let line = scenario.copy[(copyStart + offset) % scenario.copy.count]
-            guard let body = NotificationTemplate.render(line, values: values) else { continue }
-            return CharacterNotificationContent(
+            let row = scenario.copy[(copyStart + offset) % scenario.copy.count]
+            guard let line = row.text(in: lineStage, remembered: remembered),
+                  let body = NotificationTemplate.render(line.text, values: values) else { continue }
+            // A reported body keeps a reported title.
+            var title = scenario.title.text(in: lineStage, remembered: remembered && line.tag != .reported)?.text
+            if !isDailySchedule, let chosen = title {
+                title = scenario.partialScheduleTitles?[chosen] ?? chosen
+            }
+            let content = CharacterNotificationContent(
                 scenarioID: scenario.id,
                 kind: scenario.kind,
-                title: NotificationTemplate.render(scenario.title, values: values) ?? fallbackTitle,
+                title: title.flatMap { NotificationTemplate.render($0, values: values) } ?? fallbackTitle,
                 body: body,
-                imageAssetName: art.assetName,
-                artLabel: art.label
+                imageAssetName: art?.assetName,
+                artLabel: art?.label ?? CharacterNotificationContent.noArtLabel
             )
+            return Voiced(content: content, tag: line.tag)
         }
         return nil
     }

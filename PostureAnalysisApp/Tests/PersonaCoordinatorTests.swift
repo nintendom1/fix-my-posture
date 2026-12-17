@@ -2,6 +2,7 @@ import Foundation
 import UserNotifications
 import XCTest
 import AdaptiveTraining
+import StoryProgress
 @testable import PostureAnalysisApp
 
 /// Extra Personable wired through the reminder coordinator, the scheduler boundary, and the notification delegate.
@@ -612,6 +613,311 @@ final class PersonaCoordinatorTests: XCTestCase {
         XCTAssertEqual(UserNotificationWorkoutReminderScheduler.interruptionLevel(for: .active), .active)
     }
 
+    // MARK: Story voice
+
+    func testAStoryWorkoutSchedulesNoAcknowledgmentAndNoImmediatePersonaMessage() async {
+        let prior = [1, 5, 9].map { rows(day: $0, lb: 15) }
+        let saved = rows(day: 12, lb: 20)
+        let scheduler = MemoryWorkoutReminderScheduler()
+        let traces = MemoryPersonaTraceStore()
+        let coordinator = makeCoordinator(
+            history: PersonaHistoryRepository(records: prior + [saved]), scheduler: scheduler, traces: traces,
+            now: { saved.endedAt }
+        )
+
+        coordinator.workoutSaved(saved, fromStory: true)
+        await coordinator.runPersonaDetectorsNow()
+
+        XCTAssertTrue(scheduler.acknowledgmentHistory.isEmpty)
+        XCTAssertTrue(scheduler.immediatePersonaRequests.isEmpty)
+        XCTAssertFalse(traces.state.sent.contains { $0.observation.contentKey == "achievement.pr.weight" && !$0.isProjected })
+        XCTAssertFalse(scheduler.requests.isEmpty, "reminders are still replanned")
+    }
+
+    func testAStoryWorkoutStillSendsItsAdaptivePromptPlainly() async throws {
+        let saved = PersonaFixtures.record(endingAt: date(day: 17, hour: 12), minutes: 20)
+        let scheduler = MemoryWorkoutReminderScheduler()
+        let traces = MemoryPersonaTraceStore()
+        let coordinator = makeCoordinator(
+            history: PersonaHistoryRepository(records: [saved]), scheduler: scheduler, traces: traces,
+            now: { saved.endedAt }, personaCatalog: adaptiveCatalog()
+        )
+
+        coordinator.adaptiveEventsDidOccur([
+            adaptiveEvent(.progressed, at: saved.endedAt.addingTimeInterval(-60), factID: 212),
+        ])
+        coordinator.workoutSaved(saved, fromStory: true)
+        await coordinator.runPersonaDetectorsNow()
+
+        XCTAssertTrue(scheduler.acknowledgmentHistory.isEmpty)
+        let request = try XCTUnwrap(scheduler.immediatePersonaRequests.first)
+        XCTAssertEqual(scheduler.immediatePersonaRequests.count, 1)
+        XCTAssertNil(request.imageAssetName)
+        let trace = try XCTUnwrap(traces.state.sent.first { $0.observation.contentKey == "adaptive.progressed" })
+        XCTAssertEqual(trace.stage, .neutral)
+    }
+
+    func testAStoryWorkoutPromptOutlastsSimilarMessagesAndCooling() async throws {
+        let saved = PersonaFixtures.record(endingAt: date(day: 17, hour: 12), minutes: 20)
+        // Three dismissed prompts of the same kind: enough for the similar rule and for strong cooling.
+        let prior = (1...3).map { index in
+            sentTrace(
+                observation: PersonaFixtures.observation(
+                    .adaptive, "progressed", subject: "prior-\(index)", period: "2026-W42", salience: .medium
+                ),
+                at: saved.endedAt.addingTimeInterval(TimeInterval(-index) * 86_400)
+            )
+        }
+        let engagement = prior.map { trace in
+            PersonaEngagementEvent(
+                traceID: trace.id, observationKey: trace.observation.key.string, kind: .dismissed,
+                date: saved.endedAt.addingTimeInterval(-3_600)
+            )
+        }
+        let scheduler = MemoryWorkoutReminderScheduler()
+        let traces = MemoryPersonaTraceStore(state: PersonaTraceState(sent: prior, engagement: engagement))
+        let coordinator = makeCoordinator(
+            history: PersonaHistoryRepository(records: [saved]), scheduler: scheduler, traces: traces,
+            now: { saved.endedAt }, personaCatalog: adaptiveCatalog()
+        )
+
+        coordinator.adaptiveEventsDidOccur([
+            adaptiveEvent(.progressed, at: saved.endedAt.addingTimeInterval(-60), factID: 214),
+        ])
+        coordinator.workoutSaved(saved, fromStory: true)
+        await coordinator.runPersonaDetectorsNow()
+
+        XCTAssertEqual(scheduler.immediatePersonaRequests.count, 1)
+        let trace = try XCTUnwrap(traces.state.sent.first { $0.decidedAt == saved.endedAt })
+        XCTAssertEqual(trace.observation.contentKey, "adaptive.progressed")
+        XCTAssertEqual(trace.salience, .medium)
+        XCTAssertEqual(trace.delivery, .passive)
+    }
+
+    func testAStoryWorkoutSendsEveryNextStepPromptWithTheDailyCapReached() async {
+        let saved = PersonaFixtures.record(endingAt: date(day: 17, hour: 12), minutes: 20)
+        for (index, kind) in [AdaptiveEventKind.progressed, .regressed, .bonusOffered].enumerated() {
+            let prior = (1...2).map { hours in
+                sentTrace(observation: patternObservation("cap-\(hours)"),
+                          at: saved.endedAt.addingTimeInterval(TimeInterval(-hours) * 3_600))
+            }
+            let scheduler = MemoryWorkoutReminderScheduler()
+            let coordinator = makeCoordinator(
+                history: PersonaHistoryRepository(records: [saved]), scheduler: scheduler,
+                traces: MemoryPersonaTraceStore(state: PersonaTraceState(sent: prior)),
+                now: { saved.endedAt }, personaCatalog: adaptiveCatalog()
+            )
+
+            coordinator.adaptiveEventsDidOccur([
+                adaptiveEvent(kind, at: saved.endedAt.addingTimeInterval(-60), factID: 220 + index),
+            ])
+            coordinator.workoutSaved(saved, fromStory: true)
+            await coordinator.runPersonaDetectorsNow()
+
+            XCTAssertEqual(scheduler.immediatePersonaRequests.map(\.title), ["Title adaptive.\(kind.rawValue)"])
+        }
+    }
+
+    func testAStoryWorkoutSkipsTheAdaptiveMessagesThatRepeatTheScene() async throws {
+        let saved = PersonaFixtures.record(endingAt: date(day: 17, hour: 12), minutes: 20)
+        let scheduler = MemoryWorkoutReminderScheduler()
+        let traces = MemoryPersonaTraceStore()
+        let coordinator = makeCoordinator(
+            history: PersonaHistoryRepository(records: [saved]), scheduler: scheduler, traces: traces,
+            now: { saved.endedAt }, personaCatalog: adaptiveCatalog()
+        )
+
+        coordinator.adaptiveEventsDidOccur([
+            adaptiveEvent(.sessionCompleted, at: saved.endedAt.addingTimeInterval(-60), factID: 215),
+        ])
+        coordinator.workoutSaved(saved, fromStory: true)
+        await coordinator.runPersonaDetectorsNow()
+
+        XCTAssertTrue(scheduler.immediatePersonaRequests.isEmpty)
+        XCTAssertFalse(traces.state.sent.contains { $0.observation.contentKey == "adaptive.sessionCompleted" })
+        let skipped = try XCTUnwrap(traces.state.suppressed.first {
+            $0.observation.contentKey == "adaptive.sessionCompleted"
+        })
+        XCTAssertEqual(skipped.storySkip, .storyWorkout)
+    }
+
+    func testAnOutsideWorkoutIsAcknowledgedInTheStageTheStoryReachesAfterTheSave() async throws {
+        let saved = PersonaFixtures.record(endingAt: date(day: 17, hour: 12), minutes: 20)
+        let voice = FakeStoryVoice.thisWeek()
+        let scheduler = MemoryWorkoutReminderScheduler()
+        let log = MemoryNotificationEventLog()
+        let coordinator = makeCoordinator(
+            history: PersonaHistoryRepository(records: [saved]), scheduler: scheduler, traces: nil,
+            now: { saved.endedAt }, storyVoice: voice, eventLog: log
+        )
+
+        coordinator.workoutSaved(saved)
+        // The story records the workout right after the reminders hear of it, and starts a new week.
+        voice.voice = { _ in FakeStoryVoice.snapshot(.forgotten, from: nil, to: nil) }
+        await coordinator.runPersonaDetectorsNow()
+
+        let acknowledgment = try XCTUnwrap(scheduler.acknowledgments.first)
+        let scenario = try XCTUnwrap(
+            NotificationScenarioCatalog.bundled().scenario(id: "first-completed-session")
+        )
+        XCTAssertTrue(log.contains("ack: scheduling first-completed-session"))
+        XCTAssertTrue(scenario.copy.compactMap { $0.text(in: .forgotten, remembered: false)?.text }
+            .contains(acknowledgment.body))
+        XCTAssertNotNil(acknowledgment.imageAssetName)
+    }
+
+    func testWithoutAStoryMessagesArePlainAndAChangedVoiceReplansThem() async {
+        let preferences = characterPreferences()
+        let scheduler = MemoryWorkoutReminderScheduler()
+        let history = PersonaHistoryRepository(records: [rows(day: 16, lb: 15)])
+        let voice = FakeStoryVoice(.neutral)
+        let coordinator = makeCoordinator(
+            preferences: preferences, history: history, scheduler: scheduler, traces: MemoryPersonaTraceStore(),
+            now: { self.date(day: 17, hour: 10) }, storyVoice: voice
+        )
+
+        await coordinator.reconcileNow()
+        XCTAssertFalse(scheduler.requests.isEmpty)
+        XCTAssertTrue(scheduler.requests.allSatisfy { $0.imageAssetName == nil })
+        XCTAssertTrue(scheduler.personaRequests.allSatisfy { $0.imageAssetName == nil })
+        XCTAssertNil(preferences.characterNotificationIntroDate, "Neutral never uses up her introduction")
+
+        voice.voice = { _ in FakeStoryVoice.snapshot(.stranger) }
+        await coordinator.reconcileNow()
+        XCTAssertTrue(scheduler.requests.allSatisfy { $0.imageAssetName != nil })
+        XCTAssertNotNil(preferences.characterNotificationIntroDate)
+    }
+
+    func testOnlyADeliveredReminderIsAnsweredAsOne() async {
+        for delivered in [true, false] {
+            let records = [rows(day: 16, lb: 15), rows(day: 17, hour: 19, lb: 15)]
+            let scheduler = MemoryWorkoutReminderScheduler()
+            let log = MemoryNotificationEventLog()
+            let coordinator = makeCoordinator(
+                history: PersonaHistoryRepository(records: records), scheduler: scheduler, traces: nil,
+                now: { records[1].endedAt }, eventLog: log,
+                deliveredReminders: FixedDeliveredReminders(delivered: delivered)
+            )
+
+            coordinator.workoutSaved(records[1])
+            await coordinator.runPersonaDetectorsNow()
+
+            XCTAssertEqual(log.contains("ack: scheduling session-completed-after-reminders"), delivered)
+        }
+    }
+
+    func testAnAdaptiveLineKeepsItsButtonEvenUnderAFullBody() async throws {
+        let saved = PersonaFixtures.record(endingAt: date(day: 17, hour: 12), minutes: 20)
+        // Two dismissals cool the persona mildly, which lowers the event to an appended line.
+        let dismissed = (1...2).map { index in
+            sentTrace(observation: patternObservation("dismissed-\(index)"),
+                      at: saved.endedAt.addingTimeInterval(TimeInterval(-index) * 86_400))
+        }
+        let engagement = dismissed.map { trace in
+            PersonaEngagementEvent(
+                traceID: trace.id, observationKey: trace.observation.key.string, kind: .dismissed,
+                date: saved.endedAt.addingTimeInterval(-3_600)
+            )
+        }
+        let scheduler = MemoryWorkoutReminderScheduler()
+        let traces = MemoryPersonaTraceStore(state: PersonaTraceState(sent: dismissed, engagement: engagement))
+        // A body that already reads from the log has no room for another line.
+        let logBody = try NotificationScenarioCatalog(data: Data("""
+        {"version": 1, "sampleSuggestion": "Rows", "scenarios": [{
+          "id": "first-completed-session", "name": "n", "kind": "acknowledgment", "trigger": "t", "tone": "t",
+          "art": [{"expression": "smile", "outfit": "hoodie", "crop": "portrait"}],
+          "title": "Title", "copy": ["Your log says that’s your first."], "sample": {}
+        }]}
+        """.utf8))
+        let coordinator = makeCoordinator(
+            history: PersonaHistoryRepository(records: [saved]), scheduler: scheduler, traces: traces,
+            now: { saved.endedAt }, personaCatalog: adaptiveCatalog(), scenarioCatalog: logBody
+        )
+        coordinator.adaptiveEventsDidOccur([
+            adaptiveEvent(.sessionCompleted, at: saved.endedAt.addingTimeInterval(-60), factID: 213),
+        ])
+        coordinator.workoutSaved(saved)
+        await coordinator.runPersonaDetectorsNow()
+
+        let acknowledgment = try XCTUnwrap(scheduler.acknowledgments.first)
+        XCTAssertTrue(acknowledgment.body.contains("Body adaptive.sessionCompleted"))
+        XCTAssertEqual(acknowledgment.categoryIdentifier, NotificationCategory.adaptive)
+        XCTAssertTrue(traces.state.sent.contains { $0.observation.contentKey == "adaptive.sessionCompleted" })
+    }
+
+    func testADroppedExtraLineIsNotRememberedAsSaid() async throws {
+        // Ten workouts make a milestone; two dismissals cool the persona so it only adds a line.
+        let records = (8...17).map { PersonaFixtures.record(endingAt: date(day: $0, hour: 12), minutes: 20) }
+        let saved = try XCTUnwrap(records.last)
+        let dismissed = (1...2).map { index in
+            sentTrace(observation: patternObservation("dismissed-\(index)"),
+                      at: saved.endedAt.addingTimeInterval(TimeInterval(-index) * 86_400))
+        }
+        let engagement = dismissed.map { trace in
+            PersonaEngagementEvent(
+                traceID: trace.id, observationKey: trace.observation.key.string, kind: .dismissed,
+                date: saved.endedAt.addingTimeInterval(-3_600)
+            )
+        }
+        let scheduler = MemoryWorkoutReminderScheduler()
+        let traces = MemoryPersonaTraceStore(state: PersonaTraceState(sent: dismissed, engagement: engagement))
+        let ids = ["first-completed-session", "session-completed", "session-completed-after-reminders",
+                   "one-week-milestone", "streak-preserved-last-minute", "restart-after-broken-streak",
+                   "second-day-after-restart", "comeback-after-long-absence", "new-personal-best-streak",
+                   "major-streak-milestone", "perfect-week", "weekly-recovery", "notification-free-success"]
+        let scenarios = ids.map { id in
+            """
+            {"id": "\(id)", "name": "n", "kind": "acknowledgment", "trigger": "t", "tone": "t",
+             "art": [{"expression": "smile", "outfit": "hoodie", "crop": "portrait"}],
+             "title": "Title", "copy": ["Your log says that’s another one."], "sample": {}}
+            """
+        }.joined(separator: ",")
+        let logBody = try NotificationScenarioCatalog(data: Data(
+            "{\"version\": 1, \"sampleSuggestion\": \"Rows\", \"scenarios\": [\(scenarios)]}".utf8
+        ))
+        let coordinator = makeCoordinator(
+            history: PersonaHistoryRepository(records: records), scheduler: scheduler, traces: traces,
+            now: { saved.endedAt }, personaCatalog: adaptiveCatalog(), scenarioCatalog: logBody
+        )
+        coordinator.workoutSaved(saved)
+        await coordinator.runPersonaDetectorsNow()
+
+        let acknowledgment = try XCTUnwrap(scheduler.acknowledgments.first)
+        XCTAssertEqual(acknowledgment.body, "Your log says that’s another one.")
+        XCTAssertFalse(traces.state.sent.contains { $0.delivery == .foldedAppend && $0.suppressionReason == nil })
+    }
+
+    func testAPreviewShowsAStageWithoutChangingAnything() async throws {
+        let preferences = characterPreferences()
+        let scheduler = MemoryWorkoutReminderScheduler()
+        let traces = MemoryPersonaTraceStore()
+        let coordinator = makeCoordinator(
+            preferences: preferences, scheduler: scheduler, traces: traces, now: { self.date(day: 17, hour: 10) },
+            personaCatalog: try PersonaContentCatalog.bundled(), storyVoice: nil
+        )
+
+        let seen = try XCTUnwrap(coordinator.scenarioPreview(
+            id: "early-streak-forming", stage: .thisWeek, daysBack: 2, variant: 0
+        ))
+        let old = try XCTUnwrap(coordinator.scenarioPreview(
+            id: "early-streak-forming", stage: .thisWeek, daysBack: 20, variant: 0
+        ))
+        let neutral = try XCTUnwrap(coordinator.personaPreview(
+            contentKey: "achievement.pr.weight", tone: .proud, familiarity: .longTerm, stage: .neutral,
+            daysBack: 0, variant: 0, intro: true
+        ))
+
+        XCTAssertEqual(seen.tag, .week)
+        XCTAssertEqual(old.tag, .reported)
+        XCTAssertTrue(seen.hasArt)
+        XCTAssertFalse(neutral.hasArt)
+        XCTAssertEqual(coordinator.voiceSnapshot(on: date(day: 17)).stage, .neutral)
+        XCTAssertTrue(scheduler.replacementHistory.isEmpty)
+        XCTAssertTrue(scheduler.immediatePersonaRequests.isEmpty)
+        XCTAssertEqual(traces.state, .empty)
+        XCTAssertNil(preferences.characterNotificationIntroDate)
+    }
+
     // MARK: Helpers
 
     private func makeCoordinator(
@@ -623,7 +929,11 @@ final class PersonaCoordinatorTests: XCTestCase {
         appIsActive: Bool = true,
         personaCatalog: PersonaContentCatalog? = nil,
         quietHours: any QuietHoursProviding = FixedQuietHours(),
-        personaPolicy: PersonaPolicy = .standard
+        personaPolicy: PersonaPolicy = .standard,
+        storyVoice: FakeStoryVoice? = FakeStoryVoice.thisWeek(),
+        eventLog: (any NotificationEventRecording)? = nil,
+        deliveredReminders: (any DeliveredReminderReading)? = nil,
+        scenarioCatalog: NotificationScenarioCatalog? = nil
     ) -> WorkoutReminderCoordinator {
         WorkoutReminderCoordinator(
             preferences: preferences ?? characterPreferences(),
@@ -632,14 +942,17 @@ final class PersonaCoordinatorTests: XCTestCase {
             exerciseCatalog: LiveExerciseCatalog(),
             router: AppRouter(),
             scheduler: scheduler ?? MemoryWorkoutReminderScheduler(),
-            scenarioCatalog: try? NotificationScenarioCatalog.bundled(),
+            scenarioCatalog: scenarioCatalog ?? (try? NotificationScenarioCatalog.bundled()),
+            eventLog: eventLog ?? NoNotificationEventLog(),
             now: now,
             calendar: calendar,
             personaCatalog: personaCatalog ?? PersonaFixtures.catalog(),
             personaTraces: traces,
             quietHours: quietHours,
             personaPolicy: personaPolicy,
-            isAppActive: { appIsActive }
+            isAppActive: { appIsActive },
+            storyVoice: storyVoice,
+            deliveredReminders: deliveredReminders
         )
     }
 
@@ -704,6 +1017,11 @@ final class PersonaCoordinatorTests: XCTestCase {
     private func date(day: Int, month: Int = 10, hour: Int = 12) -> Date {
         PersonaFixtures.date(day: day, month: month, hour: hour)
     }
+}
+
+private struct FixedDeliveredReminders: DeliveredReminderReading {
+    let delivered: Bool
+    func hasDeliveredReminder(on day: Date, calendar: Calendar) async -> Bool { delivered }
 }
 
 @MainActor

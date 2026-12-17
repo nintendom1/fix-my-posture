@@ -117,6 +117,6 @@ final class NotificationContentBuilderTests: XCTestCase {
         art: [NotificationScenario.Art] = [.init(expression: "smile", outfit: "hoodie", crop: .portrait)]
     ) -> NotificationScenario {
         NotificationScenario(id: "test", name: "Test", kind: kind, trigger: "t", tone: "t",
-                             art: art, title: title, copy: copy, sample: [:])
+                             art: art, title: NotificationLine(title), copy: copy.map { NotificationLine($0) }, sample: [:])
     }
 }

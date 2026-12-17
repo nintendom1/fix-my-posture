@@ -188,7 +188,8 @@ enum PatternDetector: PersonaDetecting {
                 "routine": PersonaDetectorSupport.routineName(planID, record: trigger, context: context),
                 "count": String(count)
             ],
-            relatedWorkoutID: trigger.id
+            relatedWorkoutID: trigger.id,
+            factStartedAt: sortedRecords.prefix(count).map(\.startedAt).min()
         )]
     }
 
@@ -229,7 +230,8 @@ enum PatternDetector: PersonaDetecting {
             evidence: PersonaEvidence(strength: 2, lines: ["\(recentRecords.count) recent sessions around \(time)"]),
             contentKey: "pattern.timeOfDay",
             values: ["time": time],
-            relatedWorkoutID: trigger.id
+            relatedWorkoutID: trigger.id,
+            factStartedAt: recentRecords.map(\.startedAt).min()
         )]
     }
 }

@@ -35,8 +35,10 @@ final class NotificationScenarioCatalogTests: XCTestCase {
 
         for scenario in catalog.scenarios {
             let values = scenario.sampleValues(suggestion: catalog.sampleSuggestion)
-            XCTAssertNotNil(NotificationTemplate.render(scenario.title, values: values), "\(scenario.id) title")
-            for line in scenario.copy {
+            for title in scenario.title.allTexts {
+                XCTAssertNotNil(NotificationTemplate.render(title, values: values), "\(scenario.id) title")
+            }
+            for line in scenario.copy.flatMap(\.allTexts) {
                 XCTAssertNotNil(NotificationTemplate.render(line, values: values), "\(scenario.id): \(line)")
             }
             XCTAssertGreaterThanOrEqual(scenario.copy.count, scenario.art.count, "\(scenario.id) alternates unreachable")

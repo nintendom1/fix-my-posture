@@ -24,7 +24,7 @@ public enum StoryProgress {
         calendar: Calendar,
         config: StoryConfig
     ) -> StoryState {
-        var s = state
+        var s = migratedVoice(state, calendar: calendar)
         switch event {
         case .visitStarted(let sceneID):
             startVisit(sceneID, &s, now: now, calendar: calendar, config: config)
@@ -37,12 +37,15 @@ public enum StoryProgress {
             workoutReached(&s, now: now, calendar: calendar, config: config)
         case .visitWorkoutFinished(let workoutID, let startedAt, let result):
             finishVisitWorkout(workoutID: workoutID, startedAt: startedAt, result: result, &s, calendar: calendar)
+        case .visitExtraFacts(let facts):
+            s.activeVisit?.extraFacts = facts
         case .notToday:
             guard var visit = s.activeVisit else { break }
             visit.result = .rough
             visit.workoutID = nil
             visit.workoutDayKey = nil
             s.activeVisit = visit
+            s.notTodayDayKey = dayKey(for: now, calendar: calendar)
         case .workoutSaved(let record):
             process([record], &s, now: now, calendar: calendar, config: config)
         case .tick:
@@ -50,7 +53,7 @@ public enum StoryProgress {
         case .workoutAssessed(let id, let result):
             s.workoutResults[id] = result
         case .sceneCompleted(let id), .sceneSkipped(let id):
-            finishScene(id, &s)
+            finishScene(id, &s, now: now, calendar: calendar)
         case .ratingShown(let number):
             s.ratedCycleNumbers.insert(number)
         case .highlightsComputed(let number, let highlights):
@@ -74,7 +77,7 @@ public enum StoryProgress {
         calendar: Calendar,
         config: StoryConfig
     ) -> StoryState {
-        var s = state
+        var s = migratedVoice(state, calendar: calendar)
         process(workouts, &s, now: now, calendar: calendar, config: config)
         return finish(s, now: now, config: config)
     }
@@ -89,6 +92,23 @@ public enum StoryProgress {
     static func projected(_ state: StoryState, now: Date, calendar: Calendar, config: StoryConfig) -> StoryState {
         var s = state
         expireIfNeeded(&s, now: now, calendar: calendar, config: config)
+        return s
+    }
+
+    /// A file from before voice stages has no `metAt`: a finished story day shows she already met the player.
+    /// Idempotent, since a new closing that records a done day also records `metAt`.
+    static func migratedVoice(_ state: StoryState, calendar: Calendar) -> StoryState {
+        var s = state
+        guard s.metAt == nil, s.introDone, s.seenSceneIDs.contains(StorySceneID.firstRun),
+              let first = s.storyDoneDayKeys.min() else { return s }
+        s.metAt = startDate(forKey: first, calendar: calendar)
+        s.metCycleNumber = s.archivedCycles.first { $0.dayKeys.contains(first) }?.number
+            ?? s.currentCycle.flatMap { $0.dayKeys.contains(first) ? $0.number : nil }
+        if !s.pendingWipe, let cycle = s.currentCycle,
+           let seen = s.storyDoneDayKeys.filter(cycle.dayKeys.contains).min() {
+            s.seenCycleNumber = cycle.number
+            s.seenDayKey = seen
+        }
         return s
     }
 
@@ -136,12 +156,13 @@ public enum StoryProgress {
 
     /// A scene's closing was reached or skipped. Completing a wipe clears it; "done today" goes to the day the
     /// visit's workout started; "Not today" earns nothing.
-    private static func finishScene(_ id: String, _ s: inout StoryState) {
+    private static func finishScene(_ id: String, _ s: inout StoryState, now: Date, calendar: Calendar) {
         s.seenSceneIDs.insert(id)
         if StorySceneID.wipes.contains(id) { s.pendingWipe = false }
         guard let visit = s.activeVisit, visit.sceneID == id else { return }
         // Keep the visit's random picks with its saved result, so a replay after a reload shows the same lines.
         if !visit.randomPicks.isEmpty { s.savedPicks[id] = visit.randomPicks }
+        if StorySceneID.ordinary.contains(id) { recordClosing(visit, &s, now: now, calendar: calendar) }
         if let result = visit.result {
             s.savedResults[id] = result
             if let key = visit.workoutDayKey, StorySceneID.ordinary.contains(id), !s.storyDoneDayKeys.contains(key) {
@@ -153,6 +174,20 @@ public enum StoryProgress {
             }
         }
         s.activeVisit = nil
+    }
+
+    /// The closing of an ordinary scene. She meets the player if the visit used a real workout (only a saved story
+    /// workout or "Use today's workout" gives a visit a `workoutID`), and has seen them this week if the visit
+    /// belongs to it.
+    private static func recordClosing(_ visit: StoryVisit, _ s: inout StoryState, now: Date, calendar: Calendar) {
+        if s.metAt == nil, visit.workoutID != nil {
+            s.metAt = now
+            s.metCycleNumber = visit.cycleNumber
+        }
+        if let number = s.currentCycle?.number, visit.cycleNumber == number, s.seenCycleNumber != number {
+            s.seenCycleNumber = number
+            s.seenDayKey = visit.workoutDayKey ?? dayKey(for: now, calendar: calendar)
+        }
     }
 
     // MARK: Workouts
@@ -299,6 +334,7 @@ public enum StoryProgress {
         // The old week's workouts are spent: day 1 does not offer them as "Use today's workout", or look done.
         s.usedWorkoutIDs.formUnion(s.creditedWorkoutIDs)
         s.storyDoneDayKeys.removeAll { $0 == today }
+        s.notTodayDayKey = nil
     }
 
     private static func startedBeforeReset(_ startedAt: Date, _ s: StoryState) -> Bool {

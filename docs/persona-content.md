@@ -4,7 +4,11 @@
 
 The copy library used by the on-device persona planner. The JSON file is the source of truth; the app data set, character portraits, and this page are generated from it. To change copy or art, edit `Design/NotificationCharacter/persona-content.json` and run `make notification-character`.
 
-- 27 content entries, 118 authored strings.
+- 27 content entries, 117 authored rows.
+
+A row is one line for every story voice stage or worded per stage (Neutral, Stranger, Forgotten, This week); *week* and *reported* mark the memory a wording needs, and — means the row is not said in that stage. [notification-scenarios.md](notification-scenarios.md#voice-stages) describes the stages. Neutral has no art and never says "I", "me" or "we".
+
+Silent in Neutral: `pattern.weekday`, `pattern.weekday.established`, `pattern.weekday.upcoming`, `pattern.routineRepeat`, `pattern.timeOfDay`, `lapse.skippedExercise`, `lapse.skippedExercise.escalated`, `lapse.neglectedRoutine`, `lapse.decliningWeeks`, `lapse.comeback`.
 
 ## Tokens
 
@@ -46,17 +50,53 @@ The copy library used by the on-device persona planner. The JSON file is the sou
 - **Art overrides:** `competitive` → `shocked-hoodie-close`
 
 **Title variants**
-- `New high on {exercise}` — tones: all tones; minimum familiarity: `new`
-- `{exercise}, record breaker` — tones: `proud`, `pleased`, `smug`, `competitive`; minimum familiarity: `familiar`
+- By stage — tones: all tones; minimum familiarity: `new`
+  - Neutral: `New high on {exercise}`
+  - Stranger, reported: `New high on {exercise}`
+  - Forgotten, reported: `New high on {exercise}`
+  - This week, reported: `New high on {exercise}`
+- By stage — tones: `proud`, `pleased`, `smug`, `competitive`; minimum familiarity: `familiar`
+  - Neutral: —
+  - Stranger, reported: `{exercise}, record breaker`
+  - Forgotten, reported: `{exercise}, record breaker`
+  - This week, reported: `{exercise}, record breaker`
 
 **Body variants**
-- `{value}. Your highest yet.` — tones: `proud`, `pleased`; minimum familiarity: `new`
-- `{value}. That’s a first.` — tones: `proud`, `pleased`; minimum familiarity: `new`
-- `{value}. I’m proud of that.` — tones: `proud`; minimum familiarity: `familiar`
-- `{value}. That’s worth a little celebration.` — tones: `proud`, `pleased`; minimum familiarity: `familiar`
-- `{value}. Okay, show-off.` — tones: `smug`; minimum familiarity: `established`
-- `{value}. The old record had a good run.` — tones: `smug`; minimum familiarity: `established`
-- `Wait. {value}?! Since when?` — tones: `competitive`; minimum familiarity: `established`
+- By stage — tones: `proud`, `pleased`; minimum familiarity: `new`
+  - Neutral: `{value}. Your highest yet.`
+  - Stranger, reported: `{value}! Your log says that’s your highest.`
+  - Forgotten, reported: `{value}… your log says that’s your highest yet.`
+  - This week, reported: `Your log says {value} is your highest yet!`
+- By stage — tones: `proud`, `pleased`; minimum familiarity: `new`
+  - Neutral: `{value}. A first for this exercise.`
+  - Stranger, reported: `Your log says {value} is a first. Wow!`
+  - Forgotten, reported: `{value}. Your log says that’s a first…`
+  - This week, reported: `Your log says {value} is a first. Wow!`
+- By stage — tones: `proud`; minimum familiarity: `familiar`
+  - Neutral: —
+  - Stranger: —
+  - Forgotten: —
+  - This week, reported: `{value}, your log says. I’m proud of you.`
+- By stage — tones: `proud`, `pleased`; minimum familiarity: `familiar`
+  - Neutral: `{value}. Worth a little celebration.`
+  - Stranger, reported: `{value} is new in your log. Little celebration?`
+  - Forgotten, reported: `Your log says {value} is new. Yay…?`
+  - This week, reported: `{value} is new in your log. Little celebration?`
+- By stage — tones: `smug`; minimum familiarity: `established`
+  - Neutral: —
+  - Stranger, reported: `{value}, says your log. Heh… show-off.`
+  - Forgotten, reported: `{value}? Your log says so… wow, okay.`
+  - This week, reported: `{value}, says your log. Heh… show-off.`
+- By stage — tones: `smug`; minimum familiarity: `established`
+  - Neutral: `{value}. The old record is passed.`
+  - Stranger, reported: `{value}. Your old record’s gone, your log says.`
+  - Forgotten, reported: `{value} passes the old one in your log…`
+  - This week, reported: `{value}. Your old record’s gone, your log says.`
+- By stage — tones: `competitive`; minimum familiarity: `established`
+  - Neutral: —
+  - Stranger, reported: `Wait. Your log says {value}?!`
+  - Forgotten, reported: `Wait… {value}? Your log says that’s new.`
+  - This week, reported: `Wait. Your log says {value}?!`
 
 ### `achievement.pr.reps`
 
@@ -66,16 +106,48 @@ The copy library used by the on-device persona planner. The JSON file is the sou
 - **Art overrides:** none
 
 **Title variants**
-- `New rep record on {exercise}` — tones: all tones; minimum familiarity: `new`
-- `{exercise}: new territory` — tones: `proud`, `pleased`, `smug`, `competitive`; minimum familiarity: `familiar`
+- By stage — tones: all tones; minimum familiarity: `new`
+  - Neutral: `New rep record on {exercise}`
+  - Stranger, reported: `New rep record on {exercise}`
+  - Forgotten, reported: `New rep record on {exercise}`
+  - This week, reported: `New rep record on {exercise}`
+- By stage — tones: `proud`, `pleased`, `smug`, `competitive`; minimum familiarity: `familiar`
+  - Neutral: —
+  - Stranger, reported: `{exercise}: new territory`
+  - Forgotten, reported: `{exercise}: new territory`
+  - This week, reported: `{exercise}: new territory`
 
 **Body variants**
-- `{count} reps at {value}. Best so far.` — tones: all tones; minimum familiarity: `new`
-- `{count} reps at {value}. Stronger than last time.` — tones: `proud`, `pleased`; minimum familiarity: `new`
-- `{count} reps. Your best yet at {value}.` — tones: all tones; minimum familiarity: `new`
-- `{count} reps at {value}. Proud of you.` — tones: `proud`; minimum familiarity: `familiar`
-- `{count} reps at {value}. Look at you.` — tones: `smug`, `competitive`; minimum familiarity: `established`
-- `{count} reps at {value}. Old record: retired.` — tones: `smug`, `competitive`; minimum familiarity: `established`
+- By stage — tones: all tones; minimum familiarity: `new`
+  - Neutral: `{count} reps at {value}. Best so far.`
+  - Stranger, reported: `{count} reps at {value}. Best in your log!`
+  - Forgotten, reported: `{count} reps at {value}. Your log says it’s your best.`
+  - This week, reported: `{count} reps at {value}. Best in your log!`
+- By stage — tones: `proud`, `pleased`; minimum familiarity: `new`
+  - Neutral: `{count} reps at {value}. More than before.`
+  - Stranger, reported: `Your log says {count} reps at {value} is new!`
+  - Forgotten: —
+  - This week, reported: `Your log says {count} reps at {value} is new!`
+- By stage — tones: all tones; minimum familiarity: `new`
+  - Neutral: `{count} reps. Your best yet at {value}.`
+  - Stranger, reported: `{count} reps. Your log’s best yet at {value}.`
+  - Forgotten, reported: `Your log says {count} reps is your best at {value}.`
+  - This week, reported: `{count} reps. Your log’s best yet at {value}.`
+- By stage — tones: `proud`; minimum familiarity: `familiar`
+  - Neutral: —
+  - Stranger: —
+  - Forgotten: —
+  - This week, reported: `{count} reps at {value}, your log says. Proud of you.`
+- By stage — tones: `smug`, `competitive`; minimum familiarity: `established`
+  - Neutral: —
+  - Stranger, reported: `Your log says {count} at {value}. Heh, look at you.`
+  - Forgotten, reported: `{count} at {value}? Your log says that’s new…`
+  - This week, reported: `Your log says {count} at {value}. Heh, look at you.`
+- By stage — tones: `smug`, `competitive`; minimum familiarity: `established`
+  - Neutral: `{count} reps at {value}. Old record passed.`
+  - Stranger, reported: `{count} at {value}. Your log retired the old one.`
+  - Forgotten, reported: `{count} at {value} passes the old one in your log.`
+  - This week, reported: `{count} at {value}. Your log retired the old one.`
 
 ### `achievement.milestone`
 
@@ -86,15 +158,43 @@ The copy library used by the on-device persona planner. The JSON file is the sou
 
 **Title variants**
 - `A milestone` — tones: all tones; minimum familiarity: `new`
-- `{count}. Yes, you.` — tones: `proud`, `pleased`, `warm`; minimum familiarity: `familiar`
+- By stage — tones: `proud`, `pleased`, `warm`; minimum familiarity: `familiar`
+  - Neutral: `{count} workouts`
+  - Stranger, reported: `Log: {count} workouts`
+  - Forgotten, reported: `Log: {count} workouts`
+  - This week, reported: `Log: {count} workouts`
 
 **Body variants**
-- `{count} workouts logged. That’s a lot of showing up.` — tones: all tones; minimum familiarity: `new`
-- `{count} workouts. That’s real.` — tones: all tones; minimum familiarity: `new`
-- `{count} workouts. Each one counts.` — tones: `proud`, `warm`; minimum familiarity: `new`
-- `{count} workouts. You built that.` — tones: `proud`, `pleased`, `warm`; minimum familiarity: `familiar`
-- `{count} workouts. I’m proud of you.` — tones: `proud`; minimum familiarity: `familiar`
-- `{count} workouts! That deserves a moment.` — tones: `proud`, `pleased`; minimum familiarity: `familiar`
+- By stage — tones: all tones; minimum familiarity: `new`
+  - Neutral: `{count} workouts logged. That’s a lot of showing up.`
+  - Stranger, reported: `Your log says {count} workouts. That’s so many!`
+  - Forgotten, reported: `Your log says {count} workouts. That’s… a lot.`
+  - This week, reported: `Your log says {count} workouts. Lots of showing up!`
+- By stage — tones: all tones; minimum familiarity: `new`
+  - Neutral: `{count} workouts. That’s real.`
+  - Stranger, reported: `{count} workouts in your log. That’s real.`
+  - Forgotten, reported: `{count} workouts in your log. That’s real.`
+  - This week, reported: `{count} workouts in your log. That’s real.`
+- By stage — tones: `proud`, `warm`; minimum familiarity: `new`
+  - Neutral: `{count} workouts. Each one counts.`
+  - Stranger, reported: `{count} in your log. I think each one counts.`
+  - Forgotten, reported: `Your log has {count} workouts. Each one counts.`
+  - This week, reported: `{count} in your log. I think each one counts.`
+- By stage — tones: `proud`, `pleased`, `warm`; minimum familiarity: `familiar`
+  - Neutral: `{count} workouts. You built that.`
+  - Stranger, reported: `Your log says {count}. You built that.`
+  - Forgotten, reported: `Your log says {count}. You built that.`
+  - This week, reported: `Your log says {count}. You built that.`
+- By stage — tones: `proud`; minimum familiarity: `familiar`
+  - Neutral: —
+  - Stranger: —
+  - Forgotten: —
+  - This week, reported: `Your log says {count} workouts. I’m proud of you.`
+- By stage — tones: `proud`, `pleased`; minimum familiarity: `familiar`
+  - Neutral: `{count} workouts! That deserves a moment.`
+  - Stranger, reported: `Your log says {count} workouts! That’s a big one.`
+  - Forgotten, reported: `{count} workouts in your log?! Wow…`
+  - This week, reported: `Your log says {count} workouts! That’s a big one.`
 
 ### `pattern.weekday`
 
@@ -104,12 +204,28 @@ The copy library used by the on-device persona planner. The JSON file is the sou
 - **Art overrides:** none
 
 **Title variants**
-- `{weekday} again` — tones: all tones; minimum familiarity: `new`
+- By stage — tones: all tones; minimum familiarity: `new`
+  - Neutral: —
+  - Stranger, reported: `Log: {weekday}s`
+  - Forgotten, reported: `Log: {weekday}s`
+  - This week, reported: `Log: {weekday}s`
 
 **Body variants**
-- `{count} {weekday}s in a row. A pattern’s forming.` — tones: `pleased`, `warm`; minimum familiarity: `new`
-- `{count} {weekday}s in a row. I’m keeping count.` — tones: `pleased`, `warm`; minimum familiarity: `familiar`
-- `{count} {weekday}s in a row. I see the pattern.` — tones: `smug`, `pleased`; minimum familiarity: `established`
+- By stage — tones: `pleased`, `warm`; minimum familiarity: `new`
+  - Neutral: —
+  - Stranger, reported: `Your log shows {count} {weekday}s in a row. Neat!`
+  - Forgotten, reported: `Your log says {count} {weekday}s in a row…`
+  - This week, reported: `Your log shows {count} {weekday}s in a row. Neat!`
+- By stage — tones: `pleased`, `warm`; minimum familiarity: `familiar`
+  - Neutral: —
+  - Stranger, reported: `{count} {weekday}s in your log. Heh, I checked.`
+  - Forgotten, reported: `I counted your log: {count} {weekday}s in a row.`
+  - This week, reported: `{count} {weekday}s in your log. Heh, I checked.`
+- By stage — tones: `smug`, `pleased`; minimum familiarity: `established`
+  - Neutral: —
+  - Stranger, reported: `{count} {weekday}s in your log. I see it now.`
+  - Forgotten, reported: `Your log has a pattern: {count} {weekday}s.`
+  - This week, reported: `{count} {weekday}s in your log. I see it now.`
 
 ### `pattern.weekday.established`
 
@@ -119,12 +235,28 @@ The copy library used by the on-device persona planner. The JSON file is the sou
 - **Art overrides:** none
 
 **Title variants**
-- `A {weekday} person` — tones: all tones; minimum familiarity: `new`
+- By stage — tones: all tones; minimum familiarity: `new`
+  - Neutral: —
+  - Stranger, reported: `Log: {weekday}s`
+  - Forgotten, reported: `Log: {weekday}s`
+  - This week, reported: `Log: {weekday}s`
 
 **Body variants**
-- `{count} {weekday}s in a row. This is a thing now.` — tones: all tones; minimum familiarity: `new`
-- `{count} {weekday}s. You have a {weekday} thing.` — tones: `pleased`, `warm`; minimum familiarity: `familiar`
-- `{count} {weekday}s running. It’s practically your day.` — tones: `smug`, `pleased`; minimum familiarity: `established`
+- By stage — tones: all tones; minimum familiarity: `new`
+  - Neutral: —
+  - Stranger, reported: `Your log says {count} {weekday}s in a row. Wow!`
+  - Forgotten, reported: `{count} {weekday}s in a row? Your log says so…`
+  - This week, reported: `Your log says {count} {weekday}s in a row. Wow!`
+- By stage — tones: `pleased`, `warm`; minimum familiarity: `familiar`
+  - Neutral: —
+  - Stranger, reported: `{count} {weekday}s in your log. Is it your day?`
+  - Forgotten, reported: `Your log says you like {weekday}s. {count} of them.`
+  - This week, reported: `{count} {weekday}s in your log. Is it your day?`
+- By stage — tones: `smug`, `pleased`; minimum familiarity: `established`
+  - Neutral: —
+  - Stranger, reported: `Your log says {count}. {weekday} is basically yours.`
+  - Forgotten, reported: `{weekday}s look like your day. Your log says {count}.`
+  - This week, reported: `Your log says {count}. {weekday} is basically yours.`
 
 ### `pattern.weekday.upcoming`
 
@@ -134,12 +266,28 @@ The copy library used by the on-device persona planner. The JSON file is the sou
 - **Art overrides:** none
 
 **Title variants**
-- `Your {weekday} pattern` — tones: all tones; minimum familiarity: `new`
+- By stage — tones: all tones; minimum familiarity: `new`
+  - Neutral: —
+  - Stranger, reported: `Log: {weekday}s`
+  - Forgotten, reported: `Log: {weekday}s`
+  - This week, reported: `Log: {weekday}s`
 
 **Body variants**
-- `It’s {weekday}. Make it {count} in a row?` — tones: all tones; minimum familiarity: `new`
-- `{weekday} again. One more would make {count} in a row.` — tones: `pleased`, `warm`; minimum familiarity: `familiar`
-- `{weekday}. Shall we make it {count} in a row?` — tones: `smug`, `pleased`; minimum familiarity: `established`
+- By stage — tones: all tones; minimum familiarity: `new`
+  - Neutral: —
+  - Stranger, reported: `Your log says today makes {count} {weekday}s…?`
+  - Forgotten, reported: `Your log says {weekday}’s your day. Make it {count}?`
+  - This week, reported: `Your log says today makes {count} {weekday}s…?`
+- By stage — tones: `pleased`, `warm`; minimum familiarity: `familiar`
+  - Neutral: —
+  - Stranger, reported: `Your log says one more {weekday} makes {count}.`
+  - Forgotten, reported: `It’s {weekday}. Your log says today would make {count}.`
+  - This week, reported: `Your log says one more {weekday} makes {count}.`
+- By stage — tones: `smug`, `pleased`; minimum familiarity: `established`
+  - Neutral: —
+  - Stranger, reported: `{weekday}! Your log says you could make it {count}.`
+  - Forgotten, reported: `Your log says you could make it {count} today.`
+  - This week, reported: `{weekday}! Your log says you could make it {count}.`
 
 ### `pattern.routineRepeat`
 
@@ -149,11 +297,29 @@ The copy library used by the on-device persona planner. The JSON file is the sou
 - **Art overrides:** none
 
 **Title variants**
-- `{routine} again` — tones: all tones; minimum familiarity: `new`
+- By stage — tones: all tones; minimum familiarity: `new`
+  - Neutral: —
+  - Stranger, week: `{routine} again`
+  - Stranger, reported: `Log: {routine}`
+  - Forgotten, reported: `Log: {routine}`
+  - This week, week: `{routine} again`
+  - This week, reported: `Log: {routine}`
 
 **Body variants**
-- `{routine}, {count} sessions running. There’s a rhythm.` — tones: all tones; minimum familiarity: `new`
-- `{routine}, {count} in a row. An encore, then.` — tones: `pleased`, `smug`; minimum familiarity: `familiar`
+- By stage — tones: all tones; minimum familiarity: `new`
+  - Neutral: —
+  - Stranger, week: `{routine}, {count} sessions running. There’s a rhythm.`
+  - Stranger, reported: `Your log says {routine}, {count} times running.`
+  - Forgotten, reported: `Your log says {routine}, {count} in a row…`
+  - This week, week: `{routine}, {count} sessions running. There’s a rhythm.`
+  - This week, reported: `Your log says {routine}, {count} times running.`
+- By stage — tones: `pleased`, `smug`; minimum familiarity: `familiar`
+  - Neutral: —
+  - Stranger, week: `{routine}, {count} in a row. You like it, huh?`
+  - Stranger, reported: `Your log has {routine} {count} in a row. A favorite?`
+  - Forgotten, reported: `Your log has {routine} {count} in a row. A favorite?`
+  - This week, week: `{routine}, {count} in a row. You like it, huh?`
+  - This week, reported: `Your log has {routine} {count} in a row. A favorite?`
 
 ### `pattern.timeOfDay`
 
@@ -163,11 +329,29 @@ The copy library used by the on-device persona planner. The JSON file is the sou
 - **Art overrides:** none
 
 **Title variants**
-- `Your usual time` — tones: all tones; minimum familiarity: `new`
+- By stage — tones: all tones; minimum familiarity: `new`
+  - Neutral: —
+  - Stranger, week: `Your usual time`
+  - Stranger, reported: `From your log`
+  - Forgotten, reported: `From your log`
+  - This week, week: `Your usual time`
+  - This week, reported: `From your log`
 
 **Body variants**
-- `Around {time} again. Clockwork.` — tones: all tones; minimum familiarity: `new`
-- `Around {time} again. Your signature time.` — tones: `pleased`, `warm`, `smug`; minimum familiarity: `familiar`
+- By stage — tones: all tones; minimum familiarity: `new`
+  - Neutral: —
+  - Stranger, week: `Around {time} again. Clockwork.`
+  - Stranger, reported: `Your log says you like around {time}.`
+  - Forgotten, reported: `Your log says you often train around {time}.`
+  - This week, week: `Around {time} again. Clockwork.`
+  - This week, reported: `Your log says you like around {time}.`
+- By stage — tones: `pleased`, `warm`, `smug`; minimum familiarity: `familiar`
+  - Neutral: —
+  - Stranger, week: `Around {time} again. Is that your time?`
+  - Stranger, reported: `Your log shows {time} a lot. Your time?`
+  - Forgotten, reported: `Your log shows {time} a lot. Your time?`
+  - This week, week: `Around {time} again. Is that your time?`
+  - This week, reported: `Your log shows {time} a lot. Your time?`
 
 ### `lapse.skippedExercise`
 
@@ -177,12 +361,36 @@ The copy library used by the on-device persona planner. The JSON file is the sou
 - **Art overrides:** none
 
 **Title variants**
-- `{exercise}: a skip pattern` — tones: all tones; minimum familiarity: `new`
+- By stage — tones: all tones; minimum familiarity: `new`
+  - Neutral: —
+  - Stranger, week: `About {exercise}…`
+  - Stranger, reported: `Log: {exercise}`
+  - Forgotten, reported: `Log: {exercise}`
+  - This week, week: `About {exercise}…`
+  - This week, reported: `Log: {exercise}`
 
 **Body variants**
-- `{exercise} skipped {count} times in a row.` — tones: all tones; minimum familiarity: `new`
-- `{count} skips in a row on {exercise}. That keeps coming up.` — tones: `concerned`, `warm`; minimum familiarity: `familiar`
-- `{count} skips on {exercise}. A pattern, apparently.` — tones: `annoyed`, `smug`; minimum familiarity: `established`
+- By stage — tones: all tones; minimum familiarity: `new`
+  - Neutral: —
+  - Stranger, week: `{exercise} got skipped {count} times. Is it hard?`
+  - Stranger, reported: `Your log says {exercise} got skipped {count} times…`
+  - Forgotten, reported: `Your log says {exercise}: {count} skips. Is it okay?`
+  - This week, week: `{exercise} got skipped {count} times. Is it hard?`
+  - This week, reported: `Your log says {exercise} got skipped {count} times…`
+- By stage — tones: `concerned`, `warm`; minimum familiarity: `familiar`
+  - Neutral: —
+  - Stranger, week: `{count} skips on {exercise}. Want to try it slowly?`
+  - Stranger, reported: `Your log shows {count} skips on {exercise}. Go slow?`
+  - Forgotten, reported: `Your log shows {count} skips on {exercise}. Go slow?`
+  - This week, week: `{count} skips on {exercise}. Want to try it slowly?`
+  - This week, reported: `Your log shows {count} skips on {exercise}. Go slow?`
+- By stage — tones: `annoyed`, `smug`; minimum familiarity: `established`
+  - Neutral: —
+  - Stranger, week: `{count} skips on {exercise}… not a favorite?`
+  - Stranger, reported: `{count} skips on {exercise} in your log. Not a favorite?`
+  - Forgotten, reported: `{count} skips on {exercise} in your log. Not a favorite?`
+  - This week, week: `{count} skips on {exercise}… not a favorite?`
+  - This week, reported: `{count} skips on {exercise} in your log. Not a favorite?`
 
 ### `lapse.skippedExercise.escalated`
 
@@ -192,13 +400,33 @@ The copy library used by the on-device persona planner. The JSON file is the sou
 - **Art overrides:** none
 
 **Title variants**
-- `{exercise}, skipped again` — tones: all tones; minimum familiarity: `new`
+- By stage — tones: all tones; minimum familiarity: `new`
+  - Neutral: —
+  - Stranger, reported: `Log: {exercise}`
+  - Forgotten, reported: `Log: {exercise}`
+  - This week, reported: `Log: {exercise}`
 
 **Body variants**
-- `{count} consecutive skips on {exercise} now.` — tones: all tones; minimum familiarity: `new`
-- `{exercise}: {count} skips running. The pattern’s continuing.` — tones: `concerned`, `warm`; minimum familiarity: `familiar`
-- `{count} skips in a row. {exercise}: officially your nemesis.` — tones: `annoyed`; minimum familiarity: `established`
-- `{count} skips on {exercise}. An entire subplot.` — tones: `smug`; minimum familiarity: `established`
+- By stage — tones: all tones; minimum familiarity: `new`
+  - Neutral: —
+  - Stranger, reported: `Your log says {count} skips on {exercise}. Is it okay?`
+  - Forgotten, reported: `{exercise}: {count} skips in your log. Too hard?`
+  - This week, reported: `Your log says {count} skips on {exercise}. Is it okay?`
+- By stage — tones: `concerned`, `warm`; minimum familiarity: `familiar`
+  - Neutral: —
+  - Stranger, reported: `Your log: {count} skips on {exercise}. Want a swap?`
+  - Forgotten, reported: `Your log: {count} skips on {exercise}. Want a swap?`
+  - This week, reported: `Your log: {count} skips on {exercise}. Want a swap?`
+- By stage — tones: `annoyed`; minimum familiarity: `established`
+  - Neutral: —
+  - Stranger, reported: `{count} skips in your log… is {exercise} scary?`
+  - Forgotten, reported: `{count} skips in your log… is {exercise} scary?`
+  - This week, reported: `{count} skips in your log… is {exercise} scary?`
+- By stage — tones: `smug`; minimum familiarity: `established`
+  - Neutral: —
+  - Stranger, reported: `{count} skips on {exercise}, your log says. Heh… fair.`
+  - Forgotten, reported: `Your log says {count} skips. I might skip it too…`
+  - This week, reported: `{count} skips on {exercise}, your log says. Heh… fair.`
 
 ### `lapse.neglectedRoutine`
 
@@ -208,13 +436,33 @@ The copy library used by the on-device persona planner. The JSON file is the sou
 - **Art overrides:** none
 
 **Title variants**
-- `Remember {routine}?` — tones: all tones; minimum familiarity: `new`
+- By stage — tones: all tones; minimum familiarity: `new`
+  - Neutral: —
+  - Stranger, reported: `Log: {routine}`
+  - Forgotten, reported: `Log: {routine}`
+  - This week, reported: `Log: {routine}`
 
 **Body variants**
-- `{routine} hasn’t come up in {weeks} weeks.` — tones: `concerned`; minimum familiarity: `new`
-- `{weeks} weeks since {routine}. Want to revisit it?` — tones: `concerned`; minimum familiarity: `new`
-- `{routine}, untouched for {weeks} weeks. Quite the hiatus.` — tones: `annoyed`; minimum familiarity: `established`
-- `{weeks} weeks without {routine}. That’s a long gap.` — tones: `disappointed`; minimum familiarity: `established`
+- By stage — tones: `concerned`; minimum familiarity: `new`
+  - Neutral: —
+  - Stranger, reported: `Your log says no {routine} for {weeks} weeks.`
+  - Forgotten, reported: `Your log says {routine} was {weeks} weeks ago…`
+  - This week, reported: `Your log says no {routine} for {weeks} weeks.`
+- By stage — tones: `concerned`; minimum familiarity: `new`
+  - Neutral: —
+  - Stranger, reported: `Your log says {weeks} weeks since {routine}. Try it?`
+  - Forgotten, reported: `{routine} was {weeks} weeks ago, your log says. Show me?`
+  - This week, reported: `Your log says {weeks} weeks since {routine}. Try it?`
+- By stage — tones: `annoyed`; minimum familiarity: `established`
+  - Neutral: —
+  - Stranger, reported: `{weeks} weeks off {routine}, your log says. A break?`
+  - Forgotten, reported: `{weeks} weeks off {routine}, your log says. A break?`
+  - This week, reported: `{weeks} weeks off {routine}, your log says. A break?`
+- By stage — tones: `disappointed`; minimum familiarity: `established`
+  - Neutral: —
+  - Stranger, reported: `Your log has a {weeks}-week gap for {routine}…`
+  - Forgotten, reported: `Your log has a {weeks}-week gap for {routine}…`
+  - This week, reported: `Your log has a {weeks}-week gap for {routine}…`
 
 ### `lapse.decliningWeeks`
 
@@ -224,12 +472,28 @@ The copy library used by the on-device persona planner. The JSON file is the sou
 - **Art overrides:** none
 
 **Title variants**
-- `Fewer sessions lately` — tones: all tones; minimum familiarity: `new`
+- By stage — tones: all tones; minimum familiarity: `new`
+  - Neutral: —
+  - Stranger, reported: `From your log`
+  - Forgotten, reported: `From your log`
+  - This week, reported: `From your log`
 
 **Body variants**
-- `The pace has changed over the last few weeks.` — tones: `concerned`; minimum familiarity: `new`
-- `If you want a lighter one: {suggestion}.` — tones: `concerned`; minimum familiarity: `new`
-- `Three weeks, each quieter than the last.` — tones: `disappointed`; minimum familiarity: `longTerm`
+- By stage — tones: `concerned`; minimum familiarity: `new`
+  - Neutral: —
+  - Stranger, reported: `Your log looks quieter lately. Are you okay?`
+  - Forgotten, reported: `Your log looks quieter lately… are you okay?`
+  - This week, reported: `Your log looks quieter lately. Are you okay?`
+- By stage — tones: `concerned`; minimum familiarity: `new`
+  - Neutral: —
+  - Stranger: `If you want a lighter one: {suggestion}.`
+  - Forgotten: `If you want a lighter one: {suggestion}.`
+  - This week: `If you want a lighter one: {suggestion}.`
+- By stage — tones: `disappointed`; minimum familiarity: `longTerm`
+  - Neutral: —
+  - Stranger, reported: `Your log shows three quieter weeks in a row…`
+  - Forgotten, reported: `Your log shows three quieter weeks in a row…`
+  - This week, reported: `Your log shows three quieter weeks in a row…`
 
 ### `lapse.comeback`
 
@@ -239,14 +503,38 @@ The copy library used by the on-device persona planner. The JSON file is the sou
 - **Art overrides:** `relieved` → `smile2-hoodie-portrait`
 
 **Title variants**
-- `Welcome back` — tones: all tones; minimum familiarity: `new`
+- By stage — tones: all tones; minimum familiarity: `new`
+  - Neutral: —
+  - Stranger, reported: `Welcome back`
+  - Forgotten, reported: `Welcome back?`
+  - This week, reported: `Welcome back`
 
 **Body variants**
-- `First workout in {days} days. A fresh start.` — tones: `warm`; minimum familiarity: `new`
-- `{days} days, then a workout. Good to see you back.` — tones: `warm`, `relieved`; minimum familiarity: `familiar`
-- `{days} days. You came back. That’s the good part.` — tones: `warm`, `relieved`; minimum familiarity: `familiar`
-- `{days} days, and you’re back. Just glad.` — tones: `warm`, `relieved`; minimum familiarity: `familiar`
-- `Welcome back. No speech. Just glad.` — tones: `warm`, `relieved`; minimum familiarity: `familiar`
+- By stage — tones: `warm`; minimum familiarity: `new`
+  - Neutral: —
+  - Stranger, reported: `Your log says first workout in {days} days. Nice!`
+  - Forgotten, reported: `Your log says it’s been {days} days… welcome back?`
+  - This week, reported: `Your log says it’s been {days} days. Welcome back!`
+- By stage — tones: `warm`, `relieved`; minimum familiarity: `familiar`
+  - Neutral: —
+  - Stranger, reported: `You said your last workout was {days} days ago? Welcome back!`
+  - Forgotten, reported: `Your log says {days} days, then today. That’s good.`
+  - This week, reported: `You said your last workout was {days} days ago? Welcome back!`
+- By stage — tones: `warm`, `relieved`; minimum familiarity: `familiar`
+  - Neutral: —
+  - Stranger, reported: `Your log says {days} days. You’re here, that’s good.`
+  - Forgotten, reported: `{days} days, your log says. You came. That’s good.`
+  - This week, reported: `Your log says {days} days. You’re here, that’s good.`
+- By stage — tones: `warm`, `relieved`; minimum familiarity: `familiar`
+  - Neutral: —
+  - Stranger, reported: `Your log says {days} days. I’m just glad.`
+  - Forgotten, reported: `Your log says {days} days? I’m glad you’re here.`
+  - This week, reported: `Your log says {days} days. I’m just glad.`
+- By stage — tones: `warm`, `relieved`; minimum familiarity: `familiar`
+  - Neutral: —
+  - Stranger: `Welcome in. No speech… just glad.`
+  - Forgotten: `Umm… welcome in. I’m glad you’re here.`
+  - This week: `Welcome in. No speech… just glad.`
 
 ### `posture.returned`
 
@@ -256,11 +544,23 @@ The copy library used by the on-device persona planner. The JSON file is the sou
 - **Art overrides:** none
 
 **Title variants**
-- `Back for a posture check` — tones: all tones; minimum familiarity: `new`
+- By stage — tones: all tones; minimum familiarity: `new`
+  - Neutral: `Back for a posture check`
+  - Stranger: `A posture check`
+  - Forgotten: `A posture check`
+  - This week: `A posture check`
 
 **Body variants**
-- `First check in {days} days. Good timing.` — tones: all tones; minimum familiarity: `new`
-- `{days} days, then a check. Glad you came back to it.` — tones: `pleased`, `warm`; minimum familiarity: `familiar`
+- By stage — tones: all tones; minimum familiarity: `new`
+  - Neutral: `First check in {days} days. Good timing.`
+  - Stranger, reported: `Your log says first check in {days} days. Nice!`
+  - Forgotten, reported: `Your log says {days} days since a check. Good timing?`
+  - This week, reported: `Your log says first check in {days} days. Nice!`
+- By stage — tones: `pleased`, `warm`; minimum familiarity: `familiar`
+  - Neutral: `{days} days since the last check. Good to revisit.`
+  - Stranger, reported: `Your log says {days} days. Glad you checked.`
+  - Forgotten, reported: `{days} days since a check, your log says. Nice.`
+  - This week, reported: `Your log says {days} days. Glad you checked.`
 
 ### `posture.improved`
 
@@ -273,8 +573,16 @@ The copy library used by the on-device persona planner. The JSON file is the sou
 - `A measurable shift` — tones: all tones; minimum familiarity: `new`
 
 **Body variants**
-- `Your {measurement} trend is moving the right way.` — tones: all tones; minimum familiarity: `new`
-- `Less deviation in {measurement} on two checks. Nice.` — tones: all tones; minimum familiarity: `new`
+- By stage — tones: all tones; minimum familiarity: `new`
+  - Neutral: `Your {measurement} trend is moving the right way.`
+  - Stranger, reported: `Your log shows a nice shift in your {measurement}.`
+  - Forgotten, reported: `Your log shows a nice shift in your {measurement}.`
+  - This week, reported: `Your log shows a nice shift in your {measurement}.`
+- By stage — tones: all tones; minimum familiarity: `new`
+  - Neutral: `Less deviation in {measurement} on two checks. Nice.`
+  - Stranger, reported: `Your log: less {measurement} deviation, twice. Nice!`
+  - Forgotten, reported: `Your log: less {measurement} deviation, twice. Nice.`
+  - This week, reported: `Your log: less {measurement} deviation, twice. Nice!`
 
 ### `adaptive.tinySessionPrescribed`
 
@@ -316,7 +624,11 @@ The copy library used by the on-device persona planner. The JSON file is the sou
 
 **Body variants**
 - `That was too hard. Thanks for the honest read.` — tones: all tones; minimum familiarity: `new`
-- `A useful signal. We can adjust from here.` — tones: all tones; minimum familiarity: `new`
+- By stage — tones: all tones; minimum familiarity: `new`
+  - Neutral: `A useful signal. The plan can adjust from here.`
+  - Stranger: `A useful signal. We can adjust from here.`
+  - Forgotten: `A useful signal. It can adjust from here.`
+  - This week: `A useful signal. We can adjust from here.`
 
 ### `adaptive.effortOkay`
 
@@ -414,7 +726,11 @@ The copy library used by the on-device persona planner. The JSON file is the sou
 
 **Body variants**
 - `A gentler step. Still real work.` — tones: all tones; minimum familiarity: `new`
-- `We found a better fit for today.` — tones: all tones; minimum familiarity: `new`
+- By stage — tones: all tones; minimum familiarity: `new`
+  - Neutral: `A better fit was set for today.`
+  - Stranger: `We found a better fit for today.`
+  - Forgotten: `This one might fit better today.`
+  - This week: `We found a better fit for today.`
 
 ### `adaptive.calibrationCompleted`
 
@@ -427,7 +743,11 @@ The copy library used by the on-device persona planner. The JSON file is the sou
 - `Starting point set` — tones: all tones; minimum familiarity: `new`
 
 **Body variants**
-- `Starting point set. We can build from here.` — tones: all tones; minimum familiarity: `new`
+- By stage — tones: all tones; minimum familiarity: `new`
+  - Neutral: `Starting point set. Build from here.`
+  - Stranger: `Starting point set. We can build from here.`
+  - Forgotten: `Your starting point is set. Nice.`
+  - This week: `Starting point set. We can build from here.`
 - `A clear starting point. One step at a time.` — tones: all tones; minimum familiarity: `new`
 
 ### `adaptive.recalibrationCompleted`
@@ -441,28 +761,69 @@ The copy library used by the on-device persona planner. The JSON file is the sou
 - `Starting point refreshed` — tones: all tones; minimum familiarity: `new`
 
 **Body variants**
-- `Starting point refreshed. We can build from here.` — tones: all tones; minimum familiarity: `new`
-- `A fresh starting point. We can build from here.` — tones: all tones; minimum familiarity: `new`
+- By stage — tones: all tones; minimum familiarity: `new`
+  - Neutral: `Starting point refreshed. Build from here.`
+  - Stranger: `Starting point refreshed. We can build from here.`
+  - Forgotten: `Starting point refreshed. Nice.`
+  - This week: `Starting point refreshed. We can build from here.`
+- By stage — tones: all tones; minimum familiarity: `new`
+  - Neutral: `A fresh starting point to build from.`
+  - Stranger: `A fresh starting point. We can build from here.`
+  - Forgotten: `A fresh starting point. One step at a time.`
+  - This week: `A fresh starting point. We can build from here.`
 
 ## Fragments
 
+Said in This week only.
+
 ### Openers
 
-- `Oh.` — tones: `smug`, `competitive`; minimum familiarity: `established`
-- `Well, look.` — tones: `proud`, `pleased`; minimum familiarity: `familiar`
-- `Well, then.` — tones: `smug`, `annoyed`, `competitive`; minimum familiarity: `established`
+- By stage — tones: `smug`, `competitive`; minimum familiarity: `established`
+  - Neutral: —
+  - Stranger: —
+  - Forgotten: —
+  - This week: `Oh.`
+- By stage — tones: `proud`, `pleased`; minimum familiarity: `familiar`
+  - Neutral: —
+  - Stranger: —
+  - Forgotten: —
+  - This week: `Well, look.`
+- By stage — tones: `smug`, `annoyed`, `competitive`; minimum familiarity: `established`
+  - Neutral: —
+  - Stranger: —
+  - Forgotten: —
+  - This week: `Um…`
 
 ### Closers
 
-- `Noted.` — tones: `smug`, `competitive`, `annoyed`; minimum familiarity: `established`
-- `I saw that.` — tones: `proud`, `pleased`, `smug`, `competitive`; minimum familiarity: `familiar`
-- `Worth a mention.` — tones: `proud`, `pleased`, `warm`, `relieved`, `concerned`; minimum familiarity: `familiar`
+- By stage — tones: `smug`, `competitive`, `annoyed`; minimum familiarity: `established`
+  - Neutral: —
+  - Stranger: —
+  - Forgotten: —
+  - This week: `Heh.`
+- By stage — tones: `proud`, `pleased`, `smug`, `competitive`; minimum familiarity: `familiar`
+  - Neutral: —
+  - Stranger: —
+  - Forgotten: —
+  - This week: `Heh, nice.`
+- By stage — tones: `proud`, `pleased`, `warm`, `relieved`, `concerned`; minimum familiarity: `familiar`
+  - Neutral: —
+  - Stranger: —
+  - Forgotten: —
+  - This week: `Worth a mention.`
 
 ### Intro
 
-- `I notice things.` — tones: all tones; minimum familiarity: `new`
-- `I’m noticing now.` — tones: all tones; minimum familiarity: `new`
-- `I notice more now.` — tones: all tones; minimum familiarity: `new`
+- By stage — tones: all tones; minimum familiarity: `new`
+  - Neutral: —
+  - Stranger: —
+  - Forgotten: —
+  - This week: `I notice little things…`
+- By stage — tones: all tones; minimum familiarity: `new`
+  - Neutral: —
+  - Stranger: —
+  - Forgotten: —
+  - This week: `I’m noticing now.`
 
 ## Persona images
 

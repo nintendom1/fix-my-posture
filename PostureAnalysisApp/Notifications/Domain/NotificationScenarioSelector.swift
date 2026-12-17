@@ -7,6 +7,8 @@ enum NotificationSlot: Int, CaseIterable { case reminder = 0, followUp = 1, fina
 struct NotificationSelection: Equatable {
     let scenarioID: String
     var values: NotificationValues
+    /// When the oldest workout behind the scenario's facts started; nil when it states none, or the date is unknown.
+    var factStartedAt: Date? = nil
 }
 
 /// Context needed to select a nudge scenario.
@@ -35,6 +37,12 @@ struct AcknowledgmentFacts {
     let weeklyRecovery: Bool
     let endedBeforeFirstSlot: Bool
     let priorNotificationFreeCompletions: Int
+    /// Whether iOS actually delivered a reminder today, not only that a slot time passed.
+    var reminderDelivered = false
+    /// The start of the oldest counted notification-free completion.
+    var notificationFreeSince: Date? = nil
+    /// The first planned day of the Monday-to-Sunday week.
+    var weekStart: Date? = nil
 }
 
 /// Selects the first matching scenario and derives its template values.
@@ -87,6 +95,14 @@ enum NotificationScenarioSelector {
     static func select(
         nudge facts: NudgeFacts, policy: NotificationPolicy = .standard
     ) -> NotificationSelection {
+        var result = rule(nudge: facts, policy: policy)
+        // A break is about the run that ended; every other streak scenario is about the running one.
+        result.factStartedAt = ["streak-broken", "immediate-post-break"].contains(result.scenarioID)
+            ? facts.summary.brokenRunStart : facts.summary.currentRunStart
+        return result
+    }
+
+    private static func rule(nudge facts: NudgeFacts, policy: NotificationPolicy) -> NotificationSelection {
         let summary = facts.summary
         switch facts.slot {
         case .reminder:
@@ -162,7 +178,7 @@ enum NotificationScenarioSelector {
     /// Returns an acknowledgment only for the first saved workout of an enabled day's schedule.
     static func acknowledgment(
         for record: WorkoutRecord, records: [WorkoutRecord], settings: WorkoutReminderSettings,
-        calendar: Calendar, policy: NotificationPolicy = .standard
+        calendar: Calendar, policy: NotificationPolicy = .standard, reminderDelivered: Bool = false
     ) -> NotificationSelection? {
         guard settings.enabled else { return nil }
         let allRecords = records.contains(where: { $0.id == record.id }) ? records : records + [record]
@@ -212,14 +228,17 @@ enum NotificationScenarioSelector {
                 day: completion.day, settings: settings, calendar: calendar, policy: policy
             ).first?.time else { return false }
             return completion.record.endedAt < firstTime
-        }.count
+        }
         let facts = AcknowledgmentFacts(
             summary: summary, gapBeforeToday: gap, slotsFiredBefore: slotsFiredBefore,
             endedAtHour: calendar.component(.hour, from: record.endedAt), planned: planned,
             streakBeforeToday: priorSummary.current, perfectWeek: perfectWeek,
             weeklyRecovery: weeklyRecovery,
             endedBeforeFirstSlot: firstSlot.map { record.endedAt < $0 } ?? false,
-            priorNotificationFreeCompletions: earlyCompletions
+            priorNotificationFreeCompletions: earlyCompletions.count,
+            reminderDelivered: reminderDelivered,
+            notificationFreeSince: earlyCompletions.map(\.record.startedAt).min(),
+            weekStart: weekDays.first
         )
         return select(acknowledgment: facts, policy: policy)
     }
@@ -228,6 +247,17 @@ enum NotificationScenarioSelector {
     static func select(
         acknowledgment facts: AcknowledgmentFacts, policy: NotificationPolicy = .standard
     ) -> NotificationSelection {
+        var result = rule(acknowledgment: facts, policy: policy)
+        result.factStartedAt = switch result.scenarioID {
+        case "restart-after-broken-streak": facts.summary.priorRunStart
+        case "perfect-week", "weekly-recovery": facts.weekStart
+        case "notification-free-success": facts.notificationFreeSince
+        default: facts.summary.currentRunStart
+        }
+        return result
+    }
+
+    private static func rule(acknowledgment facts: AcknowledgmentFacts, policy: NotificationPolicy) -> NotificationSelection {
         let summary = facts.summary
         if summary.totalWorkoutDays == 1 { return selection("first-completed-session") }
         if summary.previousRecord >= policy.personalBestMinimumRecord && summary.current > summary.previousRecord {
@@ -255,7 +285,9 @@ enum NotificationScenarioSelector {
         }
         if facts.perfectWeek { return selection("perfect-week") }
         if facts.weeklyRecovery { return selection("weekly-recovery") }
-        if facts.slotsFiredBefore >= 1 { return selection("session-completed-after-reminders") }
+        if facts.slotsFiredBefore >= 1 && facts.reminderDelivered {
+            return selection("session-completed-after-reminders")
+        }
         if facts.endedBeforeFirstSlot && facts.priorNotificationFreeCompletions >= 2 {
             return selection("notification-free-success")
         }

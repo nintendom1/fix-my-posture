@@ -120,6 +120,24 @@ and copy, and a `sample` for any `{token}` it uses (`streak`, `record`, `remaini
 needs no sample). Validation rejects unknown tokens, missing samples, unknown outfits, overlong lines, and
 fewer copy lines than art entries (otherwise an alternate image could never be previewed).
 
+### Rows and voice stages
+
+A title or copy line is one **row**. A plain string is the same line in every voice stage. An object is keyed by
+`neutral`, `stranger`, `forgotten`, and `thisWeek`; a missing stage says nothing there, and each value is a string
+(needs no memory) or `{"week": …, "reported": …}`. `neutral` is always a plain string. See
+[VOICE.md](VOICE.md#the-four-voice-stages) for how each stage sounds and what the two memory tags mean.
+
+```json
+{"neutral": "A streak is building.",
+ "thisWeek": {"week": "We’re getting a streak going.", "reported": "Our texts say a streak’s going. I like that."}}
+```
+
+A scenario may also have `partialScheduleTitles`, which replaces a title on schedules that are not daily
+(`{"A whole week": "Seven in a row"}`). Validation checks tokens and lengths on every wording, and rejects a
+scenario with no title or line for some stage (a lone `week` line does not count), two rows that say the same
+thing in a stage, and "I", "me", or "we" in Neutral. Art belongs to the scenario, not to a stage; the app shows
+none in Neutral.
+
 ## Tests
 
 `scripts/tests/test_notification_character.py` validates the config, the PSD hash, and the committed
@@ -134,6 +152,10 @@ set, docs and image metadata run everywhere, and the pixel comparison of all 27 
 tokens, familiarity variants, content entries, and art choices. `persona_content.py` validates that file with only the
 Python standard library. The renderer checks persona art against the PSD's expression choices and the outfit and crop
 keys in `notification-scenarios.json`.
+
+Each persona variant's `text` is a row in the same format. Every entry needs a title and a body in every stage, in a
+tone that stage allows, except the banter entries that are silent in Neutral (`SILENT_IN_NEUTRAL`, which must have no
+`neutral` wording). Fragments are keyed by `thisWeek` only.
 
 `make notification-character` generates `PostureAnalysisApp/Assets.xcassets/PersonaContent.dataset` and
 [`docs/persona-content.md`](../../docs/persona-content.md). Persona portraits share the `NotificationCharacter`

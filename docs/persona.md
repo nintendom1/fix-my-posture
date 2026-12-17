@@ -17,7 +17,7 @@ saved history, a planner picks at most one observation per message, and copy com
   engagement, and tone history. Workouts, assessments, and the toggle stay. History before the reset still counts for
   factual records such as an all-time PR, but not for familiarity, patterns, or lapses.
 - A dismissible intro card on the Posture and Train tabs introduces the feature once, and the first persona message
-  after install or reset carries a short intro line. The card shows only while Character reminders are on (reminders
+  after install or reset that can render it (This week only) carries a short intro line. The card shows only while Character reminders are on (reminders
   are off on a fresh install), and its Settings button opens Settings over the current tab.
 - Reset Persona is also available on the Persona debug page.
 
@@ -63,9 +63,24 @@ time only from the context, so the same inputs always produce the same decision.
   this button. A tap or the button opens the Train hero; the **Start** button there issues the current prescription. See
   [Adaptive notifications](notifications.md#adaptive-notifications).
 - **Daily cap**: at most 2 standalone persona notifications per calendar day, Active and Passive together. Folded content
-  does not count. The cap is absolute; extra candidates are suppressed and rediscovered later from history.
+  does not count. Only a next-step adaptive prompt after a story workout may exceed the cap; other extra candidates
+  are suppressed and rediscovered later from history.
 - **Quiet hours**: 22:00–08:00 behind `QuietHoursProviding`. An immediate notification during quiet hours is deferred to
   the end of quiet hours unless the app is active. Projected slots never land in quiet hours. Nothing uses Time Sensitive.
+
+## Story voice
+
+The story's voice stage limits everything she says (see [Voice stages](notifications.md#voice-stages)). Familiarity and
+tone are capped by stage, so smug, competitive, annoyed, and disappointed lines and art never appear; openers, closers,
+and intros appear only in This week; Neutral has no art.
+
+`pattern.weekday` (all three), `pattern.routineRepeat`, `pattern.timeOfDay`, the skipped-exercise pair,
+`lapse.neglectedRoutine`, `lapse.decliningWeeks`, and `lapse.comeback` have no Neutral lines. They are dropped before
+ranking, so a silent observation never beats one that can speak, and the trace records `storySkip`
+(`silentBeforeMeeting`, or `storyWorkout` for a message the scene covers).
+
+An observation carries `factStartedAt` when its oldest workout is known (routine repeats, time of day, skip runs);
+without it, only `reported` wording is used.
 
 ## Observations
 
@@ -137,11 +152,25 @@ can still produce a longer line; iOS truncates it in the banner.
 
 ## Debug page
 
-Settings → Developer diagnostics → Persona debug shows the live status (familiarity, trajectory, cooling, standalone count
-today, quiet hours, pending requests), the last 10 sent and the recent suppressed decisions, a detail view of each stored
-`PersonaDecisionTrace` with categorical dot meters and a "why this won" sentence, and a content preview that can send any
-configured variant without waiting for a detector. An `adaptive.*` preview is sent with the adaptive category and its
-button, and shows both under the copy. Traces live in `persona-traces.json` in Application Support.
+Settings → Developer diagnostics → Persona debug shows:
+
+- **Status**: familiarity, trajectory, cooling, standalone count today, quiet hours and pending requests, plus the story
+  voice stage and why it applies, the days her memory covers (window start to week end), and the date and stage of the
+  next change that needs no scene. Neutral and Forgotten only change after a story scene.
+- **Traces**: the last 10 sent and the recent suppressed decisions, with a detail view of each stored
+  `PersonaDecisionTrace` (categorical dot meters and a "why this won" sentence). Each shows the stage the message was
+  written for, when it has one, and a story skip shows its own reason. Traces live in `persona-traces.json` in
+  Application Support.
+- **Content preview**: any persona line, or any reminder or acknowledgment scenario with sample values, in a picked voice
+  stage (default: the real one) about facts a picked number of days old. It shows the memory tag (`none`, `week`,
+  `reported`) and whether there is art, and Send fires that version without waiting for a detector or a new week. The
+  stage picker and days back affect only the preview. An `adaptive.*` preview is sent with the adaptive category and its
+  button, and shows both under the copy.
+
+A preview fact counts as inside her memory when the picked stage is Stranger or This week and the fact day is between the
+real window start and today; when the real stage has no window, the last seven days are used.
+
+Reset Persona clears the notification memory and the tones. Workouts, assessments and settings stay.
 
 ## Known limits (v1)
 

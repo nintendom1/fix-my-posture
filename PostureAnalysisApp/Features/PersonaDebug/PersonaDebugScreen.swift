@@ -1,3 +1,4 @@
+import StoryProgress
 import SwiftUI
 
 /// Settings → Developer diagnostics → Persona debug.
@@ -26,7 +27,7 @@ struct PersonaDebugScreen: View {
             }
             Button("Cancel", role: .cancel) {}
         } message: {
-            Text("She’ll get to know you again from scratch. Your workouts, assessments, and settings stay.")
+            Text("This clears the notification memory and the tones. Your workouts, assessments, and settings stay.")
         }
     }
 
@@ -42,6 +43,13 @@ struct PersonaDebugScreen: View {
                     value: viewModel.status.extraPersonableEnabled ? "On" : "Off"
                 )
                 statusLine("Availability", value: availabilityLabel)
+                statusLine(
+                    "Story stage",
+                    value: viewModel.voice.reason.isEmpty
+                        ? PersonaDebugViewModel.stageLabel(viewModel.voice.stage) : viewModel.voice.reason
+                )
+                statusLine("Her memory covers", value: viewModel.memoryLabel)
+                statusLine("Next stage change", value: viewModel.nextStageChangeLabel)
                 statusLine("Familiarity", value: familiarityLabel(viewModel.status.familiarity))
                 statusLine("Trajectory", value: trajectoryLabel(viewModel.status.trajectory))
                 statusLine("Cooling", value: coolingLabel(viewModel.status.cooling))
@@ -129,22 +137,30 @@ struct PersonaDebugScreen: View {
     private var previewSection: some View {
         section(title: "Content preview") {
             VStack(alignment: .leading, spacing: 14) {
-                if viewModel.contentKeys.isEmpty {
-                    emptyMessage(viewModel.loadError ?? "No persona content is available.")
-                } else {
-                    contentKeyPicker
-                    tonePicker
-                    familiarityPicker
-                    Toggle("Intro", isOn: $viewModel.intro)
-                        .tint(ColorTokens.palette(for: .light).brand)
-                        .font(HomeStyle.sans(.footnote))
-                        .accessibilityIdentifier("personaDebugIntroToggle")
+                sourcePicker
+
+                if hasSelection {
+                    if viewModel.source == .persona {
+                        contentKeyPicker
+                        tonePicker
+                        familiarityPicker
+                        Toggle("Intro", isOn: $viewModel.intro)
+                            .tint(ColorTokens.palette(for: .light).brand)
+                            .font(HomeStyle.sans(.footnote))
+                            .accessibilityIdentifier("personaDebugIntroToggle")
+                    } else {
+                        scenarioPicker
+                    }
+                    stagePicker
+                    daysBackStepper
                     variantStepper
+                } else {
+                    emptyMessage(viewModel.loadError ?? "No content is available.")
                 }
 
                 if let preview = viewModel.preview {
                     previewCard(preview)
-                } else if !viewModel.contentKeys.isEmpty {
+                } else if hasSelection {
                     emptyMessage("No copy is available for these selections.")
                 }
 
@@ -166,6 +182,46 @@ struct PersonaDebugScreen: View {
             }
         }
         .accessibilityIdentifier("personaDebugPreview")
+    }
+
+    private var hasSelection: Bool {
+        viewModel.source == .persona ? !viewModel.contentKeys.isEmpty : !viewModel.scenarios.isEmpty
+    }
+
+    private var sourcePicker: some View {
+        Picker("Message", selection: $viewModel.source) {
+            ForEach(PersonaDebugViewModel.PreviewSource.allCases, id: \.self) { source in
+                Text(source == .persona ? "Persona line" : "Reminder or acknowledgment").tag(source)
+            }
+        }
+        .pickerStyle(.menu)
+        .tint(ColorTokens.palette(for: .light).tabActive)
+        .accessibilityIdentifier("personaDebugSourcePicker")
+    }
+
+    private var scenarioPicker: some View {
+        Picker("Scenario", selection: Binding(
+            get: { viewModel.selectedScenarioID ?? "" },
+            set: { viewModel.selectScenario($0) }
+        )) {
+            ForEach(viewModel.scenarios, id: \.id) { scenario in
+                Text(scenario.id).tag(scenario.id)
+            }
+        }
+        .pickerStyle(.menu)
+        .tint(ColorTokens.palette(for: .light).tabActive)
+        .accessibilityIdentifier("personaDebugScenarioPicker")
+    }
+
+    private var stagePicker: some View {
+        Picker("Stage", selection: $viewModel.previewStage) {
+            ForEach(StoryVoiceStage.allCases, id: \.self) { stage in
+                Text(PersonaDebugViewModel.stageLabel(stage)).tag(stage)
+            }
+        }
+        .pickerStyle(.menu)
+        .tint(ColorTokens.palette(for: .light).tabActive)
+        .accessibilityIdentifier("personaDebugStagePicker")
     }
 
     private var contentKeyPicker: some View {
@@ -204,35 +260,58 @@ struct PersonaDebugScreen: View {
         .accessibilityIdentifier("personaDebugFamiliarityPicker")
     }
 
+    private var daysBackStepper: some View {
+        stepperRow(
+            "Days back: \(viewModel.daysBack)",
+            identifier: "personaDebugDaysBack",
+            noun: "day back",
+            step: viewModel.stepDaysBack
+        )
+    }
+
     private var variantStepper: some View {
+        stepperRow(
+            "Variant \(viewModel.variantIndex + 1) of \(viewModel.variantCount)",
+            identifier: "personaDebugVariant",
+            noun: "variant",
+            step: viewModel.stepVariant
+        )
+    }
+
+    private func stepperRow(
+        _ label: String,
+        identifier: String,
+        noun: String,
+        step: @escaping (Int) -> Void
+    ) -> some View {
         HStack(spacing: 12) {
-            TapButton(action: { viewModel.stepVariant(by: -1) }) {
+            TapButton(action: { step(-1) }) {
                 Image(systemName: "chevron.left")
                     .foregroundStyle(ColorTokens.palette(for: .light).tabActive)
                     .frame(width: 42, height: 36)
                     .background(RePhaseColors.controlFill, in: Capsule())
             }
             .buttonStyle(.tap(.icon))
-            .accessibilityLabel("Previous variant")
+            .accessibilityLabel("Previous \(noun)")
 
-            Text("Variant \(viewModel.variantIndex + 1) of \(viewModel.variantCount)")
+            Text(label)
                 .font(HomeStyle.metadata)
                 .foregroundStyle(ColorTokens.palette(for: .light).textMuted)
                 .frame(maxWidth: .infinity)
-                .accessibilityIdentifier("personaDebugVariant")
+                .accessibilityIdentifier(identifier)
 
-            TapButton(action: { viewModel.stepVariant(by: 1) }) {
+            TapButton(action: { step(1) }) {
                 Image(systemName: "chevron.right")
                     .foregroundStyle(ColorTokens.palette(for: .light).tabActive)
                     .frame(width: 42, height: 36)
                     .background(RePhaseColors.controlFill, in: Capsule())
             }
             .buttonStyle(.tap(.icon))
-            .accessibilityLabel("Next variant")
+            .accessibilityLabel("Next \(noun)")
         }
     }
 
-    private func previewCard(_ preview: PersonaComposition) -> some View {
+    private func previewCard(_ preview: NotificationVoicePreview) -> some View {
         HStack(alignment: .top, spacing: 12) {
             VStack(alignment: .leading, spacing: 5) {
                 Text(preview.content.title)
@@ -242,10 +321,14 @@ struct PersonaDebugScreen: View {
                     .font(HomeStyle.sans(.footnote))
                     .foregroundStyle(ColorTokens.palette(for: .light).textSecondary)
                     .fixedSize(horizontal: false, vertical: true)
-                Text("Art: \(preview.content.artLabel)")
+                Text("Memory: \(preview.tag.rawValue)")
                     .font(HomeStyle.caption)
                     .foregroundStyle(ColorTokens.palette(for: .light).textSubtle)
-                Text("Template ID: \(preview.templateID)")
+                    .accessibilityIdentifier("personaDebugPreviewMemory")
+                Text("Art: \(preview.hasArt ? preview.content.artLabel : "none")")
+                    .font(HomeStyle.caption)
+                    .foregroundStyle(ColorTokens.palette(for: .light).textSubtle)
+                Text(preview.templateID.map { "Template ID: \($0)" } ?? "Scenario ID: \(preview.content.scenarioID)")
                     .font(.system(.caption2, design: .monospaced))
                     .foregroundStyle(ColorTokens.palette(for: .light).textSubtle)
                     .textSelection(.enabled)
@@ -264,12 +347,14 @@ struct PersonaDebugScreen: View {
             }
             .frame(maxWidth: .infinity, alignment: .leading)
 
-            Image(preview.content.imageAssetName)
-                .resizable()
-                .scaledToFill()
-                .frame(width: 64, height: 64)
-                .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
-                .accessibilityHidden(true)
+            if let assetName = preview.content.artAssetName {
+                Image(assetName)
+                    .resizable()
+                    .scaledToFill()
+                    .frame(width: 64, height: 64)
+                    .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+                    .accessibilityHidden(true)
+            }
         }
         .padding(14)
         .background(RePhaseColors.controlFill, in: RePhasePanelShape())
@@ -302,7 +387,10 @@ struct PersonaDebugScreen: View {
                     .font(HomeStyle.sans(.subheadline, weight: .medium))
                     .foregroundStyle(ColorTokens.palette(for: .light).textPrimary)
                     .multilineTextAlignment(.leading)
-                Text("\(trace.family.rawValue.capitalized) · \(trace.salience.rawValue.uppercased())")
+                Text([
+                    trace.family.rawValue.capitalized, trace.salience.rawValue.uppercased(),
+                    trace.stage.map(PersonaDebugViewModel.stageLabel)
+                ].compactMap { $0 }.joined(separator: " · "))
                     .font(HomeStyle.sans(.caption))
                     .foregroundStyle(ColorTokens.palette(for: .light).textMuted)
             }
@@ -328,7 +416,10 @@ struct PersonaDebugScreen: View {
                     .font(HomeStyle.sans(.caption2, weight: .medium))
                     .foregroundStyle(ColorTokens.palette(for: .light).textSubtle)
             }
-            Text(trace.suppressionReason.map(PersonaDebugViewModel.suppressionDescription) ?? "No suppression reason")
+            Text([
+                PersonaDebugViewModel.skipDescription(trace) ?? "No suppression reason",
+                trace.stage.map(PersonaDebugViewModel.stageLabel)
+            ].compactMap { $0 }.joined(separator: " · "))
                 .font(HomeStyle.sans(.caption))
                 .foregroundStyle(ColorTokens.palette(for: .light).textMuted)
                 .multilineTextAlignment(.leading)
@@ -450,6 +541,10 @@ private struct PersonaDecisionTraceDetailView: View {
                                 detailLine("Tone", value: trace.tone.map { $0.rawValue.capitalized } ?? "None")
                                 detailLine("Template ID", value: trace.templateID ?? "None")
                                 detailLine(
+                                    "Voice stage",
+                                    value: trace.stage.map(PersonaDebugViewModel.stageLabel) ?? "None"
+                                )
+                                detailLine(
                                     "Standalone count that day",
                                     value: "\(trace.standaloneCountToday) / \(PersonaPolicy.standard.dailyStandaloneCap)"
                                 )
@@ -458,7 +553,7 @@ private struct PersonaDecisionTraceDetailView: View {
                                 detailLine("Recent similar count", value: "\(trace.recentSimilarCount)")
                                 detailLine(
                                     "Suppression reason",
-                                    value: trace.suppressionReason.map(PersonaDebugViewModel.suppressionDescription) ?? "None"
+                                    value: PersonaDebugViewModel.skipDescription(trace) ?? "None"
                                 )
                             }
                         }
@@ -523,7 +618,7 @@ private struct PersonaDecisionTraceDetailView: View {
                                     ForEach(otherCandidates) { candidate in
                                         detailLine(
                                             candidate.observation.key.string,
-                                            value: "\(candidate.salience.rawValue.uppercased()) · \(candidate.suppressionReason.map(PersonaDebugViewModel.suppressionDescription) ?? PersonaDebugViewModel.deliveryDescription(candidate.delivery))"
+                                            value: "\(candidate.salience.rawValue.uppercased()) · \(PersonaDebugViewModel.skipDescription(candidate) ?? PersonaDebugViewModel.deliveryDescription(candidate.delivery))"
                                         )
                                     }
                                 }

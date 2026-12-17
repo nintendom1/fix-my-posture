@@ -16,7 +16,10 @@ What it does
   line after its first spoken line. Lines after the block are shared by both results.
 * Walks each scene from its entry node, once for a rough workout (`workout_rough` = 1) and once for a complete one,
   collecting the words of every line (a `random` node contributes all its texts in order).
-* Compares the two word lists. Any added, missing or changed word fails with a diff and exit code 1.
+* Nodes marked `"extra": true` are the app's own lines, not the script's. An extra line adds no words, an extra jump
+  is followed, and an extra branch is walked both ways, so every combination of extra lines is checked: whichever of
+  them play, the script's words must be left exactly.
+* Compares the word lists. Any added, missing or changed word fails with a diff and exit code 1.
 
 Words are compared exactly: same spelling, same punctuation inside lines, same order. Only double quotation marks
 are ignored, because they separate speech from narration and the scenes decide where boxes (and labels) go.
@@ -115,44 +118,62 @@ def parse_script(text: str) -> list[dict[str, list[str]]]:
     return [parse_section(section) for section in sections if any(s.strip() for s in section)]
 
 
-def scene_words(scene: dict, rough: bool) -> list[str]:
-    """The words a player reads in a scene for one workout result, in play order."""
+def scene_word_variants(scene: dict, rough: bool) -> list[list[str]]:
+    """Every different list of words a player could read in a scene for one workout result, in play order: one for
+    each way through the extra branches, with the extra lines' own words left out."""
     nodes = scene["nodes"]
     index_of = {node["id"]: i for i, node in enumerate(nodes)}
-    words: list[str] = []
-    position = index_of.get(scene["entry"])
-    steps = 0
-    while position is not None and position < len(nodes):
-        steps += 1
-        if steps > 10_000:
-            raise CheckError(f"scene {scene['id']}: loop while walking the nodes")
-        node = nodes[position]
-        kind = node["type"]
-        following = position + 1
-        if kind == "line":
-            words.extend(tokens_of(node["text"]))
-        elif kind == "random":
-            for text in node.get("texts", []):
-                words.extend(tokens_of(text))
-        elif kind == "end":
-            break
-        elif kind == "branch":
-            condition = node["condition"]
-            if condition.get("type") == "fact" and condition.get("fact") == "workout_rough":
-                value = 1 if rough else 0
-                target = node["thenTarget"] if condition["value"] == value else node["elseTarget"]
+    variants: set[tuple[str, ...]] = set()
+    ordered: list[list[str]] = []
+    start = index_of.get(scene["entry"])
+    pending: list[tuple[int | None, tuple[str, ...], int]] = [(start, (), 0)]
+    seen: set[tuple[int, tuple[str, ...]]] = set()
+
+    while pending:
+        position, words, steps = pending.pop()
+        if position is not None and position < len(nodes):
+            if (position, words) in seen:
+                continue
+            seen.add((position, words))
+        while position is not None and position < len(nodes):
+            steps += 1
+            if steps > 10_000:
+                raise CheckError(f"scene {scene['id']}: loop while walking the nodes")
+            node = nodes[position]
+            kind = node["type"]
+            extra = node.get("extra", False)
+            following = position + 1
+            if kind == "line":
+                if not extra:
+                    words += tuple(tokens_of(node["text"]))
+            elif kind == "random":
+                if not extra:
+                    for text in node.get("texts", []):
+                        words += tuple(tokens_of(text))
+            elif kind == "end":
+                break
+            elif kind == "branch":
+                condition = node["condition"]
+                if extra:
+                    pending.append((index_of.get(node["elseTarget"]), words, steps))
+                    position = index_of.get(node["thenTarget"])
+                elif condition.get("type") == "fact" and condition.get("fact") == "workout_rough":
+                    value = 1 if rough else 0
+                    position = index_of.get(node["thenTarget"] if condition["value"] == value else node["elseTarget"])
+                else:
+                    raise CheckError(f"scene {scene['id']}: unsupported branch condition in node {node['id']}")
+                continue
+            elif kind == "jump":
+                position = index_of.get(node["target"]["node"])
+                continue
+            if "next" in node and node["next"] is not None:
+                position = index_of.get(node["next"])
             else:
-                raise CheckError(f"scene {scene['id']}: unsupported branch condition in node {node['id']}")
-            position = index_of.get(target)
-            continue
-        elif kind == "jump":
-            position = index_of.get(node["target"]["node"])
-            continue
-        if "next" in node and node["next"] is not None:
-            position = index_of.get(node["next"])
-        else:
-            position = following if following < len(nodes) else None
-    return words
+                position = following if following < len(nodes) else None
+        if words not in variants:
+            variants.add(words)
+            ordered.append(list(words))
+    return ordered
 
 
 def diff_words(expected: list[str], actual: list[str]) -> list[str]:
@@ -187,15 +208,15 @@ def check(source_text: str, scenes_dir: Path, section_scenes: list[str] = SECTIO
         reported: set[tuple[str, ...]] = set()
         for name, rough in (("rough workout", True), ("complete workout", False)):
             expected = section["rough" if rough else "complete"]
-            actual = scene_words(scene, rough)
-            if expected == actual:
-                continue
-            found = tuple(diff_words(expected, actual))
-            if found in reported:
-                continue
-            reported.add(found)
-            problems.append(f"{scene_id} ({name}): the words differ")
-            problems.extend(found)
+            for actual in scene_word_variants(scene, rough):
+                if expected == actual:
+                    continue
+                found = tuple(diff_words(expected, actual))
+                if found in reported:
+                    continue
+                reported.add(found)
+                problems.append(f"{scene_id} ({name}): the words differ")
+                problems.extend(found)
     return problems
 
 

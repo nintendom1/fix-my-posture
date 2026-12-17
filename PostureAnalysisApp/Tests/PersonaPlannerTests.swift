@@ -328,7 +328,7 @@ final class PersonaPlannerTests: XCTestCase {
         let first = observation(.achievement, "pr.weight", subject: "first", salience: .high)
         let second = observation(.achievement, "pr.weight", subject: "second", salience: .high)
         var introValues: [Bool] = []
-        let composer: PersonaPlanner.Compose = { catalog, key, tone, familiarity, values, variant, intro in
+        let composer: PersonaPlanner.Compose = { catalog, key, tone, familiarity, values, variant, intro, _, _ in
             introValues.append(intro)
             return self.fakeComposition(key: key, tone: tone, intro: intro)
         }
@@ -352,7 +352,7 @@ final class PersonaPlannerTests: XCTestCase {
         ])
         let noIntroContext = savedContext(traceState: previouslyIntroduced)
         var noIntroValue = true
-        let noIntroComposer: PersonaPlanner.Compose = { catalog, key, tone, familiarity, values, variant, intro in
+        let noIntroComposer: PersonaPlanner.Compose = { catalog, key, tone, familiarity, values, variant, intro, _, _ in
             noIntroValue = intro
             return self.fakeComposition(key: key, tone: tone, intro: intro)
         }
@@ -526,7 +526,7 @@ final class PersonaPlannerTests: XCTestCase {
         let plan = makePlan(
             context: savedContext(),
             immediate: [observation(.achievement, "milestone", salience: .high)],
-            compose: { _, _, _, _, _, _, _ in nil }
+            compose: { _, _, _, _, _, _, _, _, _ in nil }
         )
         XCTAssertNil(plan.immediate)
         XCTAssertEqual(plan.traces.first?.suppressionReason, .noContent)
@@ -612,18 +612,30 @@ final class PersonaPlannerTests: XCTestCase {
         XCTAssertEqual(plan.scheduled.first?.trigger, .at(DateComponents(year: 2026, month: 10, day: 16, hour: 13, minute: 30)))
     }
 
+    func testAStoryWorkoutSendsALowSalienceNextStepPromptAsPassive() {
+        let context = makeContext(trigger: .adaptiveEvents([adaptiveEvent(.progressed, factID: 701)]))
+        let prompt = observation(.adaptive, "progressed", salience: .low)
+
+        XCTAssertNil(makePlan(context: context, immediate: [prompt]).traces.first?.identifier)
+        let story = makePlan(context: context, immediate: [prompt], storyWorkout: true)
+
+        XCTAssertEqual(story.traces.first?.delivery, .passive)
+        XCTAssertNotNil(story.traces.first?.identifier)
+    }
+
     private func makePlan(
         context: PersonaContext,
         quietHours: any QuietHoursProviding = FixedQuietHours(startHour: 22, endHour: 8),
         policy: PersonaPolicy = PersonaPolicy.standard,
         immediate: [PersonaObservation] = [],
         projected: @escaping (Date) -> [PersonaObservation] = { _ in [] },
-        compose: PersonaPlanner.Compose? = nil
+        compose: PersonaPlanner.Compose? = nil,
+        storyWorkout: Bool = false
     ) -> PersonaPlan {
         let detect: PersonaPlanner.Detect = { _, asOf, isProjected in
             isProjected ? projected(asOf) : immediate
         }
-        let composer = compose ?? { [self] _, key, tone, _, _, _, intro in
+        let composer = compose ?? { [self] _, key, tone, _, _, _, intro, _, _ in
             self.fakeComposition(key: key, tone: tone, intro: intro)
         }
         return PersonaPlanner.plan(
@@ -632,7 +644,8 @@ final class PersonaPlannerTests: XCTestCase {
             catalog: PersonaFixtures.catalog(),
             policy: policy,
             detect: detect,
-            compose: composer
+            compose: composer,
+            storyWorkout: storyWorkout
         )
     }
 

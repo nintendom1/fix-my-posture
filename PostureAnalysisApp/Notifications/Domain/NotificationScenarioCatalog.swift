@@ -1,4 +1,5 @@
 import Foundation
+import StoryProgress
 
 enum NotificationScenarioCatalogError: Error, LocalizedError, Equatable {
     case missingDataAsset
@@ -45,9 +46,25 @@ struct NotificationScenarioCatalog: Equatable {
             guard !scenario.art.isEmpty, !scenario.copy.isEmpty else {
                 throw NotificationScenarioCatalogError.invalid("scenario \(scenario.id) has no art or copy")
             }
+            try Self.checkVoices(scenario)
         }
         sampleSuggestion = document.sampleSuggestion
         scenarios = document.scenarios
+    }
+
+    /// Every stage needs a title and a body, including when the facts are older than her memory.
+    private static func checkVoices(_ scenario: NotificationScenario) throws {
+        guard scenario.title.isWellFormed, scenario.copy.allSatisfy(\.isWellFormed) else {
+            throw NotificationScenarioCatalogError.invalid("scenario \(scenario.id) has a malformed line")
+        }
+        for stage in StoryVoiceStage.allCases {
+            guard scenario.title.text(in: stage, remembered: false) != nil,
+                  scenario.copy.contains(where: { $0.text(in: stage, remembered: false) != nil }) else {
+                throw NotificationScenarioCatalogError.invalid(
+                    "scenario \(scenario.id) has nothing to say in \(stage.rawValue)"
+                )
+            }
+        }
     }
 
     func scenario(id: String) -> NotificationScenario? {

@@ -95,7 +95,9 @@
   "fragments": {
     "openers": [
       {
-        "text": "Oh.",
+        "text": {
+          "thisWeek": "Oh."
+        },
         "tones": [
           "smug",
           "competitive"
@@ -103,7 +105,9 @@
         "minFamiliarity": "established"
       },
       {
-        "text": "Well, look.",
+        "text": {
+          "thisWeek": "Well, look."
+        },
         "tones": [
           "proud",
           "pleased"
@@ -111,7 +115,9 @@
         "minFamiliarity": "familiar"
       },
       {
-        "text": "Well, then.",
+        "text": {
+          "thisWeek": "Um…"
+        },
         "tones": [
           "smug",
           "annoyed",
@@ -122,7 +128,9 @@
     ],
     "closers": [
       {
-        "text": "Noted.",
+        "text": {
+          "thisWeek": "Heh."
+        },
         "tones": [
           "smug",
           "competitive",
@@ -131,7 +139,9 @@
         "minFamiliarity": "established"
       },
       {
-        "text": "I saw that.",
+        "text": {
+          "thisWeek": "Heh, nice."
+        },
         "tones": [
           "proud",
           "pleased",
@@ -141,7 +151,9 @@
         "minFamiliarity": "familiar"
       },
       {
-        "text": "Worth a mention.",
+        "text": {
+          "thisWeek": "Worth a mention."
+        },
         "tones": [
           "proud",
           "pleased",
@@ -154,13 +166,14 @@
     ],
     "intro": [
       {
-        "text": "I notice things."
+        "text": {
+          "thisWeek": "I notice little things…"
+        }
       },
       {
-        "text": "I’m noticing now."
-      },
-      {
-        "text": "I notice more now."
+        "text": {
+          "thisWeek": "I’m noticing now."
+        }
       }
     ]
   },
@@ -174,10 +187,31 @@
       ],
       "title": [
         {
-          "text": "New high on {exercise}"
+          "text": {
+            "neutral": "New high on {exercise}",
+            "stranger": {
+              "reported": "New high on {exercise}"
+            },
+            "forgotten": {
+              "reported": "New high on {exercise}"
+            },
+            "thisWeek": {
+              "reported": "New high on {exercise}"
+            }
+          }
         },
         {
-          "text": "{exercise}, record breaker",
+          "text": {
+            "stranger": {
+              "reported": "{exercise}, record breaker"
+            },
+            "forgotten": {
+              "reported": "{exercise}, record breaker"
+            },
+            "thisWeek": {
+              "reported": "{exercise}, record breaker"
+            }
+          },
           "tones": [
             "proud",
             "pleased",
@@ -189,28 +223,65 @@
       ],
       "body": [
         {
-          "text": "{value}. Your highest yet.",
+          "text": {
+            "neutral": "{value}. Your highest yet.",
+            "stranger": {
+              "reported": "{value}! Your log says that’s your highest."
+            },
+            "forgotten": {
+              "reported": "{value}… your log says that’s your highest yet."
+            },
+            "thisWeek": {
+              "reported": "Your log says {value} is your highest yet!"
+            }
+          },
           "tones": [
             "proud",
             "pleased"
           ]
         },
         {
-          "text": "{value}. That’s a first.",
+          "text": {
+            "neutral": "{value}. A first for this exercise.",
+            "stranger": {
+              "reported": "Your log says {value} is a first. Wow!"
+            },
+            "forgotten": {
+              "reported": "{value}. Your log says that’s a first…"
+            },
+            "thisWeek": {
+              "reported": "Your log says {value} is a first. Wow!"
+            }
+          },
           "tones": [
             "proud",
             "pleased"
           ]
         },
         {
-          "text": "{value}. I’m proud of that.",
+          "text": {
+            "thisWeek": {
+              "reported": "{value}, your log says. I’m proud of you."
+            }
+          },
           "tones": [
             "proud"
           ],
           "minFamiliarity": "familiar"
         },
         {
-          "text": "{value}. That’s worth a little celebration.",
+          "text": {
+            "neutral": "{value}. Worth a little celebration.",
+            "stranger": {
+              "reported": "{value} is new in your log. Little celebration?"
+            },
+            "forgotten": {
+              "reported": "Your log says {value} is new. Yay…?"
+            },
+            "thisWeek": {
+              "reported": "{value} is new in your log. Little celebration?"
+            }
+          },
           "tones": [
             "proud",
             "pleased"
@@ -218,21 +289,52 @@
           "minFamiliarity": "familiar"
         },
         {
-          "text": "{value}. Okay, show-off.",
+          "text": {
+            "stranger": {
+              "reported": "{value}, says your log. Heh… show-off."
+            },
+            "forgotten": {
+              "reported": "{value}? Your log says so… wow, okay."
+            },
+            "thisWeek": {
+              "reported": "{value}, says your log. Heh… show-off."
+            }
+          },
           "tones": [
             "smug"
           ],
           "minFamiliarity": "established"
         },
         {
-          "text": "{value}. The old record had a good run.",
+          "text": {
+            "neutral": "{value}. The old record is passed.",
+            "stranger": {
+              "reported": "{value}. Your old record’s gone, your log says."
+            },
+            "forgotten": {
+              "reported": "{value} passes the old one in your log…"
+            },
+            "thisWeek": {
+              "reported": "{value}. Your old record’s gone, your log says."
+            }
+          },
           "tones": [
             "smug"
           ],
           "minFamiliarity": "established"
         },
         {
-          "text": "Wait. {value}?! Since when?",
+          "text": {
+            "stranger": {
+              "reported": "Wait. Your log says {value}?!"
+            },
+            "forgotten": {
+              "reported": "Wait… {value}? Your log says that’s new."
+            },
+            "thisWeek": {
+              "reported": "Wait. Your log says {value}?!"
+            }
+          },
           "tones": [
             "competitive"
           ],
@@ -257,10 +359,31 @@
       ],
       "title": [
         {
-          "text": "New rep record on {exercise}"
+          "text": {
+            "neutral": "New rep record on {exercise}",
+            "stranger": {
+              "reported": "New rep record on {exercise}"
+            },
+            "forgotten": {
+              "reported": "New rep record on {exercise}"
+            },
+            "thisWeek": {
+              "reported": "New rep record on {exercise}"
+            }
+          }
         },
         {
-          "text": "{exercise}: new territory",
+          "text": {
+            "stranger": {
+              "reported": "{exercise}: new territory"
+            },
+            "forgotten": {
+              "reported": "{exercise}: new territory"
+            },
+            "thisWeek": {
+              "reported": "{exercise}: new territory"
+            }
+          },
           "tones": [
             "proud",
             "pleased",
@@ -272,27 +395,71 @@
       ],
       "body": [
         {
-          "text": "{count} reps at {value}. Best so far."
+          "text": {
+            "neutral": "{count} reps at {value}. Best so far.",
+            "stranger": {
+              "reported": "{count} reps at {value}. Best in your log!"
+            },
+            "forgotten": {
+              "reported": "{count} reps at {value}. Your log says it’s your best."
+            },
+            "thisWeek": {
+              "reported": "{count} reps at {value}. Best in your log!"
+            }
+          }
         },
         {
-          "text": "{count} reps at {value}. Stronger than last time.",
+          "text": {
+            "neutral": "{count} reps at {value}. More than before.",
+            "stranger": {
+              "reported": "Your log says {count} reps at {value} is new!"
+            },
+            "thisWeek": {
+              "reported": "Your log says {count} reps at {value} is new!"
+            }
+          },
           "tones": [
             "proud",
             "pleased"
           ]
         },
         {
-          "text": "{count} reps. Your best yet at {value}."
+          "text": {
+            "neutral": "{count} reps. Your best yet at {value}.",
+            "stranger": {
+              "reported": "{count} reps. Your log’s best yet at {value}."
+            },
+            "forgotten": {
+              "reported": "Your log says {count} reps is your best at {value}."
+            },
+            "thisWeek": {
+              "reported": "{count} reps. Your log’s best yet at {value}."
+            }
+          }
         },
         {
-          "text": "{count} reps at {value}. Proud of you.",
+          "text": {
+            "thisWeek": {
+              "reported": "{count} reps at {value}, your log says. Proud of you."
+            }
+          },
           "tones": [
             "proud"
           ],
           "minFamiliarity": "familiar"
         },
         {
-          "text": "{count} reps at {value}. Look at you.",
+          "text": {
+            "stranger": {
+              "reported": "Your log says {count} at {value}. Heh, look at you."
+            },
+            "forgotten": {
+              "reported": "{count} at {value}? Your log says that’s new…"
+            },
+            "thisWeek": {
+              "reported": "Your log says {count} at {value}. Heh, look at you."
+            }
+          },
           "tones": [
             "smug",
             "competitive"
@@ -300,7 +467,18 @@
           "minFamiliarity": "established"
         },
         {
-          "text": "{count} reps at {value}. Old record: retired.",
+          "text": {
+            "neutral": "{count} reps at {value}. Old record passed.",
+            "stranger": {
+              "reported": "{count} at {value}. Your log retired the old one."
+            },
+            "forgotten": {
+              "reported": "{count} at {value} passes the old one in your log."
+            },
+            "thisWeek": {
+              "reported": "{count} at {value}. Your log retired the old one."
+            }
+          },
           "tones": [
             "smug",
             "competitive"
@@ -321,7 +499,18 @@
           "text": "A milestone"
         },
         {
-          "text": "{count}. Yes, you.",
+          "text": {
+            "neutral": "{count} workouts",
+            "stranger": {
+              "reported": "Log: {count} workouts"
+            },
+            "forgotten": {
+              "reported": "Log: {count} workouts"
+            },
+            "thisWeek": {
+              "reported": "Log: {count} workouts"
+            }
+          },
           "tones": [
             "proud",
             "pleased",
@@ -332,20 +521,64 @@
       ],
       "body": [
         {
-          "text": "{count} workouts logged. That’s a lot of showing up."
+          "text": {
+            "neutral": "{count} workouts logged. That’s a lot of showing up.",
+            "stranger": {
+              "reported": "Your log says {count} workouts. That’s so many!"
+            },
+            "forgotten": {
+              "reported": "Your log says {count} workouts. That’s… a lot."
+            },
+            "thisWeek": {
+              "reported": "Your log says {count} workouts. Lots of showing up!"
+            }
+          }
         },
         {
-          "text": "{count} workouts. That’s real."
+          "text": {
+            "neutral": "{count} workouts. That’s real.",
+            "stranger": {
+              "reported": "{count} workouts in your log. That’s real."
+            },
+            "forgotten": {
+              "reported": "{count} workouts in your log. That’s real."
+            },
+            "thisWeek": {
+              "reported": "{count} workouts in your log. That’s real."
+            }
+          }
         },
         {
-          "text": "{count} workouts. Each one counts.",
+          "text": {
+            "neutral": "{count} workouts. Each one counts.",
+            "stranger": {
+              "reported": "{count} in your log. I think each one counts."
+            },
+            "forgotten": {
+              "reported": "Your log has {count} workouts. Each one counts."
+            },
+            "thisWeek": {
+              "reported": "{count} in your log. I think each one counts."
+            }
+          },
           "tones": [
             "proud",
             "warm"
           ]
         },
         {
-          "text": "{count} workouts. You built that.",
+          "text": {
+            "neutral": "{count} workouts. You built that.",
+            "stranger": {
+              "reported": "Your log says {count}. You built that."
+            },
+            "forgotten": {
+              "reported": "Your log says {count}. You built that."
+            },
+            "thisWeek": {
+              "reported": "Your log says {count}. You built that."
+            }
+          },
           "tones": [
             "proud",
             "pleased",
@@ -354,14 +587,29 @@
           "minFamiliarity": "familiar"
         },
         {
-          "text": "{count} workouts. I’m proud of you.",
+          "text": {
+            "thisWeek": {
+              "reported": "Your log says {count} workouts. I’m proud of you."
+            }
+          },
           "tones": [
             "proud"
           ],
           "minFamiliarity": "familiar"
         },
         {
-          "text": "{count} workouts! That deserves a moment.",
+          "text": {
+            "neutral": "{count} workouts! That deserves a moment.",
+            "stranger": {
+              "reported": "Your log says {count} workouts! That’s a big one."
+            },
+            "forgotten": {
+              "reported": "{count} workouts in your log?! Wow…"
+            },
+            "thisWeek": {
+              "reported": "Your log says {count} workouts! That’s a big one."
+            }
+          },
           "tones": [
             "proud",
             "pleased"
@@ -391,19 +639,49 @@
       ],
       "title": [
         {
-          "text": "{weekday} again"
+          "text": {
+            "stranger": {
+              "reported": "Log: {weekday}s"
+            },
+            "forgotten": {
+              "reported": "Log: {weekday}s"
+            },
+            "thisWeek": {
+              "reported": "Log: {weekday}s"
+            }
+          }
         }
       ],
       "body": [
         {
-          "text": "{count} {weekday}s in a row. A pattern’s forming.",
+          "text": {
+            "stranger": {
+              "reported": "Your log shows {count} {weekday}s in a row. Neat!"
+            },
+            "forgotten": {
+              "reported": "Your log says {count} {weekday}s in a row…"
+            },
+            "thisWeek": {
+              "reported": "Your log shows {count} {weekday}s in a row. Neat!"
+            }
+          },
           "tones": [
             "pleased",
             "warm"
           ]
         },
         {
-          "text": "{count} {weekday}s in a row. I’m keeping count.",
+          "text": {
+            "stranger": {
+              "reported": "{count} {weekday}s in your log. Heh, I checked."
+            },
+            "forgotten": {
+              "reported": "I counted your log: {count} {weekday}s in a row."
+            },
+            "thisWeek": {
+              "reported": "{count} {weekday}s in your log. Heh, I checked."
+            }
+          },
           "tones": [
             "pleased",
             "warm"
@@ -411,7 +689,17 @@
           "minFamiliarity": "familiar"
         },
         {
-          "text": "{count} {weekday}s in a row. I see the pattern.",
+          "text": {
+            "stranger": {
+              "reported": "{count} {weekday}s in your log. I see it now."
+            },
+            "forgotten": {
+              "reported": "Your log has a pattern: {count} {weekday}s."
+            },
+            "thisWeek": {
+              "reported": "{count} {weekday}s in your log. I see it now."
+            }
+          },
           "tones": [
             "smug",
             "pleased"
@@ -430,15 +718,45 @@
       ],
       "title": [
         {
-          "text": "A {weekday} person"
+          "text": {
+            "stranger": {
+              "reported": "Log: {weekday}s"
+            },
+            "forgotten": {
+              "reported": "Log: {weekday}s"
+            },
+            "thisWeek": {
+              "reported": "Log: {weekday}s"
+            }
+          }
         }
       ],
       "body": [
         {
-          "text": "{count} {weekday}s in a row. This is a thing now."
+          "text": {
+            "stranger": {
+              "reported": "Your log says {count} {weekday}s in a row. Wow!"
+            },
+            "forgotten": {
+              "reported": "{count} {weekday}s in a row? Your log says so…"
+            },
+            "thisWeek": {
+              "reported": "Your log says {count} {weekday}s in a row. Wow!"
+            }
+          }
         },
         {
-          "text": "{count} {weekday}s. You have a {weekday} thing.",
+          "text": {
+            "stranger": {
+              "reported": "{count} {weekday}s in your log. Is it your day?"
+            },
+            "forgotten": {
+              "reported": "Your log says you like {weekday}s. {count} of them."
+            },
+            "thisWeek": {
+              "reported": "{count} {weekday}s in your log. Is it your day?"
+            }
+          },
           "tones": [
             "pleased",
             "warm"
@@ -446,7 +764,17 @@
           "minFamiliarity": "familiar"
         },
         {
-          "text": "{count} {weekday}s running. It’s practically your day.",
+          "text": {
+            "stranger": {
+              "reported": "Your log says {count}. {weekday} is basically yours."
+            },
+            "forgotten": {
+              "reported": "{weekday}s look like your day. Your log says {count}."
+            },
+            "thisWeek": {
+              "reported": "Your log says {count}. {weekday} is basically yours."
+            }
+          },
           "tones": [
             "smug",
             "pleased"
@@ -465,15 +793,45 @@
       ],
       "title": [
         {
-          "text": "Your {weekday} pattern"
+          "text": {
+            "stranger": {
+              "reported": "Log: {weekday}s"
+            },
+            "forgotten": {
+              "reported": "Log: {weekday}s"
+            },
+            "thisWeek": {
+              "reported": "Log: {weekday}s"
+            }
+          }
         }
       ],
       "body": [
         {
-          "text": "It’s {weekday}. Make it {count} in a row?"
+          "text": {
+            "stranger": {
+              "reported": "Your log says today makes {count} {weekday}s…?"
+            },
+            "forgotten": {
+              "reported": "Your log says {weekday}’s your day. Make it {count}?"
+            },
+            "thisWeek": {
+              "reported": "Your log says today makes {count} {weekday}s…?"
+            }
+          }
         },
         {
-          "text": "{weekday} again. One more would make {count} in a row.",
+          "text": {
+            "stranger": {
+              "reported": "Your log says one more {weekday} makes {count}."
+            },
+            "forgotten": {
+              "reported": "It’s {weekday}. Your log says today would make {count}."
+            },
+            "thisWeek": {
+              "reported": "Your log says one more {weekday} makes {count}."
+            }
+          },
           "tones": [
             "pleased",
             "warm"
@@ -481,7 +839,17 @@
           "minFamiliarity": "familiar"
         },
         {
-          "text": "{weekday}. Shall we make it {count} in a row?",
+          "text": {
+            "stranger": {
+              "reported": "{weekday}! Your log says you could make it {count}."
+            },
+            "forgotten": {
+              "reported": "Your log says you could make it {count} today."
+            },
+            "thisWeek": {
+              "reported": "{weekday}! Your log says you could make it {count}."
+            }
+          },
           "tones": [
             "smug",
             "pleased"
@@ -500,15 +868,51 @@
       ],
       "title": [
         {
-          "text": "{routine} again"
+          "text": {
+            "stranger": {
+              "week": "{routine} again",
+              "reported": "Log: {routine}"
+            },
+            "forgotten": {
+              "reported": "Log: {routine}"
+            },
+            "thisWeek": {
+              "week": "{routine} again",
+              "reported": "Log: {routine}"
+            }
+          }
         }
       ],
       "body": [
         {
-          "text": "{routine}, {count} sessions running. There’s a rhythm."
+          "text": {
+            "stranger": {
+              "week": "{routine}, {count} sessions running. There’s a rhythm.",
+              "reported": "Your log says {routine}, {count} times running."
+            },
+            "forgotten": {
+              "reported": "Your log says {routine}, {count} in a row…"
+            },
+            "thisWeek": {
+              "week": "{routine}, {count} sessions running. There’s a rhythm.",
+              "reported": "Your log says {routine}, {count} times running."
+            }
+          }
         },
         {
-          "text": "{routine}, {count} in a row. An encore, then.",
+          "text": {
+            "stranger": {
+              "week": "{routine}, {count} in a row. You like it, huh?",
+              "reported": "Your log has {routine} {count} in a row. A favorite?"
+            },
+            "forgotten": {
+              "reported": "Your log has {routine} {count} in a row. A favorite?"
+            },
+            "thisWeek": {
+              "week": "{routine}, {count} in a row. You like it, huh?",
+              "reported": "Your log has {routine} {count} in a row. A favorite?"
+            }
+          },
           "tones": [
             "pleased",
             "smug"
@@ -526,15 +930,51 @@
       ],
       "title": [
         {
-          "text": "Your usual time"
+          "text": {
+            "stranger": {
+              "week": "Your usual time",
+              "reported": "From your log"
+            },
+            "forgotten": {
+              "reported": "From your log"
+            },
+            "thisWeek": {
+              "week": "Your usual time",
+              "reported": "From your log"
+            }
+          }
         }
       ],
       "body": [
         {
-          "text": "Around {time} again. Clockwork."
+          "text": {
+            "stranger": {
+              "week": "Around {time} again. Clockwork.",
+              "reported": "Your log says you like around {time}."
+            },
+            "forgotten": {
+              "reported": "Your log says you often train around {time}."
+            },
+            "thisWeek": {
+              "week": "Around {time} again. Clockwork.",
+              "reported": "Your log says you like around {time}."
+            }
+          }
         },
         {
-          "text": "Around {time} again. Your signature time.",
+          "text": {
+            "stranger": {
+              "week": "Around {time} again. Is that your time?",
+              "reported": "Your log shows {time} a lot. Your time?"
+            },
+            "forgotten": {
+              "reported": "Your log shows {time} a lot. Your time?"
+            },
+            "thisWeek": {
+              "week": "Around {time} again. Is that your time?",
+              "reported": "Your log shows {time} a lot. Your time?"
+            }
+          },
           "tones": [
             "pleased",
             "warm",
@@ -554,15 +994,51 @@
       ],
       "title": [
         {
-          "text": "{exercise}: a skip pattern"
+          "text": {
+            "stranger": {
+              "week": "About {exercise}…",
+              "reported": "Log: {exercise}"
+            },
+            "forgotten": {
+              "reported": "Log: {exercise}"
+            },
+            "thisWeek": {
+              "week": "About {exercise}…",
+              "reported": "Log: {exercise}"
+            }
+          }
         }
       ],
       "body": [
         {
-          "text": "{exercise} skipped {count} times in a row."
+          "text": {
+            "stranger": {
+              "week": "{exercise} got skipped {count} times. Is it hard?",
+              "reported": "Your log says {exercise} got skipped {count} times…"
+            },
+            "forgotten": {
+              "reported": "Your log says {exercise}: {count} skips. Is it okay?"
+            },
+            "thisWeek": {
+              "week": "{exercise} got skipped {count} times. Is it hard?",
+              "reported": "Your log says {exercise} got skipped {count} times…"
+            }
+          }
         },
         {
-          "text": "{count} skips in a row on {exercise}. That keeps coming up.",
+          "text": {
+            "stranger": {
+              "week": "{count} skips on {exercise}. Want to try it slowly?",
+              "reported": "Your log shows {count} skips on {exercise}. Go slow?"
+            },
+            "forgotten": {
+              "reported": "Your log shows {count} skips on {exercise}. Go slow?"
+            },
+            "thisWeek": {
+              "week": "{count} skips on {exercise}. Want to try it slowly?",
+              "reported": "Your log shows {count} skips on {exercise}. Go slow?"
+            }
+          },
           "tones": [
             "concerned",
             "warm"
@@ -570,7 +1046,19 @@
           "minFamiliarity": "familiar"
         },
         {
-          "text": "{count} skips on {exercise}. A pattern, apparently.",
+          "text": {
+            "stranger": {
+              "week": "{count} skips on {exercise}… not a favorite?",
+              "reported": "{count} skips on {exercise} in your log. Not a favorite?"
+            },
+            "forgotten": {
+              "reported": "{count} skips on {exercise} in your log. Not a favorite?"
+            },
+            "thisWeek": {
+              "week": "{count} skips on {exercise}… not a favorite?",
+              "reported": "{count} skips on {exercise} in your log. Not a favorite?"
+            }
+          },
           "tones": [
             "annoyed",
             "smug"
@@ -589,15 +1077,45 @@
       ],
       "title": [
         {
-          "text": "{exercise}, skipped again"
+          "text": {
+            "stranger": {
+              "reported": "Log: {exercise}"
+            },
+            "forgotten": {
+              "reported": "Log: {exercise}"
+            },
+            "thisWeek": {
+              "reported": "Log: {exercise}"
+            }
+          }
         }
       ],
       "body": [
         {
-          "text": "{count} consecutive skips on {exercise} now."
+          "text": {
+            "stranger": {
+              "reported": "Your log says {count} skips on {exercise}. Is it okay?"
+            },
+            "forgotten": {
+              "reported": "{exercise}: {count} skips in your log. Too hard?"
+            },
+            "thisWeek": {
+              "reported": "Your log says {count} skips on {exercise}. Is it okay?"
+            }
+          }
         },
         {
-          "text": "{exercise}: {count} skips running. The pattern’s continuing.",
+          "text": {
+            "stranger": {
+              "reported": "Your log: {count} skips on {exercise}. Want a swap?"
+            },
+            "forgotten": {
+              "reported": "Your log: {count} skips on {exercise}. Want a swap?"
+            },
+            "thisWeek": {
+              "reported": "Your log: {count} skips on {exercise}. Want a swap?"
+            }
+          },
           "tones": [
             "concerned",
             "warm"
@@ -605,14 +1123,34 @@
           "minFamiliarity": "familiar"
         },
         {
-          "text": "{count} skips in a row. {exercise}: officially your nemesis.",
+          "text": {
+            "stranger": {
+              "reported": "{count} skips in your log… is {exercise} scary?"
+            },
+            "forgotten": {
+              "reported": "{count} skips in your log… is {exercise} scary?"
+            },
+            "thisWeek": {
+              "reported": "{count} skips in your log… is {exercise} scary?"
+            }
+          },
           "tones": [
             "annoyed"
           ],
           "minFamiliarity": "established"
         },
         {
-          "text": "{count} skips on {exercise}. An entire subplot.",
+          "text": {
+            "stranger": {
+              "reported": "{count} skips on {exercise}, your log says. Heh… fair."
+            },
+            "forgotten": {
+              "reported": "Your log says {count} skips. I might skip it too…"
+            },
+            "thisWeek": {
+              "reported": "{count} skips on {exercise}, your log says. Heh… fair."
+            }
+          },
           "tones": [
             "smug"
           ],
@@ -630,31 +1168,81 @@
       ],
       "title": [
         {
-          "text": "Remember {routine}?"
+          "text": {
+            "stranger": {
+              "reported": "Log: {routine}"
+            },
+            "forgotten": {
+              "reported": "Log: {routine}"
+            },
+            "thisWeek": {
+              "reported": "Log: {routine}"
+            }
+          }
         }
       ],
       "body": [
         {
-          "text": "{routine} hasn’t come up in {weeks} weeks.",
+          "text": {
+            "stranger": {
+              "reported": "Your log says no {routine} for {weeks} weeks."
+            },
+            "forgotten": {
+              "reported": "Your log says {routine} was {weeks} weeks ago…"
+            },
+            "thisWeek": {
+              "reported": "Your log says no {routine} for {weeks} weeks."
+            }
+          },
           "tones": [
             "concerned"
           ]
         },
         {
-          "text": "{weeks} weeks since {routine}. Want to revisit it?",
+          "text": {
+            "stranger": {
+              "reported": "Your log says {weeks} weeks since {routine}. Try it?"
+            },
+            "forgotten": {
+              "reported": "{routine} was {weeks} weeks ago, your log says. Show me?"
+            },
+            "thisWeek": {
+              "reported": "Your log says {weeks} weeks since {routine}. Try it?"
+            }
+          },
           "tones": [
             "concerned"
           ]
         },
         {
-          "text": "{routine}, untouched for {weeks} weeks. Quite the hiatus.",
+          "text": {
+            "stranger": {
+              "reported": "{weeks} weeks off {routine}, your log says. A break?"
+            },
+            "forgotten": {
+              "reported": "{weeks} weeks off {routine}, your log says. A break?"
+            },
+            "thisWeek": {
+              "reported": "{weeks} weeks off {routine}, your log says. A break?"
+            }
+          },
           "tones": [
             "annoyed"
           ],
           "minFamiliarity": "established"
         },
         {
-          "text": "{weeks} weeks without {routine}. That’s a long gap.",
+          "text": {
+            "stranger": {
+              "reported": "Your log has a {weeks}-week gap for {routine}…"
+            },
+            "forgotten": {
+              "reported": "Your log has a {weeks}-week gap for {routine}…"
+            },
+            "thisWeek": {
+              "reported": "Your log has a {weeks}-week gap for {routine}…"
+            }
+          },
           "tones": [
             "disappointed"
           ],
@@ -671,24 +1259,58 @@
       ],
       "title": [
         {
-          "text": "Fewer sessions lately"
+          "text": {
+            "stranger": {
+              "reported": "From your log"
+            },
+            "forgotten": {
+              "reported": "From your log"
+            },
+            "thisWeek": {
+              "reported": "From your log"
+            }
+          }
         }
       ],
       "body": [
         {
-          "text": "The pace has changed over the last few weeks.",
+          "text": {
+            "stranger": {
+              "reported": "Your log looks quieter lately. Are you okay?"
+            },
+            "forgotten": {
+              "reported": "Your log looks quieter lately… are you okay?"
+            },
+            "thisWeek": {
+              "reported": "Your log looks quieter lately. Are you okay?"
+            }
+          },
           "tones": [
             "concerned"
           ]
         },
         {
-          "text": "If you want a lighter one: {suggestion}.",
+          "text": {
+            "stranger": "If you want a lighter one: {suggestion}.",
+            "forgotten": "If you want a lighter one: {suggestion}.",
+            "thisWeek": "If you want a lighter one: {suggestion}."
+          },
           "tones": [
             "concerned"
           ]
         },
         {
-          "text": "Three weeks, each quieter than the last.",
+          "text": {
+            "stranger": {
+              "reported": "Your log shows three quieter weeks in a row…"
+            },
+            "forgotten": {
+              "reported": "Your log shows three quieter weeks in a row…"
+            },
+            "thisWeek": {
+              "reported": "Your log shows three quieter weeks in a row…"
+            }
+          },
           "tones": [
             "disappointed"
           ],
@@ -705,18 +1327,48 @@
       ],
       "title": [
         {
-          "text": "Welcome back"
+          "text": {
+            "stranger": {
+              "reported": "Welcome back"
+            },
+            "forgotten": {
+              "reported": "Welcome back?"
+            },
+            "thisWeek": {
+              "reported": "Welcome back"
+            }
+          }
         }
       ],
       "body": [
         {
-          "text": "First workout in {days} days. A fresh start.",
+          "text": {
+            "stranger": {
+              "reported": "Your log says first workout in {days} days. Nice!"
+            },
+            "forgotten": {
+              "reported": "Your log says it’s been {days} days… welcome back?"
+            },
+            "thisWeek": {
+              "reported": "Your log says it’s been {days} days. Welcome back!"
+            }
+          },
           "tones": [
             "warm"
           ]
         },
         {
-          "text": "{days} days, then a workout. Good to see you back.",
+          "text": {
+            "stranger": {
+              "reported": "You said your last workout was {days} days ago? Welcome back!"
+            },
+            "forgotten": {
+              "reported": "Your log says {days} days, then today. That’s good."
+            },
+            "thisWeek": {
+              "reported": "You said your last workout was {days} days ago? Welcome back!"
+            }
+          },
           "tones": [
             "warm",
             "relieved"
@@ -724,7 +1376,17 @@
           "minFamiliarity": "familiar"
         },
         {
-          "text": "{days} days. You came back. That’s the good part.",
+          "text": {
+            "stranger": {
+              "reported": "Your log says {days} days. You’re here, that’s good."
+            },
+            "forgotten": {
+              "reported": "{days} days, your log says. You came. That’s good."
+            },
+            "thisWeek": {
+              "reported": "Your log says {days} days. You’re here, that’s good."
+            }
+          },
           "tones": [
             "warm",
             "relieved"
@@ -732,7 +1394,17 @@
           "minFamiliarity": "familiar"
         },
         {
-          "text": "{days} days, and you’re back. Just glad.",
+          "text": {
+            "stranger": {
+              "reported": "Your log says {days} days. I’m just glad."
+            },
+            "forgotten": {
+              "reported": "Your log says {days} days? I’m glad you’re here."
+            },
+            "thisWeek": {
+              "reported": "Your log says {days} days. I’m just glad."
+            }
+          },
           "tones": [
             "warm",
             "relieved"
@@ -740,7 +1412,11 @@
           "minFamiliarity": "familiar"
         },
         {
-          "text": "Welcome back. No speech. Just glad.",
+          "text": {
+            "stranger": "Welcome in. No speech… just glad.",
+            "forgotten": "Umm… welcome in. I’m glad you’re here.",
+            "thisWeek": "Welcome in. No speech… just glad."
+          },
           "tones": [
             "warm",
             "relieved"
@@ -764,15 +1440,42 @@
       ],
       "title": [
         {
-          "text": "Back for a posture check"
+          "text": {
+            "neutral": "Back for a posture check",
+            "stranger": "A posture check",
+            "forgotten": "A posture check",
+            "thisWeek": "A posture check"
+          }
         }
       ],
       "body": [
         {
-          "text": "First check in {days} days. Good timing."
+          "text": {
+            "neutral": "First check in {days} days. Good timing.",
+            "stranger": {
+              "reported": "Your log says first check in {days} days. Nice!"
+            },
+            "forgotten": {
+              "reported": "Your log says {days} days since a check. Good timing?"
+            },
+            "thisWeek": {
+              "reported": "Your log says first check in {days} days. Nice!"
+            }
+          }
         },
         {
-          "text": "{days} days, then a check. Glad you came back to it.",
+          "text": {
+            "neutral": "{days} days since the last check. Good to revisit.",
+            "stranger": {
+              "reported": "Your log says {days} days. Glad you checked."
+            },
+            "forgotten": {
+              "reported": "{days} days since a check, your log says. Nice."
+            },
+            "thisWeek": {
+              "reported": "Your log says {days} days. Glad you checked."
+            }
+          },
           "tones": [
             "pleased",
             "warm"
@@ -795,10 +1498,32 @@
       ],
       "body": [
         {
-          "text": "Your {measurement} trend is moving the right way."
+          "text": {
+            "neutral": "Your {measurement} trend is moving the right way.",
+            "stranger": {
+              "reported": "Your log shows a nice shift in your {measurement}."
+            },
+            "forgotten": {
+              "reported": "Your log shows a nice shift in your {measurement}."
+            },
+            "thisWeek": {
+              "reported": "Your log shows a nice shift in your {measurement}."
+            }
+          }
         },
         {
-          "text": "Less deviation in {measurement} on two checks. Nice."
+          "text": {
+            "neutral": "Less deviation in {measurement} on two checks. Nice.",
+            "stranger": {
+              "reported": "Your log: less {measurement} deviation, twice. Nice!"
+            },
+            "forgotten": {
+              "reported": "Your log: less {measurement} deviation, twice. Nice."
+            },
+            "thisWeek": {
+              "reported": "Your log: less {measurement} deviation, twice. Nice!"
+            }
+          }
         }
       ],
       "art": {}
@@ -855,7 +1580,12 @@
           "text": "That was too hard. Thanks for the honest read."
         },
         {
-          "text": "A useful signal. We can adjust from here."
+          "text": {
+            "neutral": "A useful signal. The plan can adjust from here.",
+            "stranger": "A useful signal. We can adjust from here.",
+            "forgotten": "A useful signal. It can adjust from here.",
+            "thisWeek": "A useful signal. We can adjust from here."
+          }
         }
       ],
       "art": {}
@@ -988,7 +1718,12 @@
           "text": "A gentler step. Still real work."
         },
         {
-          "text": "We found a better fit for today."
+          "text": {
+            "neutral": "A better fit was set for today.",
+            "stranger": "We found a better fit for today.",
+            "forgotten": "This one might fit better today.",
+            "thisWeek": "We found a better fit for today."
+          }
         }
       ],
       "art": {}
@@ -1004,7 +1739,12 @@
       ],
       "body": [
         {
-          "text": "Starting point set. We can build from here."
+          "text": {
+            "neutral": "Starting point set. Build from here.",
+            "stranger": "Starting point set. We can build from here.",
+            "forgotten": "Your starting point is set. Nice.",
+            "thisWeek": "Starting point set. We can build from here."
+          }
         },
         {
           "text": "A clear starting point. One step at a time."
@@ -1023,10 +1763,20 @@
       ],
       "body": [
         {
-          "text": "Starting point refreshed. We can build from here."
+          "text": {
+            "neutral": "Starting point refreshed. Build from here.",
+            "stranger": "Starting point refreshed. We can build from here.",
+            "forgotten": "Starting point refreshed. Nice.",
+            "thisWeek": "Starting point refreshed. We can build from here."
+          }
         },
         {
-          "text": "A fresh starting point. We can build from here."
+          "text": {
+            "neutral": "A fresh starting point to build from.",
+            "stranger": "A fresh starting point. We can build from here.",
+            "forgotten": "A fresh starting point. One step at a time.",
+            "thisWeek": "A fresh starting point. We can build from here."
+          }
         }
       ],
       "art": {}

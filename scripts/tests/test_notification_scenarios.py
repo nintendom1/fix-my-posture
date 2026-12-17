@@ -1,6 +1,7 @@
 import copy
 import importlib.util
 import json
+import re
 import struct
 import unittest
 from pathlib import Path
@@ -33,6 +34,18 @@ def png_header(path):
             width, height, depth, color_type = struct.unpack(">IIBB", data[offset + 8:offset + 18])
         offset += 12 + length
     return kinds, (width, height, depth, color_type)
+
+
+def without_stage(rows, stage):
+    """The rows with nothing to say in one stage; a row said only there is dropped."""
+    result = []
+    for row in rows:
+        if isinstance(row, str):
+            row = {other: row for other in scenarios.STAGES}
+        rest = {key: value for key, value in row.items() if key != stage}
+        if rest:
+            result.append(rest)
+    return result
 
 
 class ScenarioDataTests(unittest.TestCase):
@@ -97,8 +110,9 @@ class ScenarioDataTests(unittest.TestCase):
         docs = scenarios.DOCS_PATH.read_text(encoding="utf-8")
         for scenario in self.data["scenarios"]:
             self.assertIn(scenario["id"], docs)
-            for line in scenario["copy"]:
-                self.assertIn(line, docs)
+            for row in [scenario["title"], *scenario["copy"]]:
+                for line in scenarios.line_texts(row):
+                    self.assertIn(line, docs)
 
     def union_assets(self):
         assets = {asset["name"]: asset for asset in scenarios.required_assets(self.data)}
@@ -140,6 +154,75 @@ class ScenarioDataTests(unittest.TestCase):
         # Fewer copy lines than art entries would make an alternate image unreachable.
         index = next(i for i, s in enumerate(self.data["scenarios"]) if len(s["art"]) > 1)
         self.assertInvalid(lambda d: d["scenarios"][index].update(copy=d["scenarios"][index]["copy"][:1]), "as many copy lines")
+
+
+class ScenarioVoiceTests(unittest.TestCase):
+    def setUp(self):
+        self.data = scenarios.load_scenarios()
+
+    def assertInvalid(self, mutate, message, index=0):
+        data = copy.deepcopy(self.data)
+        mutate(data["scenarios"][index])
+        with self.assertRaisesRegex(scenarios.ScenarioError, message):
+            scenarios.validate(data)
+
+    def test_every_scenario_needs_a_title_and_a_line_in_every_stage(self):
+        for index, scenario in enumerate(self.data["scenarios"]):
+            for stage in scenarios.STAGES:
+                with self.subTest(scenario=scenario["id"], stage=stage):
+                    self.assertInvalid(
+                        lambda s: s.update(copy=without_stage(s["copy"], stage)),
+                        f"copy has nothing to say in {stage}", index,
+                    )
+                    self.assertInvalid(
+                        lambda s: s.update(title=without_stage([s["title"]], stage)[0]),
+                        f"title has nothing to say in {stage}", index,
+                    )
+
+    def test_a_line_that_needs_memory_does_not_cover_a_stage(self):
+        def mutate(scenario):
+            rows = without_stage(scenario["copy"], "stranger")
+            scenario["copy"] = [{**row, "stranger": {"week": f"Line {number}."}} for number, row in enumerate(rows)]
+        self.assertInvalid(mutate, "copy has nothing to say in stranger")
+
+    def test_neutral_never_speaks_in_the_first_person(self):
+        for line in ("I am here.", "Tell me.", "Shall we?", "I’m here.", "We’re on."):
+            with self.subTest(line=line):
+                self.assertInvalid(lambda s: s["copy"].append({"neutral": line}), "Neutral must not say")
+                self.assertInvalid(lambda s: s["copy"].append(line), "Neutral must not say")
+                self.assertInvalid(lambda s: s.update(title=line), "Neutral must not say")
+
+    def test_first_person_is_matched_by_whole_words(self):
+        data = copy.deepcopy(self.data)
+        data["scenarios"][0]["copy"].append("Time for a weekly meet.")
+        scenarios.validate(data)
+
+    def test_rows_reject_unusable_wordings(self):
+        def add(row):
+            return lambda s: s["copy"].append(row)
+        self.assertInvalid(add({"friend": "Hi."}), "unknown voice stage")
+        self.assertInvalid(add({"neutral": {"reported": "Your log says hi."}}), "neutral wording must be")
+        self.assertInvalid(add({"neutral": {"art": "smile"}}), "neutral wording must be")
+        self.assertInvalid(add({"stranger": {"month": "Hi."}}), "unknown memory tag")
+        self.assertInvalid(add({"stranger": {"none": "Hi.", "reported": "Log: hi."}}), "both 'none' and 'reported'")
+        self.assertInvalid(add({"forgotten": {"reported": "x" * 111}}), "copy is longer")
+        self.assertInvalid(add({"forgotten": {"reported": "{streek}"}}), "unknown token")
+
+    def test_partial_schedule_titles_replace_a_title_of_the_scenario(self):
+        index = next(i for i, s in enumerate(self.data["scenarios"]) if "partialScheduleTitles" in s)
+        title = next(iter(self.data["scenarios"][index]["partialScheduleTitles"]))
+        for partial, message in (
+            ({"No such title": "Seven"}, "partialScheduleTitles must map"),
+            ({title: "T" * 37}, "title is longer"),
+            ({title: "We did it"}, "Neutral must not say"),
+        ):
+            self.assertInvalid(lambda s: s.update(partialScheduleTitles=partial), message, index)
+
+    def test_stages_match_the_swift_voice_stages(self):
+        source = (REPO_ROOT / "Packages/StoryProgress/Sources/StoryProgress/StoryVoice.swift").read_text(encoding="utf-8")
+        body = source.split("enum StoryVoiceStage", 1)[1].split("\n}", 1)[0]
+        cases = {name for line in re.findall(r"^\s*case ([a-zA-Z, ]+)$", body, re.M) for name in re.split(r",\s*", line)}
+        self.assertEqual(cases, set(scenarios.STAGES))
 
 
 @unittest.skipUnless(HAS_IMAGING, "psd-tools, Pillow and numpy are not installed; run `make notification-character`")

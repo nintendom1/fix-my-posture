@@ -1,4 +1,5 @@
 import Foundation
+import StoryProgress
 
 /// A composed persona message and the template choices that produced it (for the decision trace).
 struct PersonaComposition: Equatable {
@@ -6,6 +7,10 @@ struct PersonaComposition: Equatable {
     /// `contentKey#t<titleIndex>b<bodyIndex>` plus `o<index>` for an opener and `c<index>` or `i<index>` for a closer
     /// or intro fragment, such as `achievement.pr.weight#t0b1o2`. `tF` means the fallback title was used.
     let templateID: String
+    /// The memory the chosen body needed.
+    var tag: NotificationMemoryTag = .none
+    /// The intro was asked for but not rendered, so the next message may still introduce.
+    var introDropped = false
 }
 
 /// Builds persona copy from structured facts: content key, tone, familiarity, token values, and a variant number.
@@ -14,6 +19,7 @@ enum PersonaCopyComposer {
     private struct RenderedLine {
         let index: Int
         let text: String
+        let tag: NotificationMemoryTag
     }
 
     private struct ToneSelection {
@@ -43,6 +49,9 @@ enum PersonaCopyComposer {
     /// When `intro` is true an intro fragment replaces the closer. Art is `catalog.art(for:tone:)` with the tone
     /// actually used. Lines whose tokens cannot be filled are skipped; nil when nothing can be composed.
     /// The result's `content.kind` is `.persona` and `content.scenarioID` is the content key.
+    ///
+    /// `stage` limits wording, tones, familiarity, fragments and art (`NotificationVoiceRules`); `remembered` says
+    /// the facts are inside her memory. A nil stage is the developer preview: This week's lines with no limits.
     static func compose(
         catalog: PersonaContentCatalog,
         contentKey: String,
@@ -50,14 +59,20 @@ enum PersonaCopyComposer {
         familiarity: PersonaFamiliarity,
         values: [String: String],
         variant: Int,
-        intro: Bool
+        intro: Bool,
+        stage: StoryVoiceStage? = nil,
+        remembered: Bool = true
     ) -> PersonaComposition? {
+        let lineStage = stage ?? .thisWeek
+        let familiarity = stage.map { NotificationVoiceRules.familiarity(familiarity, cappedFor: $0) } ?? familiarity
+        let voice = Voice(restriction: stage, stage: lineStage, remembered: remembered)
         guard let entry = catalog.entry(contentKey),
               let selection = selectTone(
                 entry: entry,
                 requestedTone: tone,
                 familiarity: familiarity,
-                values: values
+                values: values,
+                voice: voice
               ) else {
             return nil
         }
@@ -66,20 +81,28 @@ enum PersonaCopyComposer {
         let combinationCount = product(titleCount, selection.bodies.count)
         guard combinationCount > 0 else { return nil }
 
-        let fragments = catalog.fragments
-        let openers = renderedLines(fragments.openers, tone: selection.tone, familiarity: familiarity, values: values)
-        let closers = renderedLines(fragments.closers, tone: selection.tone, familiarity: familiarity, values: values)
-        let intros = renderedLines(fragments.intro, tone: selection.tone, familiarity: familiarity, values: values)
+        let fragments = NotificationVoiceRules.hasFragments(in: lineStage) ? catalog.fragments : PersonaFragments()
+        let openers = renderedLines(fragments.openers, tone: selection.tone, familiarity: familiarity, values: values, voice: voice)
+        let closers = renderedLines(fragments.closers, tone: selection.tone, familiarity: familiarity, values: values, voice: voice)
+        let intros = renderedLines(fragments.intro, tone: selection.tone, familiarity: familiarity, values: values, voice: voice)
         let fragmentChoices = max(1, openers.count, closers.count, intros.count)
 
         // The variant walks every title × body pair first, then the four fragment patterns, then each fragment choice,
         // so a small authored set reaches every combination before repeating.
         let v = normalizedVariant(variant, period: product(product(combinationCount, 4), fragmentChoices))
         let combination = v % combinationCount
-        let titleLine = selection.titles.isEmpty ? nil : selection.titles[combination % titleCount]
+        var titleLine = selection.titles.isEmpty ? nil : selection.titles[combination % titleCount]
+        let bodyLine = selection.bodies[combination / titleCount]
+        // A reported body keeps a reported title.
+        if bodyLine.tag == .reported, remembered {
+            let reported = renderedLines(
+                entry.title, tone: selection.tone, familiarity: familiarity, values: values,
+                voice: Voice(restriction: stage, stage: lineStage, remembered: false)
+            )
+            titleLine = reported.first { $0.index == titleLine?.index } ?? reported.first
+        }
         let title = titleLine?.text ?? NotificationContentBuilder.fallbackTitle
         let titleMarker = titleLine.map { "\($0.index)" } ?? "F"
-        let bodyLine = selection.bodies[combination / titleCount]
 
         let pattern = (v / combinationCount) % 4
         let fragmentChoice = v / product(combinationCount, 4)
@@ -107,7 +130,9 @@ enum PersonaCopyComposer {
         }
 
         let body = joinedBody(opener: opener, body: bodyLine.text, trailing: trailing)
-        guard let art = catalog.art(for: contentKey, tone: selection.tone) else { return nil }
+        let art = NotificationVoiceRules.hasArt(in: lineStage)
+            ? catalog.art(for: contentKey, tone: selection.tone) : nil
+        if art == nil && NotificationVoiceRules.hasArt(in: lineStage) { return nil }
 
         var templateID = "\(contentKey)#t\(titleMarker)b\(bodyLine.index)"
         if let opener { templateID += "o\(opener.index)" }
@@ -117,16 +142,21 @@ enum PersonaCopyComposer {
         case nil: break
         }
 
+        var renderedIntro = false
+        if case .intro? = trailing { renderedIntro = true }
+
         return PersonaComposition(
             content: CharacterNotificationContent(
                 scenarioID: contentKey,
                 kind: .persona,
                 title: title,
                 body: body,
-                imageAssetName: art.assetName,
-                artLabel: art.label
+                imageAssetName: art?.assetName,
+                artLabel: art?.label ?? CharacterNotificationContent.noArtLabel
             ),
-            templateID: templateID
+            templateID: templateID,
+            tag: bodyLine.tag,
+            introDropped: intro && !renderedIntro
         )
     }
 
@@ -135,14 +165,18 @@ enum PersonaCopyComposer {
         catalog: PersonaContentCatalog,
         contentKey: String,
         tone: PersonaTone,
-        familiarity: PersonaFamiliarity
+        familiarity: PersonaFamiliarity,
+        stage: StoryVoiceStage? = nil,
+        remembered: Bool = true
     ) -> Int {
+        let familiarity = stage.map { NotificationVoiceRules.familiarity(familiarity, cappedFor: $0) } ?? familiarity
         guard let entry = catalog.entry(contentKey),
               let selection = selectTone(
                 entry: entry,
                 requestedTone: tone,
                 familiarity: familiarity,
-                values: entry.sample
+                values: entry.sample,
+                voice: Voice(restriction: stage, stage: stage ?? .thisWeek, remembered: remembered)
               ) else {
             return 0
         }
@@ -152,31 +186,53 @@ enum PersonaCopyComposer {
     /// Longest composed body allowed, matching the scenario copy limit.
     static let maximumBodyLength = 110
 
+    /// The stage whose wording is read, and, unless this is a developer preview, the limits it sets.
+    private struct Voice {
+        let restriction: StoryVoiceStage?
+        let stage: StoryVoiceStage
+        let remembered: Bool
+
+        func allows(_ tone: PersonaTone) -> Bool {
+            restriction.map { NotificationVoiceRules.allowedTones(in: $0).contains(tone) } ?? true
+        }
+    }
+
     private static func selectTone(
         entry: PersonaContentEntry,
         requestedTone: PersonaTone,
         familiarity: PersonaFamiliarity,
-        values: [String: String]
+        values: [String: String],
+        voice: Voice
     ) -> ToneSelection? {
-        // Annoyed and disappointed need established familiarity (VOICE.md); below it, use the default tone.
-        let requestedAllowed = !requestedTone.isNegative || familiarity >= .established
-        let requested = requestedAllowed
-            ? selection(entry: entry, tone: requestedTone, familiarity: familiarity, values: values)
-            : nil
-        return requested ?? selection(entry: entry, tone: entry.defaultTone, familiarity: familiarity, values: values)
+        // Annoyed and disappointed need established familiarity (VOICE.md); below it, use the default tone. A stage
+        // may rule out the default tone too, so it then tries the gentle ones.
+        var candidates: [PersonaTone] = []
+        if !requestedTone.isNegative || familiarity >= .established { candidates.append(requestedTone) }
+        candidates.append(entry.defaultTone)
+        if voice.restriction != nil { candidates += [.pleased, .warm, .relieved, .concerned, .proud] }
+        for tone in candidates where voice.allows(tone) {
+            if let found = selection(entry: entry, tone: tone, familiarity: familiarity, values: values, voice: voice) {
+                return found
+            }
+        }
+        return nil
     }
 
     private static func selection(
         entry: PersonaContentEntry,
         tone: PersonaTone,
         familiarity: PersonaFamiliarity,
-        values: [String: String]
+        values: [String: String],
+        voice: Voice
     ) -> ToneSelection? {
-        let titles = renderedLines(entry.title, tone: tone, familiarity: familiarity, values: values)
-        let bodies = renderedLines(entry.body, tone: tone, familiarity: familiarity, values: values)
+        let titles = renderedLines(entry.title, tone: tone, familiarity: familiarity, values: values, voice: voice)
+        let bodies = renderedLines(entry.body, tone: tone, familiarity: familiarity, values: values, voice: voice)
         guard !bodies.isEmpty else { return nil }
         let fallbackTitleIndex = titles.isEmpty
-            ? entry.title.firstIndex { $0.isEligible(tone: tone, familiarity: familiarity) }
+            ? entry.title.firstIndex {
+                $0.isEligible(tone: tone, familiarity: familiarity)
+                    && $0.line.text(in: voice.stage, remembered: voice.remembered) != nil
+            }
             : nil
         guard !titles.isEmpty || fallbackTitleIndex != nil else { return nil }
         return ToneSelection(tone: tone, titles: titles, bodies: bodies, fallbackTitleIndex: fallbackTitleIndex)
@@ -186,14 +242,16 @@ enum PersonaCopyComposer {
         _ variants: [PersonaCopyVariant],
         tone: PersonaTone,
         familiarity: PersonaFamiliarity,
-        values: [String: String]
+        values: [String: String],
+        voice: Voice
     ) -> [RenderedLine] {
-        variants.enumerated().compactMap { index, line in
-            guard line.isEligible(tone: tone, familiarity: familiarity),
+        variants.enumerated().compactMap { index, variant in
+            guard variant.isEligible(tone: tone, familiarity: familiarity),
+                  let line = variant.line.text(in: voice.stage, remembered: voice.remembered),
                   let text = PersonaTemplate.render(line.text, values: values) else {
                 return nil
             }
-            return RenderedLine(index: index, text: text)
+            return RenderedLine(index: index, text: text, tag: line.tag)
         }
     }
 

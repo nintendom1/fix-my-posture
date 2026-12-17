@@ -80,7 +80,7 @@ class PersonaContentTests(unittest.TestCase):
 
     def test_intro_must_fit_every_tone_at_new(self):
         def mutate(data):
-            data["fragments"]["intro"] = [{"text": "I notice things.", "tones": ["proud"]}]
+            data["fragments"]["intro"] = [{"text": {"thisWeek": "I notice things."}, "tones": ["proud"]}]
         self.assertInvalid(mutate, "intro: needs a line eligible for tone")
 
     def test_required_assets_include_persona_and_scenario_union(self):
@@ -179,10 +179,20 @@ class PersonaContentTests(unittest.TestCase):
         )
 
     def test_overlong_fragment_is_rejected(self):
-        self.assertInvalid(
-            lambda d: d["fragments"]["intro"][0].update(text="F" * 19),
-            "fragment is longer than 18",
-        )
+        for name, limit in (("openers", 18), ("closers", 18), ("intro", 23)):
+            with self.subTest(name=name):
+                self.assertInvalid(
+                    lambda d: d["fragments"][name][0].update(text={"thisWeek": "F" * (limit + 1)}),
+                    f"fragment is longer than {limit}",
+                )
+                data = copy.deepcopy(self.data)
+                data["fragments"][name][0]["text"] = {"thisWeek": "F" * limit}
+                persona.validate(data, self.scenario_data, expression_choices=self.expressions)
+
+    def test_fragments_are_said_this_week_only(self):
+        for row in ("Heh.", {"thisWeek": "Heh.", "stranger": "Heh."}, {"neutral": "Noted."}):
+            with self.subTest(row=row):
+                self.assertInvalid(lambda d: d["fragments"]["closers"][0].update(text=row), "said in thisWeek only")
 
     def test_family_must_match_the_content_key(self):
         self.assertInvalid(lambda d: d["content"]["achievement.pr.weight"].update(family="lapse"), "family must be 'achievement'")
@@ -208,10 +218,11 @@ class PersonaContentTests(unittest.TestCase):
             self.assertGreaterEqual(len(entry["body"]), 2, f"{key} needs multiple body variants")
             for section in ("title", "body"):
                 for variant in entry[section]:
-                    self.assertIsNone(
-                        forbidden.search(variant["text"]),
-                        f"{key} {section} contains a shaming or diagnostic term: {variant['text']}",
-                    )
+                    for text in scenarios.line_texts(variant["text"]):
+                        self.assertIsNone(
+                            forbidden.search(text),
+                            f"{key} {section} contains a shaming or diagnostic term: {text}",
+                        )
 
     def test_tiny_and_accepted_bonus_copy_avoids_unsupported_claims(self):
         unsupported_claim = re.compile(r"\b(?:complete|completed|done|rep|reps)\b", re.IGNORECASE)
@@ -219,10 +230,11 @@ class PersonaContentTests(unittest.TestCase):
             entry = self.data["content"][key]
             for section in ("title", "body"):
                 for variant in entry[section]:
-                    self.assertIsNone(
-                        unsupported_claim.search(variant["text"]),
-                        f"{key} {section} makes an unsupported unit or completion claim: {variant['text']}",
-                    )
+                    for text in scenarios.line_texts(variant["text"]):
+                        self.assertIsNone(
+                            unsupported_claim.search(text),
+                            f"{key} {section} makes an unsupported unit or completion claim: {text}",
+                        )
 
     def test_annoyed_cannot_be_the_default_tone(self):
         self.assertInvalid(
@@ -231,13 +243,81 @@ class PersonaContentTests(unittest.TestCase):
         )
 
     def test_fragments_cannot_use_tokens(self):
-        self.assertInvalid(lambda d: d["fragments"]["intro"][0].update(text="Count {count}"), "fragments must not use tokens")
+        self.assertInvalid(
+            lambda d: d["fragments"]["intro"][0].update(text={"thisWeek": "Count {count}"}),
+            "fragments must not use tokens",
+        )
 
     def test_unbalanced_braces_are_rejected(self):
         self.assertInvalid(
             lambda d: d["content"]["achievement.pr.weight"]["title"][0].update(text="Oops {"),
             "unbalanced braces",
         )
+
+
+def without_stage(variants, stage):
+    """The variants with nothing to say in one stage; a variant said only there is dropped."""
+    result = []
+    for variant in variants:
+        row = variant["text"]
+        if isinstance(row, str):
+            row = {other: row for other in scenarios.STAGES}
+        rest = {key: value for key, value in row.items() if key != stage}
+        if rest:
+            result.append({**variant, "text": rest})
+    return result
+
+
+class PersonaVoiceTests(unittest.TestCase):
+    def setUp(self):
+        self.data = json.loads(persona.PERSONA_CONTENT_PATH.read_text(encoding="utf-8"))
+        self.scenario_data = scenarios.load_scenarios()
+
+    def assertInvalid(self, mutate, message):
+        data = copy.deepcopy(self.data)
+        mutate(data["content"])
+        with self.assertRaisesRegex(persona.PersonaContentError, message):
+            persona.validate(data, self.scenario_data)
+
+    def test_every_family_needs_a_title_and_a_body_in_every_stage(self):
+        for key in self.data["content"]:
+            for stage in scenarios.STAGES:
+                if stage == "neutral" and key in persona.SILENT_IN_NEUTRAL:
+                    continue
+                for field in ("title", "body"):
+                    with self.subTest(key=key, stage=stage, field=field):
+                        self.assertInvalid(
+                            lambda c: c[key].update({field: without_stage(c[key][field], stage)}),
+                            f"content.{key}: nothing to say in {stage}",
+                        )
+
+    def test_silent_families_stay_silent_in_neutral(self):
+        for key in persona.SILENT_IN_NEUTRAL:
+            with self.subTest(key=key):
+                self.assertInvalid(
+                    lambda c: c[key]["body"][0]["text"].update(neutral="Still here."), "is silent in Neutral",
+                )
+
+    def test_neutral_never_speaks_in_the_first_person(self):
+        key = "achievement.pr.weight"
+        for line in ("I saw that.", "Tell me.", "Shall we?", "I’m here."):
+            with self.subTest(line=line):
+                self.assertInvalid(lambda c: c[key]["body"][0]["text"].update(neutral=line), "Neutral must not say")
+                self.assertInvalid(
+                    lambda c: c["adaptive.effortOkay"]["body"][0].update(text=line), "Neutral must not say",
+                )
+
+    def test_silent_families_and_stage_tones_match_swift(self):
+        catalog = (REPO_ROOT / "PostureAnalysisApp/Notifications/Persona/PersonaContentCatalog.swift").read_text(encoding="utf-8")
+        block = catalog.split("static let silentInNeutral", 1)[1].split("= [", 1)[1].split("]", 1)[0]
+        self.assertEqual(set(re.findall(r'"([a-zA-Z.]+)"', block)), persona.SILENT_IN_NEUTRAL)
+        voice = (REPO_ROOT / "PostureAnalysisApp/Notifications/Domain/NotificationVoice.swift").read_text(encoding="utf-8")
+        rules = voice.split("func allowedTones", 1)[1].split("return tones", 1)[0]
+        base = set(re.findall(r"\.(\w+)", rules.split("= [", 1)[1].split("]", 1)[0]))
+        extra = set(re.findall(r"stage == \.thisWeek \{ tones\.insert\(\.(\w+)\)", rules))
+        for stage in scenarios.STAGES:
+            expected = base | extra if stage == "thisWeek" else base
+            self.assertEqual(set(persona.STAGE_TONES[stage]), expected, stage)
 
 
 @unittest.skipUnless(HAS_IMAGING, "psd-tools, Pillow and numpy are not installed; run `make notification-character`")

@@ -47,10 +47,11 @@ enum PersonaToneSelector {
         familiarity: PersonaFamiliarity,
         trajectory: PersonaTrajectory,
         recentTones: [PersonaTone],
-        policy: PersonaPolicy = .standard
+        policy: PersonaPolicy = .standard,
+        allowed: Set<PersonaTone>? = nil
     ) -> PersonaTone {
         let available = preferences(for: observation, familiarity: familiarity, trajectory: trajectory)
-            .filter { familiarity >= .established || !$0.isNegative }
+            .filter { (familiarity >= .established || !$0.isNegative) && (allowed?.contains($0) ?? true) }
         guard let first = available.first else { return .pleased }
 
         let firstIsOnlyPreference = available.count == 1
