@@ -16,7 +16,7 @@ saved history, a planner picks at most one observation per message, and copy com
 - **Reset Persona** (same page, with confirmation) sets `persona.resetDate` to now and clears the decision traces,
   engagement, and tone history. Workouts, assessments, and the toggle stay. History before the reset still counts for
   factual records such as an all-time PR, but not for familiarity, patterns, or lapses.
-- A dismissible intro card on the Posture and Train tabs introduces the feature once, and the first persona message
+- A dismissible intro card on the Posture and Home tabs introduces the feature once, and the first persona message
   after install or reset that can render it (This week only) carries a short intro line. The card shows only while Character reminders are on (reminders
   are off on a fresh install), and its Settings button opens Settings over the current tab.
 - Reset Persona is also available on the Persona debug page.

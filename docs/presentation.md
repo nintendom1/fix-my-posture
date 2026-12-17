@@ -5,9 +5,9 @@ Package 6 of the Re:Phase run (#204). Home, the cold-launch opening and the Cont
 ## Tokens
 
 - Home uses the light Re:Phase tokens (`RePhaseColors`, `RePhasePanelShape`, `rePhasePrimary`) and `HomeStyle` (margin 18, section spacing 22, tight spacing 12). No raw colors in views.
-- Type (`HomeStyle`, all scaling with Dynamic Type): Home title regular serif 34; story heading regular serif 28; section heading medium serif 22; body regular sans 15; main button semibold 17 (the only semibold text); cycle metadata medium 13; small labels and tab labels medium 11-12.
+- Type (`HomeStyle`, all scaling with Dynamic Type): Home title regular serif 34; story heading regular serif 28; section heading medium serif 22; body regular sans 15; main button semibold 17 (the only semibold text besides the selected tab label); day record medium 13; small labels medium 11-12; tab labels 11, medium, semibold when selected.
 - Surfaces: translucent white glass (`homeGlass`, 60% for adaptive training, 45% for Quick Start tiles and the last workout) with a fine white edge, over the gradient. The seven-day record and heading have no card at all.
-- `ColorTokens.palette()` still defaults to `.dark`, so screens outside this package are unchanged. Home passes `.light` explicitly. Camera screens (`Features/WorkoutCamera`) call `.palette(for: .dark)` explicitly.
+- `ColorTokens.palette()` defaults to `.dark`, so screens pass `.light` explicitly (`lightMenuScreen()` gives a menu screen Home's look). The live camera overlay keeps `.dark`.
 - The tab bar uses the light style (`TabBarStyle.design`): the selected item is ink on a mint plate, filled where the symbol has a filled form, and bounces once (`TabBarBounce`, not with Reduce Motion); the others are faded muted ink. The visible title of `AppTab.train` is "Home". The internal name stays `train`.
 - Views read `\.effectiveReduceMotion`, never `\.accessibilityReduceMotion`, so the DEBUG bridge's request reaches them.
 
@@ -23,13 +23,11 @@ Top to bottom (scrolling; Quick Start may fall below the fold):
 2. Adaptive training: eyebrow, heading ("Find your starting point" when calibrating), a line of body text, one full-width 50 pt button ("Start Calibration" when calibrating, "Start" otherwise; its accessibility label stays the full title), and the alternative ("Or start <routine>") on its own row, at least 44 pt.
 3. Quick Start with All Exercises, the tiles (88 pt thumbnails), the last workout.
 
-At accessibility text sizes the hero stacks: heading, then the picture, then the cycle record, then Continue Story, all in flow.
+At accessibility text sizes the hero stacks: heading, then the picture, then the day record, then Continue Story, all in flow.
 
-**Companion presence.** `StoryHomeState.isCompanionPresent` (through `StoryHomeStateProviding.isCompanionPresent(asOf:)`) decides whether the sprite stands in the gym. She is away on Day 1 (the stub's only rule); package 17 supplies the real rule and package 14 connects it. When she is away the gym is shown alone with an even wash, and the text, dots and button keep their places, so nothing leans toward an empty side.
+**Companion presence and the day.** Home reads `StoryHomeState` from `StoryHomeStateProviding`, which the app backs with the saved story (`StoryProgressHomeStateProvider`). Week numbers are never shown. `isCompanionPresent` decides whether the sprite stands in the gym (the rule is in [narrative.md](narrative.md#story-progress-rules-packagesstoryprogress)). When she is away the gym is shown alone with an even wash, and the text, dots and button keep their places, so nothing leans toward an empty side.
 
-Cycle and day come from `StoryHomeStateProviding`. The stub returns cycle 1, day 1, no dots filled. Home does not link Narrative or StoryProgress.
-
-The heading and Settings wear `openingLayer(0)`, the hero picture and Continue Story layer 1, training layer 2, the cycle record layer 3, the Quick Start title layer 4 and the tiles layer 5. Layer 6 is the tab bar, which is UIKit, so a cover rectangle fades it in during the opening.
+The heading and Settings wear `openingLayer(0)`, the hero picture and Continue Story layer 1, training layer 2, the day record layer 3, the Quick Start title layer 4 and the tiles layer 5. Layer 6 is the tab bar, which is UIKit, so a cover rectangle fades it in during the opening.
 
 **No transform after the opening.** `openingLayer` wraps a layer in the moving `TimelineView` only while the opening plays (`OpeningLayerWrapping.wraps`). Settled, skipped or never played, the content is returned bare. Leaving the wrapper in place kept the touch area each control had mid-slide, so Settings did not answer a touch until a scroll re-laid the screen out. `storyDissolve` wraps the scrolled content the same way, only while Continue Story opens.
 
@@ -47,15 +45,17 @@ No code may read the music position to drive an animation, or the reverse (owner
 
 The opening, the Continue Story transition, the edge glow pulse and the exercise detail demonstration hold while the app is inactive and carry on from the same point (`AppActivity`, `ActiveSleep.swift`); none jumps to its end.
 
+New code that must pause follows the same rules: wait with `ActiveSleep.sleep`, not `Task.sleep`; measure elapsed time with `AppActivity.shared.activeElapsed`, not by subtracting dates; pause a `TimelineView(.animation)` with `paused: !AppActivity.shared.isActive` and read its date through `AppActivity.shared.activeDate` or `activeElapsed`; and add `.freezingWhenInactive` to a timed `Animation`. Workouts have their own [inactive rules](workout.md#session-state-machine), and sound its own ([audio.md](audio.md#app-music-and-effects-204)).
+
 ## Opening rules
 
-- Plays on cold launch only, as an overlay on the real Home.
+- Plays on cold launch only, as an overlay on the real Home. It shows the app title (Re:Mamoritai) with "Fix My Posture" as the line above it (`Branding`).
 - A tap skips it. A launch from a notification skips it. The bridge launch option `skipOpening` skips it.
 - The adaptive invitation sheet waits until the opening is settled or skipped (`AdaptiveInvitationModel.openingDidSettle()`).
 
 ## Continue Story
 
-A router-driven overlay above the tab view (`AppRouter.isStoryOpen`, `storyOpenedAt`); it and the opening blur in and out (`AnyTransition.blurFade`). The scene is a placeholder: sprite over the gym, the line "[A moment of recognition.]" and a Close button. Opening a route or a full-screen cover closes it. Direct training (Quick Start, Today's Session, routines) never needs a scene.
+A router-driven overlay above the tab view (`AppRouter.isStoryOpen`, `storyOpenedAt`); it and the opening blur in and out (`AnyTransition.blurFade`). It plays what the story plan names ([story-mode.md](story-mode.md), [story-player.md](story-player.md)). Opening a route or a full-screen cover closes it. Direct training (Quick Start, Today's Session, routines) never needs a scene.
 
 Sound: Home uses the home music area; Continue Story uses the story area. `SynthCue.tabSwitch` plays on a tap on the tab bar and `.storyContinue` on Continue Story, through `AudioDirector.play`.
 

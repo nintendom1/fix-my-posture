@@ -18,16 +18,16 @@ scripts/orchestrate/agent.py prompt posture --brief build/briefs/posture.md --wa
 scripts/orchestrate/agent.py status
 ```
 
-Keep names valid and purposes unique, at most 20 characters; `Orchestrator` is reserved. Every orchestrator message starts with `Orchestrator:`. `agent.py prompt` adds the prefix and avoids doubling it. Use `--text` for direct instructions.
+Keep names valid and purposes unique, at most 20 characters; `Orchestrator` is reserved. No model or phase in names. The orchestrator may rename agent panes with a state word (`p28 review BUSY`). Every orchestrator message starts with `Orchestrator:`. `agent.py prompt` adds the prefix and avoids doubling it. Use `--text` for direct instructions.
 
 Use these model roles: Opus or Sonnet orchestrator; Codex Luna or Sonnet implementer; Codex Sol at high effort copy writer; Codex Sol or Claude Opus reviewer. Never start Fable or Codex Astra. `agent.py` also refuses Terra unless `--allow-terra` is explicitly set; reviewers are only Sol or Opus.
 
 ## Pane layout
 
-- Keep the Orchestrator pane and up to two agents in `Main`; count every physical Main pane, including user panes, toward its three equal-width columns.
-- Put overflow agents in managed `Agent`, `Agent 2`, … tabs and overflow scripts in `Scripts`, `Scripts 2`, … tabs. Place agents before scripts; do not stack panes vertically.
-- Operate only on pane IDs recorded in the current workspace entry of `<git-common-dir>/build/orchestrate/state.json` and on managed overflow tabs recorded there. Ignore unmanaged panes and tabs.
-- Preserve running processes and focus while moving panes. Re-equalize after layout changes. Use `layout` to reapply placement.
+- `Main` holds four equal-width columns: Orchestrator and three agents. User panes count.
+- Put overflow agents in managed `Agent`, `Agent 2`, … tabs and scripts in `Scripts`, `Scripts 2`, …, three panes each. Agents go first; never stack panes vertically.
+- Operate only on panes and overflow tabs recorded in the current workspace entry of `<git-common-dir>/build/orchestrate/state.json`. Ignore others.
+- Moves preserve processes and focus. `layout` reapplies placement and widths.
 - Close a managed script with `close-script PURPOSE` after capturing its result. Do not close an agent before reviewing its package; `close` promotes waiting agents and fills a spare Main slot.
 
 ## Briefs and ownership

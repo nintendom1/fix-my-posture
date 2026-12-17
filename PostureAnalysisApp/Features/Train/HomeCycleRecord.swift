@@ -1,7 +1,7 @@
 import SwiftUI
 
-/// The cycle record inside the hero: "Day 1" and seven dots, one per day. The count and the current day come
-/// from `StoryHomeStateProviding`; until package 14 links the story data they read cycle 1, day 1, none filled.
+/// The week record inside the hero: "Day 1" and seven dots, one per day. The count and the current day come
+/// from `StoryHomeStateProviding`.
 ///
 /// A completed day is a filled mint dot with a check. Today is a ringed dot with its number, and is never filled unless
 /// it is also complete (then it keeps the ring). The two never look alike.

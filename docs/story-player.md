@@ -17,7 +17,7 @@ The Continue Story transition fades in the gym, or, when the scene opens with th
 
 Close always asks first. The alert says what is kept (`StoryCloseNotice`), with **Keep reading** as the cancel button, and auto-advance waits while it or History is up.
 
-Story time only counts while the app is active (`ActiveSleep`, `AppActivity` in `DesignSystem/Motion/`). Under Notification Center, Control Center, the app switcher, Siri, a call or a permission prompt, typing, auto-advance, scene waits, stage and rating reveals and their animations hold, then carry on where they were. Use `ActiveSleep.sleep` rather than `Task.sleep`, and `.freezingWhenInactive` on an `Animation`. The 0.3 s jolt keyframes are not held.
+Story time only counts while the app is active (`ActiveSleep`, `AppActivity` in `DesignSystem/Motion/`). Under Notification Center, Control Center, the app switcher, Siri, a call or a permission prompt, typing, auto-advance, scene waits, stage and rating reveals and their animations hold, then carry on where they were ([rules for new code](presentation.md#while-inactive)). The 0.3 s jolt keyframes are not held.
 
 ### Layout
 

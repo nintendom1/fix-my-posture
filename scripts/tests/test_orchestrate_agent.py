@@ -638,7 +638,8 @@ class OrchestrateAgentTests(unittest.TestCase):
         shared = self.get_managed_state()
         agent_tab = next(tab for tab in self.read_state()["tabs"] if tab["label"] == "Agent")
         self.assertEqual(self.pane("five")["tab_id"], agent_tab["tab_id"])
-        self.assertEqual(sum(pane["tab_id"] == agent_tab["tab_id"] for pane in self.read_state()["panes"]), 3)
+        self.assertEqual(sum(pane["tab_id"] == agent_tab["tab_id"] for pane in self.read_state()["panes"]), 2)
+        self.assertEqual(self.start("extra").returncode, 0)
         self.assertFalse(any(tab["label"] == "Agent 2" for tab in self.read_state()["tabs"]))
         self.assertIn("five", shared["agents"])
 
@@ -925,6 +926,7 @@ class OrchestrateAgentTests(unittest.TestCase):
         overflow = self.add_tab("Agent")
         main_one = self.add_pane(name="first", kind="codex", width=40)
         main_two = self.add_pane(name="second", kind="codex", width=40)
+        main_three = self.add_pane(name="sixth", kind="codex", width=40)
         third = self.add_pane(tab=overflow["tab_id"], name="third", kind="claude")
         fourth = self.add_pane(tab=overflow["tab_id"], name="fourth", kind="codex")
         self.write_state()
@@ -932,7 +934,7 @@ class OrchestrateAgentTests(unittest.TestCase):
             "kind": "claude" if name == "third" else "codex",
             "model": "gpt-6-luna", "role": "implementer", "purpose": f"{name} purpose",
             "pane_id": pane["pane_id"],
-        } for name, pane in (("first", main_one), ("second", main_two), ("third", third), ("fourth", fourth))})
+        } for name, pane in (("first", main_one), ("second", main_two), ("sixth", main_three), ("third", third), ("fourth", fourth))})
         third["hide_from_agent_list"] = True
         self.write_state()
 
@@ -987,12 +989,13 @@ class OrchestrateAgentTests(unittest.TestCase):
         self.assert_widths("w1:t1", [40, 40, 40])
         self.assertEqual(self.read_state()["focused_pane_id"], "w1:p1")
 
-    def test_start_and_script_use_overflow_when_main_has_two_unrecorded_agents(self) -> None:
+    def test_start_and_script_use_overflow_when_unrecorded_panes_fill_main(self) -> None:
         main_user_agent_one = self.add_pane(name="userclaude", kind="claude", proc="claude", width=40)
         main_user_agent_two = self.add_pane(name="usercodex", kind="codex", proc="codex", width=40)
+        main_user_shell = self.add_pane(label="usershell", width=40)
         self.write_state()
         self.write_metadata()
-        unmanaged_ids = {main_user_agent_one["pane_id"], main_user_agent_two["pane_id"]}
+        unmanaged_ids = {main_user_agent_one["pane_id"], main_user_agent_two["pane_id"], main_user_shell["pane_id"]}
         before = json.loads(json.dumps([
             pane for pane in self.state["panes"] if pane["pane_id"] in unmanaged_ids
         ]))
@@ -1002,7 +1005,7 @@ class OrchestrateAgentTests(unittest.TestCase):
         state = self.read_state()
         agent_tab = next(tab for tab in state["tabs"] if tab["label"] == "Agent")
         self.assertEqual(self.pane("worker")["tab_id"], agent_tab["tab_id"])
-        self.assertEqual(sum(pane["tab_id"] == "w1:t1" for pane in state["panes"]), 3)
+        self.assertEqual(sum(pane["tab_id"] == "w1:t1" for pane in state["panes"]), 4)
 
         scripted = self.run_tool("script", "Watcher", "--", "sleep", "10")
         self.assertEqual(scripted.returncode, 0, scripted.stderr)
@@ -1010,7 +1013,7 @@ class OrchestrateAgentTests(unittest.TestCase):
         scripts_tab = next(tab for tab in state["tabs"] if tab["label"] == "Scripts")
         watcher = next(pane for pane in state["panes"] if pane.get("label") == "Watcher")
         self.assertEqual(watcher["tab_id"], scripts_tab["tab_id"])
-        self.assertEqual(sum(pane["tab_id"] == "w1:t1" for pane in state["panes"]), 3)
+        self.assertEqual(sum(pane["tab_id"] == "w1:t1" for pane in state["panes"]), 4)
         self.assertEqual(
             [pane for pane in state["panes"] if pane["pane_id"] in unmanaged_ids], before
         )
@@ -1025,6 +1028,7 @@ class OrchestrateAgentTests(unittest.TestCase):
         overflow = self.add_tab("Agent")
         userclaude = self.add_pane(name="userclaude", kind="claude", proc="claude", width=40)
         usercodex = self.add_pane(name="usercodex", kind="codex", proc="codex", width=40)
+        self.add_pane(label="usershell", width=40)
         closing = self.add_pane(name="closing", tab=overflow["tab_id"])
         waiting = self.add_pane(name="waiting", tab=overflow["tab_id"])
         self.write_state()
@@ -1036,7 +1040,7 @@ class OrchestrateAgentTests(unittest.TestCase):
         result = self.run_tool("close", "closing")
         self.assertEqual(result.returncode, 0, result.stderr)
         state = self.read_state()
-        self.assertEqual(sum(pane["tab_id"] == "w1:t1" for pane in state["panes"]), 3)
+        self.assertEqual(sum(pane["tab_id"] == "w1:t1" for pane in state["panes"]), 4)
         self.assertEqual(self.pane("waiting")["tab_id"], overflow["tab_id"])
         self.assertTrue(any(pane["pane_id"] == userclaude["pane_id"] for pane in state["panes"]))
         self.assertTrue(any(pane["pane_id"] == usercodex["pane_id"] for pane in state["panes"]))
@@ -1045,27 +1049,29 @@ class OrchestrateAgentTests(unittest.TestCase):
             for call in self.calls()
         ))
 
-    def test_third_agent_overflows_and_fourth_fills_agent(self) -> None:
-        for name in ("one", "two", "three", "four"):
+    def test_fourth_agent_overflows_and_fifth_fills_agent(self) -> None:
+        for name in ("one", "two", "three", "four", "five"):
             result = self.start(name)
             self.assertEqual(result.returncode, 0, result.stderr)
         state = self.read_state()
         self.assertEqual(self.pane("one")["tab_id"], "w1:t1")
         self.assertEqual(self.pane("two")["tab_id"], "w1:t1")
         agent_tab = next(tab for tab in state["tabs"] if tab["label"] == "Agent")
-        self.assertEqual(self.pane("three")["tab_id"], agent_tab["tab_id"])
+        self.assertEqual(self.pane("three")["tab_id"], "w1:t1")
         self.assertEqual(self.pane("four")["tab_id"], agent_tab["tab_id"])
+        self.assertEqual(self.pane("five")["tab_id"], agent_tab["tab_id"])
         self.assertEqual(sum(p["tab_id"] == agent_tab["tab_id"] for p in state["panes"]), 2)
-        self.assert_widths("w1:t1", [40, 40, 40])
+        self.assert_widths("w1:t1", [30, 30, 30, 30])
         self.assert_widths(agent_tab["tab_id"], [60, 60])
         self.assertEqual(state["focused_pane_id"], "w1:p1")
 
-    def test_seventh_pane_creates_agent_2_and_capacity_stays_at_three(self) -> None:
-        # Six existing panes (Orchestrator, two Main agents, three Agent agents) precede pane seven.
+    def test_eighth_pane_creates_agent_2_with_four_in_main(self) -> None:
+        # Seven existing panes (Orchestrator, three Main agents, three Agent agents) precede pane eight.
         agent_tab = self.add_tab("Agent")
         self.add_pane(name="agent1", tab="w1:t1", width=40)
         self.add_pane(name="agent2", tab="w1:t1", width=40)
-        for index in range(3, 6):
+        self.add_pane(name="agent3", tab="w1:t1", width=40)
+        for index in range(4, 7):
             self.add_pane(name=f"agent{index}", tab=agent_tab["tab_id"], width=40)
         self.write_state()
         self.write_metadata(agents={
@@ -1073,15 +1079,17 @@ class OrchestrateAgentTests(unittest.TestCase):
                 "kind": "codex", "model": "gpt-6-luna", "role": "implementer",
                 "started_at": f"2026-01-0{index}T00:00:00Z",
             }
-            for index in range(1, 6)
+            for index in range(1, 7)
         })
-        result = self.start("agent6")
+        result = self.start("agent7")
         self.assertEqual(result.returncode, 0, result.stderr)
         state = self.read_state()
         agent2 = next((tab for tab in state["tabs"] if tab["label"] == "Agent 2"), None)
         self.assertIsNotNone(agent2)
-        self.assertEqual(self.pane("agent6")["tab_id"], agent2["tab_id"])
-        self.assertLessEqual(max(sum(p["tab_id"] == t["tab_id"] for p in state["panes"]) for t in state["tabs"]), 3)
+        self.assertEqual(self.pane("agent7")["tab_id"], agent2["tab_id"])
+        for tab in state["tabs"]:
+            count = sum(p["tab_id"] == tab["tab_id"] for p in state["panes"])
+            self.assertLessEqual(count, 4 if tab["label"] == "Main" else 3)
 
     def test_main_script_moves_to_scripts_before_new_agent(self) -> None:
         script = self.add_pane(label="Validation", proc="make", width=40)
@@ -1106,6 +1114,7 @@ class OrchestrateAgentTests(unittest.TestCase):
         self.add_pane(name="closing", kind="codex", tab="w1:t1", status="done")
         waiting_late = self.add_pane(name="waitinglate", tab=old["tab_id"], width=60)
         waiting_early = self.add_pane(name="waitingearly", tab=old["tab_id"], width=60)
+        waiting_last = self.add_pane(name="waitinglast", tab=old["tab_id"], width=60)
         script = self.add_pane(label="Validation", tab=scripts["tab_id"], proc="make", width=120)
         script["order"] = 0
         self.write_state()
@@ -1113,6 +1122,7 @@ class OrchestrateAgentTests(unittest.TestCase):
             "closing": {"kind": "codex", "model": "x", "role": "implementer", "started_at": "2026-01-01T00:00:00Z", "start_order": 1},
             "waitinglate": {"kind": "codex", "model": "x", "role": "implementer", "started_at": "2026-01-02T00:00:00Z", "start_order": 2},
             "waitingearly": {"kind": "codex", "model": "x", "role": "implementer", "started_at": "2026-01-02T00:00:00Z", "start_order": 3},
+            "waitinglast": {"kind": "codex", "model": "x", "role": "implementer", "started_at": "2026-01-02T00:00:00Z", "start_order": 4},
         }, scripts={"Validation": {"started_at": "2026-01-01T00:00:00Z"}})
         result = self.run_tool("close", "closing")
         self.assertEqual(result.returncode, 0, result.stderr)
@@ -1121,9 +1131,22 @@ class OrchestrateAgentTests(unittest.TestCase):
         self.assertEqual(self.pane("waitingearly")["tab_id"], "w1:t1")
         scripts_tab = next(tab for tab in state["tabs"] if tab["label"] == "Scripts")
         self.assertEqual(next(p for p in state["panes"] if p.get("label") == "Validation")["tab_id"], scripts_tab["tab_id"])
-        self.assertIn("promoted=waitinglate,waitingearly", result.stdout)
+        self.assertIn("promoted=waitinglate,waitingearly,waitinglast", result.stdout)
         self.assertEqual(state["focused_pane_id"], "w1:p1")
-        self.assert_widths("w1:t1", [40, 40, 40])
+        self.assert_widths("w1:t1", [30, 30, 30, 30])
+
+    def test_layout_equalizes_four_main_columns(self) -> None:
+        self.state["panes"][0]["width"] = 60
+        names = ("workerone", "workertwo", "workerthree")
+        workers = [self.add_pane(name=name, width=width) for name, width in zip(names, (30, 15, 15))]
+        self.write_state()
+        self.write_metadata(agents={
+            name: {"kind": "codex", "pane_id": pane["pane_id"]} for name, pane in zip(names, workers)
+        })
+        result = self.run_tool("layout")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assert_widths("w1:t1", [30, 30, 30, 30])
+        self.assertFalse(any(call[:2] == ["pane", "move"] for call in self.calls()))
 
     def test_equal_width_resize_requests_for_two_and_three_columns(self) -> None:
         two = self.add_pane(name="worker", width=50)
@@ -1292,12 +1315,13 @@ class OrchestrateAgentTests(unittest.TestCase):
         overflow = self.add_tab("Agent")
         self.add_pane(name="mainone", tab="w1:t1")
         self.add_pane(name="maintwo", tab="w1:t1")
+        self.add_pane(name="mainthree", tab="w1:t1")
         self.add_pane(name="busy", tab=overflow["tab_id"])
         self.write_state()
         self.write_metadata(agents={name: {
             "kind": "codex", "model": "gpt-6-luna", "role": "implementer",
             "started_at": f"2026-01-0{index}T00:00:00Z", "start_order": index,
-        } for index, name in enumerate(("mainone", "maintwo", "busy"), start=1)})
+        } for index, name in enumerate(("mainone", "maintwo", "mainthree", "busy"), start=1)})
         result = self.run_tool("script", "Validation", "--", "make", "check")
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertIn("tab=Scripts", result.stdout)
@@ -1337,13 +1361,14 @@ class OrchestrateAgentTests(unittest.TestCase):
         scripts = self.add_tab("Scripts")
         self.add_pane(name="mainone", tab="w1:t1")
         self.add_pane(name="maintwo", tab="w1:t1")
+        self.add_pane(name="mainthree", tab="w1:t1")
         self.add_pane(name="waiting", tab=overflow["tab_id"])
         watcher = self.add_pane(tab=scripts["tab_id"], label="Watcher", proc="zsh", width=120)
         self.write_state()
         self.write_metadata(agents={name: {
             "kind": "codex", "model": "gpt-6-luna", "role": "implementer",
             "started_at": f"2026-01-0{index}T00:00:00Z", "start_order": index,
-        } for index, name in enumerate(("mainone", "maintwo", "waiting"), start=1)},
+        } for index, name in enumerate(("mainone", "maintwo", "mainthree", "waiting"), start=1)},
             scripts={"Watcher": {"pane_id": watcher["pane_id"], "started_at": "2026-01-01T00:00:00Z"}})
         result = self.run_tool("script", "Next", "--", "sleep", "10")
         self.assertEqual(result.returncode, 0, result.stderr)
@@ -1491,9 +1516,10 @@ class OrchestrateAgentTests(unittest.TestCase):
         overflow = self.add_tab("Agent")
         self.add_pane(name="mainone", tab="w1:t1", width=40)
         self.add_pane(name="maintwo", tab="w1:t1", width=40)
+        self.add_pane(name="mainthree", tab="w1:t1", width=40)
         self.add_pane(name="overflowone", tab=overflow["tab_id"], width=90)
         self.add_pane(name="overflowtwo", tab=overflow["tab_id"], width=30)
-        for index, name in enumerate(("mainone", "maintwo", "overflowone", "overflowtwo"), start=1):
+        for index, name in enumerate(("mainone", "maintwo", "mainthree", "overflowone", "overflowtwo"), start=1):
             if index == 1:
                 managed = {}
             managed[name] = {"kind": "codex", "model": "gpt-6-luna", "role": "implementer", "started_at": f"2026-01-0{index}T00:00:00Z", "start_order": index}
@@ -1501,7 +1527,7 @@ class OrchestrateAgentTests(unittest.TestCase):
         self.write_state()
         result = self.run_tool("layout")
         self.assertEqual(result.returncode, 0, result.stderr)
-        self.assert_widths("w1:t1", [40, 40, 40])
+        self.assert_widths("w1:t1", [30, 30, 30, 30])
         self.assert_widths(overflow["tab_id"], [60, 60])
         self.assertFalse(any(call[:2] == ["pane", "move"] for call in self.calls()))
         state = self.read_state()

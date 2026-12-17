@@ -1029,7 +1029,7 @@ Simulator tests cannot validate the camera, Vision detections, speech, or audio 
 - [ ] **57.** Adaptive notifications (turn on Character reminders):
     - In Settings → Developer diagnostics → Notification preview, pick a message under **Today's Session**, send it, and
       lock the phone. Long-press the notification and confirm it offers **Open Today's Session**.
-    - Tap the button, then repeat and tap the notification itself. Each opens the Train tab at the Today's Session card,
+    - Tap the button, then repeat and tap the notification itself. Each opens the Home tab at the Today's Session card,
       including when a Train detail page was open and from a closed app. Nothing starts until you tap **Start**.
     - Send another and dismiss it. The app does not open.
     - Send one, start a workout before it arrives, and tap it. The workout stays on screen.
