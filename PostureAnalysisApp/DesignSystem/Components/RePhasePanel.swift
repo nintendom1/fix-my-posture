@@ -32,6 +32,9 @@ private struct RePhasePanelModifier: ViewModifier {
                         endPoint: .bottomTrailing
                     )
                 )
+                // On the background shape only. A shadow on the whole card redraws every label and image in it off
+                // screen on each frame of a transition, which stalled the Routines tab.
+                .shadow(color: Color(hex: 0x38596B, alpha: 0.05), radius: 7, x: 0, y: 3)
             )
             .overlay(RePhasePanelShape().stroke(Color.white, lineWidth: 1))
             .overlay(alignment: .topLeading) {
@@ -40,7 +43,6 @@ private struct RePhasePanelModifier: ViewModifier {
                     .frame(width: Self.accentSize.width, height: Self.accentSize.height)
                     .accessibilityHidden(true)
             }
-            .shadow(color: Color(hex: 0x38596B, alpha: 0.05), radius: 7, x: 0, y: 3)
     }
 }
 
