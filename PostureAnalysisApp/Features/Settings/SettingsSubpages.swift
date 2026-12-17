@@ -167,7 +167,7 @@ struct SettingsAboutPage: View {
         SettingsTextPage(
             title: "About & medical notice",
             paragraphs: [
-                "Fix My Posture measures body landmarks and angles from an image.",
+                "\(Branding.installedName) measures body landmarks and angles from an image.",
                 "Measurements are geometric observations relative to your own baseline. They are not medical advice or a diagnosis, and the app is not a medical device."
             ]
         )

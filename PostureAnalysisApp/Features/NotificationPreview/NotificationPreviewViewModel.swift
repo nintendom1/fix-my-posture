@@ -165,7 +165,7 @@ final class NotificationPreviewViewModel {
         }
         authorization = status
         guard status == .authorized else {
-            sendState = .failed("Notifications are turned off for Fix My Posture.")
+            sendState = .failed("Notifications are turned off for \(Branding.installedName).")
             return
         }
 

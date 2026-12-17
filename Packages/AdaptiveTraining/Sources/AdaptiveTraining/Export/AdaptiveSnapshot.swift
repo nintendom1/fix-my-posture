@@ -130,7 +130,7 @@ public struct FamilySummary: Codable, Hashable, Identifiable, Sendable {
 public struct AdaptiveSnapshot: Codable, Hashable, Sendable {
     public static let currentFormatVersion = 1
     public static let recentEvidenceLimit = 10
-    public static let developerNote = "Developer data from Fix My Posture adaptive training: facts the user and "
+    public static let developerNote = "Developer data from Re:Mamoritai adaptive training: facts the user and "
         + "tracker produced and the engine's interpretation. No photos, video, camera frames, or device identifiers."
 
     public let format: String

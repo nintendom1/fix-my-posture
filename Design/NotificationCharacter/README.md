@@ -97,7 +97,7 @@ PNG belongs in `Examples/`. Production assets belong in the app's asset catalog 
   `head-and-shoulders` frames the head and top of the hoodie at about a 1.5× upscale. `close-up` frames the eyes, cheeks,
   and mouth at about 2.8×, tighter for emotional expressions. The source is small, so large crops look soft by design.
 - **Backgrounds** are a `solid` color or a `linear-gradient` with `from` and `to` in 0–1 crop coordinates and
-  ascending `stops`. `fmp-dark-purple` reuses the app icon's base gradient (`Design/AppIcon/README.md`).
+  ascending `stops`. `fmp-dark-purple` keeps the dark purple gradient of the first app icon.
   `fmp-app-dark` is the app's `#0E0B16` background color.
 
 ## Notification scenarios

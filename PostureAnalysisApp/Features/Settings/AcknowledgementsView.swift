@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// Licenses for third-party material that ships inside the app. The app icon's glyph is a modified
+/// Licenses for third-party material that ships inside the app. The app icon's posture badge is a modified
 /// Tabler Icons `body-scan`, whose MIT license requires its notice to travel with every copy.
 /// Keep this text in sync with THIRD_PARTY_NOTICES.md.
 struct AcknowledgementsView: View {
@@ -48,7 +48,7 @@ struct AcknowledgementsView: View {
                 VStack(alignment: .leading, spacing: 16) {
                     Text("Tabler Icons")
                         .font(HomeStyle.serif(.title3, weight: .medium))
-                    Text("The app icon is a modified version of the Tabler Icons \u{201C}body-scan\u{201D} glyph.")
+                    Text("The app icon\u{2019}s posture badge is a modified version of the Tabler Icons \u{201C}body-scan\u{201D} glyph.")
                         .font(.body)
                     // Keep the existing icon notice as selectable text.
                     Text(Self.tablerURL)
@@ -65,7 +65,7 @@ struct AcknowledgementsView: View {
                     Divider()
                     Text("Character Artwork")
                         .font(HomeStyle.serif(.title3, weight: .medium))
-                    Text("The companion portraits are rendered from these sprite packs.")
+                    Text("The companion portraits and the app icon are rendered from these sprite packs.")
                         .font(.body)
                     ForEach(CharacterArtCredits.all) { credit in
                         VStack(alignment: .leading, spacing: 6) {

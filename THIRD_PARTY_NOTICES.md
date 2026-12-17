@@ -1,10 +1,10 @@
 # Third-Party Notices
 
-Fix My Posture includes the following third-party material.
+Re:Mamoritai (Fix My Posture) includes the following third-party material.
 
 ## Tabler Icons: `body-scan`
 
-- **Used in:** the app icon. The artwork is a modified version of `body-scan.svg`: scaled, restyled, with a filled head and a gradient background. See `Design/AppIcon/README.md`.
+- **Used in:** the posture badge on the app icon. It is a modified version of `body-scan.svg`: scaled, drawn in white on a dark circle, with a filled head. See `Design/AppIcon/README.md`.
 - **Upstream file:** [`icons/outline/body-scan.svg`](https://github.com/tabler/tabler-icons/blob/main/icons/outline/body-scan.svg)
 - **Project:** Tabler Icons, https://github.com/tabler/tabler-icons
 - **Copyright:** © Paweł Kuna / Tabler Icons contributors
@@ -45,7 +45,7 @@ The same notice is shown in the app under **Settings (gear) → Acknowledgements
 
 ## Full-body story sprite: Sutemo
 
-- **Used in:** the story character. `PostureAnalysisApp/Resources/Art/Sprites/full/` holds transparent layers rendered from the silver-hair hoodie variant of the layers in `Female Sprite by Sutemo 2.psd`. Details and the exact layers are in `Design/RePhase/SOURCES.md`.
+- **Used in:** the story character and the app icon (her smile, cropped to face and shoulders; `Design/AppIcon/README.md`). `PostureAnalysisApp/Resources/Art/Sprites/full/` holds transparent layers rendered from the silver-hair hoodie variant of the layers in `Female Sprite by Sutemo 2.psd`. Details and the exact layers are in `Design/RePhase/SOURCES.md`.
 - **Source:** [Female Character Sprite for Visual Novel](https://sutemo.itch.io/female-character) by Sutemo
 - **Terms:** the page says it "can be used in personal or commercial projects" but not resold on its own, and the artist's comments allow editing. It says nothing about redistributing the PSD, so **the PSD is not committed** to this public repository (owner decision, 2026-12-14). Only the rendered layers of one character ship.
 - **Credit:** Settings → Acknowledgements → Character Artwork.

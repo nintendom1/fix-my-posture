@@ -86,7 +86,7 @@ struct CharacterNotificationContent: Equatable {
 
 enum NotificationContentBuilder {
     /// Shown when a title's token has no value, such as a missing suggestion.
-    static let fallbackTitle = "Fix My Posture"
+    static let fallbackTitle = Branding.installedName
 
     /// A built notification and the memory its line needed.
     struct Voiced: Equatable {
