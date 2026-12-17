@@ -247,4 +247,76 @@ final class AudioEngineBackendTests: XCTestCase {
         XCTAssertFalse(backend.isRunning)
         XCTAssertFalse(backend.debugEngineIsRunning)
     }
+
+    // MARK: - Dropped playback is reported
+
+    private func expectLoss(_ backend: AudioEngineBackend) -> XCTestExpectation {
+        let lost = expectation(description: "playback reported lost")
+        lost.assertForOverFulfill = false
+        backend.onPlaybackLost = { lost.fulfill() }
+        return lost
+    }
+
+    func testALoopDroppedOnAStoppedEngineIsReported() async throws {
+        let backend = try makeBackend()
+        try XCTSkipUnless(backend.isRunning, "no output device")
+        backend.debugFinishDecode(key: "loading", buffer: try silentBuffer())
+        let lost = expectLoss(backend)
+        backend.debugStopEngine()
+        backend.startMusic(loopStart(fadeIn: 0), userVolume: 0.6)
+        await fulfillment(of: [lost], timeout: 2)
+        XCTAssertFalse(backend.isRunning)
+    }
+
+    func testAStreamDroppedOnAStoppedEngineIsReported() async throws {
+        let backend = try makeBackend()
+        try XCTSkipUnless(backend.isRunning, "no output device")
+        let lost = expectLoss(backend)
+        backend.debugStopEngine()
+        backend.startMusic(.start(key: "sparkling-twilight", node: .a, mode: .stream, offset: 0, fadeIn: 0,
+                                  gainDb: -6), userVolume: 0.6)
+        await fulfillment(of: [lost], timeout: 2)
+    }
+
+    func testAStreamThatCannotBeOpenedIsReported() async throws {
+        let map = try AudioTestMap.load()
+        let track = try XCTUnwrap(map.tracks["sparkling-twilight"])
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        let music = root.appendingPathComponent("Music")
+        try FileManager.default.createDirectory(at: music, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: root) }
+        try Data("not audio".utf8).write(to: music.appendingPathComponent(track.file))
+        let backend = AudioEngineBackend(map: map, bundle: try XCTUnwrap(Bundle(url: root)))
+        try? backend.start()
+        try XCTSkipUnless(backend.isRunning, "no output device")
+        let lost = expectLoss(backend)
+        backend.startMusic(.start(key: "sparkling-twilight", node: .a, mode: .stream, offset: 0, fadeIn: 0,
+                                  gainDb: -6), userVolume: 0.6)
+        await fulfillment(of: [lost], timeout: 2)
+    }
+
+    func testAnEffectDroppedOnAStoppedEngineIsReported() async throws {
+        let backend = try makeBackend()
+        try XCTSkipUnless(backend.isRunning, "no output device")
+        try await waitForEffects(backend)
+        let lost = expectLoss(backend)
+        backend.debugStopEngine()
+        backend.play(.menuSelect, gain: 0.5)
+        await fulfillment(of: [lost], timeout: 2)
+    }
+
+    func testAnIntentionalStopReportsNothing() async throws {
+        let backend = try makeBackend()
+        try XCTSkipUnless(backend.isRunning, "no output device")
+        backend.debugFinishDecode(key: "loading", buffer: try silentBuffer())
+        var reports = 0
+        backend.onPlaybackLost = { reports += 1 }
+        let release = backend.debugHoldQueue(timeout: 2)
+        backend.startMusic(loopStart(fadeIn: 0), userVolume: 0.6)
+        backend.stop()
+        release()
+        backend.debugDrain()
+        try await Task.sleep(nanoseconds: 200_000_000)
+        XCTAssertEqual(reports, 0)
+    }
 }

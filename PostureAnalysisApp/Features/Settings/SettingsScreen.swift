@@ -156,14 +156,17 @@ struct SettingsScreen: View {
                 identifier: "settingsEffectsVolume"
             )
 
-            SettingsRow(
-                icon: "fitness_center",
-                title: "Music during workouts",
-                iconColor: coachPurple,
-                toggle: binding(\.musicDuringWorkouts),
-                showsSeparator: true
-            )
-            .accessibilityIdentifier("settingsMusicDuringWorkoutsToggle")
+            // Hidden until there is workout music; the saved choice and the gate stay for when it ships.
+            if AudioGate.workoutMusicShips {
+                SettingsRow(
+                    icon: "fitness_center",
+                    title: "Music during workouts",
+                    iconColor: coachPurple,
+                    toggle: binding(\.musicDuringWorkouts),
+                    showsSeparator: true
+                )
+                .accessibilityIdentifier("settingsMusicDuringWorkoutsToggle")
+            }
         }
     }
 

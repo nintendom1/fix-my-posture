@@ -141,6 +141,7 @@ final class AudioEngineBackend: AudioBackend {
 
     var onNeedsRebuild: (() -> Void)?
     var onError: ((String) -> Void)?
+    var onPlaybackLost: (() -> Void)?
     var onFanfareFinished: (() -> Void)?
     var onFanfareStarted: (() -> Void)?
 
@@ -204,8 +205,8 @@ final class AudioEngineBackend: AudioBackend {
     // MARK: - Engine
 
     // With an idle queue these three wait for it, and `start` and `rebuild` throw to the director. With a busy queue
-    // they only enqueue, in order behind the pending calls, and a failed start is reported through `onError`. It does
-    // not ask for a rebuild, which could repeat forever; the next request for sound calls `start` again.
+    // they only enqueue, in order behind the pending calls, and a failed start is reported through `onError` and
+    // `onPlaybackLost`. It does not ask for a rebuild, which could repeat forever; the director retries a few times.
 
     func start() throws {
         let graph = graph ?? makeGraph()
@@ -221,9 +222,26 @@ final class AudioEngineBackend: AudioBackend {
                 Task { @MainActor in self?.renderEffectsIfNeeded() }
             } catch {
                 let message = String(describing: error)
-                Task { @MainActor in self?.onError?(message) }
+                Task { @MainActor in
+                    self?.onError?(message)
+                    self?.reportStopped(graph)
+                }
             }
         }
+    }
+
+    // MARK: - Lost playback
+
+    /// Reports an engine found stopped, unless it was replaced or asked to start again meanwhile.
+    private func reportStopped(_ stopped: AudioGraph) {
+        guard stopped === graph, !stopped.isRunning else { return }
+        onPlaybackLost?()
+    }
+
+    /// Reports music dropped on a stopped engine, unless a newer start, fade or stop has replaced it.
+    private func reportDropped(_ node: MusicNode, generation: Int) {
+        guard state.generation(node) == generation else { return }
+        onPlaybackLost?()
     }
 
     func rebuild() throws {
@@ -372,6 +390,12 @@ final class AudioEngineBackend: AudioBackend {
         return { release.signal() }
     }
 
+    /// Stops the engine underneath the backend, as the system can without telling anyone.
+    func debugStopEngine() {
+        let engine = graph?.engine
+        audioQueue.sync { engine?.stop() }
+    }
+
     /// Waits until everything queued so far has run.
     func debugDrain() { audioQueue.sync {} }
     /// Asks the engine itself, after everything queued has run.
@@ -390,7 +414,12 @@ final class AudioEngineBackend: AudioBackend {
         let engine = graph.engine
         let state = state
         perform { [weak self] in
-            guard state.generation(node) == generation, engine.isRunning else { return }
+            guard state.generation(node) == generation else { return }
+            let dropped = {
+                graph.markStopped()
+                Task { @MainActor in self?.reportDropped(node, generation: generation) }
+            }
+            guard engine.isRunning else { return dropped() }
             do {
                 // The file is streamed unmodified; only the node's volume changes.
                 let file = try AVAudioFile(forReading: url)
@@ -402,11 +431,14 @@ final class AudioEngineBackend: AudioBackend {
                 player.scheduleSegment(file, startingFrame: startFrame, frameCount: AVAudioFrameCount(remaining), at: nil)
                 // Both can change while the calls above wait. Playing on a stopped engine raises an exception.
                 guard state.generation(node) == generation else { return }
-                guard engine.isRunning else { return graph.markStopped() }
+                guard engine.isRunning else { return dropped() }
                 player.play()
             } catch {
                 let message = "Could not stream \(url.lastPathComponent): \(error)"
-                Task { @MainActor in self?.onError?(message) }
+                Task { @MainActor in
+                    self?.onError?(message)
+                    self?.reportDropped(node, generation: generation)
+                }
             }
         }
     }
@@ -463,7 +495,11 @@ final class AudioEngineBackend: AudioBackend {
     private func playDecoded(key: String, buffer: AVAudioPCMBuffer) {
         for (node, waiter) in waitingForDecode where waiter.key == key {
             waitingForDecode[node] = nil
-            guard state.generation(node) == waiter.generation, isRunning else { continue }
+            guard state.generation(node) == waiter.generation else { continue }
+            guard isRunning else {
+                onPlaybackLost?()
+                continue
+            }
             scheduleBuffered(buffer, node: node, generation: waiter.generation, offset: waiter.offset,
                              plays: waiter.plays)
         }
@@ -518,7 +554,11 @@ final class AudioEngineBackend: AudioBackend {
         let state = state
         perform { [weak self] in
             guard state.generation(node) == generation else { return }
-            guard engine.isRunning else { return graph.markStopped() }
+            let dropped = {
+                graph.markStopped()
+                Task { @MainActor in self?.reportDropped(node, generation: generation) }
+            }
+            guard engine.isRunning else { return dropped() }
             Self.reconnect(player, in: engine, format: buffer.format)
             if let plays {
                 let count = max(1, plays)
@@ -546,7 +586,7 @@ final class AudioEngineBackend: AudioBackend {
             }
             // Both can change while the calls above wait. Playing on a stopped engine raises an exception.
             guard state.generation(node) == generation else { return }
-            guard engine.isRunning else { return graph.markStopped() }
+            guard engine.isRunning else { return dropped() }
             player.play()
             // Decoding may have taken a while: the fanfare's clock starts only now that its audio really plays.
             if plays != nil {
@@ -614,18 +654,22 @@ final class AudioEngineBackend: AudioBackend {
         let engine = graph.engine
         let state = state
         let requestedAt = ProcessInfo.processInfo.systemUptime
-        perform {
+        perform { [weak self] in
+            let dropped = {
+                graph.markStopped()
+                Task { @MainActor in self?.reportStopped(graph) }
+            }
             let isStale = { Self.isStaleEffect(requestedAt: requestedAt, startingAt: ProcessInfo.processInfo.systemUptime) }
             guard !isStale() else { return state.countEffect(played: false) }
             player.stop()
             // Stopping can itself wait for the audio system.
             guard !isStale() else { return state.countEffect(played: false) }
-            guard engine.isRunning else { return graph.markStopped() }
+            guard engine.isRunning else { return dropped() }
             player.volume = volume
             player.scheduleBuffer(buffer, at: nil, options: [], completionHandler: nil)
             // The calls above can wait too. The next effect on this voice stops it, which clears the buffer.
             guard !isStale() else { return state.countEffect(played: false) }
-            guard engine.isRunning else { return graph.markStopped() }
+            guard engine.isRunning else { return dropped() }
             player.play()
             state.countEffect(played: true)
         }

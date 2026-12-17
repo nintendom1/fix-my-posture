@@ -51,6 +51,9 @@ protocol AudioBackend: AnyObject {
     var onNeedsRebuild: (() -> Void)? { get set }
     /// Called with a description of a failure that left something silent.
     var onError: ((String) -> Void)? { get set }
+    /// Called when a playback was dropped or the engine failed to start after the call had returned, so whoever
+    /// asked for it believes it is sounding.
+    var onPlaybackLost: (() -> Void)? { get set }
     /// Called when the last buffer of a fanfare has played out.
     var onFanfareFinished: (() -> Void)? { get set }
     /// Called when a fanfare's audio has really begun, after any decode.
@@ -108,6 +111,9 @@ final class SystemAmbientAudioSession: AmbientAudioSession {
 final class AudioDirector: AudioDirecting, WorkoutAudioHandover {
     /// How fast music leaves when the app stops being active.
     static let inactiveFade = 0.3
+    /// The waits between retries after the engine failed or dropped playback. After the last one the director waits
+    /// for something new: a screen change, the app becoming active, a setting, or the end of a call or workout.
+    static let recoveryDelays: [Double] = [0.25, 0.5, 1, 2, 4]
 
     private let preferences: any AppPreferencesStoring
     private let session: any AmbientAudioSession
@@ -115,6 +121,11 @@ final class AudioDirector: AudioDirecting, WorkoutAudioHandover {
     private let clock: () -> Double
     private let notificationCenter: NotificationCenter
     private let workoutHandover: WorkoutHandoverCoordinator
+    private let afterDelay: (Double, @escaping @MainActor () -> Void) -> Void
+    private var recoveryAttempts = 0
+    private var isRecoveryScheduled = false
+    /// Playback was dropped and has not been started again.
+    private var isPlaybackLost = false
     private let usesTimer: Bool
 
     private var scheduler: MusicScheduler?
@@ -159,18 +170,21 @@ final class AudioDirector: AudioDirecting, WorkoutAudioHandover {
         self.clock = clock
         self.notificationCenter = notificationCenter
         self.usesTimer = usesTimer
-        workoutHandover = WorkoutHandoverCoordinator(afterDelay: afterDelay ?? { seconds, work in
+        let delayed: (Double, @escaping @MainActor () -> Void) -> Void = afterDelay ?? { seconds, work in
             Task { @MainActor in
                 try? await Task.sleep(nanoseconds: UInt64(max(0, seconds) * 1_000_000_000))
                 work()
             }
-        })
+        }
+        self.afterDelay = delayed
+        workoutHandover = WorkoutHandoverCoordinator(afterDelay: delayed)
         // Starts suspended: nothing plays until the gate says music is audible.
         scheduler = map.map { MusicScheduler(map: $0, suspended: true) }
         mapError = map == nil ? "Music map missing" : nil
         lastError = mapError
         backend.onNeedsRebuild = { [weak self] in self?.rebuildEngine() }
         backend.onError = { [weak self] message in self?.lastError = message }
+        backend.onPlaybackLost = { [weak self] in self?.playbackLost() }
         backend.onFanfareFinished = { [weak self] in self?.fanfareFinished() }
         backend.onFanfareStarted = { [weak self] in self?.fanfareStarted() }
         readPreferences()
@@ -196,6 +210,7 @@ final class AudioDirector: AudioDirecting, WorkoutAudioHandover {
         observe(UIApplication.didBecomeActiveNotification) { director, _ in
             director.gate.isBackground = false
             director.gate.isInactive = false
+            director.recoveryAttempts = 0
             director.refreshExternalAudio()
         }
         observe(UIApplication.didEnterBackgroundNotification) { director, _ in
@@ -224,21 +239,24 @@ final class AudioDirector: AudioDirecting, WorkoutAudioHandover {
 
     func setArea(_ newArea: MusicArea) {
         area = newArea
+        recoveryAttempts = 0
+        // Restarts the music first if the engine turns out to have stopped.
+        if wasAudible { ensureEngineIfAudible() }
         guard var scheduler else { return }
         let actions = scheduler.setArea(newArea, now: clock())
         self.scheduler = scheduler
-        if !actions.isEmpty { ensureEngineIfAudible() }
         apply(actions)
-        // A navigation is also a chance to recover from a failed start.
-        if gate.engineFailed { evaluate() }
+        // A navigation is also a chance to recover from a failed start or lost playback.
+        if gate.engineFailed || isPlaybackLost { evaluate() }
         scheduleWake()
     }
 
     func setStoryMood(_ mood: String?) {
-        guard let mood, var scheduler else { return }
+        guard let mood else { return }
+        if wasAudible { ensureEngineIfAudible() }
+        guard var scheduler else { return }
         let actions = scheduler.setStoryMood(scheduler.map.target(forMood: mood), now: clock())
         self.scheduler = scheduler
-        if !actions.isEmpty { ensureEngineIfAudible() }
         apply(actions)
         scheduleWake()
     }
@@ -254,8 +272,8 @@ final class AudioDirector: AudioDirecting, WorkoutAudioHandover {
     }
 
     func playFanfare(_ fanfare: MusicFanfare) {
-        guard gate.isMusicAudible, var scheduler else { return }
         ensureEngineIfAudible()
+        guard gate.isMusicAudible, var scheduler else { return }
         let actions = scheduler.playFanfare(fanfare.rawValue, now: clock())
         self.scheduler = scheduler
         apply(actions)
@@ -263,6 +281,7 @@ final class AudioDirector: AudioDirecting, WorkoutAudioHandover {
     }
 
     func preferencesChanged() {
+        recoveryAttempts = 0
         readPreferences()
         evaluate()
     }
@@ -296,6 +315,7 @@ final class AudioDirector: AudioDirecting, WorkoutAudioHandover {
     func workoutDidEnd() {
         guard workoutHandover.end() else { return }
         gate.isInWorkout = false
+        recoveryAttempts = 0
         evaluate()
     }
 
@@ -318,10 +338,9 @@ final class AudioDirector: AudioDirecting, WorkoutAudioHandover {
 
     private func releaseForWorkout() {
         backend.stop()
-        if sessionActive {
-            session.deactivate()
-            sessionActive = false
-        }
+        // Always: after lost playback `sessionActive` is false while the ambient session is still active.
+        session.deactivate()
+        sessionActive = false
     }
 
     private func readPreferences() {
@@ -343,6 +362,7 @@ final class AudioDirector: AudioDirecting, WorkoutAudioHandover {
         if audible != wasAudible {
             wasAudible = audible
             if audible {
+                isPlaybackLost = false
                 if var scheduler {
                     let actions = scheduler.resume(now: clock())
                     self.scheduler = scheduler
@@ -370,7 +390,10 @@ final class AudioDirector: AudioDirecting, WorkoutAudioHandover {
     /// this succeeds with music audible, the menu loops start decoding.
     @discardableResult
     private func ensureEngine() -> Bool {
+        let wasStopped = !backend.isRunning
         guard startEngineIfNeeded() else { return false }
+        // A stopped engine dropped whatever the scheduler believes is playing.
+        if wasStopped, wasAudible, gate.isMusicAudible { restartMusic() }
         if !hasPreloaded, gate.isMusicAudible, let map = scheduler?.map {
             hasPreloaded = true
             backend.preload(keys: map.preloadKeys)
@@ -396,7 +419,48 @@ final class AudioDirector: AudioDirecting, WorkoutAudioHandover {
         } catch {
             gate.engineFailed = true
             lastError = String(describing: error)
+            scheduleRecovery()
             return false
+        }
+    }
+
+    // MARK: - Recovery
+
+    private func restartMusic() {
+        guard var scheduler else { return }
+        var actions = scheduler.suspend(now: clock(), fade: 0)
+        actions += scheduler.resume(now: clock())
+        self.scheduler = scheduler
+        apply(actions)
+        scheduleWake()
+    }
+
+    /// The backend dropped what it was asked to play: forget that it plays, and try again shortly.
+    private func playbackLost() {
+        guard !gate.isInWorkout else { return }
+        // The session may be the reason, so the next start activates it again.
+        sessionActive = false
+        isPlaybackLost = true
+        if wasAudible, var scheduler {
+            let actions = scheduler.suspend(now: clock(), fade: 0)
+            self.scheduler = scheduler
+            wasAudible = false
+            apply(actions)
+        }
+        scheduleRecovery()
+    }
+
+    /// One retry at a time, and only while music is wanted; `evaluate` applies every silence rule again.
+    private func scheduleRecovery() {
+        var wanted = gate
+        wanted.engineFailed = false
+        guard wanted.isMusicAudible, !isRecoveryScheduled, recoveryAttempts < Self.recoveryDelays.count else { return }
+        let delay = Self.recoveryDelays[recoveryAttempts]
+        recoveryAttempts += 1
+        isRecoveryScheduled = true
+        afterDelay(delay) { [weak self] in
+            self?.isRecoveryScheduled = false
+            self?.evaluate()
         }
     }
 
@@ -420,6 +484,7 @@ final class AudioDirector: AudioDirecting, WorkoutAudioHandover {
             graphNeedsRebuild = true
             gate.engineFailed = true
             lastError = String(describing: error)
+            scheduleRecovery()
         }
         wasAudible = false
         evaluate()
@@ -485,6 +550,7 @@ final class AudioDirector: AudioDirecting, WorkoutAudioHandover {
             evaluate()
         case .ended:
             gate.isInterrupted = false
+            recoveryAttempts = 0
             refreshExternalAudio()
         @unknown default:
             break

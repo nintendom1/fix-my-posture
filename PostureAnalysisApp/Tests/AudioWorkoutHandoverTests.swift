@@ -98,6 +98,64 @@ final class AudioWorkoutHandoverTests: XCTestCase {
         XCTAssertTrue(handover.log.isEmpty)
     }
 
+    /// Closing a workout tears the model down twice: from the close button and again when the screen disappears.
+    func testASecondTeardownAfterTheHandBackNeitherTakesTheAudioAgainNorReleasesIt() {
+        let owner = FakeAudioSession()
+        let handover = FakeWorkoutHandover()
+        handover.completesImmediately = true
+        let session = DirectedWorkoutAudioSession(owner: owner, handover: handover)
+
+        session.configureBaseCategory()
+        session.deactivate()
+        let calls = owner.calls
+        var completed = false
+        session.stopListening()
+        session.endDucking()
+        session.setRecordingEnabled(false)
+        session.deactivate(completion: { completed = true })
+
+        XCTAssertEqual(handover.log, ["prepare", "prepared", "end"])
+        XCTAssertEqual(owner.calls, calls, "the ambient session belongs to the director again")
+        XCTAssertTrue(completed)
+    }
+
+    /// The second teardown can arrive while the first release is still under way.
+    func testASecondTeardownWhileTheReleaseIsPendingWaitsForItAndReleasesOnce() {
+        let owner = FakeAudioSession()
+        owner.defersDeactivation = true
+        let handover = FakeWorkoutHandover()
+        handover.completesImmediately = true
+        let session = DirectedWorkoutAudioSession(owner: owner, handover: handover)
+
+        session.configureBaseCategory()
+        session.deactivate()
+        var completed = false
+        session.stopListening()
+        session.endDucking()
+        session.deactivate(completion: { completed = true })
+        XCTAssertEqual(owner.calls, [.configureBaseCategory, .deactivate])
+        XCTAssertFalse(completed, "the session has not released yet")
+
+        owner.completePendingDeactivation()
+        XCTAssertTrue(completed)
+        XCTAssertEqual(owner.calls, [.configureBaseCategory, .deactivate])
+        XCTAssertEqual(handover.log, ["prepare", "prepared", "end"])
+    }
+
+    func testAStartingCallAfterTheHandBackHandsOverAgain() {
+        let owner = FakeAudioSession()
+        let handover = FakeWorkoutHandover()
+        handover.completesImmediately = true
+        let session = DirectedWorkoutAudioSession(owner: owner, handover: handover)
+
+        session.configureBaseCategory()
+        session.deactivate()
+        session.configureBaseCategory()
+        session.deactivate()
+
+        XCTAssertEqual(handover.log, ["prepare", "prepared", "end", "prepare", "prepared", "end"])
+    }
+
     func testTheDefaultDeactivateCompletionRunsAfterDeactivate() {
         let session = FakeAudioSession()
         var completed = false

@@ -115,6 +115,67 @@ final class AudioSessionParityTests: XCTestCase {
         XCTAssertFalse(audio.isActive)
     }
 
+    /// The app's music takes the session back after `deactivate`; a restore retry still waiting must not release it.
+    func testARestoreRetryLeftOverFromSpeechDoesNotReleaseTheSessionAfterDeactivate() async throws {
+        let session = RecordingAudioSessioning()
+        let audio = WorkoutAudioSession(session: session)
+        audio.beginDucking()
+        await audio.waitForPendingSessionWork()
+        session.activeFailures = [false]
+
+        audio.endDucking()
+        audio.deactivate()
+        await audio.waitForPendingSessionWork()
+        let calls = session.calls.count
+        try await Task.sleep(nanoseconds: 600_000_000)
+        await audio.waitForPendingSessionWork()
+
+        XCTAssertEqual(session.calls.count, calls)
+    }
+
+    /// Whatever made the restore fail usually still fails `deactivate`'s own release a moment later.
+    func testARestoreRetryIsCancelledWhenDeactivatesOwnReleaseFailsToo() async throws {
+        let session = RecordingAudioSessioning()
+        let audio = WorkoutAudioSession(session: session)
+        audio.beginDucking()
+        await audio.waitForPendingSessionWork()
+        session.activeFailures = [false, false]
+
+        audio.endDucking()
+        audio.deactivate()
+        await audio.waitForPendingSessionWork()
+        XCTAssertTrue(session.activeFailures.isEmpty)
+        XCTAssertFalse(session.categoryOptions.contains(.duckOthers))
+        let calls = session.calls.count
+        try await Task.sleep(nanoseconds: 600_000_000)
+        await audio.waitForPendingSessionWork()
+
+        XCTAssertEqual(session.calls.count, calls)
+    }
+
+    func testADeactivateThatCannotReleaseGivesUpAtTheLimitAndStopsLoweringOtherAudio() async throws {
+        let session = RecordingAudioSessioning()
+        let audio = WorkoutAudioSession(session: session)
+        audio.beginDucking()
+        await audio.waitForPendingSessionWork()
+        session.activeFailures = Array(repeating: false, count: WorkoutAudioSession.maximumRestoreAttempts + 1)
+        let start = session.calls.count
+
+        audio.deactivate()
+        await audio.waitForPendingSessionWork()
+        let releases = session.calls.dropFirst(start).filter {
+            if case .active(false, _) = $0 { return true }
+            return false
+        }
+        XCTAssertEqual(releases.count, WorkoutAudioSession.maximumRestoreAttempts)
+        XCTAssertFalse(session.categoryOptions.contains(.duckOthers))
+        let calls = session.calls.count
+        try await Task.sleep(nanoseconds: 600_000_000)
+        await audio.waitForPendingSessionWork()
+
+        XCTAssertEqual(session.calls.count, calls)
+    }
+
     func testInterruptionNotificationsReportBeganAndBothResumeValues() async {
         let session = RecordingAudioSessioning()
         let audio = WorkoutAudioSession(session: session)

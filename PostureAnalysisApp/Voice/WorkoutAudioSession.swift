@@ -359,7 +359,7 @@ private actor WorkoutAudioSessionWorker {
         self.session = session
     }
 
-    func perform(_ command: AudioSessionCommand) -> AudioSessionWorkerResult {
+    func perform(_ command: AudioSessionCommand) async -> AudioSessionWorkerResult {
         events = []
         measurements = []
         shouldRetry = false
@@ -390,10 +390,9 @@ private actor WorkoutAudioSessionWorker {
         case .deactivate:
             keepsActive = false
             endDucking()
-            measured(.deactivate) {
-                _ = setActive(false, options: .notifyOthersOnDeactivation)
-                isActive = false
-            }
+            let start = ProcessInfo.processInfo.systemUptime
+            await releaseSession()
+            record(.deactivate, since: start)
         case .interruption(let interruptionEvents, let began):
             if began {
                 isDucking = false
@@ -419,6 +418,23 @@ private actor WorkoutAudioSessionWorker {
         return AudioSessionWorkerResult(isDucking: isDucking, isActive: isActive,
                                         activationSucceeded: activationSucceeded, didReactivate: didReactivate,
                                         shouldRetry: shouldRetry, events: events, measurements: measurements)
+    }
+
+    /// Releases the session for good. A busy release after a failed restore is retried here, before the caller hands
+    /// the session on: a retry left for later would release it from under the next owner. The facade sends one command
+    /// at a time, so nothing else runs on this actor during the waits.
+    private func releaseSession() async {
+        var released = setActive(false, options: .notifyOthersOnDeactivation)
+        while !released, restoreAttempt > 0, restoreAttempt < AudioSessionRestorePolicy.maximumAttempts - 1 {
+            restoreAttempt += 1
+            try? await Task.sleep(nanoseconds: UInt64(AudioSessionRestorePolicy.retryDelay * 1_000_000_000))
+            released = setActive(false, options: .notifyOthersOnDeactivation)
+        }
+        // The base category stops lowering other audio even if every release failed.
+        if restoreAttempt > 0 { configureBaseCategory() }
+        restoreAttempt = 0
+        shouldRetry = false
+        isActive = false
     }
 
     private var category: AVAudioSession.Category { isRecordingEnabled ? .playAndRecord : .playback }
@@ -492,12 +508,14 @@ private actor WorkoutAudioSessionWorker {
 
     private func measured<T>(_ step: AudioWorkStep, _ work: () -> T) -> T {
         let start = ProcessInfo.processInfo.systemUptime
-        defer {
-            measurements.append(AudioSessionMeasurement(step: step,
-                                                         duration: ProcessInfo.processInfo.systemUptime - start,
-                                                         executionContext: .worker))
-        }
+        defer { record(step, since: start) }
         return work()
+    }
+
+    private func record(_ step: AudioWorkStep, since start: TimeInterval) {
+        measurements.append(AudioSessionMeasurement(step: step,
+                                                     duration: ProcessInfo.processInfo.systemUptime - start,
+                                                     executionContext: .worker))
     }
 
     private func setCategory(_ category: AVAudioSession.Category, mode: AVAudioSession.Mode,
