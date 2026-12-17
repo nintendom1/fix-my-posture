@@ -33,6 +33,22 @@ Settings → Developer diagnostics → **Reset week** asks first, then sends `.r
 - Workouts already saved stay with the old week: they are not credited again, not offered as "Use today's workout", and today's checkmark clears. The archived week records when it ended (`endedEarlyAt`), so only workouts started before that belong to it.
 - Without a running week (before the story, or already between weeks) it does nothing.
 
+## Next day (developer)
+
+Settings → Developer diagnostics → **Next day** (next to Reset week) asks first, then makes today count as the next day. It does not change the clock. `StoryProgressKeeper.advanceDay` takes in saved history (as at launch), then sends `.advanceDay`, and shows where the story is: "Day 3", "The week ended.", "No week is running." or, with the clock behind, "The week ends when the clock catches up."
+
+- Every stored day key moves back one calendar day; the week then expires as it would on a tick, so pressing on Day 7 ends and rates it.
+- Moments (`lastSeenDate`, `metAt`, `endedEarlyAt`) do not move: they are compared with real workout times.
+- Workouts saved before the press stay on their day: they are not credited again or offered as "Use today's workout". Today's checkmark and "Not today" clear.
+- Workout history keeps its real dates. A week's highlights still take its own workouts, by each one's stored day; a saved workout the story never took in has no stored day and counts on its real date.
+- With the clock behind the last time the app saw it, a press moves the days but cannot end the week, even past Day 7. The week ends when the clock catches up.
+- Her notification memory compares a workout's real date with her window's moved days, so after a press it can bring up a workout from before she saw you.
+- History, posture, adaptive training and "last workout" do not move.
+
+## Kept weeks
+
+The story file keeps the newest `StoryConfig.keptWeeks` (12) finished weeks. When a week ends, older ones are dropped with their workout ids, and workouts started up to `ignoredThrough` are ignored from then on, so a launch never brings them back. Week numbers stay as hidden ids and are not shown on screen. An older story file loads unchanged and is trimmed when its next week ends.
+
 ## Resume points
 
 | Closed during | What Continue Story shows next |
@@ -46,9 +62,9 @@ Settings → Developer diagnostics → **Reset week** asks first, then sends `.r
 
 ## Home and Progress
 
-Home reads `StoryProgress.homeSnapshot`: cycle, day, seven dots, whether she is present, the checkmark on Continue Story once today's story is done, and "A new week starts when you do." between weeks.
+Home reads `StoryProgress.homeSnapshot`: day ("Day 4", never the week number), seven dots, whether she is present, the checkmark on Continue Story once today's story is done, and "A new week starts when you do." between weeks.
 
-Progress lists past weeks with their grades and the scenes already seen. A row replays it.
+Progress lists past weeks with their grades and the scenes already seen. A row replays it. A note under the Story heading says which parts follow the workouts and which are random.
 
 ## Testing with the bridge
 

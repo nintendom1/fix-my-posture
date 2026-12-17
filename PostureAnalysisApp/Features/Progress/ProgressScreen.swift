@@ -328,6 +328,10 @@ struct ProgressScreen: View {
                 .font(HomeStyle.sectionHeading)
                 .foregroundStyle(palette.textPrimary)
                 .accessibilityAddTraits(.isHeader)
+            Text(ProgressStoryState.branchNote)
+                .font(HomeStyle.metadata)
+                .foregroundStyle(palette.textSecondary)
+                .fixedSize(horizontal: false, vertical: true)
             ForEach(viewModel.state.story.weeks) { week in
                 storyRow(title: week.title, detail: week.detail, id: "progress.story.week\(week.id)") {
                     viewModel.send(.replayRating(week.id))

@@ -19,7 +19,7 @@ Package 6 of the Re:Phase run (#204). Home, the cold-launch opening and the Cont
 
 Top to bottom (scrolling; Quick Start may fall below the fold):
 
-1. The story hero, 285 pt, edge to edge, with the gym running up behind the status bar. The date, "Home" and Settings sit on a soft gradient at the top left, away from her face. At the bottom: `Cycle N · Day M` with the seven dots, then Continue Story (near full width, 54 pt). Today's dot is ringed and never filled unless that day is also complete; completed days are filled mint with a check.
+1. The story hero, 285 pt, edge to edge, with the gym running up behind the status bar. The date, "Home" and Settings sit on a soft gradient at the top left, away from her face. At the bottom: `Day M` with the seven dots, then Continue Story (near full width, 54 pt). Today's dot is ringed and never filled unless that day is also complete; completed days are filled mint with a check.
 2. Adaptive training: eyebrow, heading ("Find your starting point" when calibrating), a line of body text, one full-width 50 pt button ("Start Calibration" when calibrating, "Start" otherwise; its accessibility label stays the full title), and the alternative ("Or start <routine>") on its own row, at least 44 pt.
 3. Quick Start with All Exercises, the tiles (88 pt thumbnails), the last workout.
 

@@ -93,6 +93,8 @@ final class StoryPlayerModel {
     private(set) var staging = StoryStaging.initial
     /// Stage nodes reached by playing that the view has not shown yet, oldest first. `staging` is the last of them.
     private(set) var queuedStages: [StoryStaging] = []
+    /// The stage the view showed first, once it has taken it.
+    private(set) var openingStaging: StoryStaging?
     /// Counts Skips: the view then drops what it was playing and shows `staging` at once.
     private(set) var stageJumps = 0
     /// Every line shown so far, oldest first.
@@ -212,6 +214,9 @@ final class StoryPlayerModel {
         }
     }
 
+    /// The scene opens with the gym hidden, on the plain ground, so the transition into it must too.
+    var opensWithoutGym: Bool { !(openingStaging ?? queuedStages.first ?? staging).backdrop.visible }
+
     // MARK: Playing
 
     /// Plays `sceneID` from its first node.
@@ -243,10 +248,12 @@ final class StoryPlayerModel {
         replay(from: entry, to: NodeID(rawValue: node), result: result)
     }
 
-    /// A tap: finishes typing the line, or goes to the next one.
-    func tap() {
-        guard phase == .line else { return }
+    /// A tap: finishes typing the line, or goes to the next one. False when it did nothing.
+    @discardableResult
+    func tap() -> Bool {
+        guard phase == .line else { return false }
         if isFullyRevealed { advance() } else { revealAll() }
+        return true
     }
 
     func advance() {
@@ -326,6 +333,13 @@ final class StoryPlayerModel {
         drive(runtime.advance(from: state))
     }
 
+    /// The stage to draw as the view appears: the first queued one, else where the scene already stands.
+    func takeOpeningStage() -> StoryStaging {
+        let stage = takeNextStage() ?? staging
+        if openingStaging == nil { openingStaging = stage }
+        return stage
+    }
+
     /// The oldest stage the view has not shown, which it now takes.
     func takeNextStage() -> StoryStaging? {
         queuedStages.isEmpty ? nil : queuedStages.removeFirst()
@@ -347,6 +361,7 @@ final class StoryPlayerModel {
         revealedCount = 0
         staging = .initial
         queuedStages = []
+        openingStaging = nil
         carriedResult = nil
         history = []
         mood = nil

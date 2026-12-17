@@ -48,6 +48,8 @@ public enum StoryEvent: Codable, Equatable, Sendable {
     case tick
     /// Developer: end the current week now, as a normal week end. Does nothing without a running week.
     case resetWeek
+    /// Developer: every stored day moves one day back, so today counts as the next day. Moments keep their times.
+    case advanceDay
     /// Resets story state only.
     case newPlaythrough
 }

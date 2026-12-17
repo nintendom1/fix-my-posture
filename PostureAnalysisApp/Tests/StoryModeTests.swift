@@ -213,6 +213,91 @@ final class StoryModeTests: XCTestCase {
         XCTAssertNil(keeper.state.currentCycle)
     }
 
+    // MARK: Next day
+
+    func testNextDayFromSettingsAsksFirstTakesHistoryInAndSaysWhereTheStoryIs() {
+        let keeper = makeKeeper()
+        keeper.apply(.visitStarted(sceneID: "first-run"))
+        keeper.apply(.visitWorkoutReached)
+        // Saved, but the story has not seen it: it must stay on today, not land on the new day.
+        history.records = [record(startedAt: clock.date)]
+        var changes = 0
+        var replans = 0
+        keeper.onChange = { changes += 1 }
+        keeper.onVoiceInputsChanged = { replans += 1 }
+        let settings = SettingsViewModel(preferences: InMemoryPreferences(), router: AppRouter(),
+                                         advanceStoryDay: { keeper.advanceDay() })
+
+        settings.requestNextDay()
+        XCTAssertTrue(settings.isNextDayConfirmationPresented)
+        settings.cancelNextDay()
+        XCTAssertNil(settings.storyDayNote)
+
+        settings.requestNextDay()
+        settings.confirmNextDay()
+
+        XCTAssertEqual(settings.storyDayNote, "Day 2")
+        XCTAssertEqual(keeper.state.currentCycle?.score, 1)
+        XCTAssertTrue(keeper.unusedWorkoutsToday().isEmpty)
+        let home = StoryProgressHomeStateProvider(keeper: keeper).homeState(asOf: clock.date)
+        XCTAssertEqual(home.summary, "Day 2")
+        XCTAssertGreaterThan(changes, 0)
+        XCTAssertGreaterThan(replans, 0)
+
+        let advanced = keeper.state
+        keeper.launch()
+        XCTAssertEqual(keeper.state, advanced)
+
+        for _ in 0..<6 {
+            settings.requestNextDay()
+            settings.confirmNextDay()
+        }
+        XCTAssertEqual(settings.storyDayNote, "The week ended.")
+        settings.requestNextDay()
+        settings.confirmNextDay()
+        XCTAssertEqual(settings.storyDayNote, "No week is running.")
+    }
+
+    func testAWeeksHighlightsAfterNextDayAreItsOwnWorkouts() {
+        let keeper = makeKeeper()
+        keeper.apply(.visitStarted(sceneID: "first-run"))
+        keeper.apply(.visitWorkoutReached)
+        func save(_ record: WorkoutRecord) {
+            history.records.append(record)
+            keeper.workoutSaved(StoryWorkoutFacts(record: record))
+        }
+        for _ in 0..<7 {
+            save(record(startedAt: clock.date))
+            clock.advance(days: 1)
+        }
+        keeper.tick()
+
+        // The second week runs on one real day, so its days end up on the first week's real dates.
+        var own = record(startedAt: clock.date)
+        own.entries[0].exerciseID = .shoulderPress
+        save(own)
+        XCTAssertEqual(keeper.state.currentCycle?.number, 2)
+        for _ in 0..<7 { _ = keeper.advanceDay() }
+
+        XCTAssertNil(keeper.state.currentCycle)
+        XCTAssertEqual(keeper.state.archivedCycles.map { $0.highlights.map(\.exerciseID) },
+                       [[ExerciseID.airSquat.rawValue], [ExerciseID.shoulderPress.rawValue]])
+    }
+
+    func testNextDayWithTheClockBehindSaysTheWeekHasNotEnded() {
+        let keeper = makeKeeper()
+        keeper.apply(.visitStarted(sceneID: "first-run"))
+        keeper.apply(.visitWorkoutReached)
+        history.records = [record(startedAt: clock.date)]
+        keeper.launch()
+        clock.advance(days: 6)
+        keeper.tick()
+        clock.date.addTimeInterval(-60)
+
+        XCTAssertEqual(keeper.advanceDay(), "The week ends when the clock catches up.")
+        XCTAssertNotNil(keeper.state.currentCycle)
+    }
+
     // MARK: Events
 
     func testADirectWorkoutSavedByTheCoachReachesTheStoryWithItsItems() throws {

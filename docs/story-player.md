@@ -11,7 +11,9 @@ The story player shows a scene from `Packages/Narrative` inside Continue Story. 
 
 ### Controls
 
-Tap the text box or the floor under it to advance (a first tap finishes the typing). The controls sit in one row just above the text box, never over her face: Close, History, Auto (toggles auto-advance), Speed (cycles slow, normal, fast and instant) and Skip. At the workout step only Close and History remain. Auto and speed are remembered.
+Tap the text box or the floor under it to advance (a first tap finishes the typing). The controls sit in one row just above the text box, never over her face: Close, History, Auto (toggles auto-advance), Speed (cycles slow, normal, fast and instant) and Skip. At the workout step only Close and History remain. Auto and speed are remembered. A tap that finishes the typing or moves on plays `dialogueAdvance`; a tap that does nothing and auto-advance are silent.
+
+The Continue Story transition fades in the gym, or, when the scene opens with the gym hidden (the first stage the player will show), the same plain ground the player draws.
 
 Close always asks first. The alert says what is kept (`StoryCloseNotice`), with **Keep reading** as the cancel button, and auto-advance waits while it or History is up.
 

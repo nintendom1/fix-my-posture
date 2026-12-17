@@ -243,6 +243,7 @@ struct AppShellView: View {
             workoutRecordings: environment.makeWorkoutRecordingsViewModel(),
             soundDidChange: { [weak environment] in environment?.audioDirector.preferencesChanged() },
             endStoryWeek: { [weak environment] in environment?.storyKeeper.resetWeek() },
+            advanceStoryDay: { [weak environment] in environment?.storyKeeper.advanceDay() ?? "" },
             makeCalibration: { [weak environment] kind, onFinish in
                 environment?.makeCalibrationViewModel(kind: kind, onFinish: onFinish)
             }

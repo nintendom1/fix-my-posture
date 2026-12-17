@@ -1,7 +1,7 @@
 import Foundation
 
 /// Every accessibility label Home gives its controls, in one place, so the views and the parity test use the same words.
-/// The reskin keeps every label the Train screen had; Continue Story and the cycle record are new.
+/// The reskin keeps every label the Train screen had; Continue Story and the week record are new.
 enum HomeAccessibility {
     static let settings = "Settings"
     static let allExercises = "All Exercises"
@@ -23,7 +23,7 @@ enum HomeAccessibility {
     static func exerciseTile(name: String, target: String) -> String { "\(name), \(target)" }
 
     static func cycleRecord(_ story: StoryHomeState) -> String {
-        "Cycle record. \(story.summary). \(story.filledDays) of \(StoryHomeState.dayCount) days complete."
+        "Week record. \(story.summary). \(story.filledDays) of \(StoryHomeState.dayCount) days complete."
             + (story.isBetweenWeeks ? " \(StoryHomeState.betweenWeeksMessage)" : "")
     }
 

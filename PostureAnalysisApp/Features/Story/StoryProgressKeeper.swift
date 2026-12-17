@@ -86,6 +86,23 @@ final class StoryProgressKeeper: StoryWorkoutSink, StoryVoiceProviding {
         apply(.resetWeek)
     }
 
+    /// Developer: today counts as the next story day. History is taken in first, so no unseen workout lands on
+    /// the new day. Returns where the story now is.
+    func advanceDay() -> String {
+        launch()
+        let hadWeek = state.currentCycle != nil
+        let inputs = state.voiceInputs
+        apply(.advanceDay)
+        // Planned messages depend on when the week ends, even when no stored voice input changed.
+        if state.voiceInputs == inputs { onVoiceInputsChanged?() }
+        guard let cycle = state.currentCycle else { return hadWeek ? "The week ended." : "No week is running." }
+        // With the clock behind, the week cannot expire yet, though today may be past its last day.
+        guard cycle.dayKeys.contains(StoryProgress.dayKey(for: now(), calendar: calendar)) else {
+            return "The week ends when the clock catches up."
+        }
+        return "Day \(homeSnapshot(asOf: now()).dayNumber)"
+    }
+
     /// The app came to the front.
     func tick() {
         apply(.tick)
@@ -175,18 +192,35 @@ final class StoryProgressKeeper: StoryWorkoutSink, StoryVoiceProviding {
         }
     }
 
-    /// A week reset shares its day with the next week, so each one's history is cut at the moment of the reset.
+    /// A week's workouts are the ones stored on its days, which "Next day" moves away from their real dates. A week
+    /// reset shares its day with the next week, so each one's history is also cut at the moment of the reset.
     private func highlights(cycleNumber: Int, dayKeys: [String]) -> [StoryHighlight] {
         guard let first = dayKeys.first.flatMap(date(forDayKey:)), let last = dayKeys.last.flatMap(date(forDayKey:)),
               let end = calendar.date(byAdding: .day, value: 1, to: last) else { return [] }
         let resetBefore = state.archivedCycles.filter { $0.number < cycleNumber }.compactMap(\.endedEarlyAt).max()
         let endedEarly = state.archivedCycles.first { $0.number == cycleNumber }?.endedEarlyAt
-        let records = (history?() ?? []).filter { record in
-            if let resetBefore, record.startedAt >= first, record.startedAt < resetBefore { return false }
-            if let endedEarly, record.startedAt >= endedEarly { return false }
-            return true
+        let records = (history?() ?? []).compactMap { record -> WorkoutRecord? in
+            let dated = onStoredDay(record)
+            if let resetBefore, dated.startedAt >= first, record.startedAt < resetBefore { return nil }
+            if let endedEarly, record.startedAt >= endedEarly { return nil }
+            // A trimmed week's workout has no stored day left, and belongs to no kept week.
+            if state.workoutDayKeys[record.id.uuidString] == nil, let ignored = state.ignoredThrough,
+               record.startedAt >= first, record.startedAt <= ignored { return nil }
+            return dated
         }
         return highlighter.highlights(history: records, weekStart: first, weekEnd: end, calendar: calendar)
+    }
+
+    /// The record moved to its stored day, at the same time of day. One with no stored day keeps its real date.
+    private func onStoredDay(_ record: WorkoutRecord) -> WorkoutRecord {
+        guard let key = state.workoutDayKeys[record.id.uuidString],
+              key != StoryProgress.dayKey(for: record.startedAt, calendar: calendar),
+              let day = date(forDayKey: key) else { return record }
+        let time = calendar.dateComponents([.hour, .minute, .second], from: record.startedAt)
+        var moved = record
+        moved.startedAt = calendar.date(bySettingHour: time.hour ?? 0, minute: time.minute ?? 0,
+                                        second: time.second ?? 0, of: day) ?? day
+        return moved
     }
 
     func date(forDayKey key: String) -> Date? {

@@ -21,7 +21,7 @@ final class HomeViewModelTests: XCTestCase {
         XCTAssertEqual(state.cycle, 1)
         XCTAssertEqual(state.day, 1)
         XCTAssertEqual(state.filledDays, 0)
-        XCTAssertEqual(state.summary, "Cycle 1 · Day 1")
+        XCTAssertEqual(state.summary, "Day 1")
         XCTAssertEqual(state, .placeholder)
     }
 
@@ -218,7 +218,7 @@ final class HomeViewModelTests: XCTestCase {
     func testCycleRecordLabelReadsTheCycleDayAndDots() {
         XCTAssertEqual(
             HomeAccessibility.cycleRecord(StoryHomeState(cycle: 2, day: 4, filledDays: 3)),
-            "Cycle record. Cycle 2 · Day 4. 3 of 7 days complete."
+            "Week record. Day 4. 3 of 7 days complete."
         )
     }
 

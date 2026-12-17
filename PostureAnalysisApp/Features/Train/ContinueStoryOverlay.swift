@@ -72,7 +72,7 @@ struct ContinueStoryOverlay: View {
                 let elapsed = max(0, AppActivity.shared.activeElapsed(since: openedAt, at: context.date))
                 let t = isReady ? StoryTransitionTimeline.readyAt : elapsed
                 let frame = StoryTransitionTimeline.frame(at: t, reduced: reduced)
-                ContinueStoryFrameView(frame: frame) { entrance in
+                ContinueStoryFrameView(frame: frame, opensWithoutGym: opensWithoutGym) { entrance in
                     StoryOverlayScene(host: host, entrance: entrance, safeInsets: outer.safeAreaInsets,
                                       isLeaving: isLeaving, onClose: close, onNeverMind: close)
                 }
@@ -96,6 +96,11 @@ struct ContinueStoryOverlay: View {
         }
         .accessibilityElement(children: .contain)
         .accessibilityAddTraits(.isModal)
+    }
+
+    /// True when the scene about to show opens with the gym hidden. The rating screen draws its own.
+    private var opensWithoutGym: Bool {
+        host?.rating == nil && host?.model?.opensWithoutGym == true
     }
 
     private func close() {
@@ -204,21 +209,31 @@ private struct StoryOverlayScene: View {
 /// gym and under the veil and sheen, and gets the entrance values it rides in on.
 struct ContinueStoryFrameView<Scene: View>: View {
     let frame: StoryTransitionTimeline.Frame
+    /// Fades in the player's plain ground in place of the gym.
+    let opensWithoutGym: Bool
     let scene: (StoryEntrance) -> Scene
 
-    init(frame: StoryTransitionTimeline.Frame, @ViewBuilder scene: @escaping (StoryEntrance) -> Scene) {
+    init(frame: StoryTransitionTimeline.Frame, opensWithoutGym: Bool = false,
+         @ViewBuilder scene: @escaping (StoryEntrance) -> Scene) {
         self.frame = frame
+        self.opensWithoutGym = opensWithoutGym
         self.scene = scene
     }
 
     var body: some View {
         GeometryReader { proxy in
             ZStack {
-                // Sharp and pre-blurred photos crossfade; the blur is never animated live.
-                GymBackdrop(
-                    focus: 1 - min(1, max(0, frame.gymBlur / 7)),
-                    scale: frame.gymScale
-                )
+                Group {
+                    if opensWithoutGym {
+                        RePhaseColors.ambientGradient
+                    } else {
+                        // Sharp and pre-blurred photos crossfade; the blur is never animated live.
+                        GymBackdrop(
+                            focus: 1 - min(1, max(0, frame.gymBlur / 7)),
+                            scale: frame.gymScale
+                        )
+                    }
+                }
                 .opacity(frame.gymOpacity)
 
                 scene(StoryEntrance(frame: frame))

@@ -44,7 +44,7 @@ struct StoryHomeState: Equatable {
     /// Cycle 1, day 1, nothing filled, companion away.
     static let placeholder = StoryHomeState(cycle: 1, day: 1, filledDays: 0)
 
-    var summary: String { "Cycle \(cycle) · Day \(day)" }
+    var summary: String { "Day \(day)" }
 }
 
 /// Where Home reads the story's cycle and day.
