@@ -37,7 +37,7 @@ struct TrainHomeScreen: View {
                 let size = CGSize(width: proxy.size.width + insets.leading + insets.trailing,
                                   height: proxy.size.height + insets.top + insets.bottom)
                 Color.clear
-                    .onChange(of: HomeWindow(size: size, safeTop: insets.top), initial: true) { _, new in
+                    .onChange(of: HomeWindow(size: size, safeTop: insets.top, safeLeading: insets.leading), initial: true) { _, new in
                         window = new
                     }
             }

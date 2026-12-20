@@ -3,13 +3,21 @@ import UIKit
 import XCTest
 @testable import PostureAnalysisApp
 
-/// Tent mode: a foldable standing in a V with the outer screen sideways, 678 x 466 pt, assumed insets right 84 and
-/// bottom 34 and a clock block at (594, 0, 84, 124). None of this is measured on the phone yet.
+/// Tent mode: a foldable standing in a V with the outer screen sideways, 678 x 466 pt. Measured on the simulated Duo:
+/// turned left (interface orientation 4) the insets are right 84 and bottom 34 with the clock block at
+/// (594, 384, 84, 82) and the camera cutout at (612, 400, 37, 37); turned right (3) they are left 84 and bottom 34, the
+/// block (0, 0, 84, 82) and the cutout (29, 29, 37, 37). Not yet measured on a phone.
 private enum Tent {
     static let window = CGSize(width: 678, height: 466)
     static let insets = EdgeInsets(top: 0, leading: 0, bottom: 34, trailing: 84)
     static let local = CGSize(width: 594, height: 432)
-    static let clock = CGRect(x: 594, y: 0, width: 84, height: 124)
+    static let clock = CGRect(x: 594, y: 384, width: 84, height: 82)
+    static let cutout = CGRect(x: 612, y: 400, width: 37, height: 37)
+    // Turned right: the strip is on the left.
+    static let leftInsets = EdgeInsets(top: 0, leading: 84, bottom: 34, trailing: 0)
+    static let leftClock = CGRect(x: 0, y: 0, width: 84, height: 82)
+    static let leftCutout = CGRect(x: 29, y: 29, width: 37, height: 37)
+    static let leftLayout = WorkoutHUDLayout.make(size: window, safeInsets: leftInsets, shape: .shortWide)
     /// The 3:4 stage: full height, so 349.5 wide, starting at 328.5.
     static let stage = CGRect(x: 328.5, y: 0, width: 349.5, height: 466)
     static let layout = WorkoutHUDLayout.make(size: window, safeInsets: insets, shape: .shortWide)
@@ -170,6 +178,69 @@ final class TentModeTests: XCTestCase {
 
     // MARK: Complete
 
+    func testWithTheStripOnTheLeftTheWholePanelMirrorsAndTheStageGoesLeft() throws {
+        let layout = Tent.leftLayout
+        XCTAssertTrue(layout.isTent)
+        XCTAssertTrue(layout.isMirrored)
+        XCTAssertFalse(Tent.layout.isMirrored)
+        // Local space starts at window x 84: the stage is window 0...349.5, which is local -84...265.5.
+        let regions = layout.regions(in: Tent.local)
+        XCTAssertEqual(regions.stage, CGRect(x: -84, y: 0, width: 349.5, height: 466))
+        XCTAssertEqual(regions.controls, CGRect(x: 273.5, y: 0, width: 320.5, height: 432), "an 8 pt gap after the stage")
+        let slots = try XCTUnwrap(layout.slots(in: Tent.local, showsMeasurements: false))
+        XCTAssertEqual(slots.buttons, CGRect(x: 273.5, y: 12, width: 44, height: 408), "beside the stage")
+        XCTAssertEqual(slots.pause, CGRect(x: 478, y: 324, width: 96, height: 96), "outer lower right")
+        XCTAssertEqual(slots.tooHard, CGRect(x: 329.5, y: 360, width: 136.5, height: 44))
+        XCTAssertEqual(slots.progress, CGRect(x: 329.5, y: 410, width: 136.5, height: 10))
+        XCTAssertEqual(slots.title, CGRect(x: 372, y: 12, width: 202, height: 44))
+        XCTAssertEqual(slots.chips, CGRect(x: 325.5, y: 64, width: 248.5, height: 64))
+        XCTAssertEqual(slots.count, CGRect(x: 325.5, y: 132, width: 248.5, height: 146))
+        XCTAssertEqual(slots.cardRoom, CGRect(x: 325.5, y: 12, width: 256.5, height: 304))
+        // The same panel, mirrored: every slot's width and height match the strip-on-the-right panel.
+        let right = try XCTUnwrap(Tent.layout.slots(in: Tent.local, showsMeasurements: false))
+        for (a, b) in [(right.buttons, slots.buttons), (right.pause, slots.pause), (right.count, slots.count),
+                       (right.title, slots.title), (right.tooHard, slots.tooHard), (right.cardRoom, slots.cardRoom)] {
+            XCTAssertEqual(a.size, b.size)
+            XCTAssertEqual(a.minX + b.maxX, 594, accuracy: 0.001, "a mirror image across the local width")
+        }
+        // Window space: nothing readable or tappable under the clock block or the cutout.
+        func window(_ rect: CGRect) -> CGRect { rect.offsetBy(dx: 84, dy: 0) }
+        for (name, rect) in [("buttons", slots.buttons), ("pause", slots.pause), ("title", slots.title),
+                             ("chips", slots.chips), ("count", slots.count), ("tooHard", slots.tooHard),
+                             ("cue", slots.cue)] {
+            XCTAssertFalse(window(rect).intersects(Tent.leftClock), "\(name) \(window(rect))")
+            XCTAssertFalse(window(rect).intersects(Tent.leftCutout), name)
+            XCTAssertGreaterThanOrEqual(window(rect).minX, name == "cue" ? 0 : 349.5 + 8 - 0.001, name)
+        }
+        // The cue is on the stage and below the block (82), with a gap.
+        XCTAssertEqual(window(slots.cue), CGRect(x: 12, y: 90, width: 325.5, height: WorkoutHUDLayout.cueHeight))
+        // Turned left: the cue is at the stage's top and clear of the block and the cutout at the bottom right.
+        let rightCue = try XCTUnwrap(Tent.layout.slots(in: Tent.local)).cue
+        XCTAssertEqual(rightCue.minY, 12)
+        XCTAssertFalse(rightCue.intersects(Tent.clock))
+        XCTAssertFalse(rightCue.intersects(Tent.cutout))
+        XCTAssertEqual(layout.topScrimHeight, 82 + 24)
+        XCTAssertEqual(layout.bottomScrimHeight, 0)
+        XCTAssertEqual(Tent.layout.topScrimHeight, 0)
+        XCTAssertEqual(Tent.layout.bottomScrimHeight, 82 + 24)
+    }
+
+    func testCompleteMirrorsWithTheStripOnTheLeft() {
+        // Turned right the frame starts after the strip: the results beside it, the buttons on the other side.
+        let frame = CGRect(x: 84, y: 0, width: 594, height: 432)
+        let layout = WorkoutCompleteLayout.make(frame: frame, shape: .shortWide, rowCount: 3, offersHistory: true)
+        let right = WorkoutCompleteLayout.make(frame: CGRect(x: 0, y: 0, width: 594, height: 432), shape: .shortWide,
+                                               rowCount: 3, offersHistory: true)
+        XCTAssertEqual(layout.results.width, right.results.width, accuracy: 0.001)
+        XCTAssertEqual(layout.done.width, right.done.width, accuracy: 0.001)
+        XCTAssertEqual(layout.done.height, right.done.height, accuracy: 0.001)
+        XCTAssertEqual(layout.results.minX + right.results.maxX, 594, accuracy: 0.001)
+        XCTAssertEqual(layout.done.minX + right.done.maxX, 594, accuracy: 0.001)
+        XCTAssertLessThanOrEqual(layout.results.maxX, layout.done.minX - 8)
+        XCTAssertGreaterThanOrEqual(layout.results.minX, 0)
+        XCTAssertLessThanOrEqual(layout.done.maxX, 594)
+    }
+
     func testCompleteUsesTheBookPage() throws {
         let frame = CGRect(x: 0, y: 0, width: 594, height: 432)
         let layout = WorkoutCompleteLayout.make(frame: frame, shape: .shortWide, rowCount: 3, offersHistory: true)
@@ -244,6 +315,27 @@ final class TentModeRenderTests: XCTestCase {
             .frame(width: Tent.local.width, height: Tent.local.height)
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
             .ignoresSafeArea()
+    }
+
+    /// Turned right: the strip and the clock block are on the left, so the stage goes left and the panel right.
+    func testTurnedRightThePanelStandsOnTheRightAndNothingIsUnderTheClock() throws {
+        for (name, frame) in [("active", "camera-active"), ("rest", "camera-rest-coach-muted"),
+                              ("effort", "camera-effort"), ("tilt", "camera-tilt")] {
+            let view = WorkoutCameraFixtures.screen(frameID: frame, shape: .shortWide, insets: Tent.leftInsets)
+            let result = try SnapshotHost.render(view, frameId: "tent-left-\(name)", size: Tent.window)
+            save(result.image, "left-\(name)")
+            for (id, rect) in result.snapshotMeasuredAnchors where id.hasPrefix("camera.") {
+                if id == "camera.cardRoom" { continue }
+                XCTAssertFalse(rect.intersects(Tent.leftClock), "\(name): \(id) \(rect) is under the clock block")
+                XCTAssertFalse(rect.intersects(Tent.leftCutout), "\(name): \(id) \(rect) is under the cutout")
+                if id != "camera.statePill" {
+                    XCTAssertGreaterThanOrEqual(rect.minX, 349.5 + 8 - 0.5, "\(name): \(id) \(rect) is on the stage")
+                }
+            }
+            if let pause = result.snapshotMeasuredAnchors["camera.primary"] {
+                XCTAssertEqual(pause.maxX, 658, accuracy: 1, "\(name): Pause is at the outer lower right")
+            }
+        }
     }
 
     func testEveryStateKeepsThePanelApartFromTheStageAndTheClock() throws {

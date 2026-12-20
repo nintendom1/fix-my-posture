@@ -54,7 +54,17 @@ struct WorkoutCompleteLayout: Equatable {
             // hold long exercise names), not where the workout's stage begins.
             let stageLeft = frame.minX + frame.width * tentButtonsShare
             let divider = CGRect(x: stageLeft, y: frame.minY, width: 0, height: frame.height)
-            return book(frame: frame, gutter: divider, gap: tentGap, rowCount: rowCount, offersHistory: offersHistory)
+            let layout = book(frame: frame, gutter: divider, gap: tentGap, rowCount: rowCount, offersHistory: offersHistory)
+            // A strip on the left (the frame starts after it) puts the results on its side and the buttons on the
+            // other: the same page, flipped across the frame.
+            guard frame.minX >= WorkoutHUDLayout.dockMinimumInset else { return layout }
+            func flip(_ rect: CGRect) -> CGRect {
+                rect == .zero ? rect : CGRect(x: frame.width - rect.minX - rect.width, y: rect.minY,
+                                              width: rect.width, height: rect.height)
+            }
+            return WorkoutCompleteLayout(isSplit: true, results: flip(layout.results), done: flip(layout.done),
+                                         history: flip(layout.history), close: flip(layout.close),
+                                         checkSize: layout.checkSize)
         case .wide(.some(let gutter)):
             return book(frame: frame, gutter: gutter, gap: foldMargin, rowCount: rowCount, offersHistory: offersHistory)
         }

@@ -5,6 +5,9 @@ import SwiftUI
 struct HomeWindow: Equatable {
     var size: CGSize
     var safeTop: CGFloat
+    /// The safe area on the left: a tent's strip when it is on that side, else 0. The window's own edge is this far
+    /// left of where the scroll content starts.
+    var safeLeading: CGFloat = 0
 
     static let unknown = HomeWindow(size: .zero, safeTop: 0)
 }
@@ -52,6 +55,8 @@ struct HomeLayout: Equatable {
     let contentTopGap: CGFloat
     /// Space above the heading, to clear a camera cutout that sits in the content.
     let headerClearance: CGFloat
+    /// How far the picture reaches left of the content's edge, to start at the window's edge under a left strip.
+    var pictureBleed: CGFloat = 0
 
     static func make(shape: WindowShape = .phone, isAccessibilitySize: Bool, window: HomeWindow = .unknown) -> HomeLayout {
         let standard = standardHeroHeight
@@ -75,9 +80,10 @@ struct HomeLayout: Equatable {
             return HomeLayout(heroHeight: base.heroHeight, heroLift: base.heroLift,
                               spriteHeight: (0.6 * window.size.height).rounded(), spriteWidthShare: 0.9,
                               stackedPictureHeight: base.stackedPictureHeight, stacksHero: isAccessibilitySize,
-                              tileColumns: isAccessibilitySize ? 1 : 2, columnLeading: columnX,
+                              tileColumns: isAccessibilitySize ? 1 : 2, columnLeading: columnX - window.safeLeading,
                               pictureWidth: leftWidth, pictureHeight: window.size.height,
-                              pinsPicture: true, contentTopGap: 0, headerClearance: clearance)
+                              pinsPicture: true, contentTopGap: 0, headerClearance: clearance,
+                              pictureBleed: window.safeLeading)
         }
 
         guard window.size.width > 0, window.size.height > 0 else { return phone() }

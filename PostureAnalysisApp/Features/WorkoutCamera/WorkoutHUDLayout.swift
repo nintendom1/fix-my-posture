@@ -59,6 +59,11 @@ struct WorkoutHUDLayout: Equatable {
     static let foldMargin: CGFloat = 20
     /// The gap between a tent's panel and its stage, where a book keeps `foldMargin`.
     static let tentGap: CGFloat = 8
+    /// Tent mode's clock blocks, measured on the simulated Duo, in window space. Strip on the right (turned left,
+    /// interface orientation 4): bottom right, cutout (612, 400, 37, 37). Strip on the left (turned right, 3): top
+    /// left, cutout (29, 29, 37, 37).
+    static let tentClockStripRight = CGRect(x: 594, y: 384, width: 84, height: 82)
+    static let tentClockStripLeft = CGRect(x: 0, y: 0, width: 84, height: 82)
     /// The system clock and battery block of the upright inner screen, in window space.
     static let clockBlock = CGRect(x: 525, y: 0, width: 144, height: 82)
     /// The clock block when the inner screen is on its side.
@@ -116,6 +121,9 @@ struct WorkoutHUDLayout: Equatable {
     /// True for a book made from a short, wide window (tent mode): no real fold, so the divider has no width and the
     /// panel keeps only `tentGap` from the stage.
     var isTent = false
+    /// True when a tent's strip (clock, cutout) is on the left: the stage goes left and the panel right, the panel
+    /// being the unmirrored one flipped across the window.
+    var isMirrored = false
 
     static let classic = WorkoutHUDLayout()
 
@@ -133,9 +141,12 @@ struct WorkoutHUDLayout: Equatable {
         case .shortWide:
             // A zero-width divider leaves the stage exactly 3:4 and the window's full height.
             let stageWidth = size.height * 3 / 4
-            let band = CGRect(x: size.width - stageWidth - safeInsets.leading, y: -safeInsets.top, width: 0,
-                              height: size.height)
-            return WorkoutHUDLayout(kind: .book, insets: safeInsets, fold: band, gutter: band, isTent: true)
+            // The camera goes on the strip's side, so a strip on the left mirrors the whole panel.
+            let mirrored = safeInsets.leading >= dockMinimumInset && safeInsets.trailing < dockMinimumInset
+            let bandX = mirrored ? stageWidth - safeInsets.leading : size.width - stageWidth - safeInsets.leading
+            let band = CGRect(x: bandX, y: -safeInsets.top, width: 0, height: size.height)
+            return WorkoutHUDLayout(kind: .book, insets: safeInsets, fold: band, gutter: band, isTent: true,
+                                    isMirrored: mirrored)
         case .phone, .short, .tall, .wide(gutter: nil):
             // The closed screen, the flat screen and a split all keep a strip down the trailing edge.
             let kind: Kind = safeInsets.trailing >= dockMinimumInset ? .dock : .classic
@@ -164,12 +175,14 @@ struct WorkoutHUDLayout: Equatable {
     var topScrimHeight: CGFloat {
         switch kind {
         case .split: return Self.clockBlock.maxY + 24
+        case .book where isTent: return isMirrored ? Self.tentClockStripLeft.maxY + 24 : 0
         case .book: return Self.sidewaysClockBlock.maxY + 24
         case .classic, .dock: return 220
         }
     }
     var bottomScrimHeight: CGFloat {
-        if placesElements { return 0 }
+        // A tent's clock is at the stage's bottom when the strip is on the right.
+        if placesElements { return isTent && !isMirrored ? Self.tentClockStripRight.height + 24 : 0 }
         return slimBar ? Self.slimBarRestingHeight + 40 : 330
     }
 
@@ -193,6 +206,10 @@ struct WorkoutHUDLayout: Equatable {
         guard placesElements else { return nil }
         // A book's room stops short of the buttons column, so the large overlays never cover it.
         if kind == .book, let column = slots(in: size)?.buttons {
+            if isMirrored {
+                let controls = regions(in: size).controls
+                return CGRect(x: column.maxX + 8, y: 0, width: max(0, controls.maxX - column.maxX - 8), height: size.height)
+            }
             return CGRect(x: 0, y: 0, width: column.minX - 8, height: size.height)
         }
         return regions(in: size).controls
@@ -290,6 +307,13 @@ struct WorkoutHUDLayout: Equatable {
                            dock: nil)
         case .book:
             let band = gutter ?? .zero
+            if isMirrored {
+                let stage = CGRect(x: -insets.leading, y: -insets.top, width: band.minX + insets.leading,
+                                   height: window.height)
+                let left = band.maxX + Self.tentGap
+                return Regions(stage: stage, controls: CGRect(x: left, y: 0, width: max(0, size.width - left),
+                                                              height: size.height), dock: nil)
+            }
             let stage = CGRect(x: band.maxX, y: -insets.top,
                                width: max(0, size.width + insets.trailing - band.maxX), height: window.height)
             let controls = CGRect(x: 0, y: 0, width: max(0, band.minX - (isTent ? Self.tentGap : Self.foldMargin)),
@@ -444,6 +468,31 @@ extension WorkoutHUDLayout {
     /// free, the measurements, then Pause lower left with the set line, "Too hard?" and the progress bar to its right.
     /// The eight buttons are one column, 44 pt each and 8 pt apart, which is 408 pt.
     fileprivate func tentSlots(in size: CGSize, showsMeasurements: Bool) -> Slots {
+        guard isMirrored else { return unmirroredTentSlots(in: size, showsMeasurements: showsMeasurements) }
+        // The same panel with the strip on the right, flipped across the window. Only the cue is placed afresh.
+        let strip = insets.leading
+        let window = windowSize(for: size)
+        let stageWidth = window.height * 3 / 4
+        let band = CGRect(x: window.width - stageWidth, y: -insets.top, width: 0, height: size.height)
+        let plain = WorkoutHUDLayout(
+            kind: .book,
+            insets: EdgeInsets(top: insets.top, leading: 0, bottom: insets.bottom, trailing: strip + insets.trailing),
+            fold: band, gutter: band, isTent: true)
+        let base = plain.unmirroredTentSlots(in: size, showsMeasurements: showsMeasurements)
+        func flip(_ rect: CGRect) -> CGRect {
+            CGRect(x: size.width - rect.minX - rect.width, y: rect.minY, width: rect.width, height: rect.height)
+        }
+        let stage = regions(in: size).stage
+        // Below the clock block, which sits at the stage's top left.
+        let belowClock = Self.tentClockStripLeft.maxY + 8 - insets.top
+        let cue = CGRect(x: stage.minX + 12, y: belowClock, width: max(0, stage.width - 24), height: Self.cueHeight)
+        return Slots(title: flip(base.title), chips: flip(base.chips), cue: cue, count: flip(base.count),
+                     tooHard: flip(base.tooHard), pause: flip(base.pause), progress: flip(base.progress),
+                     setLine: flip(base.setLine), measurements: flip(base.measurements), buttons: flip(base.buttons),
+                     buttonsAxis: base.buttonsAxis, cardRoom: flip(base.cardRoom))
+    }
+
+    fileprivate func unmirroredTentSlots(in size: CGSize, showsMeasurements: Bool) -> Slots {
         let margin = Self.sideMargin
         let controls = regions(in: size).controls
         let columnX = controls.maxX - Self.controlButton
@@ -469,10 +518,10 @@ extension WorkoutHUDLayout {
         let count = CGRect(x: margin, y: countTop, width: textWidth, height: max(0, measurements.minY - 4 - countTop))
         // Cards keep 12 pt from the screen's left edge and 8 pt from the buttons column.
         let room = CGRect(x: 12, y: 12, width: columnX - 8 - 12, height: max(0, pause.minY - 8 - 12))
-        // On the stage, below the clock block and the cutout.
+        // On the stage. The clock block and cutout are at its bottom right, so the top is clear.
         let stage = regions(in: size).stage
-        let belowClock = max(Self.sidewaysClockBlock.maxY, Self.sidewaysCutout.maxY) + 8 - insets.top
-        let cue = CGRect(x: stage.minX + 12, y: belowClock, width: max(0, stage.width - 24), height: Self.cueHeight)
+        let cue = CGRect(x: stage.minX + 12, y: max(12 - insets.top, 4), width: max(0, stage.width - 24),
+                         height: Self.cueHeight)
         return Slots(title: title, chips: chips, cue: cue, count: count, tooHard: tooHard, pause: pause,
                      progress: progress, setLine: setLine, measurements: measurements, buttons: buttons,
                      buttonsAxis: .vertical, cardRoom: room)

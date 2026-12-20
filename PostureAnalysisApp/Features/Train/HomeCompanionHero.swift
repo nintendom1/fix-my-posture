@@ -45,6 +45,7 @@ struct HomeCompanionHeroView<Header: View>: View {
                 .frame(width: layout.pictureWidth, height: layout.pictureHeight)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .clipShape(Self.edge)
+                .offset(x: -layout.pictureBleed)
                 .pinned(layout.pinsPicture)
             .allowsHitTesting(false)
             .openingLayer(1)
