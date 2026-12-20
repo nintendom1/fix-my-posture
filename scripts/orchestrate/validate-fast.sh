@@ -15,6 +15,12 @@ DERIVED="$ROOT/build/validation"
 RESULTS="$DERIVED/Logs/Test"
 LOGS="$ROOT/build"
 SPLIT="$SCRIPT_DIR/test_split.py"
+BOUNDED=("python3" "$SCRIPT_DIR/run_bounded.py")
+# Deadlines in seconds, each settable from the environment. A stuck test or simulator runner must not hold the
+# validation lock forever; these are generous so a slow machine still finishes.
+HALF_TIMEOUT="${FMP_HALF_TIMEOUT:-1500}"
+CHECK_TIMEOUT="${FMP_CHECK_TIMEOUT:-1500}"
+BUILD_TIMEOUT="${FMP_BUILD_TIMEOUT:-2700}"
 
 sim=""
 only=""
@@ -29,52 +35,35 @@ done
 run_start=$SECONDS
 stage_start=$SECONDS
 python_pid=""
+helper_pids=()      # every run_bounded.py still running: each owns a process group that it stops when told to
+booted_by_us=()     # simulators this invocation booted, which it shuts down again
 finish() {
-    [[ -z "$python_pid" ]] || kill "$python_pid" 2>/dev/null || true
+    local pid sim
+    trap - EXIT INT TERM
+    # SIGTERM makes each helper stop its whole group, then exit; wait so that nothing outlives the lock.
+    for pid in ${helper_pids[@]+"${helper_pids[@]}"}; do kill -TERM "$pid" 2>/dev/null || true; done
+    for pid in ${helper_pids[@]+"${helper_pids[@]}"}; do wait "$pid" 2>/dev/null || true; done
+    for sim in ${booted_by_us[@]+"${booted_by_us[@]}"}; do xcrun simctl shutdown "$sim" >/dev/null 2>&1 & done
+    wait
     printf 'stage %-28s %4ss\n' "TOTAL" "$((SECONDS - run_start))"
 }
 trap finish EXIT
+trap 'exit 130' INT
+trap 'exit 143' TERM
 mark() { # mark <label>: print how long the stage since the last mark took
     printf 'stage %-28s %4ss\n' "$1" "$((SECONDS - stage_start))"
     stage_start=$SECONDS
 }
 
 # --- Two simulators of the same model and runtime ------------------------------------------------------------------
-pick="$(SIM="$sim" SECOND="$SECOND_SIM_NAME" python3 - <<'PY'
-import json, os, subprocess, sys
-inventory = json.loads(subprocess.check_output(["xcrun", "simctl", "list", "devices", "available", "-j"]))["devices"]
-wanted = os.environ["SIM"]
-second_name = os.environ["SECOND"]
-candidates = []
-for runtime, devices in inventory.items():
-    if not runtime.startswith("com.apple.CoreSimulator.SimRuntime.iOS-"):
-        continue
-    version = tuple(int(part) for part in runtime.split("iOS-")[1].split("-"))
-    if version < (17,):
-        continue
-    for device in devices:
-        if "Duo" in device["name"] or not device.get("isAvailable") or not device["name"].startswith("iPhone"):
-            continue
-        if device["name"] == second_name:
-            continue
-        if wanted and wanted not in (device["udid"], device["name"]):
-            continue
-        candidates.append((device["name"] == "iPhone 15 Pro", version, device["name"], device["udid"], runtime,
-                           device.get("deviceTypeIdentifier", "")))
-if not candidates:
-    sys.exit("No available iPhone simulator with iOS 17+.")
-_, _, name, udid, runtime, device_type = max(candidates)
-second = [d for d in inventory.get(runtime, []) if d["name"] == second_name and d.get("isAvailable")]
-if second:
-    second_id = second[0]["udid"]
-else:
-    second_id = subprocess.check_output(["xcrun", "simctl", "create", second_name, device_type, runtime], text=True).strip()
-print(udid, second_id)
-PY
-)" || { echo "Error: could not select two simulators."; exit 1; }
-read -r SIM_A SIM_B <<< "$pick"
+pick="$(python3 "$SCRIPT_DIR/pick_sims.py" --sim "$sim" --second-name "$SECOND_SIM_NAME")" \
+    || { echo "Error: could not select two simulators."; exit 1; }
+read -r SIM_A SIM_B STATE_A STATE_B <<< "$pick"
 echo "Simulators: A=$SIM_A B=$SIM_B ($SECOND_SIM_NAME)"
 # Boot both while the build runs.
+# A simulator that was already running stays running when this ends; only the ones booted here are shut down.
+[[ "$STATE_A" == "Booted" ]] || booted_by_us+=("$SIM_A")
+[[ "$STATE_B" == "Booted" ]] || booted_by_us+=("$SIM_B")
 xcrun simctl boot "$SIM_A" >/dev/null 2>&1 || true
 xcrun simctl boot "$SIM_B" >/dev/null 2>&1 || true
 
@@ -82,11 +71,12 @@ xcrun simctl boot "$SIM_B" >/dev/null 2>&1 || true
 # Each check writes its own log, and they run side by side; a failure names the check that failed.
 checks_dir="$LOGS/validation-checks"
 rm -rf "$checks_dir"; mkdir -p "$checks_dir"
-check_pids=(); check_names=()
+check_pids=(); check_names=(); check_messages=()
 start_check() { # start_check <name> <failure message> <command...>
     local name="$1" message="$2"; shift 2
-    ( "$@" > "$checks_dir/$name.log" 2>&1 || { echo "Error: $message" >> "$checks_dir/$name.log"; exit 1; } ) &
-    check_pids+=("$!"); check_names+=("$name")
+    # The helper itself is the background process, so stopping its pid stops the command's whole tree.
+    "${BOUNDED[@]}" --timeout "$CHECK_TIMEOUT" -- "$@" > "$checks_dir/$name.log" 2>&1 &
+    check_pids+=("$!"); check_names+=("$name"); check_messages+=("$message"); helper_pids+=("$!")
 }
 start_check python "Python helper tests failed." python3 -m unittest discover -s scripts/tests -q
 start_check viewer "Session replay viewer tests failed." bash -c 'node --test tools/session-replay/test/*.test.mjs'
@@ -98,7 +88,7 @@ done
 
 build_log="$LOGS/validation-build.log"
 build_status=0
-xcodebuild build-for-testing \
+"${BOUNDED[@]}" --timeout "$BUILD_TIMEOUT" -- xcodebuild build-for-testing \
     -project "$ROOT/PostureAnalysisApp.xcodeproj" -scheme PostureAnalysisApp \
     -destination "platform=iOS Simulator,id=$SIM_A" -derivedDataPath "$DERIVED" \
     CODE_SIGNING_ALLOWED=NO > "$build_log" 2>&1 || build_status=$?
@@ -110,6 +100,7 @@ failed_check=""
 for index in "${!check_pids[@]}"; do
     if [[ "${check_names[$index]}" == "python" ]]; then python_pid="${check_pids[$index]}"; continue; fi
     if ! wait "${check_pids[$index]}"; then
+        echo "Error: ${check_messages[$index]}" >> "$checks_dir/${check_names[$index]}.log"
         checks_status=1
         failed_check="${failed_check:-${check_names[$index]}}"
     fi
@@ -155,11 +146,30 @@ run_half() { # run_half <mode> <half> <sim> <bundle> <log> <selection kind>
     local env_args=()
     if [[ "$mode" == "utc" ]]; then env_args+=(TEST_RUNNER_TZ=UTC); fi
     rm -rf "$bundle"
-    env "${env_args[@]+"${env_args[@]}"}" xcodebuild test-without-building \
+    # exec: the background pid must be the helper, not a subshell around it.
+    exec env "${env_args[@]+"${env_args[@]}"}" "${BOUNDED[@]}" --timeout "$HALF_TIMEOUT" -- xcodebuild test-without-building \
         -project "$ROOT/PostureAnalysisApp.xcodeproj" -scheme PostureAnalysisApp \
         -destination "platform=iOS Simulator,id=$simulator" -derivedDataPath "$DERIVED" \
         -parallel-testing-enabled NO -resultBundlePath "$bundle" \
         "${args[@]+"${args[@]}"}" CODE_SIGNING_ALLOWED=NO > "$log" 2>&1
+}
+
+# Waits for both halves. A half that timed out or was killed (status 124 or 128 and up) means a broken runner, so the
+# other half is stopped at once instead of being left to run to its own deadline. A half that merely failed tests is not.
+wait_halves() { # wait_halves <pid a> <pid b>; sets WAIT_A and WAIT_B
+    local pid_a="$1" pid_b="$2" done_a=0 done_b=0
+    WAIT_A=0; WAIT_B=0
+    while [[ "$done_a" -eq 0 || "$done_b" -eq 0 ]]; do
+        if [[ "$done_a" -eq 0 ]] && ! kill -0 "$pid_a" 2>/dev/null; then
+            wait "$pid_a" || WAIT_A=$?; done_a=1
+            if [[ "$WAIT_A" -ge 124 && "$done_b" -eq 0 ]]; then kill -TERM "$pid_b" 2>/dev/null || true; fi
+        fi
+        if [[ "$done_b" -eq 0 ]] && ! kill -0 "$pid_b" 2>/dev/null; then
+            wait "$pid_b" || WAIT_B=$?; done_b=1
+            if [[ "$WAIT_B" -ge 124 && "$done_a" -eq 0 ]]; then kill -TERM "$pid_a" 2>/dev/null || true; fi
+        fi
+        [[ "$done_a" -eq 1 && "$done_b" -eq 1 ]] || sleep 1
+    done
 }
 
 run_pass() { # run_pass <mode>; prints the combined line, returns 0 when both halves pass and all tests ran
@@ -173,8 +183,10 @@ run_pass() { # run_pass <mode>; prints the combined line, returns 0 when both ha
     unset TEST_RUNNER_TZ
     run_half "$mode" A "$SIM_A" "$bundle_a" "$log_a" "$kind_a" & pid_a=$!
     run_half "$mode" B "$SIM_B" "$bundle_b" "$log_b" "$kind_b" & pid_b=$!
-    wait "$pid_a" || status_a=$?
-    wait "$pid_b" || status_b=$?
+    helper_pids+=("$pid_a" "$pid_b")
+    wait_halves "$pid_a" "$pid_b"
+    status_a=$WAIT_A; status_b=$WAIT_B
+    helper_pids=("${helper_pids[@]/$pid_a}"); helper_pids=("${helper_pids[@]/$pid_b}")
     mark "$mode tests (both halves)"
     local headers=() failed=0 half bundle log status summary
     local simulator
@@ -221,6 +233,7 @@ for mode in local utc; do
 done
 if [[ -n "$python_pid" ]]; then
     if wait "$python_pid"; then :; else
+        echo "Error: Python helper tests failed." >> "$checks_dir/python.log"
         printf '%s log=%s\n' "$(grep -m1 '^Error:' "$checks_dir/python.log" || echo 'Error: Python helper tests failed.')" "$checks_dir/python.log"
         tail -n 15 "$checks_dir/python.log"
         overall=1
