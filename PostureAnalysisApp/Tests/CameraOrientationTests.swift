@@ -36,6 +36,18 @@ final class CameraOrientationTests: XCTestCase {
         XCTAssertEqual(connection.videoRotationAngle, 90)
     }
 
+    /// A connection can arrive mirrored, as after switching from the front to the back camera.
+    func testApplyClearsMirroringThatWasOn() {
+        for settings in [CameraConnectionSettings.capture, .preview(isMirrored: false)] {
+            let connection = FakeConnection()
+            connection.isVideoMirrored = true
+            XCTAssertTrue(settings.apply(to: connection))
+            XCTAssertFalse(connection.isVideoMirrored)
+            XCTAssertFalse(connection.automaticallyAdjustsVideoMirroring)
+            XCTAssertEqual(connection.videoRotationAngle, 90)
+        }
+    }
+
     func testApplyLeavesMirroringAloneWhenUnsupported() {
         let connection = FakeConnection()
         connection.isVideoMirroringSupported = false
