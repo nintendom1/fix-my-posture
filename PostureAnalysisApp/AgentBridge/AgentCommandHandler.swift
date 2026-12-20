@@ -33,12 +33,14 @@ enum AgentRouteName {
         // These can start a session, a calibration or the camera, so the real data stays out of reach.
         case "calibration": return (.route(.calibration), true)
         case "livePostureCheck": return (.route(.livePostureCheck), true)
+        case "workout":
+            return (.route(.workout(exerciseID: ExerciseID(rawValue: "air_squat"), routineID: nil)), true)
         default: return nil
         }
     }
 
     static let names = ["root", "dismiss", "continueStory", "closeStory", "train", "home", "routines", "progress", "posture", "library", "history",
-                        "postureHistory", "settings", "calibration", "livePostureCheck"]
+                        "postureHistory", "settings", "calibration", "livePostureCheck", "workout"]
 }
 
 /// Runs one command against the live app. Everything it reads is a count or a screen fact, never record contents.
@@ -50,6 +52,7 @@ final class AgentCommandHandler {
     let paths: AgentPaths
     let frames: AgentFrameMonitor
     private let window: () -> UIWindow?
+    private let foldProbe = AgentFoldProbe()
 
     private static let sandboxRequired = ["action", "animation", "story", "setNow"]
 
@@ -75,6 +78,7 @@ final class AgentCommandHandler {
         case "route": return route(command, n: n)
         case "action": return action(command, n: n)
         case "layout": return layout(n: n)
+        case "fold": return fold(n: n)
         case "animation":
             return .unsupported(n: n, command: name, note: "Animation timelines are not wired yet.")
         case "story": return .success(n: n, command: name, data: storyData())
@@ -196,6 +200,11 @@ final class AgentCommandHandler {
         guard let window = window() else { return .failure(n: n, command: "layout", "No window is on screen.") }
         let report = AgentLayoutReport.analyze(AgentLayoutCollector.collect(in: window))
         return .success(n: n, command: "layout", data: report.json)
+    }
+
+    private func fold(n: String) -> AgentResponse {
+        guard let window = window() else { return .failure(n: n, command: "fold", "No window is on screen.") }
+        return .success(n: n, command: "fold", data: foldProbe.report(window: window))
     }
 
     // MARK: navigation
