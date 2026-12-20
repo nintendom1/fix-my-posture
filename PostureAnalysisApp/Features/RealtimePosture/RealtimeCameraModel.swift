@@ -297,6 +297,8 @@ private final class RealtimeCameraController: NSObject, RealtimeCaptureService, 
         }
         observe(.AVCaptureSessionInterruptionEnded) { controller in
             controller.interrupted = false
+            // The phone may have been folded or unfolded while the screens swapped.
+            _ = PortraitCameraSession.refreshCaptureRotation(session: controller.session, output: controller.output)
             if !controller.session.isRunning { controller.session.startRunning() }
             controller.publish(.searchingForBody)
         }
@@ -305,6 +307,19 @@ private final class RealtimeCameraController: NSObject, RealtimeCaptureService, 
             controller.session.stopRunning()
             controller.publish(.failed("The camera stopped unexpectedly. Close this screen and try again."))
         }
+        // A new angle makes the old joints wrong: show "searching" until the next frame is read in the new angle.
+        observers.append(NotificationCenter.default.addObserver(forName: CameraRotationState.didChange, object: nil,
+                                                                queue: nil) { [weak self] _ in
+            self?.queue.async { self?.rotationChanged() }
+        })
+    }
+
+    private func rotationChanged() {
+        guard let generation, isCurrent(generation), !interrupted, session.isRunning else { return }
+        interrupted = true
+        let changed = PortraitCameraSession.refreshCaptureRotation(session: session, output: output)
+        interrupted = false
+        if changed { publish(.searchingForBody) }
     }
 
     deinit {

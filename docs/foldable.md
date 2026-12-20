@@ -23,6 +23,18 @@ A fold too near an edge is ignored. `WindowShape.resolve(size:fold:)` is a pure 
 | Half open, laptop | 669×951 | horizontal | `.laptop` |
 | Half open, book | 951×669 | vertical | `.wide(gutter:)` |
 
+## Camera and tilt
+
+The camera picture is turned by `CameraRotation.angle(interface:isInnerScreen:mount:)`, a pure function. `mount` is the camera's fixed angle for each way of holding the phone, from `AVCaptureDevice.RotationCoordinator.videoRotationAngleRelative(toDeviceOrientation:)` (iOS 27). Nil, meaning an older system or a failed read, gives 90, as does every ordinary iPhone.
+
+- **Screens.** The outer screen shares the device's frame. The inner screen is turned a quarter against it: interface portrait is device landscapeRight, landscapeLeft is portrait, landscapeRight is portraitUpsideDown, portraitUpsideDown is landscapeLeft. The window is on the inner screen when it reports any `.division` region, active or not.
+- **Foldable camera.** A camera uses the mapping when the window is on the inner screen, or when its portrait angle is not 90 (the Duo's front camera is 270). An ordinary iPhone's camera reports 90 in portrait and never reports a fold, so it keeps 90 in every orientation. No device model name is read, and it works when the phone is closed.
+- **Angles.** Front camera upright angle: closed 270, laptop 0, flat landscape or split 270. Back camera: closed 90, laptop 0, flat landscape or split 90. Tests use these literal numbers.
+- **One source.** `CameraRotationState` holds the window's orientation and screen, read from the main actor by `CameraPreviewUIView` when it lays out. Capture (`PortraitCameraSession`) and preview both read the angle from it, so they cannot disagree. Capture changes the angle on its own queue and only when it differs.
+- **Changing mid-set.** A new angle sends the workout `.interrupted` then `.running`, which pauses the set and resets tracking. Reps already counted stay. Realtime Posture shows "searching" until the next frame. An interruption that ends also re-reads the angle, so unfolding recovers.
+- **Landscape buffers.** In laptop posture the buffers are landscape. Rules that use a fraction of image width or height read it per axis, so they still work, but their meaning shifts.
+- **Tilt.** While `\.isHalfFolded` is true the workout passes no pitch, so the tilt warning clears and stays quiet. Otherwise, on iOS 27, `WindowMotionBinder` sets `deviceMotionBody` to the window, so gravity is in the window's own axes and the pitch and roll formulas stay as they are. `HorizonMonitor` does the same. Before iOS 27 nothing changes.
+
 ## Where the fold comes from
 
 `WindowShapeReader.swift` adds `.readsWindowShape()`, applied once in `AppShellView` so overlays and full-screen covers inherit it. A geometry reader in a background measures the window, safe areas included. On iOS 27.1 it also asks `GeometryProxy.reservedRegions(kind: .division)` for the active fold. Older systems report no fold. It also sets `\.isHalfFolded`, true while an active fold exists.

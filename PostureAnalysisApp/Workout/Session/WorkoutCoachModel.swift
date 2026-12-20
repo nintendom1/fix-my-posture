@@ -103,6 +103,8 @@ final class WorkoutCoachModel: WorkoutCoachViewModeling {
     @ObservationIgnored private let speech: SpeechCoaching
     @ObservationIgnored private let audio: AudioSessionControlling?
     @ObservationIgnored private let tiltMonitor: PhoneTiltMonitoring?
+    /// True while a foldable is half open. The phone leans on purpose then, so the tilt warning has no pitch to judge.
+    @ObservationIgnored var isHalfFolded = false
     @ObservationIgnored private let voice: VoiceControlling?
     @ObservationIgnored private let preferences: any AppPreferencesStoring
     @ObservationIgnored private let clock: Clock
@@ -605,11 +607,11 @@ final class WorkoutCoachModel: WorkoutCoachViewModeling {
             hasPoseFrame = false
             overlay = nil
             ghostFitOverlay = nil
-            recorder?.recordFrame(frame, output: nil, pitchDegrees: tiltMonitor?.latestTilt?.pitchDegrees, at: clock.now)
+            recorder?.recordFrame(frame, output: nil, pitchDegrees: reportedPitch, at: clock.now)
             return
         }
         guard let time = frameTime, time >= analysisStart else {
-            recorder?.recordFrame(frame, output: nil, pitchDegrees: tiltMonitor?.latestTilt?.pitchDegrees, at: clock.now)
+            recorder?.recordFrame(frame, output: nil, pitchDegrees: reportedPitch, at: clock.now)
             return
         }
         hasPoseFrame = true
@@ -617,7 +619,7 @@ final class WorkoutCoachModel: WorkoutCoachViewModeling {
         applyControl(.exercise(session.exercise, analyzerEpoch: session.analyzerEpoch))
         let output = framePipeline.process(frame: frame, at: clock.now)
         // Before this frame's events, so the controls they cause follow it in the recording.
-        recorder?.recordFrame(frame, output: output, pitchDegrees: tiltMonitor?.latestTilt?.pitchDegrees, at: clock.now)
+        recorder?.recordFrame(frame, output: output, pitchDegrees: reportedPitch, at: clock.now)
         overlay = output.overlay
         ghostFitOverlay = output.ghostFitOverlay
         guideMetrics = output.guideMetrics
@@ -1225,13 +1227,15 @@ final class WorkoutCoachModel: WorkoutCoachViewModeling {
         tickTimer = nil
     }
 
+    private var reportedPitch: Double? { isHalfFolded ? nil : tiltMonitor?.latestTilt?.pitchDegrees }
+
     private func tick() {
         now = clock.now
         if let recorder, recorder.duration(at: now) >= WorkoutSessionRecorder.maximumDuration {
             endRecording(.timeLimit)
         }
         if preferences.tiltWarningsEnabled {
-            if let event = framePipeline.processTiltSample(pitchDegrees: tiltMonitor?.latestTilt?.pitchDegrees, at: now) {
+            if let event = framePipeline.processTiltSample(pitchDegrees: reportedPitch, at: now) {
                 if case .phoneTiltChanged(let tilted) = event { isPhoneTilted = tilted }
                 dispatch(event, at: now)
             }

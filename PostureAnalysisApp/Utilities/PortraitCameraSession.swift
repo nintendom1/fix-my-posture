@@ -29,9 +29,33 @@ enum PortraitCameraSession {
         }
         session.addOutput(output)
         guard let connection = output.connection(with: .video),
-              CameraConnectionSettings.capture.apply(to: connection) else {
+              applyCaptureRotation(to: connection, device: device) != nil else {
             return "This camera does not support portrait tracking."
         }
         return nil
+    }
+
+    /// Turns the captured buffers upright for the way the window is held. Call on the capture queue. Returns whether
+    /// the angle changed, or nil when the connection can't turn at all. An angle the camera can't do falls back to 90.
+    @discardableResult
+    static func applyCaptureRotation(to connection: some CameraConnectionConfigurable, device: AVCaptureDevice?) -> Bool? {
+        let before = connection.videoRotationAngle
+        let wanted = CameraRotationState.shared.angle(for: device)
+        if !CameraConnectionSettings.capture(rotationAngle: wanted).apply(to: connection) {
+            guard CameraConnectionSettings.capture.apply(to: connection) else { return nil }
+        }
+        return connection.videoRotationAngle != before
+    }
+
+    /// Re-reads the window's rotation for a running session. Returns true when buffers now turn by a different angle.
+    /// Call on the capture queue.
+    static func refreshCaptureRotation(session: AVCaptureSession, output: AVCaptureVideoDataOutput) -> Bool {
+        guard let connection = output.connection(with: .video) else { return false }
+        let device = session.inputs.compactMap { ($0 as? AVCaptureDeviceInput)?.device }.first
+        let wanted = CameraRotationState.shared.angle(for: device)
+        guard connection.videoRotationAngle != wanted, connection.isVideoRotationAngleSupported(wanted) else { return false }
+        session.beginConfiguration()
+        defer { session.commitConfiguration() }
+        return applyCaptureRotation(to: connection, device: device) == true
     }
 }

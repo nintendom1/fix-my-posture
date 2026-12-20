@@ -642,6 +642,9 @@
 		A10000012B00000000013058 /* WindowShape.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000012B00000000013058 /* WindowShape.swift */; };
 		A10000012B00000000013059 /* WindowShapeReader.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000012B00000000013059 /* WindowShapeReader.swift */; };
 		A10000012B00000000013060 /* WindowShapeTests.swift in TestSources */ = {isa = PBXBuildFile; fileRef = B10000012B00000000013060 /* WindowShapeTests.swift */; };
+		A10000012B00000000013061 /* CameraRotation.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000012B00000000013061 /* CameraRotation.swift */; };
+		A10000012B00000000013062 /* WindowMotionBinder.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000012B00000000013062 /* WindowMotionBinder.swift */; };
+		A10000012B00000000013063 /* CameraRotationTests.swift in TestSources */ = {isa = PBXBuildFile; fileRef = B10000012B00000000013063 /* CameraRotationTests.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -1292,6 +1295,9 @@
 		B10000012B00000000013058 /* WindowShape.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WindowShape.swift; sourceTree = "<group>"; };
 		B10000012B00000000013059 /* WindowShapeReader.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WindowShapeReader.swift; sourceTree = "<group>"; };
 		B10000012B00000000013060 /* WindowShapeTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WindowShapeTests.swift; sourceTree = "<group>"; };
+		B10000012B00000000013061 /* CameraRotation.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CameraRotation.swift; sourceTree = "<group>"; };
+		B10000012B00000000013062 /* WindowMotionBinder.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WindowMotionBinder.swift; sourceTree = "<group>"; };
+		B10000012B00000000013063 /* CameraRotationTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CameraRotationTests.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -1457,6 +1463,8 @@
 				B10000012B00000000000054 /* PortraitCameraSession.swift */,
 				B10000012B00000000000092 /* ProtectedBodyGeometry.swift */,
 				B10000012B00000000013053 /* CameraConnectionSettings.swift */,
+				B10000012B00000000013061 /* CameraRotation.swift */,
+				B10000012B00000000013062 /* WindowMotionBinder.swift */,
 			);
 			path = Utilities;
 			sourceTree = "<group>";
@@ -1654,6 +1662,7 @@
 				B10000012B00000000013051 /* ActiveSleepTests.swift */,
 				B10000012B00000000013056 /* CameraOrientationTests.swift */,
 				B10000012B00000000013060 /* WindowShapeTests.swift */,
+				B10000012B00000000013063 /* CameraRotationTests.swift */,
 			);
 			path = Tests;
 			sourceTree = "<group>";
@@ -3077,6 +3086,8 @@
 				A10000012B00000000013057 /* AgentFoldProbe.swift in Sources */,
 				A10000012B00000000013058 /* WindowShape.swift in Sources */,
 				A10000012B00000000013059 /* WindowShapeReader.swift in Sources */,
+				A10000012B00000000013061 /* CameraRotation.swift in Sources */,
+				A10000012B00000000013062 /* WindowMotionBinder.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -3316,6 +3327,7 @@
 				A10000012B00000000013055 /* LayoutGoldenTests.swift in TestSources */,
 				A10000012B00000000013056 /* CameraOrientationTests.swift in TestSources */,
 				A10000012B00000000013060 /* WindowShapeTests.swift in TestSources */,
+				A10000012B00000000013063 /* CameraRotationTests.swift in TestSources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

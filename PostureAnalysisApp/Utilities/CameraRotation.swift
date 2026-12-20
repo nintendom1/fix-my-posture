@@ -1,0 +1,143 @@
+import AVFoundation
+import UIKit
+
+/// A camera's fixed rotation angle for each way the phone can be held. Each is the angle that makes the picture upright.
+struct CameraMountAngles: Equatable {
+    var portrait: CGFloat
+    var portraitUpsideDown: CGFloat
+    var landscapeRight: CGFloat
+    var landscapeLeft: CGFloat
+}
+
+/// Which way to turn the camera picture so it is upright, from the screen in use.
+enum CameraRotation {
+    /// What an ordinary iPhone always uses: its cameras are mounted sideways.
+    static let ordinaryAngle: CGFloat = 90
+
+    /// Pure, so every posture can be tested with literal numbers.
+    /// - Parameters:
+    ///   - interface: the window's interface orientation.
+    ///   - isInnerScreen: the window reports a fold region, so it is on a foldable's inner screen, which is turned a
+    ///     quarter against the device frame. The outer screen and ordinary iPhones share the device's frame.
+    ///   - mount: the camera's fixed angles; nil before iOS 27 or when they can't be read.
+    static func angle(interface: UIInterfaceOrientation, isInnerScreen: Bool, mount: CameraMountAngles?) -> CGFloat {
+        guard let mount else { return ordinaryAngle }
+        // An ordinary iPhone's camera turns the picture 90 degrees in portrait. A foldable's front camera does not, and
+        // on the inner screen every camera needs the mapping. Anything else keeps today's angle in every orientation.
+        guard isInnerScreen || mount.portrait != ordinaryAngle else { return ordinaryAngle }
+        switch deviceOrientation(interface: interface, isInnerScreen: isInnerScreen) {
+        case .portraitUpsideDown: return mount.portraitUpsideDown
+        case .landscapeRight: return mount.landscapeRight
+        case .landscapeLeft: return mount.landscapeLeft
+        default: return mount.portrait
+        }
+    }
+
+    /// The device frame's orientation behind an interface orientation. `AVCaptureVideoOrientation` shares the interface
+    /// orientation's numbering.
+    static func deviceOrientation(interface: UIInterfaceOrientation, isInnerScreen: Bool) -> AVCaptureVideoOrientation {
+        switch (interface, isInnerScreen) {
+        case (.portraitUpsideDown, false): return .portraitUpsideDown
+        case (.landscapeRight, false): return .landscapeRight
+        case (.landscapeLeft, false): return .landscapeLeft
+        case (.landscapeLeft, true): return .portrait
+        case (.landscapeRight, true): return .portraitUpsideDown
+        case (.portraitUpsideDown, true): return .landscapeLeft
+        case (_, true): return .landscapeRight
+        default: return .portrait
+        }
+    }
+}
+
+/// How the window is held, shared by capture and preview so they can never disagree.
+struct CameraRotationContext: Equatable {
+    var interface: UIInterfaceOrientation = .portrait
+    var isInnerScreen = false
+}
+
+/// The one place that knows the window's orientation and screen. UIKit reads happen on the main actor in `update`;
+/// capture queues read the result under the lock.
+final class CameraRotationState: @unchecked Sendable {
+    static let shared = CameraRotationState()
+    /// Posted when the context changes. Capture and preview both re-read their angle on it.
+    static let didChange = Notification.Name("CameraRotationStateDidChange")
+    /// Posted when the window that reports motion and rotation changes.
+    static let windowDidChange = Notification.Name("CameraRotationStateWindowDidChange")
+
+    private let lock = NSLock()
+    private var current = CameraRotationContext()
+    private weak var trackedWindow: UIWindow?
+    private var mounts: [String: CameraMountAngles?] = [:]
+
+    var context: CameraRotationContext {
+        lock.lock()
+        defer { lock.unlock() }
+        return current
+    }
+
+    /// The window last seen by a camera preview. Main actor only: UIKit objects are not thread safe.
+    @MainActor var window: UIWindow? {
+        lock.lock()
+        defer { lock.unlock() }
+        return trackedWindow
+    }
+
+    /// The angle to turn this camera's picture by. Safe on any queue.
+    func angle(for device: AVCaptureDevice?) -> CGFloat {
+        let context = context
+        let mount = device.flatMap { mountAngles(of: $0) }
+        return CameraRotation.angle(interface: context.interface, isInnerScreen: context.isInnerScreen, mount: mount)
+    }
+
+    @MainActor func update(from window: UIWindow) {
+        let new = CameraRotationContext(
+            interface: window.windowScene?.interfaceOrientation ?? .portrait,
+            isInnerScreen: Self.isOnInnerScreen(window))
+        lock.lock()
+        let changed = new != current
+        let windowChanged = trackedWindow !== window
+        current = new
+        trackedWindow = window
+        lock.unlock()
+        if windowChanged { NotificationCenter.default.post(name: Self.windowDidChange, object: nil) }
+        if changed { NotificationCenter.default.post(name: Self.didChange, object: nil) }
+    }
+
+    /// Any fold region, active or not, means the inner screen. The closed screen and ordinary iPhones report none.
+    @MainActor private static func isOnInnerScreen(_ window: UIWindow) -> Bool {
+        #if compiler(>=6.4)
+        if #available(iOS 27.1, *) {
+            return !window.reservedRegions(kind: .division, options: .includeInactive).isEmpty
+        }
+        #endif
+        return false
+    }
+
+    private func mountAngles(of device: AVCaptureDevice) -> CameraMountAngles? {
+        lock.lock()
+        if let known = mounts[device.uniqueID] {
+            lock.unlock()
+            return known
+        }
+        lock.unlock()
+        let read = Self.readMount(of: device)
+        lock.lock()
+        mounts[device.uniqueID] = .some(read)
+        lock.unlock()
+        return read
+    }
+
+    private static func readMount(of device: AVCaptureDevice) -> CameraMountAngles? {
+        #if compiler(>=6.4)
+        if #available(iOS 27.0, *) {
+            let coordinator = AVCaptureDevice.RotationCoordinator(device: device, previewLayer: nil)
+            return CameraMountAngles(
+                portrait: coordinator.videoRotationAngleRelative(toDeviceOrientation: .portrait),
+                portraitUpsideDown: coordinator.videoRotationAngleRelative(toDeviceOrientation: .portraitUpsideDown),
+                landscapeRight: coordinator.videoRotationAngleRelative(toDeviceOrientation: .landscapeRight),
+                landscapeLeft: coordinator.videoRotationAngleRelative(toDeviceOrientation: .landscapeLeft))
+        }
+        #endif
+        return nil
+    }
+}
