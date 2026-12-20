@@ -49,6 +49,7 @@ Feature screens exchange state and intents with view models. `AppEnvironment` co
 - `.scene` files are the only source of story text ([Story scenes](docs/story.md)).
 - The main thread never waits for the audio system to play or stop ([Audio threading rule](docs/audio.md)).
 - Buttons on screen are `TapButton`s, which own the tap sound; alert, context-menu and swipe actions stay system `Button`s ([Taps and transitions](docs/design.md)).
+- Layout follows `WindowShape` from the window and its fold, never the device model ([Foldable iPhones](docs/foldable.md)).
 
 ## Workout Exercise Guidance
 

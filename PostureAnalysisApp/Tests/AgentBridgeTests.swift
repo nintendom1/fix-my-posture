@@ -440,6 +440,47 @@ final class AgentBridgeSandboxTests: XCTestCase {
         XCTAssertEqual(environment.router.presentedFullScreenRoute, .calibration)
     }
 
+    func testWorkoutRouteNeedsASandboxAndThenOpensTheWorkout() throws {
+        let environment = AppEnvironment(inMemory: true)
+        let plain = try handler(config: AgentLaunchConfig(), environment: environment, clock: AgentClock(),
+                                paths: AgentPaths(root: root))
+        let refused = try run(plain, "{\"command\":\"route\",\"route\":\"workout\"}")
+        XCTAssertFalse(refused.ok)
+        XCTAssertTrue(refused.error?.contains("sandbox") == true)
+        XCTAssertNil(environment.router.presentedFullScreenRoute)
+        XCTAssertTrue(AgentRouteName.names.contains("workout"))
+
+        let sandboxEnvironment = AppEnvironment(inMemory: true)
+        let sandbox = try handler(config: AgentLaunchConfig(sandbox: true), environment: sandboxEnvironment,
+                                  clock: AgentClock(), paths: AgentPaths(root: root))
+        XCTAssertTrue(try run(sandbox, "{\"command\":\"route\",\"route\":\"workout\"}").ok)
+        XCTAssertEqual(sandboxEnvironment.router.presentedFullScreenRoute,
+                       .workout(exerciseID: ExerciseID(rawValue: "air_squat"), routineID: nil))
+    }
+
+    func testFoldCommandNeedsAWindowAndIsSafeWithoutASandbox() throws {
+        let environment = AppEnvironment(inMemory: true)
+        let handler = try handler(config: AgentLaunchConfig(), environment: environment, clock: AgentClock(),
+                                  paths: AgentPaths(root: root))
+        let response = try run(handler, "{\"command\":\"fold\"}")
+        XCTAssertFalse(response.ok, "no window in a unit test")
+        XCTAssertEqual(response.error, "No window is on screen.")
+        XCTAssertEqual(response.command, "fold")
+    }
+
+    func testFoldCommandReportsTheWindowFacts() throws {
+        let environment = AppEnvironment(inMemory: true)
+        let window = UIWindow(frame: CGRect(x: 0, y: 0, width: 393, height: 852))
+        let handler = AgentCommandHandler(config: AgentLaunchConfig(), environment: environment, clock: AgentClock(),
+                                          paths: AgentPaths(root: root), window: { window })
+        let response = try run(handler, "{\"command\":\"fold\"}")
+        XCTAssertTrue(response.ok)
+        let data = try XCTUnwrap(response.data)
+        for key in ["window", "screen", "safeArea", "gravity", "hinge", "cameras", "previews"] {
+            XCTAssertNotNil(data[key], key)
+        }
+    }
+
     func testAudioReportsTheEnvironmentDirectorSnapshotSoItIsSupportedInTheRunningApp() throws {
         let environment = AppEnvironment(inMemory: true)
         let handler = try handler(config: AgentLaunchConfig(audioGain: 0.4), environment: environment,

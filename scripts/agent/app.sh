@@ -8,7 +8,8 @@
 #   scripts/agent/app.sh <sim-id|device> shot                    screenshot; prints where the PNG is
 #   scripts/agent/app.sh <sim-id|device> sheet                   one HTML contact sheet of every screen
 #
-# "device" means the owner's iPhone (UDID below). A simulator id is a 36-character UUID.
+# "device" means the owner's iPhone (UDID below); another phone is its UDID (8 hex, a dash, 16 hex). A simulator id is a
+# 36-character UUID.
 # See docs/agent-testing.md for the rules (low volume, sandbox, screenshots stay in the container).
 set -euo pipefail
 
@@ -26,6 +27,11 @@ shift 2
 if [[ "$target" == "device" ]]; then
     kind="device"
     udid="$PHONE_UDID"
+    BUNDLE_ID="$PHONE_BUNDLE_ID"
+elif [[ "$target" =~ ^[0-9A-Fa-f]{8}-[0-9A-Fa-f]{16}$ ]]; then
+    # A physical device's UDID, such as 00008130-0011092C1481001C.
+    kind="device"
+    udid="$target"
     BUNDLE_ID="$PHONE_BUNDLE_ID"
 elif [[ "$target" =~ ^[0-9A-Fa-f]{8}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{12}$ ]]; then
     kind="sim"
