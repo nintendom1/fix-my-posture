@@ -84,7 +84,7 @@ struct ExerciseGuideView: View {
             .background(palette.backgroundPrimary)
         }
         .rePhaseMenuScreen()
-        .dockAwareSheet(background: palette.backgroundPrimary, cornerRadius: sheetCornerRadius, showsGrabber: sheetShowsGrabber)
+        .fullWidthSheet(background: palette.backgroundPrimary, cornerRadius: sheetCornerRadius, showsGrabber: sheetShowsGrabber)
     }
 
     /// Side by side in a tent (so the figure keeps its room), one above the other everywhere else.

@@ -20,7 +20,7 @@ struct PersonaDebugScreen: View {
                 otherCandidates: viewModel.otherCandidates(for: trace),
                 viewModel: viewModel
             )
-            .dockAwareSheet()
+            .fullWidthSheet()
         }
         .alert("Reset Persona?", isPresented: $isResetConfirmationPresented) {
             Button("Reset", role: .destructive) {

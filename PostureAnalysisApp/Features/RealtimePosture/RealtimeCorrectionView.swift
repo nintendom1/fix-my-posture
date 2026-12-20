@@ -71,7 +71,7 @@ public struct RealtimeCorrectionView: View {
             cameraModel.setDetailsPresented(false)
         }) {
             detailsSheet
-                .dockAwareSheet()
+                .fullWidthSheet()
         }
     }
 

@@ -60,6 +60,6 @@ struct ExerciseTargetEditor: View {
         }
         .environment(\.colorScheme, .light)
         .tint(RePhaseColors.navSelected)
-        .dockAwareSheet(background: RePhaseColors.porcelain)
+        .fullWidthSheet(background: RePhaseColors.porcelain)
     }
 }

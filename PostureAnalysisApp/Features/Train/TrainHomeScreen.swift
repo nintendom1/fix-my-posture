@@ -143,7 +143,7 @@ struct TrainHomeScreen: View {
         }
         .preferredColorScheme(.light)
         .presentationDetents([.medium, .large])
-        .dockAwareSheet(background: RePhaseColors.porcelain, cornerRadius: 28, showsGrabber: true)
+        .fullWidthSheet(background: RePhaseColors.porcelain, cornerRadius: 28)
     }
 
     private var routinePickerBinding: Binding<Bool> {
