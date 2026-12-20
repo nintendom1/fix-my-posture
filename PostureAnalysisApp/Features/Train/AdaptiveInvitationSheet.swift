@@ -58,8 +58,6 @@ struct AdaptiveInvitationSheet: View {
         .accessibilityIdentifier("adaptiveInvitationSheet")
         // The text scales, so larger sizes need the whole screen.
         .presentationDetents(dynamicTypeSize > .large ? [.large] : [.height(330)])
-        .presentationCornerRadius(28)
-        .presentationBackground(RePhaseColors.ambientGradient)
-        .presentationDragIndicator(.visible)
+        .dockAwareSheet(background: RePhaseColors.ambientGradient, cornerRadius: 28, showsGrabber: true)
     }
 }

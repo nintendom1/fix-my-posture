@@ -267,6 +267,7 @@ struct StoryPlayerView<WorkoutStep: View>: View {
         .task(id: model.phase) { await waitIfNeeded() }
         .sheet(isPresented: $showsHistory) {
             StoryHistoryView(lines: model.history) { showsHistory = false }
+                .dockAwareSheet()
         }
         .preferredColorScheme(.light)
     }

@@ -179,11 +179,11 @@ struct WorkoutCoachView: View {
                         showVoiceCommandsAfterGuide = true
                         routeIntent(.hideGuide)
                     },
-                    onDone: { routeIntent(.hideGuide) }
+                    onDone: { routeIntent(.hideGuide) },
+                    sheetCornerRadius: 32,
+                    sheetShowsGrabber: false
                 )
                 .presentationDetents([.large])
-                .presentationCornerRadius(32)
-                .presentationDragIndicator(.hidden)
             }
         }
         .sheet(isPresented: Binding(get: { model.isHelpPresented },
@@ -202,9 +202,7 @@ struct WorkoutCoachView: View {
                 onDone: { routeIntent(.hideVoiceHelp) }
             )
             .presentationDetents([.large])
-            .presentationCornerRadius(32)
-            .presentationDragIndicator(.hidden)
-            .presentationBackground(RePhaseColors.porcelain)
+            .dockAwareSheet(background: RePhaseColors.porcelain, cornerRadius: 32, showsGrabber: false)
         }
         .environment(\.colorScheme, windowShape == .phone ? inheritedScheme : .light)
         // The app's cue player is silent during a workout, so taps here sound through the workout's own audio. It

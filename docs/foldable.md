@@ -36,6 +36,10 @@ Standing in a V with the outer screen sideways. **Sideways numbers, measured on 
 - **Tilt.** In tent mode the phone leans on purpose, so the warning waits for 30° and clears under 25° (15° and 10° elsewhere), and says "Fold the phone a little more". Gravity is already in the window's axes on iOS 27.
 - **Camera.** The outer screen's landscape cases already map through `CameraRotation.angle`; `TentModeTests` pins them with literal numbers (landscape left or right, not the inner screen).
 
+## Panes
+
+A pane the user can dismiss stops at the window's side strip. When the sheet's own horizontal safe inset is above zero (the Duo closed, flat sideways, split, or tent), `dockAwareSheet` (`DesignSystem/DockAwareSheet.swift`) pads the content by the inset and draws the card itself, rounded, with the strip left uncovered and the app dimmed behind it; the system background and grabber are hidden, and the grabber is drawn on the card. An ordinary iPhone has no such inset, so it presents exactly as before. Every `.sheet` uses it. A pane that must not be dismissed would instead cover the strip and wrap its text across it; none exists today.
+
 ## Camera and tilt
 
 The camera picture is turned by `CameraRotation.angle(interface:isInnerScreen:mount:)`, a pure function. `mount` is the camera's fixed angle for each way of holding the phone, from `AVCaptureDevice.RotationCoordinator.videoRotationAngleRelative(toDeviceOrientation:)` (iOS 27). Nil, meaning an older system or a failed read, gives 90, as does every ordinary iPhone.
