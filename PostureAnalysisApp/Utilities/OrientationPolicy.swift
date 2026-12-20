@@ -8,6 +8,16 @@ enum OrientationPolicy {
     }
 }
 
+#if compiler(>=6.4)
+/// Answers which ways a window may turn. Info.plist says portrait, and iOS 27 asks here instead.
+@available(iOS 27.1, *)
+final class TurningSceneDelegate: NSObject, UIWindowSceneDelegate {
+    func supportedInterfaceOrientations(for windowScene: UIWindowScene) -> UIInterfaceOrientationMask {
+        OrientationPolicy.supported(isFoldable: FoldableProbe.shared.cachedAnswer ?? false)
+    }
+}
+#endif
+
 /// Learns whether this phone is a foldable from its hinge: `UIHingeInteraction` reports a hinge on a foldable (even
 /// closed) and nothing on an ordinary iPhone. It needs no camera and no permission, and its callback is on the main
 /// queue. The hinge answers only "is this a foldable", never which layout; the first report comes shortly after launch.

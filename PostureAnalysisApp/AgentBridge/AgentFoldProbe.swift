@@ -14,6 +14,16 @@ final class AgentFoldProbe {
     private var hingeText: String?
     private var hingeAngle: Double?
     private var isStarted = false
+    private var turnError: String?
+
+    /// Asks iOS to turn the window, for a simulator that can't be turned by hand. A refusal shows in the next report.
+    func turn(to mask: UIInterfaceOrientationMask, window: UIWindow) {
+        turnError = nil
+        window.windowScene?.requestGeometryUpdate(.iOS(interfaceOrientations: mask)) { [weak self] error in
+            let text = String(describing: error)
+            Task { @MainActor in self?.turnError = text }
+        }
+    }
 
     func report(window: UIWindow) -> [String: AgentJSON] {
         start(in: window)
@@ -23,6 +33,9 @@ final class AgentFoldProbe {
             "screen": Self.rect(window.screen.bounds),
             "safeArea": Self.insets(window.safeAreaInsets),
             "interfaceOrientation": .int(scene?.interfaceOrientation.rawValue ?? 0),
+            "allowedOrientations": .int(Int(window.rootViewController?.supportedInterfaceOrientations.rawValue ?? 0)),
+            "sceneDelegate": .string(scene?.delegate.map { String(describing: type(of: $0)) } ?? "none"),
+            "turnError": turnError.map { .string($0) } ?? .null,
             "deviceOrientation": .int(UIDevice.current.orientation.rawValue),
             "horizontalSizeClass": .int(window.traitCollection.horizontalSizeClass.rawValue),
             "verticalSizeClass": .int(window.traitCollection.verticalSizeClass.rawValue),

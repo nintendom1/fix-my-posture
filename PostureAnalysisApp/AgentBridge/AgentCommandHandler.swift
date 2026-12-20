@@ -78,7 +78,7 @@ final class AgentCommandHandler {
         case "route": return route(command, n: n)
         case "action": return action(command, n: n)
         case "layout": return layout(n: n)
-        case "fold": return fold(n: n)
+        case "fold": return fold(command, n: n)
         case "animation":
             return .unsupported(n: n, command: name, note: "Animation timelines are not wired yet.")
         case "story": return .success(n: n, command: name, data: storyData())
@@ -202,8 +202,15 @@ final class AgentCommandHandler {
         return .success(n: n, command: "layout", data: report.json)
     }
 
-    private func fold(n: String) -> AgentResponse {
+    /// `argument` (`portrait`, `left` or `right`) also asks the window to turn first.
+    private func fold(_ command: AgentCommand, n: String) -> AgentResponse {
         guard let window = window() else { return .failure(n: n, command: "fold", "No window is on screen.") }
+        switch command.argument {
+        case "portrait": foldProbe.turn(to: .portrait, window: window)
+        case "left": foldProbe.turn(to: .landscapeLeft, window: window)
+        case "right": foldProbe.turn(to: .landscapeRight, window: window)
+        default: break
+        }
         return .success(n: n, command: "fold", data: foldProbe.report(window: window))
     }
 

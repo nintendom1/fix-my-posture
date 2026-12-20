@@ -45,10 +45,13 @@ final class TentModeTests: XCTestCase {
     }
 
     @MainActor
-    func testTheAppDelegateAnswersPortraitUntilAFoldableIsKnown() {
-        // The simulator is an ordinary phone, so whatever the hinge says, it never allows landscape.
-        let mask = WorkoutReminderAppDelegate().application(UIApplication.shared, supportedInterfaceOrientationsFor: nil)
-        XCTAssertEqual(mask, FoldableProbe.shared.cachedAnswer == true ? [.portrait, .landscapeLeft, .landscapeRight] : .portrait)
+    func testTheSceneDelegateAllowsPortraitOnlyUntilAFoldableIsKnown() throws {
+        #if compiler(>=6.4)
+        guard #available(iOS 27.1, *) else { throw XCTSkip("Turning needs iOS 27.1") }
+        let scene = try XCTUnwrap(UIApplication.shared.connectedScenes.first as? UIWindowScene)
+        XCTAssertEqual(TurningSceneDelegate().supportedInterfaceOrientations(for: scene),
+                       OrientationPolicy.supported(isFoldable: FoldableProbe.shared.cachedAnswer ?? false))
+        #endif
     }
 
     // MARK: Camera angle
