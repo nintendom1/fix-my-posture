@@ -21,6 +21,7 @@ BOUNDED=("python3" "$SCRIPT_DIR/run_bounded.py")
 HALF_TIMEOUT="${FMP_HALF_TIMEOUT:-1500}"
 CHECK_TIMEOUT="${FMP_CHECK_TIMEOUT:-1500}"
 BUILD_TIMEOUT="${FMP_BUILD_TIMEOUT:-2700}"
+SHUTDOWN_TIMEOUT="${FMP_SHUTDOWN_TIMEOUT:-60}"
 
 sim=""
 only=""
@@ -43,8 +44,13 @@ finish() {
     # SIGTERM makes each helper stop its whole group, then exit; wait so that nothing outlives the lock.
     for pid in ${helper_pids[@]+"${helper_pids[@]}"}; do kill -TERM "$pid" 2>/dev/null || true; done
     for pid in ${helper_pids[@]+"${helper_pids[@]}"}; do wait "$pid" 2>/dev/null || true; done
-    for sim in ${booted_by_us[@]+"${booted_by_us[@]}"}; do xcrun simctl shutdown "$sim" >/dev/null 2>&1 & done
-    wait
+    # Bounded too: a CoreSimulator that hangs on shutdown must not hold the validation lock.
+    local shutdown_pids=()
+    for sim in ${booted_by_us[@]+"${booted_by_us[@]}"}; do
+        "${BOUNDED[@]}" --timeout "$SHUTDOWN_TIMEOUT" --grace 2 -- xcrun simctl shutdown "$sim" >/dev/null 2>&1 &
+        shutdown_pids+=("$!")
+    done
+    for pid in ${shutdown_pids[@]+"${shutdown_pids[@]}"}; do wait "$pid" 2>/dev/null || true; done
     printf 'stage %-28s %4ss\n' "TOTAL" "$((SECONDS - run_start))"
 }
 trap finish EXIT
@@ -88,10 +94,15 @@ done
 
 build_log="$LOGS/validation-build.log"
 build_status=0
+# In the background and waited for with the shell's own `wait`, so INT and TERM reach the trap at once and `finish` stops it.
 "${BOUNDED[@]}" --timeout "$BUILD_TIMEOUT" -- xcodebuild build-for-testing \
     -project "$ROOT/PostureAnalysisApp.xcodeproj" -scheme PostureAnalysisApp \
     -destination "platform=iOS Simulator,id=$SIM_A" -derivedDataPath "$DERIVED" \
-    CODE_SIGNING_ALLOWED=NO > "$build_log" 2>&1 || build_status=$?
+    CODE_SIGNING_ALLOWED=NO > "$build_log" 2>&1 &
+build_pid=$!
+helper_pids+=("$build_pid")
+wait "$build_pid" || build_status=$?
+helper_pids=("${helper_pids[@]/$build_pid}")
 mark "build-for-testing"
 # The Python helper tests spend most of their time sleeping on locks, so they keep running beside the simulator tests
 # (waited for at the end); every other check finishes first.

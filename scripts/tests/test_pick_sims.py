@@ -37,6 +37,16 @@ class PickTests(unittest.TestCase):
         a, _, _, _ = picker.pick(inventory, "AAA", "FMP 15 Pro B", Creator())
         self.assertEqual(a, "AAA")
 
+    def test_an_iphone_renamed_duo_is_accepted_by_its_uuid(self) -> None:
+        inventory = {RUNTIME: [device("Duo Review A", "AAA", PRO), device("iPhone SE", "SE1", SE)]}
+        self.assertEqual(picker.pick(inventory, "AAA", "FMP 15 Pro B", Creator())[0], "AAA")
+        self.assertEqual(picker.pick(inventory, "Duo Review A", "FMP 15 Pro B", Creator())[0], "AAA")
+
+    def test_a_real_duo_renamed_to_a_plain_name_is_still_excluded(self) -> None:
+        inventory = {RUNTIME: [device("Review A", "D", DUO)]}
+        with self.assertRaises(SystemExit):
+            picker.pick(inventory, "D", "FMP 15 Pro B", Creator())
+
     def test_a_renamed_simulator_is_accepted_by_its_name(self) -> None:
         inventory = {RUNTIME: [device("FMP Review A", "AAA", PRO)]}
         a, _, _, _ = picker.pick(inventory, "FMP Review A", "FMP 15 Pro B", Creator())

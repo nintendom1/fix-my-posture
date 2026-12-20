@@ -13,9 +13,9 @@ RUNTIME_PREFIX = "com.apple.CoreSimulator.SimRuntime.iOS-"
 
 
 def is_phone(device: dict) -> bool:
-    """An ordinary iPhone, judged by its device type and never by its display name; foldables are left out."""
+    """An ordinary iPhone, judged by its device type alone, never by its display name; foldables are left out."""
     device_type = device.get("deviceTypeIdentifier", "")
-    return "SimDeviceType.iPhone" in device_type and "Duo" not in device_type and "Duo" not in device.get("name", "")
+    return "SimDeviceType.iPhone" in device_type and "Duo" not in device_type
 
 
 def pick(inventory: dict, wanted: str, second_name: str, create) -> tuple[str, str, str, str]:
