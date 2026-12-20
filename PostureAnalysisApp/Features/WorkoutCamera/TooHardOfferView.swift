@@ -101,7 +101,7 @@ struct TooHardOfferView: View {
             }
             .frame(maxWidth: .infinity, minHeight: 64)
             .padding(.horizontal, layout.kind == .split ? 16 : (layout.isTent ? 8 : 6))
-            .padding(.vertical, layout.kind == .book ? 8 : 0)
+            .padding(.vertical, layout.kind == .split ? 0 : 8)
             .background(tint.opacity(CameraGlass.choiceFillOpacity), in: RoundedRectangle(cornerRadius: 18, style: .continuous))
             .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous).strokeBorder(tint, lineWidth: 2))
             .contentShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
