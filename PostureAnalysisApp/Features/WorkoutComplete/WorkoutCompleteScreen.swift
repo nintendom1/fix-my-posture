@@ -5,24 +5,55 @@ struct WorkoutCompleteScreen: View {
     let onDone: () -> Void
 
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    @Environment(\.windowShape) private var windowShape
 
     private let palette = ColorTokens.palette(for: .light)
+    /// For the two buttons that fill half the screen beside a fold.
+    private static let bigButtonFont = HomeStyle.sans(.title2, weight: .semibold)
 
     var body: some View {
-        ZStack {
-            ScrollView {
-                VStack(spacing: 18) {
-                    header
-                    successHero
-                    metricGroup
-                    exerciseRows
-                    doneButton
-                    if viewModel.offersHistory { historyButton }
+        GeometryReader { proxy in
+            let layout = WorkoutCompleteLayout.make(
+                frame: proxy.frame(in: .global), shape: windowShape,
+                rowCount: viewModel.state.stats.exerciseRows.count, offersHistory: viewModel.offersHistory)
+            ZStack(alignment: .topLeading) {
+                // The same scroll view in every shape, so folding keeps its position; only its frame moves.
+                ScrollView {
+                    VStack(spacing: layout.isSplit ? 12 : 18) {
+                        if !layout.isSplit { header }
+                        successHero(checkSize: layout.checkSize, compact: layout.isSplit)
+                        metricGroup
+                        exerciseRows
+                        if !layout.isSplit {
+                            doneButton(height: Metrics.Size.primaryCTA)
+                            if viewModel.offersHistory { historyButton }
+                        }
+                    }
+                    .padding(.horizontal, layout.isSplit ? 0 : Metrics.Spacing.screenMargin)
+                    .padding(.bottom, layout.isSplit ? 0 : 28)
+                    // Centres a short list in its half; nil keeps the phone page as it was.
+                    .frame(minHeight: layout.isSplit ? layout.results.height : nil)
                 }
-                .padding(.horizontal, Metrics.Spacing.screenMargin)
-                .padding(.bottom, 28)
+                .scrollIndicators(.hidden)
+                .scrollBounceBehavior(layout.isSplit ? .basedOnSize : .automatic)
+                .frame(width: layout.results.width, height: layout.results.height)
+                .offset(x: layout.results.minX, y: layout.results.minY)
+
+                if layout.isSplit {
+                    doneButton(height: layout.done.height, font: Self.bigButtonFont)
+                        .frame(width: layout.done.width, height: layout.done.height)
+                        .offset(x: layout.done.minX, y: layout.done.minY)
+                    if viewModel.offersHistory {
+                        historyButton(height: layout.history.height)
+                            .frame(width: layout.history.width, height: layout.history.height)
+                            .offset(x: layout.history.minX, y: layout.history.minY)
+                    }
+                    closeButton
+                        .frame(width: layout.close.width, height: layout.close.height)
+                        .offset(x: layout.close.minX, y: layout.close.minY)
+                }
             }
-            .scrollIndicators(.hidden)
+            .frame(width: proxy.size.width, height: proxy.size.height, alignment: .topLeading)
         }
         .lightMenuScreen()
     }
@@ -30,28 +61,32 @@ struct WorkoutCompleteScreen: View {
     private var header: some View {
         HStack {
             Spacer(minLength: 0)
-            TapButton(cue: .menuBack, action: { finish() }) {
-                Image(material: "close")
-                    .font(.system(size: 22, weight: .bold, design: .rounded))
-                    .foregroundStyle(palette.textPrimary)
-                    .frame(width: 40, height: 40)
-                    .background(RePhaseColors.controlFill, in: Circle())
-                    .contentShape(Circle())
-            }
-            .buttonStyle(.tap(.icon))
-            .accessibilityLabel("Close")
-            .accessibilityIdentifier("completeCloseButton")
-            .designAnchor("complete.close")
+            closeButton
         }
         .frame(height: 44)
     }
 
-    private var successHero: some View {
+    private var closeButton: some View {
+        TapButton(cue: .menuBack, action: { finish() }) {
+            Image(material: "close")
+                .font(.system(size: 22, weight: .bold, design: .rounded))
+                .foregroundStyle(palette.textPrimary)
+                .frame(width: 40, height: 40)
+                .background(RePhaseColors.controlFill, in: Circle())
+                .contentShape(Circle())
+        }
+        .buttonStyle(.tap(.icon))
+        .accessibilityLabel("Close")
+        .accessibilityIdentifier("completeCloseButton")
+        .designAnchor("complete.close")
+    }
+
+    private func successHero(checkSize: CGFloat, compact: Bool) -> some View {
         VStack(spacing: 10) {
             Image(material: "check_circle")
-                .font(.system(size: 64, weight: .black, design: .rounded))
+                .font(.system(size: checkSize * 64 / WorkoutCompleteLayout.fullCheckSize, weight: .black, design: .rounded))
                 .foregroundStyle(RePhaseColors.ink)
-                .frame(width: 120, height: 120)
+                .frame(width: checkSize, height: checkSize)
                 .background(RePhaseColors.startButtonGradient, in: Circle())
                 .shadow(color: palette.success.opacity(0.25), radius: 18)
                 .overlay(Circle().strokeBorder(Color.white, lineWidth: 1))
@@ -63,7 +98,7 @@ struct WorkoutCompleteScreen: View {
                 .foregroundStyle(palette.textPrimary)
                 .multilineTextAlignment(.center)
                 .designAnchor("complete.title")
-                .padding(.top, 16)
+                .padding(.top, compact ? 4 : 16)
 
             Text(viewModel.state.subtitle)
                 .font(HomeStyle.sans(.callout))
@@ -72,7 +107,7 @@ struct WorkoutCompleteScreen: View {
                 .designAnchor("complete.subtitle")
         }
         .frame(maxWidth: .infinity)
-        .padding(.top, 6)
+        .padding(.top, compact ? 0 : 6)
     }
 
     private var metricGroup: some View {
@@ -153,13 +188,13 @@ struct WorkoutCompleteScreen: View {
         }
     }
 
-    private var doneButton: some View {
+    private func doneButton(height: CGFloat, font: Font = HomeStyle.button) -> some View {
         TapButton(action: { finish() }) {
             Text("Done")
-                .font(HomeStyle.button)
+                .font(font)
                 .foregroundStyle(Color.white)
                 .frame(maxWidth: .infinity)
-                .frame(height: Metrics.Size.primaryCTA)
+                .frame(height: height)
                 .background(RePhaseColors.buttonGradient, in: RePhaseButtonShape())
         }
         .buttonStyle(.tap(.card))
@@ -167,22 +202,34 @@ struct WorkoutCompleteScreen: View {
         .designAnchor("complete.done")
     }
 
+    /// Today's small text button, under Done on the page.
     private var historyButton: some View {
+        historyAction(label: Text("View in history").font(HomeStyle.button).frame(height: 18))
+            .padding(.top, -4)
+    }
+
+    /// The big button beside the fold.
+    private func historyButton(height: CGFloat) -> some View {
+        historyAction(label: Text("View in history")
+            .font(Self.bigButtonFont)
+            .frame(maxWidth: .infinity)
+            .frame(height: height)
+            .background(RePhaseColors.controlFill, in: RePhaseButtonShape()))
+    }
+
+    private func historyAction(label: some View) -> some View {
         TapButton(action: {
             onDone()
             viewModel.viewHistory()
         }) {
-            Text("View in history")
-                .font(HomeStyle.button)
+            label
                 .foregroundStyle(palette.tabActive)
                 .frame(maxWidth: .infinity)
-                .frame(height: 18)
                 .contentShape(Rectangle())
                 .designAnchor("complete.history")
         }
         .buttonStyle(.tap(.control))
         .accessibilityIdentifier("workoutCompleteHistoryButton")
-        .padding(.top, -4)
     }
 
     private func finish() {

@@ -1,0 +1,86 @@
+import CoreGraphics
+
+/// Where "Workout complete" puts its results and its actions. Every rectangle is in the view's own coordinates.
+/// A phone, a short or tall window and a flat sideways one keep today's single page (`isSplit` false); a half-open
+/// fold gives the results one side and the big buttons the other, with nothing within `foldMargin` of the fold.
+struct WorkoutCompleteLayout: Equatable {
+    static let foldMargin: CGFloat = 20
+    static let margin: CGFloat = 20
+    /// The results never grow wider, so the stats and rows stay readable and clear of the camera cutout.
+    static let resultsMaxWidth: CGFloat = 520
+    static let buttonGap: CGFloat = 14
+    static let closeSize: CGFloat = 40
+    /// Room above the buttons for Close: laptop, one row; book, also past the camera cutout (bottom at 62).
+    static let laptopCloseRow: CGFloat = 48
+    static let bookCloseRow: CGFloat = 76
+    static let bottomPad: CGFloat = 12
+    static let fullCheckSize: CGFloat = 120
+    static let smallestCheckSize: CGFloat = 48
+    /// What the page needs besides the check mark and the exercise rows, and each row.
+    static let fixedContentHeight: CGFloat = 190
+    static let rowHeight: CGFloat = 52
+
+    let isSplit: Bool
+    let results: CGRect
+    let done: CGRect
+    /// Empty when there is no View in history.
+    let history: CGRect
+    let close: CGRect
+    let checkSize: CGFloat
+
+    /// - Parameter frame: the view's rectangle in the window.
+    static func make(frame: CGRect, shape: WindowShape, rowCount: Int, offersHistory: Bool) -> WorkoutCompleteLayout {
+        let inline = WorkoutCompleteLayout(isSplit: false, results: CGRect(origin: .zero, size: frame.size),
+                                           done: .zero, history: .zero, close: .zero, checkSize: fullCheckSize)
+        switch shape {
+        case .phone, .short, .tall, .wide(gutter: nil):
+            return inline
+        case .laptop(let fold):
+            let height = max(0, fold.minY - foldMargin - frame.minY)
+            let width = min(frame.width - 2 * margin, resultsMaxWidth)
+            let results = CGRect(x: (frame.width - width) / 2, y: 0, width: width, height: height)
+            let top = max(0, fold.maxY + foldMargin - frame.minY)
+            let actions = CGRect(x: margin, y: top, width: max(0, frame.width - 2 * margin),
+                                 height: max(0, frame.height - top - bottomPad))
+            let close = CGRect(x: actions.maxX - closeSize, y: actions.minY, width: closeSize, height: closeSize)
+            return split(results: results, actions: actions, closeRow: laptopCloseRow, close: close,
+                         rowCount: rowCount, offersHistory: offersHistory)
+        case .wide(.some(let gutter)):
+            let rightX = gutter.maxX + foldMargin - frame.minX
+            let width = min(max(0, frame.width - rightX - margin), resultsMaxWidth)
+            let results = CGRect(x: rightX + (frame.width - rightX - margin - width) / 2, y: 0, width: width,
+                                 height: frame.height)
+            let actionsWidth = max(0, gutter.minX - foldMargin - frame.minX - margin)
+            let actions = CGRect(x: margin, y: 0, width: actionsWidth, height: max(0, frame.height - bottomPad))
+            let close = CGRect(x: actions.minX, y: 0, width: closeSize, height: closeSize)
+            return split(results: results, actions: actions, closeRow: bookCloseRow, close: close,
+                         rowCount: rowCount, offersHistory: offersHistory)
+        }
+    }
+
+    /// The check mark gives way first: it shrinks until the rest fits, then the page scrolls.
+    static func checkSize(forHeight height: CGFloat, rowCount: Int) -> CGFloat {
+        let spare = height - fixedContentHeight - CGFloat(rowCount) * rowHeight
+        return min(fullCheckSize, max(smallestCheckSize, spare))
+    }
+
+    private static func split(results: CGRect, actions: CGRect, closeRow: CGFloat, close: CGRect, rowCount: Int,
+                              offersHistory: Bool) -> WorkoutCompleteLayout {
+        let buttons = CGRect(x: actions.minX, y: actions.minY + closeRow, width: actions.width,
+                             height: max(0, actions.height - closeRow))
+        let done: CGRect
+        let history: CGRect
+        if offersHistory {
+            // Done is the bigger of the two.
+            let doneHeight = ((buttons.height - buttonGap) * 0.6).rounded()
+            done = CGRect(x: buttons.minX, y: buttons.minY, width: buttons.width, height: doneHeight)
+            history = CGRect(x: buttons.minX, y: done.maxY + buttonGap, width: buttons.width,
+                             height: max(0, buttons.height - doneHeight - buttonGap))
+        } else {
+            done = buttons
+            history = .zero
+        }
+        return WorkoutCompleteLayout(isSplit: true, results: results, done: done, history: history, close: close,
+                                     checkSize: checkSize(forHeight: results.height, rowCount: rowCount))
+    }
+}

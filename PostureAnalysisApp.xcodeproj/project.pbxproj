@@ -653,6 +653,8 @@
 		A10000012B00000000013069 /* StoryLayoutTests.swift in TestSources */ = {isa = PBXBuildFile; fileRef = B10000012B00000000013069 /* StoryLayoutTests.swift */; };
 		A10000012B00000000013070 /* DuoScreenLayoutTests.swift in TestSources */ = {isa = PBXBuildFile; fileRef = B10000012B00000000013070 /* DuoScreenLayoutTests.swift */; };
 		A10000012B00000000013071 /* DuoScreenRenderTests.swift in TestSources */ = {isa = PBXBuildFile; fileRef = B10000012B00000000013071 /* DuoScreenRenderTests.swift */; };
+		A10000012B00000000013072 /* WorkoutCompleteLayout.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000012B00000000013072 /* WorkoutCompleteLayout.swift */; };
+		A10000012B00000000013073 /* WorkoutCompleteLayoutTests.swift in TestSources */ = {isa = PBXBuildFile; fileRef = B10000012B00000000013073 /* WorkoutCompleteLayoutTests.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -1314,6 +1316,8 @@
 		B10000012B00000000013069 /* StoryLayoutTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StoryLayoutTests.swift; sourceTree = "<group>"; };
 		B10000012B00000000013070 /* DuoScreenLayoutTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DuoScreenLayoutTests.swift; sourceTree = "<group>"; };
 		B10000012B00000000013071 /* DuoScreenRenderTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DuoScreenRenderTests.swift; sourceTree = "<group>"; };
+		B10000012B00000000013072 /* WorkoutCompleteLayout.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WorkoutCompleteLayout.swift; sourceTree = "<group>"; };
+		B10000012B00000000013073 /* WorkoutCompleteLayoutTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WorkoutCompleteLayoutTests.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -1683,6 +1687,7 @@
 				B10000012B00000000013069 /* StoryLayoutTests.swift */,
 				B10000012B00000000013070 /* DuoScreenLayoutTests.swift */,
 				B10000012B00000000013071 /* DuoScreenRenderTests.swift */,
+				B10000012B00000000013073 /* WorkoutCompleteLayoutTests.swift */,
 			);
 			path = Tests;
 			sourceTree = "<group>";
@@ -2203,6 +2208,7 @@
 				B10000012B00000000000264 /* WorkoutCompleteState.swift */,
 				B10000012B00000000000265 /* WorkoutCompleteViewModel.swift */,
 				B10000012B00000000000266 /* WorkoutCompleteScreen.swift */,
+				B10000012B00000000013072 /* WorkoutCompleteLayout.swift */,
 			);
 			path = WorkoutComplete;
 			sourceTree = "<group>";
@@ -3116,6 +3122,7 @@
 				A10000012B00000000013065 /* WorkoutStageView.swift in Sources */,
 				A10000012B00000000013067 /* StoryLayout.swift in Sources */,
 				A10000012B00000000013068 /* HomeLayout.swift in Sources */,
+				A10000012B00000000013072 /* WorkoutCompleteLayout.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -3360,6 +3367,7 @@
 				A10000012B00000000013069 /* StoryLayoutTests.swift in TestSources */,
 				A10000012B00000000013070 /* DuoScreenLayoutTests.swift in TestSources */,
 				A10000012B00000000013071 /* DuoScreenRenderTests.swift in TestSources */,
+				A10000012B00000000013073 /* WorkoutCompleteLayoutTests.swift in TestSources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
