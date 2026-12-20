@@ -31,6 +31,8 @@ At accessibility text sizes the hero stacks: heading, then the picture, then the
 
 The heading and Settings wear `openingLayer(0)`, the hero picture and Continue Story layer 1, training layer 2, the day record layer 3, the Quick Start title layer 4 and the tiles layer 5. Layer 6 is the tab bar, which is UIKit, so a cover rectangle fades it in during the opening.
 
+**Foldable shapes.** `HomeLayout` also takes the measured window (`HomeWindow`) and the `WindowShape`. Short scales the hero to 33% of the height. Wide pins the gym and the girl on the left, with the heading, day record, Continue Story, Today's Session and Quick Start scrolling in a column on the right; with a gutter, the column starts past it and the picture ends before it. With the top inset at 0 the camera cutout sits in the content, so the heading starts 70 pt down. Laptop keeps the phone arrangement, ends the hero 20 pt above the fold, and starts the sections 20 pt below it, so no button sits on the fold at the top scroll position. The picture stays put through `visualEffect`, so the scroll view keeps one tree. The window's safe top is measured inside the safe area, so the laptop hero ends a margin above the fold whatever the inset. The 84 pt dock strip is a safe area the scroll view already honours.
+
 **No transform after the opening.** `openingLayer` wraps a layer in the moving `TimelineView` only while the opening plays (`OpeningLayerWrapping.wraps`). Settled, skipped or never played, the content is returned bare. Leaving the wrapper in place kept the touch area each control had mid-slide, so Settings did not answer a touch until a scroll re-laid the screen out. `storyDissolve` wraps the scrolled content the same way, only while Continue Story opens.
 
 ## Timelines

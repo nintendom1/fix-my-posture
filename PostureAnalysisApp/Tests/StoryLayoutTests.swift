@@ -56,17 +56,6 @@ final class StoryLayoutTests: XCTestCase {
         }
     }
 
-    func testEveryShapeResolvesToThePhoneLayout() {
-        let size = CGSize(width: 393, height: 852)
-        let insets = EdgeInsets(top: 59, leading: 0, bottom: 34, trailing: 0)
-        let phone = StoryLayout.make(container: size, safeInsets: insets, scaledDialogueHeight: 170)
-        let shapes: [WindowShape] = [.short, .wide(gutter: nil), .laptop(fold: CGRect(x: 0, y: 455.5, width: 669, height: 40))]
-        for shape in shapes {
-            XCTAssertEqual(StoryLayout.make(container: size, safeInsets: insets, scaledDialogueHeight: 170,
-                                            shape: shape), phone)
-        }
-    }
-
     func testTheTextBoxNeverTakesMoreThanItsShareAtLargeTextSizes() {
         let layout = StoryLayout.make(container: CGSize(width: 393, height: 852), safeInsets: EdgeInsets(),
                                       scaledDialogueHeight: 900)

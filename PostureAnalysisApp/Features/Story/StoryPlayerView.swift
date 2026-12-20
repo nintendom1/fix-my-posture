@@ -168,6 +168,8 @@ enum StoryAccessibility {
     static let history = "History"
     static let skip = "Skip"
     static let continueHint = "Double tap to continue"
+    /// On a laptop's flat half. VoiceOver skips it: the dialogue panel is the one way to advance.
+    static let tapToContinue = "Tap to continue"
 
     static func auto(isOn: Bool) -> String { isOn ? "Auto-advance on" : "Auto-advance off" }
     static func speed(_ speed: StoryTextSpeed) -> String { "Text speed: \(speed.title)" }
@@ -220,15 +222,19 @@ struct StoryPlayerView<WorkoutStep: View>: View {
 
     var body: some View {
         GeometryReader { proxy in
-            ZStack {
+            ZStack(alignment: .topLeading) {
                 let layout = layout(in: proxy.size)
+                flatHalf(layout)
                 stage(layout)
+                    .frame(width: layout.scene.width, height: layout.scene.height)
+                    .clipped()
                     .contentShape(Rectangle())
                     .onTapGesture(perform: tapStory)
                     .accessibilityHidden(true)
+                tapPad(layout)
                 content(layout)
             }
-            .frame(width: proxy.size.width, height: proxy.size.height)
+            .frame(width: proxy.size.width, height: proxy.size.height, alignment: .topLeading)
         }
         // Fading the player fades it as one picture, so her hidden bottom edge never shows through the floor.
         .compositingGroup()
@@ -348,35 +354,81 @@ struct StoryPlayerView<WorkoutStep: View>: View {
             }
     }
 
+    /// What a laptop's flat half is drawn on: plain porcelain. Empty when the scene fills the window.
+    private func flatHalf(_ layout: StoryLayout) -> some View {
+        RePhaseColors.porcelain
+            .frame(width: layout.container.width, height: max(0, layout.container.height - layout.scene.height))
+            .offset(y: layout.scene.height)
+            .opacity(entrance.backdropOpacity)
+            .allowsHitTesting(false)
+            .accessibilityHidden(true)
+    }
+
+    /// The large tap pad on a laptop's flat half, empty everywhere else. Hidden from VoiceOver, which has the dialogue.
+    private func tapPad(_ layout: StoryLayout) -> some View {
+        let hidden = layout.pad.isEmpty || isAtMenu
+        return RoundedRectangle(cornerRadius: 24, style: .continuous)
+            .fill(Color.white.opacity(0.55))
+            .overlay {
+                Text(StoryAccessibility.tapToContinue)
+                    .font(HomeStyle.sans(.headline))
+                    .foregroundStyle(HomeStyle.muted)
+            }
+            .frame(width: layout.pad.width, height: layout.pad.height)
+            .contentShape(Rectangle())
+            .onTapGesture(perform: tapStory)
+            .offset(x: layout.pad.minX, y: layout.pad.minY)
+            .opacity(hidden ? 0 : entrance.dialogueOpacity)
+            .allowsHitTesting(!hidden)
+            .accessibilityHidden(true)
+    }
+
+    private var isAtMenu: Bool {
+        switch model.phase {
+        case .awaitingWorkout, .failed: return true
+        default: return false
+        }
+    }
+
+    /// The text, chooser and controls stand in the layout's column; the controls may be moved off it by the layout.
     private func content(_ layout: StoryLayout) -> some View {
         VStack(spacing: 0) {
             Spacer(minLength: 0)
             controls
-                .padding(.horizontal, layout.controlsMargin)
+                .padding(.leading, layout.controlsMargin)
+                .padding(.trailing, layout.controlsMargin + layout.trailingInset)
                 .padding(.bottom, layout.controlsBottomGap)
+                .offset(layout.controlsOffset)
             ground(layout)
         }
+        .frame(width: layout.column.width, height: layout.column.height)
+        .offset(x: layout.column.minX, y: layout.column.minY)
     }
 
     /// The opaque ground under the text box. It runs to the bottom of the screen and hides where her art is cut.
     private func ground(_ layout: StoryLayout) -> some View {
-        Group {
-            switch model.phase {
-            case .awaitingWorkout, .failed:
+        ZStack(alignment: .bottom) {
+            if !isAtMenu || layout.keepsTextAtMenu { text(height: layout.textHeight, keepsLastLine: layout.keepsTextAtMenu) }
+            if isAtMenu {
+                // Only a laptop moves the chooser, onto the pad; the same view either way, so its page stays.
                 menu
-            default:
-                text(height: layout.textHeight)
+                    .frame(height: layout.menuSlot.height, alignment: .top)
+                    .frame(height: layout.menuSlot.layoutHeight, alignment: .bottom)
+                    .offset(layout.menuSlot.offset)
             }
         }
         .frame(maxWidth: .infinity, minHeight: layout.textHeight, alignment: .bottom)
         .offset(y: entrance.dialogueYOffset)
         .opacity(entrance.dialogueOpacity)
-        .padding(.horizontal, layout.horizontalMargin)
+        .padding(.leading, layout.horizontalMargin)
+        .padding(.trailing, layout.horizontalMargin + layout.trailingInset)
         .padding(.top, layout.groundTopPadding)
         .padding(.bottom, layout.groundBottomPadding)
-        .background {
+        .background(alignment: .bottomTrailing) {
+            // The floor runs the window's width even when the column is only the right part of it.
             UnevenRoundedRectangle(topLeadingRadius: 22, topTrailingRadius: 22, style: .continuous)
                 .fill(RePhaseColors.porcelain)
+                .frame(width: layout.ground.width)
                 .designAnchor("story.floor")
                 // In place as soon as she starts to fade in, ahead of the words.
                 .opacity(max(entrance.dialogueOpacity, min(1, entrance.companionOpacity * 4)))
@@ -387,8 +439,15 @@ struct StoryPlayerView<WorkoutStep: View>: View {
 
     /// The line being read, or an empty box of the same height between lines.
     @ViewBuilder
-    private func text(height: CGFloat) -> some View {
-        if let line = model.line { dialogue(line, height: height) } else { Color.clear.frame(height: height) }
+    private func text(height: CGFloat, keepsLastLine: Bool) -> some View {
+        if let line = model.line {
+            dialogue(line, height: height, revealed: model.revealedCount, isCurrent: true)
+        } else if keepsLastLine, isAtMenu, let last = model.history.last {
+            // A laptop keeps the last line up while the chooser is on the pad.
+            dialogue(last, height: height, revealed: last.text.count, isCurrent: false)
+        } else {
+            Color.clear.frame(height: height)
+        }
     }
 
     /// What takes the text box's place: the workout chooser, or why the scene can't play.
@@ -443,7 +502,7 @@ struct StoryPlayerView<WorkoutStep: View>: View {
         .designAnchor(id)
     }
 
-    private func dialogue(_ line: StoryLine, height: CGFloat) -> some View {
+    private func dialogue(_ line: StoryLine, height: CGFloat, revealed: Int, isCurrent: Bool) -> some View {
         VStack(alignment: .leading, spacing: 6) {
             if let label = line.label {
                 Text(label)
@@ -454,7 +513,7 @@ struct StoryPlayerView<WorkoutStep: View>: View {
             }
             // The panel keeps one height; a line too long for it scrolls.
             ScrollView {
-                StoryTypedText(text: line.text, revealedCount: model.revealedCount)
+                StoryTypedText(text: line.text, revealedCount: revealed)
                     .font(line.isNarration ? HomeStyle.serif(.body).italic() : HomeStyle.serif(.title3))
                     .foregroundStyle(line.isNarration ? HomeStyle.muted : HomeStyle.ink)
                     .frame(maxWidth: .infinity, alignment: .leading)
@@ -472,8 +531,9 @@ struct StoryPlayerView<WorkoutStep: View>: View {
         .designAnchor("story.dialogue")
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(line.spokenText)
-        .accessibilityHint(StoryAccessibility.continueHint)
-        .accessibilityAddTraits(.isButton)
+        // The line kept above the chooser is only read; the chooser is what the person acts on.
+        .accessibilityHint(isCurrent ? StoryAccessibility.continueHint : "")
+        .accessibilityAddTraits(isCurrent ? .isButton : [])
         .accessibilityIdentifier("story.dialogue")
     }
 

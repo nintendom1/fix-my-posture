@@ -167,6 +167,8 @@ private struct StoryOverlayScene: View {
                                 onContinue: host.continueAfterRating)
                     .safeAreaPadding(.top, safeInsets.top)
                     .safeAreaPadding(.bottom, safeInsets.bottom)
+                    // Centred left of the dock strip, clear of the camera cutout in it.
+                    .safeAreaPadding(.trailing, safeInsets.trailing)
                     .opacity(isLeaving ? 0 : entrance.dialogueOpacity)
                     .animation(.easeOut(duration: StoryStagingMath.presenceSeconds).freezingWhenInactive,
                                value: isLeaving)
@@ -246,6 +248,8 @@ struct ContinueStoryFrameView<Scene: View>: View {
                     }
                 }
                 .frame(width: layout?.backdrop.width, height: layout?.backdrop.height)
+                // Top left, so a laptop's upright half stays above the fold; the same as centred when it fills the view.
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
                 .opacity(frame.gymOpacity)
 
                 scene(StoryEntrance(frame: frame))

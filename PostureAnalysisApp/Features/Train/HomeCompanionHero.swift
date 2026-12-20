@@ -8,13 +8,8 @@ struct HomeCompanionHeroView<Header: View>: View {
     let story: StoryHomeState
     let header: Header
     let onContinue: () -> Void
-
-    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
-    @Environment(\.windowShape) private var windowShape
-
-    private var layout: HomeLayout {
-        HomeLayout.make(shape: windowShape, isAccessibilitySize: dynamicTypeSize.isAccessibilitySize)
-    }
+    /// Where the hero's parts stand, made by the screen from the window's shape.
+    let layout: HomeLayout
 
     var body: some View {
         Group {
@@ -33,10 +28,12 @@ struct HomeCompanionHeroView<Header: View>: View {
             VStack(alignment: .leading, spacing: 0) {
                 header
                     .padding(.horizontal, HomeStyle.margin)
-                    .padding(.top, 4)
+                    .padding(.top, 4 + layout.headerClearance)
                 Spacer(minLength: 0)
                 HomeHeroActions(story: story, onContinue: onContinue, stacked: false)
             }
+            // Sideways, the picture stands on the left and these take the column on the right.
+            .padding(.leading, layout.columnLeading)
         }
         .frame(maxWidth: .infinity)
         .frame(height: layout.heroHeight, alignment: .top)
@@ -45,8 +42,10 @@ struct HomeCompanionHeroView<Header: View>: View {
             // and bottom aligned, so it overflows upward; the scroll view's own bounds (the screen top) trim it, and
             // nothing needs to know how tall the status bar is. It takes no touches.
             HomeHeroPicture(story: story, layout: layout)
-                .frame(height: layout.heroHeight + layout.heroLift)
-            .clipShape(Self.edge)
+                .frame(width: layout.pictureWidth, height: layout.pictureHeight)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .clipShape(Self.edge)
+                .pinned(layout.pinsPicture)
             .allowsHitTesting(false)
             .openingLayer(1)
         }
@@ -56,12 +55,15 @@ struct HomeCompanionHeroView<Header: View>: View {
         VStack(alignment: .leading, spacing: HomeStyle.tightSpacing) {
             header
                 .padding(.horizontal, HomeStyle.margin)
+                .padding(.leading, layout.columnLeading)
             HomeHeroPicture(story: story, layout: layout)
-                .frame(height: layout.stackedPictureHeight)
-            .clipShape(Self.edge)
+                .frame(width: layout.pictureWidth, height: layout.stackedPictureHeight)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .clipShape(Self.edge)
             .allowsHitTesting(false)
             .openingLayer(1)
             HomeHeroActions(story: story, onContinue: onContinue, stacked: true)
+                .padding(.leading, layout.columnLeading)
         }
     }
 
@@ -69,6 +71,15 @@ struct HomeCompanionHeroView<Header: View>: View {
 
     private static var edge: UnevenRoundedRectangle {
         UnevenRoundedRectangle(bottomLeadingRadius: 24, bottomTrailingRadius: 24, style: .continuous)
+    }
+}
+
+extension View {
+    /// Keeps the view at the top of the window as the scroll view moves under it; with `false` it scrolls as usual.
+    fileprivate func pinned(_ isPinned: Bool) -> some View {
+        visualEffect { content, proxy in
+            content.offset(y: isPinned ? -proxy.frame(in: .global).minY : 0)
+        }
     }
 }
 

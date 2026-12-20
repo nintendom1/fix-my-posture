@@ -1,8 +1,31 @@
 import SwiftUI
 
+/// The window Home stands in: its size with the safe areas, and the safe area at the top, where the scroll content
+/// starts. Measured by `TrainHomeScreen`; unknown (zero) until the first measurement.
+struct HomeWindow: Equatable {
+    var size: CGSize
+    var safeTop: CGFloat
+
+    static let unknown = HomeWindow(size: .zero, safeTop: 0)
+}
+
 /// The sizes and arrangement Home's story hero and Quick Start grid take, from the window's shape and the text size.
-/// Pure, so tests can check the numbers. Only `.phone` has its own arrangement for now; every shape resolves to it.
+/// Pure, so tests can check the numbers.
+///
+/// - `.phone`: the picture is the hero's background and scrolls with it.
+/// - `.short`: the same, with the hero scaled to the window's height.
+/// - `.wide`: the gym and the girl stand pinned on the left; every section scrolls in a column on the right, clear of
+///   a gutter.
+/// - `.laptop`: the phone arrangement, with the hero cut to end above the fold and the sections below it starting
+///   under the fold, so no button sits on it at the top scroll position.
 struct HomeLayout: Equatable {
+    /// The hero at its tallest, below the status bar, 270-300 pt.
+    static let standardHeroHeight: CGFloat = 285
+    /// How far down a sideways window's camera cutout reaches (it sits at y 22...62), with a gap.
+    static let cutoutClearance: CGFloat = 70
+    /// How much of a short window's height the hero takes.
+    static let shortHeroShare: CGFloat = 0.33
+
     /// Height of the hero below the status bar, 270-300 pt.
     let heroHeight: CGFloat
     /// How far the gym reaches above the hero, to run behind the status bar (the tallest is about 60 pt).
@@ -17,10 +40,59 @@ struct HomeLayout: Equatable {
     let stacksHero: Bool
     /// Columns of Quick Start tiles.
     let tileColumns: Int
+    /// Space to the left of every section, which the pinned picture takes. Zero except sideways.
+    let columnLeading: CGFloat
+    /// The picture's width when it stands beside the column; nil is the hero's width.
+    let pictureWidth: CGFloat?
+    /// The picture's whole height, bottom aligned with the hero's: the hero and its lift, or the window's height.
+    let pictureHeight: CGFloat
+    /// True when the picture stays where it is as the sections scroll.
+    let pinsPicture: Bool
+    /// Space added between the hero and the sections under it.
+    let contentTopGap: CGFloat
+    /// Space above the heading, to clear a camera cutout that sits in the content.
+    let headerClearance: CGFloat
 
-    static func make(shape: WindowShape = .phone, isAccessibilitySize: Bool) -> HomeLayout {
-        HomeLayout(heroHeight: 285, heroLift: 100, spriteHeight: 255, spriteWidthShare: 0.6,
-                   stackedPictureHeight: 220, stacksHero: isAccessibilitySize,
-                   tileColumns: isAccessibilitySize ? 1 : 2)
+    static func make(shape: WindowShape = .phone, isAccessibilitySize: Bool, window: HomeWindow = .unknown) -> HomeLayout {
+        let standard = standardHeroHeight
+        func phone(hero: CGFloat = standard) -> HomeLayout {
+            let scale = hero / standard
+            return HomeLayout(heroHeight: hero, heroLift: 100, spriteHeight: (255 * scale).rounded(),
+                              spriteWidthShare: 0.6, stackedPictureHeight: (220 * scale).rounded(),
+                              stacksHero: isAccessibilitySize, tileColumns: isAccessibilitySize ? 1 : 2,
+                              columnLeading: 0, pictureWidth: nil, pictureHeight: hero + 100, pinsPicture: false,
+                              contentTopGap: 0, headerClearance: 0)
+        }
+        guard window.size.width > 0, window.size.height > 0 else { return phone() }
+        switch shape {
+        case .phone:
+            return phone()
+        case .short:
+            return phone(hero: min(standard, (shortHeroShare * window.size.height).rounded()))
+        case .wide(let gutter):
+            let leftWidth = gutter?.minX ?? window.size.width / 2
+            let columnX = gutter?.maxX ?? window.size.width / 2
+            // The Dynamic Island sits in the content here, as the top inset is 0: the heading starts below it.
+            let clearance = max(0, cutoutClearance - window.safeTop)
+            let base = phone(hero: standard + clearance)
+            // The picture is the window's full height and stays at the window's top as the sections scroll.
+            return HomeLayout(heroHeight: base.heroHeight, heroLift: base.heroLift,
+                              spriteHeight: (0.6 * window.size.height).rounded(), spriteWidthShare: 0.9,
+                              stackedPictureHeight: base.stackedPictureHeight, stacksHero: isAccessibilitySize,
+                              tileColumns: isAccessibilitySize ? 1 : 2, columnLeading: columnX,
+                              pictureWidth: leftWidth, pictureHeight: window.size.height,
+                              pinsPicture: true, contentTopGap: 0, headerClearance: clearance)
+        case .laptop(let fold):
+            let keepOutTop = fold.minY - StoryLayout.foldMargin
+            let keepOutBottom = fold.maxY + StoryLayout.foldMargin
+            let hero = max(200, min(standard * 1.4, keepOutTop - window.safeTop))
+            let base = phone(hero: hero)
+            let gap = max(0, keepOutBottom - (window.safeTop + hero + HomeStyle.sectionSpacing))
+            return HomeLayout(heroHeight: base.heroHeight, heroLift: base.heroLift, spriteHeight: base.spriteHeight,
+                              spriteWidthShare: base.spriteWidthShare, stackedPictureHeight: base.stackedPictureHeight,
+                              stacksHero: base.stacksHero, tileColumns: base.tileColumns, columnLeading: 0,
+                              pictureWidth: nil, pictureHeight: base.pictureHeight, pinsPicture: false,
+                              contentTopGap: gap, headerClearance: 0)
+        }
     }
 }

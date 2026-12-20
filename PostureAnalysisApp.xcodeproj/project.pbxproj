@@ -651,6 +651,8 @@
 		A10000012B00000000013067 /* StoryLayout.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000012B00000000013067 /* StoryLayout.swift */; };
 		A10000012B00000000013068 /* HomeLayout.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000012B00000000013068 /* HomeLayout.swift */; };
 		A10000012B00000000013069 /* StoryLayoutTests.swift in TestSources */ = {isa = PBXBuildFile; fileRef = B10000012B00000000013069 /* StoryLayoutTests.swift */; };
+		A10000012B00000000013070 /* DuoScreenLayoutTests.swift in TestSources */ = {isa = PBXBuildFile; fileRef = B10000012B00000000013070 /* DuoScreenLayoutTests.swift */; };
+		A10000012B00000000013071 /* DuoScreenRenderTests.swift in TestSources */ = {isa = PBXBuildFile; fileRef = B10000012B00000000013071 /* DuoScreenRenderTests.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -1310,6 +1312,8 @@
 		B10000012B00000000013067 /* StoryLayout.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StoryLayout.swift; sourceTree = "<group>"; };
 		B10000012B00000000013068 /* HomeLayout.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HomeLayout.swift; sourceTree = "<group>"; };
 		B10000012B00000000013069 /* StoryLayoutTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StoryLayoutTests.swift; sourceTree = "<group>"; };
+		B10000012B00000000013070 /* DuoScreenLayoutTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DuoScreenLayoutTests.swift; sourceTree = "<group>"; };
+		B10000012B00000000013071 /* DuoScreenRenderTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DuoScreenRenderTests.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -1677,6 +1681,8 @@
 				B10000012B00000000013063 /* CameraRotationTests.swift */,
 				B10000012B00000000013066 /* WorkoutHUDLayoutTests.swift */,
 				B10000012B00000000013069 /* StoryLayoutTests.swift */,
+				B10000012B00000000013070 /* DuoScreenLayoutTests.swift */,
+				B10000012B00000000013071 /* DuoScreenRenderTests.swift */,
 			);
 			path = Tests;
 			sourceTree = "<group>";
@@ -3352,6 +3358,8 @@
 				A10000012B00000000013063 /* CameraRotationTests.swift in TestSources */,
 				A10000012B00000000013066 /* WorkoutHUDLayoutTests.swift in TestSources */,
 				A10000012B00000000013069 /* StoryLayoutTests.swift in TestSources */,
+				A10000012B00000000013070 /* DuoScreenLayoutTests.swift in TestSources */,
+				A10000012B00000000013071 /* DuoScreenRenderTests.swift in TestSources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
