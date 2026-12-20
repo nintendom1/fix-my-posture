@@ -20,6 +20,8 @@ TEST_RUNNER_FMP_RECORD_LAYOUT=1 scripts/orchestrate/test.sh --sim <iPhone 15 Pro
 
 Recording is refused on CI: `scripts/validate.sh` fails if the flag is set there, and sets `TEST_RUNNER_FMP_CI=1` so the test also fails before writing anything. Xcode forwards only `TEST_RUNNER_` variables to XCTest.
 
+The snapshot classes `MenuReskinSnapshotTests`, `SettingsResultsSnapshotTests`, `CameraGlassSnapshotTests` and `LightMenuSnapshotTests` only write pictures for a person to look at; they skip unless `FMP_PICTURES=1`. Run `scripts/orchestrate/pictures.sh` (optionally `--sim <id>`) to write them. `EveryScreenOpensTests` keeps a quick render of every main screen in the normal run. See [baseline.md](baseline.md).
+
 Pass `pinsSafeArea: true` to `SnapshotHost.render` when positions matter: otherwise the simulator's own status bar can push the content down.
 
 ## Screen, frame, and feature map

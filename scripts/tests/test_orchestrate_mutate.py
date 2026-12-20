@@ -637,7 +637,7 @@ class MutateToolTests(unittest.TestCase):
         )
         validate.chmod(0o755)
         validation = subprocess.run(
-            [str(VALIDATE_BOTH)],
+            [str(VALIDATE_BOTH), "--serial"],
             cwd=self.root,
             env=self.env | {"FMP_TEST_RESULT": "pass"},
             text=True,

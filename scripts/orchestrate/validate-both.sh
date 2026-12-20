@@ -43,6 +43,7 @@ fi
 
 sim=""
 only=""
+serial=0
 while (($#)); do
     case "$1" in
         --sim)
@@ -54,6 +55,11 @@ while (($#)); do
             (($# >= 2)) || { echo "Error: --only requires local or utc." >&2; exit 2; }
             only="$2"
             shift 2
+            ;;
+        --serial)
+            # The CI path: scripts/validate.sh in one simulator, one run per time zone.
+            serial=1
+            shift
             ;;
         *)
             echo "Error: unexpected argument: $1" >&2
@@ -73,6 +79,14 @@ if [[ -n "$sim" ]]; then
     else
         destination="platform=iOS Simulator,name=$sim"
     fi
+fi
+
+if [[ "$serial" -eq 0 ]]; then
+    # The fast path: one build, two halves on two simulators, and in UTC only the classes that depend on the time.
+    fast=("$SCRIPT_DIR/validate-fast.sh")
+    [[ -z "$sim" ]] || fast+=(--sim "$sim")
+    [[ -z "$only" ]] || fast+=(--only "$only")
+    exec "${fast[@]}"
 fi
 
 baseline="$(mktemp "$ROOT/build/orchestrate/validation-results.XXXXXX")"

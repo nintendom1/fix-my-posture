@@ -7,6 +7,10 @@ import XCTest
 /// are for looking at.
 @MainActor
 final class CameraGlassSnapshotTests: XCTestCase {
+    override func setUpWithError() throws {
+        try skipUnlessPicturesRequested()
+    }
+
     func testWorkoutCameraStates() throws {
         for frameID in WorkoutCameraFixtures.ids.sorted() {
             try write(frameID, camera(frameID))

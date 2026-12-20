@@ -11,6 +11,10 @@ final class SettingsResultsSnapshotTests: XCTestCase {
         ("standard", .large), ("xxxl", .xxxLarge), ("ax3", .accessibility3)
     ]
 
+    override func setUpWithError() throws {
+        try skipUnlessPicturesRequested()
+    }
+
     func testSettingsHome() throws {
         try write("settings", SettingsFixtures.screen())
     }

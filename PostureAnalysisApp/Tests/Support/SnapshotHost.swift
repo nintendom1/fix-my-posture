@@ -286,3 +286,13 @@ private struct AuditChrome: ViewModifier {
         }
     }
 }
+
+extension XCTestCase {
+    /// The snapshot classes that only write pictures for a person to look at (they assert nothing but "it rendered")
+    /// call this from `setUpWithError`. They run when `FMP_PICTURES=1`, which `scripts/orchestrate/pictures.sh` sets.
+    func skipUnlessPicturesRequested() throws {
+        let environment = ProcessInfo.processInfo.environment
+        let requested = environment["FMP_PICTURES"] ?? environment["TEST_RUNNER_FMP_PICTURES"]
+        try XCTSkipUnless(requested == "1", "Picture-only test; run scripts/orchestrate/pictures.sh to write the pictures.")
+    }
+}

@@ -10,6 +10,10 @@ final class MenuReskinSnapshotTests: XCTestCase {
         ("standard", .large), ("xxxl", .xxxLarge), ("ax3", .accessibility3)
     ]
 
+    override func setUpWithError() throws {
+        try skipUnlessPicturesRequested()
+    }
+
     func testRoutines() throws {
         try write("routines", RoutinesFixtures.designTabView)
         try write("routines-empty", screen(RoutinesScreen(state: RoutinesState(routines: []), send: { _ in })))

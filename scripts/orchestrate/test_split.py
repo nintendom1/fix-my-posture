@@ -1,0 +1,244 @@
+#!/usr/bin/env python3
+"""Test selection for the fast local run: the two halves, the UTC list, and the combined totals.
+
+Half A names its classes (scripts/orchestrate/test-halves.txt). Half B skips exactly those, so it runs everything
+else, and a class added later lands in B without anyone listing it. The UTC pass runs the classes in
+scripts/orchestrate/utc-classes.txt, which `check-utc` keeps complete.
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import re
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[2]
+TESTS = ROOT / "PostureAnalysisApp" / "Tests"
+SOURCES = ROOT / "PostureAnalysisApp"
+HALF_A = Path(__file__).with_name("test-halves.txt")
+UTC_LIST = Path(__file__).with_name("utc-classes.txt")
+BUNDLE = "PostureAnalysisAppTests"
+
+# A test file that uses one of these can behave differently in another time zone or at another moment.
+TIME_NAMES = re.compile(r"\b(Date|Calendar|TimeZone|DateFormatter|DateComponents|ISO8601DateFormatter)\b")
+# Code that reads the time zone or calendar (plain `Date` alone is the same everywhere); tests that touch a type
+# declared in such a file are included in the UTC pass.
+ZONE_NAMES = re.compile(r"\b(Calendar|TimeZone|DateFormatter|DateComponents|ISO8601DateFormatter)\b")
+CLASS = re.compile(r"^\s*(?:@\w+(?:\([^)]*\))?\s+)*(?:final\s+)?class\s+(\w+)\s*:\s*XCTestCase\b", re.M)
+TYPE_DECL = re.compile(r"^\s*(?:@\w+\s+)*(?:public\s+|private\s+|fileprivate\s+|internal\s+)?(?:final\s+)?"
+                       r"(?:struct|class|enum|actor|protocol)\s+(\w+)", re.M)
+SKIP = re.compile(r"^(?:\s*//.*)?$")
+
+
+def read_list(path: Path) -> list[str]:
+    names = []
+    for line in path.read_text(encoding="utf-8").splitlines():
+        line = line.split("#", 1)[0].strip()
+        if line:
+            names.append(line)
+    return names
+
+
+def test_classes(tests: Path = TESTS) -> dict[str, Path]:
+    """Every XCTestCase subclass under the tests folder, with the file declaring it."""
+    found: dict[str, Path] = {}
+    for path in sorted(tests.rglob("*.swift")):
+        for name in CLASS.findall(path.read_text(encoding="utf-8")):
+            found[name] = path
+    return found
+
+
+def time_dependent_files(tests: Path = TESTS) -> list[Path]:
+    return [path for path in sorted(tests.rglob("*.swift")) if TIME_NAMES.search(path.read_text(encoding="utf-8"))]
+
+
+def missing_from_utc(listed: list[str], tests: Path = TESTS) -> list[tuple[str, Path]]:
+    """Classes in files that use the time names but are not in the UTC list."""
+    classes = test_classes(tests)
+    listed_set = set(listed)
+    out = []
+    for path in time_dependent_files(tests):
+        for name in CLASS.findall(path.read_text(encoding="utf-8")):
+            if name not in listed_set:
+                out.append((name, path))
+    return out
+
+
+def unknown_classes(listed: list[str], tests: Path = TESTS) -> list[str]:
+    classes = test_classes(tests)
+    return [name for name in listed if name not in classes]
+
+
+def suggest_utc(tests: Path = TESTS, sources: Path = SOURCES) -> list[str]:
+    """The classes to put in the UTC list: the direct users, plus tests of types declared in zone-dependent files."""
+    classes = test_classes(tests)
+    chosen = {name for path in time_dependent_files(tests) for name in CLASS.findall(path.read_text(encoding="utf-8"))}
+    declared: set[str] = set()
+    for path in sources.rglob("*.swift"):
+        if "Support/MovementLab" in path.as_posix():
+            continue  # the Movement Lab pins UTC itself (TimeZone(secondsFromGMT: 0)), so it cannot vary with the zone
+        text = path.read_text(encoding="utf-8")
+        if ZONE_NAMES.search(text) and not path.is_relative_to(tests):
+            declared.update(TYPE_DECL.findall(text))
+        elif path.is_relative_to(tests) and ZONE_NAMES.search(text) and not CLASS.search(text):
+            declared.update(TYPE_DECL.findall(text))  # fixtures and fakes under Tests/Support
+    declared = {name for name in declared if len(name) > 3}
+    if declared:
+        pattern = re.compile(r"\b(" + "|".join(sorted(map(re.escape, declared))) + r")\b")
+        for name, path in classes.items():
+            if name not in chosen and pattern.search(path.read_text(encoding="utf-8")):
+                chosen.add(name)
+    return sorted(chosen)
+
+
+def selection_args(kind: str) -> list[str]:
+    classes = test_classes()
+    half = read_list(HALF_A)
+    if kind in ("utc-a", "utc-b"):
+        # The UTC list, cut along the same line as the two halves, so both simulators share the UTC pass too.
+        names = [name for name in read_list(UTC_LIST) if (name in half) == (kind == "utc-a")]
+        return [f"-only-testing:{BUNDLE}/{name}" for name in names]
+    if kind == "a":
+        return [f"-only-testing:{BUNDLE}/{name}" for name in half]
+    return [f"-skip-testing:{BUNDLE}/{name}" for name in half]
+
+
+def enumerated_tests(enumeration: dict) -> list[str]:
+    """Test identifiers (Bundle/Class/method) from `xcodebuild -enumerate-tests -test-enumeration-format json`."""
+    out = []
+    for value in enumeration.get("values", []):
+        out.extend(item["identifier"] for item in value.get("enabledTests", []))
+    return out
+
+
+def expected_count(enumeration: dict, mode: str) -> int:
+    """How many tests a pass must run: the whole bundle for `local`, the UTC list's classes for `utc`."""
+    identifiers = enumerated_tests(enumeration)
+    if mode == "utc":
+        listed = set(read_list(UTC_LIST))
+        identifiers = [item for item in identifiers if item.split("/")[1] in listed]
+    return len(identifiers)
+
+
+def parse_header(line: str) -> tuple[str, int, int, int]:
+    match = re.match(r"^(PASS|FAIL) (\d+) tests, (\d+) skipped, (\d+) failed", line)
+    if not match:
+        raise ValueError(f"not a test summary line: {line!r}")
+    return match.group(1), int(match.group(2)), int(match.group(3)), int(match.group(4))
+
+
+def combine(headers: list[str], expected: int) -> tuple[str, bool]:
+    """One honest line for several halves: totals add up, and any failed half fails the whole run."""
+    total = skipped = failed = 0
+    ok = True
+    notes = []
+    for index, header in enumerate(headers):
+        try:
+            status, count, skip, fail = parse_header(header.strip())
+        except ValueError:
+            ok = False
+            notes.append(f"half {index + 1} produced no summary")
+            continue
+        total += count
+        skipped += skip
+        failed += fail
+        if status != "PASS" or fail:
+            ok = False
+    if total < expected:
+        ok = False
+        notes.append(f"the halves ran {total} tests but the bundle holds {expected}")
+    status = "PASS" if ok else "FAIL"
+    line = f"{status} {total} tests, {skipped} skipped, {failed} failed"
+    if notes:
+        line += " (" + "; ".join(notes) + ")"
+    return line, ok
+
+
+def class_durations(result_json: dict) -> dict[str, float]:
+    """Seconds per XCTestCase class from `xcresulttool get test-results tests` JSON (a suite under the bundle)."""
+    durations: dict[str, float] = {}
+
+    def cases(node: dict):
+        if node.get("nodeType") == "Test Case":
+            yield node
+        for child in node.get("children", []):
+            yield from cases(child)
+
+    def walk(node: dict) -> None:
+        if node.get("nodeType") == "Unit test bundle":
+            for suite in node.get("children", []):
+                durations[suite["name"]] = sum(float(case.get("durationInSeconds") or 0) for case in cases(suite))
+            return
+        for child in node.get("children", []):
+            walk(child)
+
+    for node in result_json.get("testNodes", []):
+        walk(node)
+    return durations
+
+
+def balance(durations: dict[str, float]) -> list[str]:
+    """Greedy: the classes for half A so that A and B take about the same time."""
+    ordered = sorted(durations.items(), key=lambda item: -item[1])
+    a, b = 0.0, 0.0
+    names = []
+    for name, seconds in ordered:
+        if a <= b:
+            a += seconds
+            names.append(name)
+        else:
+            b += seconds
+    return sorted(names)
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    sub = parser.add_subparsers(dest="command", required=True)
+    args_cmd = sub.add_parser("args", help="print xcodebuild selection arguments")
+    args_cmd.add_argument("kind", choices=["a", "b", "utc-a", "utc-b"])
+    sub.add_parser("check", help="fail if the lists are out of date")
+    sub.add_parser("suggest-utc", help="print the classes the UTC list should hold")
+    combine_cmd = sub.add_parser("combine", help="add up half summaries")
+    combine_cmd.add_argument("--expected", type=int, required=True)
+    combine_cmd.add_argument("headers", nargs="+")
+    count_cmd = sub.add_parser("count", help="how many tests a pass must run, from an enumeration JSON file")
+    count_cmd.add_argument("json_file")
+    count_cmd.add_argument("mode", choices=["local", "utc"])
+    timing_cmd = sub.add_parser("balance", help="suggest half A from a `tests` JSON file of a full run")
+    timing_cmd.add_argument("json_file")
+    ns = parser.parse_args(argv)
+
+    if ns.command == "args":
+        print("\n".join(selection_args(ns.kind)))
+        return 0
+    if ns.command == "suggest-utc":
+        print("\n".join(suggest_utc()))
+        return 0
+    if ns.command == "combine":
+        line, ok = combine(ns.headers, ns.expected)
+        print(line)
+        return 0 if ok else 1
+    if ns.command == "count":
+        print(expected_count(json.loads(Path(ns.json_file).read_text()), ns.mode))
+        return 0
+    if ns.command == "balance":
+        durations = class_durations(json.loads(Path(ns.json_file).read_text()))
+        print("\n".join(balance(durations)))
+        return 0
+    problems = []
+    classes = test_classes()
+    for name in unknown_classes(read_list(HALF_A)):
+        problems.append(f"test-halves.txt names {name}, which is not a test class")
+    for name in unknown_classes(read_list(UTC_LIST)):
+        problems.append(f"utc-classes.txt names {name}, which is not a test class")
+    for name, path in missing_from_utc(read_list(UTC_LIST)):
+        problems.append(f"{path.relative_to(ROOT)} uses dates or time zones but {name} is not in utc-classes.txt")
+    for problem in problems:
+        print(f"Error: {problem}", file=sys.stderr)
+    return 1 if problems else 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
