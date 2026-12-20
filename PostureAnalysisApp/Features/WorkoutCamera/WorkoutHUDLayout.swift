@@ -59,7 +59,7 @@ struct WorkoutHUDLayout: Equatable {
         case .laptop(let fold):
             let band = fold.offsetBy(dx: -safeInsets.leading, dy: -safeInsets.top)
             return WorkoutHUDLayout(kind: .split, insets: safeInsets, fold: band)
-        case .phone, .short, .wide:
+        case .phone, .short, .tall, .wide:
             // The closed screen, the flat screen and a split all keep a strip down the trailing edge.
             let kind: Kind = safeInsets.trailing >= dockMinimumInset ? .dock : .classic
             var gutter: CGRect?

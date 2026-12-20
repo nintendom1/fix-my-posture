@@ -96,8 +96,35 @@ final class AgentFoldProbe {
                 })
             }
             #endif
+            entry["activeFormat"] = .object(Self.describe(device.activeFormat))
+            #if compiler(>=6.4)
+            if #available(iOS 26.0, *) {
+                entry["currentShape"] = .string(device.dynamicAspectRatio?.rawValue ?? "none")
+                entry["shapeFormats"] = .array(device.formats.filter { !$0.supportedDynamicAspectRatios.isEmpty }
+                    .map { .object(Self.describe($0)) })
+            }
+            #endif
             return .object(entry)
         }
+    }
+
+    /// A capture format's size, frame rate and the picture shapes the camera can switch to while using it.
+    private static func describe(_ format: AVCaptureDevice.Format) -> [String: AgentJSON] {
+        let size = CMVideoFormatDescriptionGetDimensions(format.formatDescription)
+        var entry: [String: AgentJSON] = [
+            "size": .string("\(size.width)x\(size.height)"),
+            "maxRate": .double(format.videoSupportedFrameRateRanges.map(\.maxFrameRate).max() ?? 0),
+            "fieldOfView": .double(Double(format.videoFieldOfView)),
+            "binned": .bool(format.isVideoBinned)
+        ]
+        #if compiler(>=6.4)
+        if #available(iOS 26.0, *) {
+            entry["shapes"] = .object(Dictionary(uniqueKeysWithValues: format.supportedDynamicAspectRatios.map {
+                ($0.rawValue, .double(Double(format.videoFieldOfView(for: $0, geometricDistortionCorrected: false))))
+            }))
+        }
+        #endif
+        return entry
     }
 
     /// Every camera preview on screen: the camera behind it, its rotation, and where its picture lands.

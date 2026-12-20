@@ -65,7 +65,7 @@ struct HomeLayout: Equatable {
         }
         guard window.size.width > 0, window.size.height > 0 else { return phone() }
         switch shape {
-        case .phone:
+        case .phone, .tall:
             return phone()
         case .short:
             return phone(hero: min(standard, (shortHeroShare * window.size.height).rounded()))

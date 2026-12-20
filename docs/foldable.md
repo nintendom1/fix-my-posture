@@ -6,7 +6,8 @@ The app picks its layout from the window, never from the device model. `WindowSh
 
 | Shape | When | Example |
 | --- | --- | --- |
-| `.phone` | Anything that is not one of the shapes below, and any zero size. | Every ordinary iPhone; the inner screen held upright, 669×951 pt. |
+| `.phone` | Anything that is not one of the shapes below, and any zero size. | Every ordinary iPhone; 375×667 to 440×956 pt. |
+| `.tall` | Taller than wide and 600 pt or wider. Home and Story keep the phone layout. | The inner screen held upright, 669×951 pt. |
 | `.short` | Narrower than 600 pt and under 1.6 times as tall as wide. | The outer screen, 466×678 pt. |
 | `.wide(gutter:)` | Wider than tall. `gutter` is a vertical fold with 200 pt or more on each side. | The inner screen held sideways, 951×669 pt. |
 | `.laptop(fold:)` | A horizontal fold with 200 pt or more above and below it. | Inner screen half open: fold band at (0, 455.5, 669, 40). |
@@ -18,7 +19,7 @@ A fold too near an edge is ignored. `WindowShape.resolve(size:fold:)` is a pure 
 | Posture | Window | Fold | Shape |
 | --- | --- | --- | --- |
 | Closed, outer screen | 466×678 | none | `.short` |
-| Open flat, upright | 669×951 | none | `.phone` |
+| Open flat, upright | 669×951 | none | `.tall` |
 | Open flat, sideways | 951×669 | none | `.wide(gutter: nil)` |
 | Half open, laptop | 669×951 | horizontal | `.laptop` |
 | Half open, book | 951×669 | vertical | `.wide(gutter:)` |
