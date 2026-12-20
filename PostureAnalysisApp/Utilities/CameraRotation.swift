@@ -55,6 +55,53 @@ struct CameraRotationContext: Equatable {
     var isInnerScreen = false
 }
 
+/// The angle the capture queue has put on a session's connection, and how many times it has changed. The preview
+/// follows this, not the wanted angle, so it never turns before the buffers do.
+struct AppliedCameraRotation: Equatable {
+    var angle: CGFloat
+    var revision: Int
+}
+
+/// Tells frames from before a turn of the picture from frames after it. A frame at the old angle would draw a
+/// skeleton in the wrong place or count a rep from a half-turned picture, so those are dropped, not delivered.
+final class RotationFrameGate: @unchecked Sendable {
+    private let lock = NSLock()
+    private var revision = 0
+    private var notBefore = -Double.infinity
+
+    /// Stamped on every queued event, so delivery can tell which side of a turn it was captured on.
+    var currentRevision: Int {
+        lock.lock()
+        defer { lock.unlock() }
+        return revision
+    }
+
+    /// The host clock the camera stamps its samples with.
+    static var hostTime: Double { CMClockGetTime(CMClockGetHostTimeClock()).seconds }
+
+    /// Call on the capture queue once the connection turns. Anything already queued becomes stale, and so does any
+    /// sample the camera captured before `time` and has not handed over yet.
+    func rotationApplied(at time: Double = RotationFrameGate.hostTime) {
+        lock.lock()
+        revision += 1
+        notBefore = time
+        lock.unlock()
+    }
+
+    /// Whether a sample captured at `time` was taken at the current angle.
+    func acceptsCapture(at time: Double) -> Bool {
+        lock.lock()
+        defer { lock.unlock() }
+        return time >= notBefore
+    }
+
+    /// Status events always go through, in order. A frame goes through only if no turn came after it was queued.
+    func shouldDeliver(revision queued: Int, isFrame: Bool) -> Bool {
+        guard isFrame else { return true }
+        return queued == currentRevision
+    }
+}
+
 /// The one place that knows the window's orientation and screen. UIKit reads happen on the main actor in `update`;
 /// capture queues read the result under the lock.
 final class CameraRotationState: @unchecked Sendable {
@@ -63,11 +110,14 @@ final class CameraRotationState: @unchecked Sendable {
     static let didChange = Notification.Name("CameraRotationStateDidChange")
     /// Posted when the window that reports motion and rotation changes.
     static let windowDidChange = Notification.Name("CameraRotationStateWindowDidChange")
+    /// Posted from the capture queue when a session's applied angle changes. The object is the session.
+    static let appliedDidChange = Notification.Name("CameraRotationStateAppliedDidChange")
 
     private let lock = NSLock()
     private var current = CameraRotationContext()
     private weak var trackedWindow: UIWindow?
     private var mounts: [String: CameraMountAngles?] = [:]
+    private var appliedBySession: [ObjectIdentifier: AppliedCameraRotation] = [:]
 
     var context: CameraRotationContext {
         lock.lock()
@@ -87,6 +137,37 @@ final class CameraRotationState: @unchecked Sendable {
         let context = context
         let mount = device.flatMap { mountAngles(of: $0) }
         return CameraRotation.angle(interface: context.interface, isInnerScreen: context.isInnerScreen, mount: mount)
+    }
+
+    /// What capture has applied for this session, or nil while none runs. Safe on any queue.
+    func applied(for session: AnyObject?) -> AppliedCameraRotation? {
+        guard let session else { return nil }
+        lock.lock()
+        defer { lock.unlock() }
+        return appliedBySession[ObjectIdentifier(session)]
+    }
+
+    /// Call on the capture queue after the connection turns, and after any status that clears overlays, so the
+    /// preview turns last. A first report at the ordinary angle posts nothing: the preview already shows that.
+    @discardableResult
+    func publishApplied(angle: CGFloat, for session: AnyObject) -> AppliedCameraRotation {
+        let key = ObjectIdentifier(session)
+        lock.lock()
+        let previous = appliedBySession[key]
+        let changed = previous.map { $0.angle != angle } ?? (angle != CameraRotation.ordinaryAngle)
+        let result = AppliedCameraRotation(angle: angle,
+                                           revision: (previous?.revision ?? 0) + (previous != nil && changed ? 1 : 0))
+        appliedBySession[key] = result
+        lock.unlock()
+        if changed { NotificationCenter.default.post(name: Self.appliedDidChange, object: session) }
+        return result
+    }
+
+    /// Call when capture stops, so a later preview falls back to the wanted angle.
+    func clearApplied(for session: AnyObject) {
+        lock.lock()
+        appliedBySession[ObjectIdentifier(session)] = nil
+        lock.unlock()
     }
 
     @MainActor func update(from window: UIWindow) {

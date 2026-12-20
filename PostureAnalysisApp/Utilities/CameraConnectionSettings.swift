@@ -37,6 +37,14 @@ struct CameraConnectionSettings: Equatable {
         CameraConnectionSettings(rotationAngle: rotationAngle, isMirrored: isMirrored)
     }
 
+    /// The angle a connection can take for `wanted`: that angle, else 90, else nil when it can turn to neither.
+    /// Capture and preview both use this, so they land on the same angle.
+    static func supportedAngle(wanted: CGFloat, on connection: some CameraConnectionConfigurable) -> CGFloat? {
+        if connection.isVideoRotationAngleSupported(wanted) { return wanted }
+        if connection.isVideoRotationAngleSupported(portraitRotationAngle) { return portraitRotationAngle }
+        return nil
+    }
+
     /// Returns false, leaving the rotation alone, when the connection can't turn to `rotationAngle`.
     @discardableResult
     func apply(to connection: some CameraConnectionConfigurable) -> Bool {

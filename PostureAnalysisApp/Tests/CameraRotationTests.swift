@@ -58,4 +58,77 @@ final class CameraRotationTests: XCTestCase {
         XCTAssertEqual(PortraitCameraSession.applyCaptureRotation(to: connection, device: nil), false)
         XCTAssertEqual(connection.videoRotationAngle, 90)
     }
+
+    private final class Connection: CameraConnectionConfigurable {
+        var isVideoMirroringSupported = false
+        var automaticallyAdjustsVideoMirroring = true
+        var isVideoMirrored = false
+        var videoRotationAngle: CGFloat
+        var supported: Set<CGFloat>
+        init(angle: CGFloat, supported: Set<CGFloat>) {
+            videoRotationAngle = angle
+            self.supported = supported
+        }
+        func isVideoRotationAngleSupported(_ angle: CGFloat) -> Bool { supported.contains(angle) }
+    }
+
+    func testARefusedAngleAfterASupportedOneFallsBackTo90ForCaptureAndPreview() {
+        let connection = Connection(angle: 0, supported: [0, 90])
+        XCTAssertEqual(CameraConnectionSettings.supportedAngle(wanted: 270, on: connection), 90)
+        XCTAssertEqual(PortraitCameraSession.applyCaptureRotation(to: connection, wanted: 270), true)
+        XCTAssertEqual(connection.videoRotationAngle, 90)
+        // Asked again, the same answer is no change, so nothing pauses a second time.
+        XCTAssertEqual(PortraitCameraSession.applyCaptureRotation(to: connection, wanted: 270), false)
+    }
+
+    func testAConnectionThatTakesNeitherTheWantedAngleNorNinetyStaysPut() {
+        let connection = Connection(angle: 0, supported: [0])
+        XCTAssertNil(CameraConnectionSettings.supportedAngle(wanted: 270, on: connection))
+        XCTAssertNil(PortraitCameraSession.applyCaptureRotation(to: connection, wanted: 270))
+        XCTAssertEqual(connection.videoRotationAngle, 0)
+    }
+
+    func testAnOrdinaryIPhonePublishesNoChange() {
+        let session = NSObject()
+        var posts = 0
+        let observer = NotificationCenter.default.addObserver(
+            forName: CameraRotationState.appliedDidChange, object: session, queue: nil) { _ in posts += 1 }
+        defer {
+            NotificationCenter.default.removeObserver(observer)
+            CameraRotationState.shared.clearApplied(for: session)
+        }
+        let connection = Connection(angle: 90, supported: [0, 90, 180, 270])
+        XCTAssertEqual(PortraitCameraSession.applyCaptureRotation(to: connection, wanted: 90), false)
+        XCTAssertEqual(CameraRotationState.shared.publishApplied(angle: 90, for: session),
+                       AppliedCameraRotation(angle: 90, revision: 0))
+        CameraRotationState.shared.publishApplied(angle: 90, for: session)
+        XCTAssertEqual(posts, 0)
+        XCTAssertEqual(CameraRotationState.shared.applied(for: session)?.revision, 0)
+    }
+
+    func testAChangedAngleIsPublishedWithANewRevisionAndClearedOnStop() {
+        let session = NSObject()
+        var posts = 0
+        let observer = NotificationCenter.default.addObserver(
+            forName: CameraRotationState.appliedDidChange, object: session, queue: nil) { _ in posts += 1 }
+        defer { NotificationCenter.default.removeObserver(observer) }
+        CameraRotationState.shared.publishApplied(angle: 270, for: session)
+        XCTAssertEqual(posts, 1, "A first angle other than 90 differs from what a preview shows with no capture.")
+        XCTAssertEqual(CameraRotationState.shared.publishApplied(angle: 0, for: session).revision, 1)
+        XCTAssertEqual(posts, 2)
+        CameraRotationState.shared.clearApplied(for: session)
+        XCTAssertNil(CameraRotationState.shared.applied(for: session))
+    }
+
+    func testFramesBeforeATurnAreStaleAndStatusesAreNot() {
+        let gate = RotationFrameGate()
+        let queued = gate.currentRevision
+        XCTAssertTrue(gate.shouldDeliver(revision: queued, isFrame: true))
+        gate.rotationApplied(at: 100)
+        XCTAssertFalse(gate.shouldDeliver(revision: queued, isFrame: true))
+        XCTAssertTrue(gate.shouldDeliver(revision: queued, isFrame: false))
+        XCTAssertTrue(gate.shouldDeliver(revision: gate.currentRevision, isFrame: true))
+        XCTAssertFalse(gate.acceptsCapture(at: 99.9), "taken before the turn, handed over after it")
+        XCTAssertTrue(gate.acceptsCapture(at: 100))
+    }
 }

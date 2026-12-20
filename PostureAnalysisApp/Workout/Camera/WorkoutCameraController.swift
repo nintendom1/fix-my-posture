@@ -23,7 +23,9 @@ final class WorkoutCameraController: NSObject, PoseFrameSource, CameraPreviewPro
     private var requestedGeneration: UUID?
     private let pendingLock = NSLock()
     private var pending = PendingFrameQueue<(generation: UUID, event: PoseFrameSourceEvent, receive: PoseFrameReceiver,
-                                             queuedAt: TimeInterval)>()
+                                             queuedAt: TimeInterval, rotation: Int)>()
+    /// Frames queued before the picture turned are at the old angle and never reach the model.
+    private let rotationGate = RotationFrameGate()
     private var isDeliveryScheduled = false
 
     // The remaining mutable fields belong exclusively to queue.
@@ -45,9 +47,10 @@ final class WorkoutCameraController: NSObject, PoseFrameSource, CameraPreviewPro
         observe(.AVCaptureSessionInterruptionEnded) { controller, _ in
             controller.interrupted = false
             // The phone may have been folded or unfolded while the screens swapped.
-            _ = PortraitCameraSession.refreshCaptureRotation(session: controller.session, output: controller.output)
+            let turned = controller.applyRotation()
             if !controller.session.isRunning { controller.session.startRunning() }
             controller.publish(.running)
+            if turned { controller.announceRotation() }
         }
         observe(.AVCaptureSessionRuntimeError) { controller, _ in
             controller.interrupted = true
@@ -62,21 +65,38 @@ final class WorkoutCameraController: NSObject, PoseFrameSource, CameraPreviewPro
         })
     }
 
+    /// Turns the buffers to the wanted angle. Capture queue only. Returns whether the angle changed.
+    private func applyRotation() -> Bool {
+        guard PortraitCameraSession.refreshCaptureRotation(session: session, output: output) else { return false }
+        // From here, anything captured or queued at the old angle is stale.
+        rotationGate.rotationApplied()
+        return true
+    }
+
+    /// The preview follows only after the pause and reset are queued, so no old overlay is left over a turned picture.
+    private func announceRotation() {
+        PortraitCameraSession.publishAppliedRotation(session: session, output: output)
+    }
+
     private func rotationChanged() {
         guard let generation, isCurrent(generation), !interrupted, session.isRunning else { return }
         // Frames wait while the angle changes. An unchanged angle, as on any ordinary iPhone, pauses nothing.
         interrupted = true
-        let changed = PortraitCameraSession.refreshCaptureRotation(session: session, output: output)
+        let changed = applyRotation()
         interrupted = false
         guard changed else { return }
         publish(.interrupted(reason: nil))
         publish(.running)
+        announceRotation()
     }
 
     deinit {
         observers.forEach { NotificationCenter.default.removeObserver($0) }
         let captureSession = session
-        queue.async { if captureSession.isRunning { captureSession.stopRunning() } }
+        queue.async {
+            if captureSession.isRunning { captureSession.stopRunning() }
+            CameraRotationState.shared.clearApplied(for: captureSession)
+        }
     }
 
     func start(generation: UUID, receive: @escaping PoseFrameReceiver) {
@@ -110,6 +130,7 @@ final class WorkoutCameraController: NSObject, PoseFrameSource, CameraPreviewPro
             self.receive = nil
             self.output.setSampleBufferDelegate(nil, queue: nil)
             if self.session.isRunning { self.session.stopRunning() }
+            CameraRotationState.shared.clearApplied(for: self.session)
         }
     }
 
@@ -118,7 +139,8 @@ final class WorkoutCameraController: NSObject, PoseFrameSource, CameraPreviewPro
               let buffer = CMSampleBufferGetImageBuffer(sampleBuffer) else { return }
         let presentationTime = CMSampleBufferGetPresentationTimeStamp(sampleBuffer)
         let time = presentationTime.isValid ? presentationTime.seconds : ProcessInfo.processInfo.systemUptime
-        guard gate.accepts(time: time, rate: Self.frameRate) else { return }
+        // A sample the camera took before the picture turned is still at the old angle.
+        guard rotationGate.acceptsCapture(at: time), gate.accepts(time: time, rate: Self.frameRate) else { return }
         sequence += 1
         let sequence = sequence
         autoreleasepool {
@@ -142,11 +164,12 @@ final class WorkoutCameraController: NSObject, PoseFrameSource, CameraPreviewPro
 
     private func deliver(_ event: PoseFrameSourceEvent, generation: UUID, receive: @escaping PoseFrameReceiver) {
         let queuedAt = ProcessInfo.processInfo.systemUptime
+        let rotation = rotationGate.currentRevision
         pendingLock.lock()
         if case .frame = event {
-            pending.appendFrame((generation, event, receive, queuedAt))
+            pending.appendFrame((generation, event, receive, queuedAt, rotation))
         } else {
-            pending.appendStatus((generation, event, receive, queuedAt))
+            pending.appendStatus((generation, event, receive, queuedAt, rotation))
         }
         let shouldSchedule = !isDeliveryScheduled
         isDeliveryScheduled = true
@@ -164,6 +187,9 @@ final class WorkoutCameraController: NSObject, PoseFrameSource, CameraPreviewPro
             // Anything handled earlier in this batch can stop or restart capture.
             guard isCurrent(next.generation) else { continue }
             var event = next.event
+            var isFrame = false
+            if case .frame = event { isFrame = true }
+            guard rotationGate.shouldDeliver(revision: next.rotation, isFrame: isFrame) else { continue }
             if case .frame(var frame) = event {
                 // Measured just before handing over, so time spent on earlier frames in the batch counts.
                 frame.deliveryDelay = max(0, ProcessInfo.processInfo.systemUptime - next.queuedAt)
