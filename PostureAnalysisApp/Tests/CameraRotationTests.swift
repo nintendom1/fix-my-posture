@@ -99,11 +99,11 @@ final class CameraRotationTests: XCTestCase {
         }
         let connection = Connection(angle: 90, supported: [0, 90, 180, 270])
         XCTAssertEqual(PortraitCameraSession.applyCaptureRotation(to: connection, wanted: 90), false)
-        XCTAssertEqual(CameraRotationState.shared.publishApplied(angle: 90, for: session),
-                       AppliedCameraRotation(angle: 90, revision: 0))
+        let first = CameraRotationState.shared.publishApplied(angle: 90, for: session)
+        XCTAssertEqual(first.angle, 90)
         CameraRotationState.shared.publishApplied(angle: 90, for: session)
         XCTAssertEqual(posts, 0)
-        XCTAssertEqual(CameraRotationState.shared.applied(for: session)?.revision, 0)
+        XCTAssertEqual(CameraRotationState.shared.applied(for: session), first, "The same angle again is no turn.")
     }
 
     func testAChangedAngleIsPublishedWithANewRevisionAndClearedOnStop() {
@@ -112,9 +112,9 @@ final class CameraRotationTests: XCTestCase {
         let observer = NotificationCenter.default.addObserver(
             forName: CameraRotationState.appliedDidChange, object: session, queue: nil) { _ in posts += 1 }
         defer { NotificationCenter.default.removeObserver(observer) }
-        CameraRotationState.shared.publishApplied(angle: 270, for: session)
+        let first = CameraRotationState.shared.publishApplied(angle: 270, for: session)
         XCTAssertEqual(posts, 1, "A first angle other than 90 differs from what a preview shows with no capture.")
-        XCTAssertEqual(CameraRotationState.shared.publishApplied(angle: 0, for: session).revision, 1)
+        XCTAssertGreaterThan(CameraRotationState.shared.publishApplied(angle: 0, for: session).revision, first.revision)
         XCTAssertEqual(posts, 2)
         CameraRotationState.shared.clearApplied(for: session)
         XCTAssertNil(CameraRotationState.shared.applied(for: session))
@@ -156,6 +156,21 @@ final class CameraRotationTests: XCTestCase {
         state.clearApplied(for: session)
         MainActor.assumeIsolated { state.acknowledge(second, for: session) }
         XCTAssertNil(state.acknowledged(for: session))
+        // Nor does it after a restart at another angle.
+        state.publishApplied(angle: 90, for: session)
+        MainActor.assumeIsolated { state.acknowledge(second, for: session) }
+        XCTAssertEqual(state.previewAngle(for: session, device: nil), 90)
+    }
+
+    func testAFirstReportLeftOverFromBeforeARestartIsIgnored() {
+        let state = CameraRotationState.shared
+        let session = NSObject()
+        defer { state.clearApplied(for: session) }
+        let old = state.publishApplied(angle: 270, for: session)
+        state.clearApplied(for: session)
+        state.publishApplied(angle: 90, for: session)
+        MainActor.assumeIsolated { state.acknowledge(old, for: session) }
+        XCTAssertEqual(state.previewAngle(for: session, device: nil), 90)
     }
 
     func testAStoppedSessionFallsBackToTheWantedAngleAndARestartCannotKeepAStaleOne() {

@@ -55,7 +55,8 @@ struct CameraRotationContext: Equatable {
     var isInnerScreen = false
 }
 
-/// The angle the capture queue has put on a session's connection, and how many times it has changed. The preview
+/// The angle the capture queue has put on a session's connection. `revision` rises with every turn and every new
+/// capture run and is never used twice, so a late callback can't be mistaken for a current one. The preview
 /// follows this, not the wanted angle, so it never turns before the buffers do.
 struct AppliedCameraRotation: Equatable {
     var angle: CGFloat
@@ -120,6 +121,7 @@ final class CameraRotationState: @unchecked Sendable {
     private weak var trackedWindow: UIWindow?
     private var mounts: [String: CameraMountAngles?] = [:]
     private var appliedBySession: [ObjectIdentifier: AppliedCameraRotation] = [:]
+    private var lastRevision = 0
     /// What the preview may show: the applied angle, once the status events that clear old overlays have been handled.
     private var acknowledgedBySession: [ObjectIdentifier: AppliedCameraRotation] = [:]
 
@@ -159,8 +161,8 @@ final class CameraRotationState: @unchecked Sendable {
         lock.lock()
         let previous = appliedBySession[key]
         let changed = previous.map { $0.angle != angle } ?? (angle != CameraRotation.ordinaryAngle)
-        let result = AppliedCameraRotation(angle: angle,
-                                           revision: (previous?.revision ?? 0) + (previous != nil && changed ? 1 : 0))
+        if previous == nil || changed { lastRevision += 1 }
+        let result = AppliedCameraRotation(angle: angle, revision: changed ? lastRevision : previous?.revision ?? lastRevision)
         appliedBySession[key] = result
         // A first report comes before any overlay exists. Later ones wait for `acknowledge`, and until then the
         // preview keeps the last angle it was allowed to show.
@@ -191,7 +193,8 @@ final class CameraRotationState: @unchecked Sendable {
     @MainActor func acknowledge(_ rotation: AppliedCameraRotation, for session: AnyObject) {
         let key = ObjectIdentifier(session)
         lock.lock()
-        if let latest = appliedBySession[key], rotation.revision <= latest.revision {
+        // A run's first report is acknowledged at once, so anything older comes from before a stop.
+        if appliedBySession[key] != nil, let shown = acknowledgedBySession[key], rotation.revision > shown.revision {
             acknowledgedBySession[key] = rotation
         }
         lock.unlock()
