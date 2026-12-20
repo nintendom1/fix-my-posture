@@ -83,14 +83,24 @@ final class PictureSwitchTests: XCTestCase {
         XCTAssertEqual(change.applied, .wide)
     }
 
-    func testAStandardWaitWithNoFramesIsPublishedAtTheLimit() throws {
+    func testAStandardWaitWithNoFramesFailsAtTheLimitInsteadOfClaimingAPicture() throws {
         var change = PictureSwitch()
         _ = change.begin(picture: .standard)
         _ = change.request(.tall)
         _ = change.frame(width: 960, height: 1280)
         let ticket = try XCTUnwrap(hold(change.request(.standard)))
-        XCTAssertEqual(change.timeout(ticket: ticket), .arrived(.standard))
-        XCTAssertEqual(change.applied, .standard)
+        XCTAssertEqual(change.timeout(ticket: ticket), .fail)
+        XCTAssertEqual(change.applied, .tall, "standard was never shown, so it is not the applied picture")
+        XCTAssertFalse(change.isWaiting)
+    }
+
+    func testAStandardWaitThatOnlyGetsOldFramesFails() {
+        var change = PictureSwitch()
+        _ = change.begin(picture: .tall)
+        _ = change.frame(width: 960, height: 1280)
+        _ = change.request(.standard)
+        for _ in 1..<60 { XCTAssertEqual(change.frame(width: 960, height: 1280), .drop) }
+        XCTAssertEqual(change.frame(width: 960, height: 1280), .fail)
     }
 
     func testAFailedFallbackLeavesNothingWaiting() throws {

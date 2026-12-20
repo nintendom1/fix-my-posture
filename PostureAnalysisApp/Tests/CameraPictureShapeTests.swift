@@ -54,10 +54,10 @@ final class CameraPictureShapeTests: XCTestCase {
         var shaped = PictureSwitchWait(picture: .wide)
         for _ in 1..<60 { XCTAssertEqual(shaped.check(width: 960, height: 1280), .wait) }
         XCTAssertEqual(shaped.check(width: 960, height: 1280), .giveUp)
-        // The standard picture has nothing to fall back to, so it is taken as it comes.
+        // The standard picture ends its wait too; it is never claimed without a frame.
         var standard = PictureSwitchWait(picture: .standard)
         for _ in 1..<60 { XCTAssertEqual(standard.check(width: 960, height: 1280), .wait) }
-        XCTAssertEqual(standard.check(width: 960, height: 1280), .arrived)
+        XCTAssertEqual(standard.check(width: 960, height: 1280), .giveUp)
     }
 
     func testBufferSizesTellPicturesApart() {

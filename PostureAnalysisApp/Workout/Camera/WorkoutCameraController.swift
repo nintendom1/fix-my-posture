@@ -39,6 +39,7 @@ final class WorkoutCameraController: NSObject, PoseFrameSource, CameraPreviewPro
     private var pictureSwitch = PictureSwitch()
     /// `.interrupted` went out for a switch, so `.running` is owed once its first matching buffer arrives.
     private var runningOwed = false
+    private static let stoppedMessage = "The camera stopped unexpectedly. Close this screen and try again."
     /// A shaped picture was refused once; the standard camera stays for this run.
     private var shapesFailed = false
 
@@ -61,7 +62,7 @@ final class WorkoutCameraController: NSObject, PoseFrameSource, CameraPreviewPro
             controller.interrupted = true
             controller.pictureSwitch.cancel()
             controller.session.stopRunning()
-            controller.publish(.failed("The camera stopped unexpectedly. Close this screen and try again."))
+            controller.publish(.failed(WorkoutCameraController.stoppedMessage))
         }
         // Folding or turning the phone changes the picture's angle. Pausing and resuming resets tracking, which the
         // old angle's joints would otherwise confuse.
@@ -147,8 +148,17 @@ final class WorkoutCameraController: NSObject, PoseFrameSource, CameraPreviewPro
         switch pictureSwitch.timeout(ticket: ticket) {
         case .ignore: break
         case .giveUp: giveUpShape()
-        case .arrived: pictureArrived()
+        case .fail: standardNeverCame()
         }
+    }
+
+    /// Even the standard camera sends nothing usable, so a set that looked running would count nothing.
+    private func standardNeverCame() {
+        interrupted = true
+        runningOwed = false
+        pictureSwitch.cancel()
+        session.stopRunning()
+        publish(.failed(Self.stoppedMessage))
     }
 
     /// The shape never came. Go back to the standard camera so the set can carry on.
@@ -207,8 +217,14 @@ final class WorkoutCameraController: NSObject, PoseFrameSource, CameraPreviewPro
                 self.publish(.failed("Unable to start the camera."))
                 return
             }
-            self.publish(.running)
-            if case .hold(let ticket) = begin { self.scheduleTimeLimit(for: ticket) }
+            switch begin {
+            case .publishNow:
+                self.publish(.running)
+            case .hold(let ticket):
+                // `.running` comes with the first matching buffer, as after a fold.
+                self.runningOwed = true
+                self.scheduleTimeLimit(for: ticket)
+            }
         }
     }
 
@@ -242,6 +258,9 @@ final class WorkoutCameraController: NSObject, PoseFrameSource, CameraPreviewPro
             return
         case .giveUp:
             giveUpShape()
+            return
+        case .fail:
+            standardNeverCame()
             return
         case .arrived:
             pictureArrived()

@@ -531,12 +531,13 @@ struct WorkoutCameraScreen: View {
         let isSplit = layout.kind == .split
         return ZStack(alignment: .topLeading) {
             cuePill
-                .placed(in: slots.cue, alignment: .top)
+                // Measured before it is placed: `placed` fills the screen, and tips must avoid only the pill.
                 .background(GeometryReader { proxy in
                     Color.clear.preference(key: WorkoutHUDRects.self,
                                            value: state.presentation.instructionText == nil
                                                ? [] : [proxy.frame(in: .named(WorkoutCoachView.coordinateSpace))])
                 })
+                .placed(in: slots.cue, alignment: .top)
 
             titleArea
                 .placed(in: slots.title)
@@ -618,8 +619,11 @@ struct WorkoutCameraScreen: View {
                 HStack(alignment: .firstTextBaseline, spacing: 8) {
                     setLineParts(primary: primary, secondary: secondary, showsNext: showsNext, fixed: true)
                 }
+                // The last choice always shows, so its lines shrink to the width instead of running past it.
                 VStack(alignment: .leading, spacing: 2) {
-                    setLineParts(primary: primary, secondary: secondary, showsNext: showsNext, fixed: true)
+                    setSummaryText(primary, fixed: false, scale: 0.55)
+                    HStack(spacing: 8) { sideAndWeightParts(secondary) }
+                    nextLineText(secondary, showsNext: showsNext, fixed: false, scale: 0.55)
                 }
             }
         } else {
@@ -630,12 +634,22 @@ struct WorkoutCameraScreen: View {
     }
 
     @ViewBuilder private func setLineParts(primary: Color, secondary: Color, showsNext: Bool, fixed: Bool) -> some View {
+        setSummaryText(primary, fixed: fixed, scale: 0.72)
+        sideAndWeightParts(secondary)
+        if !fixed { Spacer(minLength: 0) }
+        nextLineText(secondary, showsNext: showsNext, fixed: fixed, scale: 0.65)
+    }
+
+    private func setSummaryText(_ color: Color, fixed: Bool, scale: CGFloat) -> some View {
         Text(state.presentation.setSummary ?? "")
             .font(.system(size: 13, weight: .heavy, design: .rounded))
-            .foregroundStyle(primary)
+            .foregroundStyle(color)
             .lineLimit(1)
-            .minimumScaleFactor(fixed ? 1 : 0.72)
+            .minimumScaleFactor(fixed ? 1 : scale)
             .fixedSize(horizontal: fixed, vertical: false)
+    }
+
+    @ViewBuilder private func sideAndWeightParts(_ secondary: Color) -> some View {
         if let exercise = state.exercise, exercise.countsArmsIndependently {
             Text("L \(state.sideReps[.left] ?? 0) · R \(state.sideReps[.right] ?? 0)")
                 .font(.system(size: 12, weight: .medium, design: .monospaced))
@@ -650,13 +664,15 @@ struct WorkoutCameraScreen: View {
                 .lineLimit(1)
                 .accessibilityLabel("Weight \(weight.spokenLabel)")
         }
-        if !fixed { Spacer(minLength: 0) }
+    }
+
+    @ViewBuilder private func nextLineText(_ secondary: Color, showsNext: Bool, fixed: Bool, scale: CGFloat) -> some View {
         if showsNext, let nextLine = state.presentation.nextLine {
             Text(nextLine)
                 .font(.system(size: 13, weight: .heavy, design: .rounded))
                 .foregroundStyle(secondary)
                 .lineLimit(1)
-                .minimumScaleFactor(fixed ? 1 : 0.65)
+                .minimumScaleFactor(fixed ? 1 : scale)
                 .fixedSize(horizontal: fixed, vertical: false)
                 .multilineTextAlignment(.trailing)
         }

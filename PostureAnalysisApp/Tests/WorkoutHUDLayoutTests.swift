@@ -537,6 +537,17 @@ final class WorkoutHUDLayoutTests: XCTestCase {
         let rect = try XCTUnwrap(box.rects.first).offsetBy(dx: 0, dy: 82)
         let pill = try XCTUnwrap(result.snapshotMeasuredAnchors["camera.statePill"])
         XCTAssertTrue(rect.insetBy(dx: -0.5, dy: -0.5).contains(pill), "\(pill) is outside \(rect)")
+        XCTAssertLessThanOrEqual(rect.height, WorkoutHUDLayout.cueHeight + 0.5, "tips must avoid the cue, not the whole screen")
+    }
+
+    func testScreenRectsMoveIntoTheStagesOwnCoordinates() {
+        let bar = [CGRect(x: 100, y: 30, width: 200, height: 44)]
+        // A stage behind an 82 pt clock inset, and a book's right half.
+        XCTAssertEqual(WorkoutHUDLayout.onStage(bar, stage: CGRect(x: 0, y: -82, width: 669, height: 999)),
+                       [CGRect(x: 100, y: 112, width: 200, height: 44)])
+        XCTAssertEqual(WorkoutHUDLayout.onStage(bar, stage: CGRect(x: 495.5, y: 0, width: 455.5, height: 669)),
+                       [CGRect(x: -395.5, y: 30, width: 200, height: 44)])
+        XCTAssertEqual(WorkoutHUDLayout.onStage(bar, stage: CGRect(x: 0, y: 0, width: 393, height: 759)), bar)
     }
 
     @MainActor

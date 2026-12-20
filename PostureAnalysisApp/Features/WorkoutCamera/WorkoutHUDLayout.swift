@@ -252,6 +252,11 @@ struct WorkoutHUDLayout: Equatable {
                height: size.height + insets.top + insets.bottom)
     }
 
+    /// Screen rectangles in the stage's own coordinates.
+    static func onStage(_ rects: [CGRect], stage: CGRect) -> [CGRect] {
+        rects.map { $0.offsetBy(dx: -stage.minX, dy: -stage.minY) }
+    }
+
     func regions(in size: CGSize) -> Regions {
         let whole = CGRect(origin: .zero, size: size)
         let window = windowSize(for: size)

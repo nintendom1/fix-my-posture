@@ -77,9 +77,7 @@ struct PictureSwitchWait {
     mutating func check(width: Int, height: Int) -> Outcome {
         if picture.accepts(width: width, height: height) { return .arrived }
         dropped += 1
-        // Only a shaped picture has something to fall back to; the standard one is taken in whatever size it comes.
-        guard dropped >= Self.frameLimit else { return .wait }
-        return picture == .standard ? .arrived : .giveUp
+        return dropped >= Self.frameLimit ? .giveUp : .wait
     }
 }
 
@@ -104,13 +102,14 @@ struct PictureSwitch {
         case arrived(CameraPictureShape)
         /// The shape never came: go back to the standard camera.
         case giveUp
+        /// The standard picture never came, and there is nothing left to fall back to.
+        case fail
     }
 
     enum TimeoutDecision: Equatable {
         case ignore
         case giveUp
-        /// No frame at all for a standard picture, which has nothing to fall back to: publish it as it is.
-        case arrived(CameraPictureShape)
+        case fail
     }
 
     private(set) var applied = CameraPictureShape.standard
@@ -152,22 +151,14 @@ struct PictureSwitch {
         case .arrived:
             return arrive()
         case .giveUp:
-            wait = nil
-            ticket += 1
-            return .giveUp
+            return abandon() == .standard ? .fail : .giveUp
         }
     }
 
     /// `ticket` is the one a `.hold` returned. A later switch or a stop has moved on, so an old limit does nothing.
     mutating func timeout(ticket expired: Int) -> TimeoutDecision {
-        guard expired == ticket, let waiting = wait else { return .ignore }
-        if waiting.picture == .standard {
-            guard case .arrived(let picture) = arrive() else { return .ignore }
-            return .arrived(picture)
-        }
-        wait = nil
-        ticket += 1
-        return .giveUp
+        guard expired == ticket, wait != nil else { return .ignore }
+        return abandon() == .standard ? .fail : .giveUp
     }
 
     /// A stop, or a failure with nothing left to wait for.
@@ -175,6 +166,14 @@ struct PictureSwitch {
         let next = ticket + 1
         self = PictureSwitch()
         ticket = next
+    }
+
+    /// Ends the wait without a picture, and returns the one that never came.
+    private mutating func abandon() -> CameraPictureShape {
+        let picture = wait?.picture ?? requested
+        wait = nil
+        ticket += 1
+        return picture
     }
 
     private mutating func arrive() -> FrameDecision {

@@ -227,7 +227,8 @@ struct WorkoutCoachView: View {
                                      thresholds: model.hud.thresholds,
                                      holdProgress: { model.startHoldProgress() },
                                      tip: model.activeTip,
-                                     hudRects: hudRects,
+                                     // Measured on the screen; tips are placed on the stage, which may start elsewhere.
+                                     hudRects: WorkoutHUDLayout.onStage(hudRects, stage: stage),
                                      tipProtectedRects: { tipProtectedRects(in: $0) },
                                      picture: picture,
                                      pictureAspect: aspect) {
