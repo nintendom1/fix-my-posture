@@ -16,6 +16,22 @@ final class WorkoutCompleteLayoutTests: XCTestCase {
     private let laptopFrame = CGRect(x: 0, y: 82, width: 669, height: 835)
     private let bookFrame = CGRect(x: 0, y: 0, width: 867, height: 635)
 
+    /// The split pages' Close stands alone, so it is a full 44 pt target.
+    func testSplitCloseIsAFullTarget() {
+        let cases: [(CGSize, WindowShape)] = [
+            (CGSize(width: 594, height: 432), .shortWide),
+            (CGSize(width: 867, height: 635), .wide(gutter: CGRect(x: 455.5, y: 0, width: 40, height: 669))),
+            (CGSize(width: 669, height: 835), .laptop(fold: CGRect(x: 0, y: 455.5, width: 669, height: 40)))
+        ]
+        for (size, shape) in cases {
+            let layout = WorkoutCompleteLayout.make(frame: CGRect(origin: .zero, size: size), shape: shape,
+                                                    rowCount: 3, offersHistory: true)
+            XCTAssertEqual(layout.close.size, CGSize(width: 44, height: 44))
+            XCTAssertFalse(layout.close.intersects(layout.done))
+            XCTAssertFalse(layout.close.intersects(layout.results))
+        }
+    }
+
     func testOrdinaryShapesKeepTodaysPage() {
         let frame = CGRect(x: 0, y: 0, width: 393, height: 852)
         for shape in [WindowShape.phone, .short, .tall, .wide(gutter: nil)] {

@@ -13,7 +13,7 @@ struct WorkoutCompleteLayout: Equatable {
     /// The results never grow wider, so the stats and rows stay readable and clear of the camera cutout.
     static let resultsMaxWidth: CGFloat = 520
     static let buttonGap: CGFloat = 14
-    static let closeSize: CGFloat = 40
+    static let closeSize: CGFloat = 44
     /// Room above the buttons for Close: laptop, one row; book, also past the camera cutout (bottom at 62).
     static let laptopCloseRow: CGFloat = 48
     static let bookCloseRow: CGFloat = 76
@@ -33,7 +33,7 @@ struct WorkoutCompleteLayout: Equatable {
     let checkSize: CGFloat
 
     /// - Parameter frame: the view's rectangle in the window.
-        static func make(frame: CGRect, shape: WindowShape, rowCount: Int, offersHistory: Bool) -> WorkoutCompleteLayout {
+    static func make(frame: CGRect, shape: WindowShape, rowCount: Int, offersHistory: Bool) -> WorkoutCompleteLayout {
         let inline = WorkoutCompleteLayout(isSplit: false, results: CGRect(origin: .zero, size: frame.size),
                                            done: .zero, history: .zero, close: .zero, checkSize: fullCheckSize)
         switch shape {
