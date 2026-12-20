@@ -275,6 +275,7 @@ struct WorkoutCoachView: View {
                                              onAnotherRound: { routeIntent(.anotherRound) },
                                              onChooseExercise: { routeIntent(.changeExercise) },
                                              onEndWorkout: { routeIntent(.endWorkout) })
+                            .modifier(WorkoutOverlayRoom(layout: layout))
                             .transition(.blurFade)
                     }
                 }
@@ -283,6 +284,7 @@ struct WorkoutCoachView: View {
                     ExerciseChooserOverlay(session: model.session, voiceActive: model.session.voiceControlActive,
                                            onSelect: { routeIntent(.chooseExercise($0)) },
                                            onCancel: { routeIntent(.cancelExerciseChange) })
+                        .modifier(WorkoutOverlayRoom(layout: layout))
                 }
             }
             .coordinateSpace(name: Self.coordinateSpace)

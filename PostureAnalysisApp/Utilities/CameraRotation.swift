@@ -112,12 +112,16 @@ final class CameraRotationState: @unchecked Sendable {
     static let windowDidChange = Notification.Name("CameraRotationStateWindowDidChange")
     /// Posted from the capture queue when a session's applied angle changes. The object is the session.
     static let appliedDidChange = Notification.Name("CameraRotationStateAppliedDidChange")
+    /// The `AppliedCameraRotation` that `appliedDidChange` reports.
+    static let appliedRotationKey = "appliedRotation"
 
     private let lock = NSLock()
     private var current = CameraRotationContext()
     private weak var trackedWindow: UIWindow?
     private var mounts: [String: CameraMountAngles?] = [:]
     private var appliedBySession: [ObjectIdentifier: AppliedCameraRotation] = [:]
+    /// What the preview may show: the applied angle, once the status events that clear old overlays have been handled.
+    private var acknowledgedBySession: [ObjectIdentifier: AppliedCameraRotation] = [:]
 
     var context: CameraRotationContext {
         lock.lock()
@@ -158,15 +162,52 @@ final class CameraRotationState: @unchecked Sendable {
         let result = AppliedCameraRotation(angle: angle,
                                            revision: (previous?.revision ?? 0) + (previous != nil && changed ? 1 : 0))
         appliedBySession[key] = result
+        // A first report comes before any overlay exists. Later ones wait for `acknowledge`, and until then the
+        // preview keeps the last angle it was allowed to show.
+        if previous == nil {
+            acknowledgedBySession[key] = result
+        } else if acknowledgedBySession[key] == nil, let previous {
+            acknowledgedBySession[key] = previous
+        }
         lock.unlock()
-        if changed { NotificationCenter.default.post(name: Self.appliedDidChange, object: session) }
+        if changed {
+            NotificationCenter.default.post(name: Self.appliedDidChange, object: session,
+                                            userInfo: [Self.appliedRotationKey: result])
+        }
         return result
+    }
+
+    /// The angle the preview may show for this session, or nil while none runs. Safe on any queue.
+    func acknowledged(for session: AnyObject?) -> AppliedCameraRotation? {
+        guard let session else { return nil }
+        lock.lock()
+        defer { lock.unlock() }
+        return acknowledgedBySession[ObjectIdentifier(session)]
+    }
+
+    /// Lets the preview follow `rotation`, and no later turn: a second fold has its own status events to wait for.
+    /// Does nothing once capture has stopped or restarted. Call from the main queue, in a block queued after the capture
+    /// queue's status events, so every old overlay is gone before the picture turns.
+    @MainActor func acknowledge(_ rotation: AppliedCameraRotation, for session: AnyObject) {
+        let key = ObjectIdentifier(session)
+        lock.lock()
+        if let latest = appliedBySession[key], rotation.revision <= latest.revision {
+            acknowledgedBySession[key] = rotation
+        }
+        lock.unlock()
+    }
+
+    /// The angle a preview shows: the acknowledged one while capture runs, else the wanted one.
+    func previewAngle(for session: AnyObject?, device: AVCaptureDevice?) -> CGFloat {
+        acknowledged(for: session)?.angle ?? angle(for: device)
     }
 
     /// Call when capture stops, so a later preview falls back to the wanted angle.
     func clearApplied(for session: AnyObject) {
+        let key = ObjectIdentifier(session)
         lock.lock()
-        appliedBySession[ObjectIdentifier(session)] = nil
+        appliedBySession[key] = nil
+        acknowledgedBySession[key] = nil
         lock.unlock()
     }
 

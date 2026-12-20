@@ -221,6 +221,8 @@ struct WorkoutCameraScreen: View {
             .offset(layout.topBarOffset(.close, in: size))
 
             titleArea
+                // Beside a vertical fold the title sits in the right pane.
+                .offset(x: layout.titleOffset(in: size))
 
             HUDIconButton(icon: state.isCoachMuted ? "volume_off" : "volume_up",
                           label: state.isCoachMuted ? "Coach voice muted" : "Coach voice on",

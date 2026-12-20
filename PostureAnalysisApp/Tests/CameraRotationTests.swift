@@ -120,6 +120,65 @@ final class CameraRotationTests: XCTestCase {
         XCTAssertNil(CameraRotationState.shared.applied(for: session))
     }
 
+    func testALayoutPassBetweenTheTurnAndItsAcknowledgementKeepsTheOldPreviewAngle() {
+        let session = NSObject()
+        defer { CameraRotationState.shared.clearApplied(for: session) }
+        // Capture starts at 270; the preview may show that at once, before any overlay exists.
+        CameraRotationState.shared.publishApplied(angle: 270, for: session)
+        XCTAssertEqual(CameraRotationState.shared.previewAngle(for: session, device: nil), 270)
+        // The capture queue turns to 0 and publishes. The pause is still queued on the main actor, so a layout pass
+        // here must not turn the preview over the old skeleton.
+        CameraRotationState.shared.publishApplied(angle: 0, for: session)
+        XCTAssertEqual(CameraRotationState.shared.applied(for: session)?.angle, 0)
+        XCTAssertEqual(CameraRotationState.shared.previewAngle(for: session, device: nil), 270)
+        // The ordered main-queue callback acknowledges, and only then does the preview turn.
+        let turned = CameraRotationState.shared.applied(for: session)!
+        MainActor.assumeIsolated { CameraRotationState.shared.acknowledge(turned, for: session) }
+        XCTAssertEqual(CameraRotationState.shared.previewAngle(for: session, device: nil), 0)
+        // A second turn waits for its own acknowledgement.
+        CameraRotationState.shared.publishApplied(angle: 90, for: session)
+        XCTAssertEqual(CameraRotationState.shared.previewAngle(for: session, device: nil), 0)
+    }
+
+    func testFoldingTwiceQuicklyAcknowledgesOneTurnAtATime() {
+        let state = CameraRotationState.shared
+        let session = NSObject()
+        defer { state.clearApplied(for: session) }
+        state.publishApplied(angle: 270, for: session)
+        let first = state.publishApplied(angle: 0, for: session)
+        let second = state.publishApplied(angle: 180, for: session)
+        // The first callback runs after capture's second turn, whose pause is still queued.
+        MainActor.assumeIsolated { state.acknowledge(first, for: session) }
+        XCTAssertEqual(state.previewAngle(for: session, device: nil), 0)
+        MainActor.assumeIsolated { state.acknowledge(second, for: session) }
+        XCTAssertEqual(state.previewAngle(for: session, device: nil), 180)
+        // A callback left over from before a stop changes nothing.
+        state.clearApplied(for: session)
+        MainActor.assumeIsolated { state.acknowledge(second, for: session) }
+        XCTAssertNil(state.acknowledged(for: session))
+    }
+
+    func testAStoppedSessionFallsBackToTheWantedAngleAndARestartCannotKeepAStaleOne() {
+        let session = NSObject()
+        defer { CameraRotationState.shared.clearApplied(for: session) }
+        CameraRotationState.shared.publishApplied(angle: 270, for: session)
+        CameraRotationState.shared.publishApplied(angle: 0, for: session)
+        CameraRotationState.shared.clearApplied(for: session)
+        XCTAssertNil(CameraRotationState.shared.acknowledged(for: session))
+        XCTAssertEqual(CameraRotationState.shared.previewAngle(for: session, device: nil), 90, "No capture: the wanted angle.")
+        // A restart at another angle shows that angle from its first report, not the one before the stop.
+        CameraRotationState.shared.publishApplied(angle: 270, for: session)
+        XCTAssertEqual(CameraRotationState.shared.previewAngle(for: session, device: nil), 270)
+    }
+
+    func testAnOrdinaryIPhoneStaysAt90FromTheFirstFrame() {
+        let session = NSObject()
+        defer { CameraRotationState.shared.clearApplied(for: session) }
+        XCTAssertEqual(CameraRotationState.shared.previewAngle(for: session, device: nil), 90)
+        CameraRotationState.shared.publishApplied(angle: 90, for: session)
+        XCTAssertEqual(CameraRotationState.shared.previewAngle(for: session, device: nil), 90)
+    }
+
     func testFramesBeforeATurnAreStaleAndStatusesAreNot() {
         let gate = RotationFrameGate()
         let queued = gate.currentRevision

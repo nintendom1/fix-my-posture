@@ -405,6 +405,15 @@ final class WorkoutCoachModelTests: XCTestCase {
         XCTAssertEqual(delivered, ["interrupted", "running", "frame", "frame", "frame"],
                        "No old-angle frame is delivered, and the pause comes before the first new one.")
         XCTAssertEqual(harness.model.session.repCount, 1, "The reps already counted are kept and no false one appears.")
+        XCTAssertEqual(harness.model.session.phase, .paused(.interruption), "The turn pauses the set until Resume.")
+
+        // Resume continues counting from the reps already kept.
+        harness.model.send(.resume)
+        XCTAssertEqual(harness.model.session.phase, .exercising)
+        var later = capture + 1.5
+        for step in 1...20 { later = emit(harness, Self.pressDemo(at: 0.2 * Double(step)), after: later) }
+        for _ in 0..<3 { later = emit(harness, Self.pressDemo(at: 0), after: later) }
+        XCTAssertEqual(harness.model.session.repCount, 2, "Counting goes on after Resume.")
     }
 
     private func makeHarness() throws -> WorkoutCoachHarness {

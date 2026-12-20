@@ -46,6 +46,8 @@ struct WorkoutHUDLayout: Equatable {
     var insets = EdgeInsets()
     /// The fold's band in the screen's space; split only.
     var fold: CGRect?
+    /// A vertical fold's band in the screen's space, for a dock open flat or half open like a book.
+    var gutter: CGRect?
 
     static let classic = WorkoutHUDLayout()
 
@@ -60,7 +62,11 @@ struct WorkoutHUDLayout: Equatable {
         case .phone, .short, .wide:
             // The closed screen, the flat screen and a split all keep a strip down the trailing edge.
             let kind: Kind = safeInsets.trailing >= dockMinimumInset ? .dock : .classic
-            return WorkoutHUDLayout(kind: kind, insets: safeInsets)
+            var gutter: CGRect?
+            if kind == .dock, case .wide(let band?) = shape {
+                gutter = band.offsetBy(dx: -safeInsets.leading, dy: -safeInsets.top)
+            }
+            return WorkoutHUDLayout(kind: kind, insets: safeInsets, gutter: gutter)
         }
     }
 
@@ -71,7 +77,8 @@ struct WorkoutHUDLayout: Equatable {
         kind == .classic ? 4 : 4 + max(0, Self.clockBlock.maxY - insets.top)
     }
     /// The Too hard button's distance from the leading edge.
-    let tooHardLeading: CGFloat = 20
+    /// Open flat it starts in the right pane, within reach of the right hand.
+    var tooHardLeading: CGFloat { gutter == nil ? 20 : cardsLeading }
     /// The camera scrims' heights, capped to the screen.
     let topScrimHeight: CGFloat = 220
     let bottomScrimHeight: CGFloat = 330
@@ -83,6 +90,39 @@ struct WorkoutHUDLayout: Equatable {
     var cardClearance: CGFloat { Self.bottomControlsClearance }
     /// Where cards may start from the top. A split keeps them below the fold.
     var cardsTop: CGFloat { flatTop }
+
+    /// The pane right of a vertical fold, between the gutter's clearance and the dock strip, for a right-handed user.
+    /// The title and the cards stay inside it. Nil without a gutter.
+    func rightPane(in size: CGSize) -> CGRect? {
+        guard kind == .dock, let gutter else { return nil }
+        let left = gutter.maxX + Self.foldMargin
+        guard size.width - left > 0 else { return nil }
+        return CGRect(x: left, y: 0, width: size.width - left, height: size.height)
+    }
+
+    /// Where an overlay that is not a small card (the exercise chooser, the complete card) must stay: the flat half
+    /// of a split, or the right pane beside a gutter. Nil means the whole screen, as on every ordinary iPhone.
+    func overlayRoom(in size: CGSize) -> CGRect? {
+        switch kind {
+        case .split: return regions(in: size).controls
+        case .dock: return rightPane(in: size)
+        case .classic: return nil
+        }
+    }
+
+    /// How far the exercise title moves sideways to sit in the right pane. Zero without a gutter.
+    func titleOffset(in size: CGSize) -> CGFloat {
+        guard let pane = rightPane(in: size) else { return 0 }
+        return pane.midX - size.width / 2
+    }
+
+    /// Left edge of the cards beside a gutter, so they sit in the right pane. Zero everywhere else.
+    var cardsLeading: CGFloat { gutter.map { $0.maxX + Self.foldMargin } ?? 0 }
+
+    /// The least room above a card. Beside a gutter the title sits in the right pane, so the card starts below it.
+    func cardsMinTop(_ classicTop: CGFloat) -> CGFloat {
+        gutter == nil ? classicTop : max(classicTop, topInset + 44 + 12)
+    }
 
     /// Pause's diameter.
     var primarySize: CGFloat { kind == .classic ? Metrics.Size.cameraPrimary : Self.largePrimarySize }
@@ -205,8 +245,9 @@ struct WorkoutCardPlacement: ViewModifier {
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
         } else {
+            // Beside a vertical fold the card keeps to the right pane: the space left of it is kept empty.
             VStack(spacing: 0) {
-                Spacer(minLength: classicTop)
+                Spacer(minLength: layout.cardsMinTop(classicTop))
                     .allowsHitTesting(false)
                 content
                 if !hugsBottom {
@@ -218,7 +259,30 @@ struct WorkoutCardPlacement: ViewModifier {
                     .frame(height: layout.cardClearance)
                     .allowsHitTesting(false)
             }
+            .padding(.leading, layout.cardsLeading)
             .frame(maxWidth: .infinity, maxHeight: .infinity)
+        }
+    }
+}
+
+/// Keeps a large overlay (the exercise chooser, the complete card) off the fold: in the flat half of a split, or in the
+/// right pane beside a gutter. It scrolls if it does not fit. Elsewhere the overlay is left exactly as it was.
+struct WorkoutOverlayRoom: ViewModifier {
+    let layout: WorkoutHUDLayout
+
+    @ViewBuilder func body(content: Content) -> some View {
+        if layout.kind == .split || layout.gutter != nil {
+            GeometryReader { screen in
+                let room = layout.overlayRoom(in: screen.size) ?? CGRect(origin: .zero, size: screen.size)
+                ViewThatFits(in: .vertical) {
+                    content
+                    ScrollView { content }.scrollBounceBehavior(.basedOnSize)
+                }
+                .frame(width: room.width, height: room.height)
+                .offset(x: room.minX, y: room.minY)
+            }
+        } else {
+            content
         }
     }
 }

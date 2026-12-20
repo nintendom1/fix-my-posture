@@ -32,11 +32,16 @@ The camera picture is turned by `CameraRotation.angle(interface:isInnerScreen:mo
 - **Angles.** Front camera upright angle: closed 270, laptop 0, flat landscape or split 270. Back camera: closed 90, laptop 0, flat landscape or split 90. Tests use these literal numbers.
 - **One source.** `CameraRotationState` holds the window's orientation and screen, read from the main actor by `CameraPreviewUIView` when it lays out. Capture (`PortraitCameraSession`) reads the wanted angle from it.
 - **One applied angle.** The capture queue turns the buffers first, then publishes the applied angle with a revision. The preview follows the applied angle, so it never turns before the buffers do. With no capture running, it uses the wanted angle.
+- **Acknowledged angle.** The preview does not read the applied angle directly. Every `configureConnection` path (layout, `updateUIView`, the window observer) reads the acknowledged angle, which the main queue sets in a callback queued after the status events. So a layout pass between capture's turn and the pause keeps the old angle over the old skeleton. The first report of a session counts as acknowledged, since no overlay exists yet, and an ordinary iPhone stays at 90 from the first frame. Stopping capture clears it, so a restart at another angle starts clean.
 - **Refused angles.** The supported angle is the wanted one, else 90, else the current one. Capture and preview use that same result.
 - **During a fold.** Frames queued or captured before the turn are dropped (`RotationFrameGate`). The pause and tracking reset reach the model before any frame at the new angle. An ordinary iPhone keeps 90 and pauses nothing.
 - **Changing mid-set.** A new angle sends the workout `.interrupted` then `.running`, which pauses the set and resets tracking. Reps already counted stay. Realtime Posture shows "searching" until the next frame. An interruption that ends also re-reads the angle, so unfolding recovers.
 - **Landscape buffers.** In laptop posture the buffers are landscape. Rules that use a fraction of image width or height read it per axis, so they still work, but their meaning shifts.
 - **Tilt.** While `\.isHalfFolded` is true the workout passes no pitch, so the tilt warning clears and stays quiet. Otherwise, on iOS 27, `WindowMotionBinder` sets `deviceMotionBody` to the window, so gravity is in the window's own axes and the pitch and roll formulas stay as they are. `HorizonMonitor` does the same. Before iOS 27 nothing changes.
+
+## Workout screen at the fold
+
+Open flat and sideways, the workout keeps the vertical fold's band (the gutter). The camera picture stays full width. The title and the effort, bonus and Too hard cards sit in the right pane, 20 pt right of the gutter up to the dock strip. The chooser and the complete card go in the right pane too, or in the flat half when half open like a laptop. Other windows are unchanged.
 
 ## Where the fold comes from
 

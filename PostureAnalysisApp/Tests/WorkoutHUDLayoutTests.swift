@@ -15,6 +15,10 @@ private enum Duo {
     static let landscape = CGSize(width: 951, height: 669)
     static let dockInsets = EdgeInsets(top: 0, leading: 0, bottom: 34, trailing: 84)
     static let dockLocal = CGSize(width: 867, height: 635)
+    /// The vertical fold of the flat screen held sideways, and the shape it makes.
+    static let gutter = CGRect(x: 455.5, y: 0, width: 40, height: 669)
+    /// The right pane: 20 pt clear of the gutter, to the dock strip's edge.
+    static let pane = CGRect(x: 515.5, y: 0, width: 351.5, height: 669)
 }
 
 final class WorkoutHUDLayoutTests: XCTestCase {
@@ -252,6 +256,128 @@ final class WorkoutHUDLayoutTests: XCTestCase {
         XCTAssertLessThanOrEqual(rects[2].maxX, toolbar.minX, "rep card rect \(rects[2]) reaches the toolbar \(toolbar)")
         // The toolbar is centred in the flat half.
         XCTAssertEqual(toolbar.midY, (Duo.fold.maxY + 20 + 951 - 34) / 2, accuracy: 0.5)
+    }
+
+    // MARK: Open flat with a gutter
+
+    func testAGutterKeepsTheRightPaneBetweenItAndTheDock() {
+        let layout = WorkoutHUDLayout.make(size: Duo.landscape, safeInsets: Duo.dockInsets,
+                                           shape: .wide(gutter: Duo.gutter))
+        XCTAssertEqual(layout.kind, .dock)
+        XCTAssertEqual(layout.gutter, Duo.gutter)
+        XCTAssertEqual(layout.rightPane(in: Duo.dockLocal), CGRect(x: 515.5, y: 0, width: 351.5, height: 635))
+        XCTAssertEqual(layout.overlayRoom(in: Duo.dockLocal), layout.rightPane(in: Duo.dockLocal))
+        XCTAssertEqual(layout.cardsLeading, 515.5)
+        XCTAssertEqual(layout.tooHardLeading, 515.5)
+        // The title's natural centre is the screen's: it moves to the pane's centre, 691.25.
+        XCTAssertEqual(layout.titleOffset(in: Duo.dockLocal), 257.75)
+        // Without a gutter nothing moves, and the stage stays full width either way.
+        let plain = WorkoutHUDLayout.make(size: Duo.landscape, safeInsets: Duo.dockInsets, shape: .wide(gutter: nil))
+        XCTAssertNil(plain.rightPane(in: Duo.dockLocal))
+        XCTAssertNil(plain.overlayRoom(in: Duo.dockLocal))
+        XCTAssertEqual(plain.cardsLeading, 0)
+        XCTAssertEqual(plain.titleOffset(in: Duo.dockLocal), 0)
+        XCTAssertEqual(layout.regions(in: Duo.dockLocal).stage, CGRect(x: 0, y: 0, width: 867, height: 635))
+        // The right split (469x669, fold at x 0 to 13.5, not wide) and the closed screen keep their look.
+        let split = WorkoutHUDLayout.make(size: CGSize(width: 469, height: 669), safeInsets: Duo.dockInsets,
+                                          shape: .phone)
+        XCTAssertNil(split.overlayRoom(in: CGSize(width: 385, height: 635)))
+        XCTAssertEqual(split.titleOffset(in: CGSize(width: 385, height: 635)), 0)
+        XCTAssertNil(WorkoutHUDLayout.classic.overlayRoom(in: CGSize(width: 393, height: 852)))
+    }
+
+    @MainActor
+    func testOpenFlatKeepsTheTitleOffTheGutter() throws {
+        for id in ["camera-active", "camera-ready"] {
+            let result = try render(WorkoutCameraFixtures.screen(frameID: id, shape: .wide(gutter: Duo.gutter),
+                                                                 insets: Duo.dockInsets),
+                                    id: "dock-wide-\(id == "camera-active" ? "active" : id)", size: Duo.landscape)
+            let title = try XCTUnwrap(result.snapshotMeasuredAnchors["camera.title"], id)
+            XCTAssertFalse(title.intersects(Duo.gutter), "\(id): title \(title) crosses the gutter")
+            XCTAssertGreaterThanOrEqual(title.minX, 515.5 - 0.5, "\(id): title \(title)")
+            XCTAssertLessThanOrEqual(title.maxX, 867 + 0.5, "\(id): title \(title)")
+            for name in ["camera.close", "camera.speaker", "camera.mic", "camera.toolbar"] {
+                let frame = try XCTUnwrap(result.snapshotMeasuredAnchors[name], name)
+                XCTAssertFalse(frame.intersects(Duo.gutter), "\(id): \(name) \(frame) crosses the gutter")
+            }
+        }
+    }
+
+    @MainActor
+    func testOpenFlatCardsLieWhollyInTheRightPane() throws {
+        let layout = WorkoutHUDLayout.make(size: Duo.landscape, safeInsets: Duo.dockInsets,
+                                           shape: .wide(gutter: Duo.gutter))
+        let effort = EffortCardView(state: EffortCardState(id: UUID(), unit: .reps, setCount: 1, amount: 8),
+                                    showsVoiceHint: true, onAdjust: { _ in }, onRate: { _ in }, onSkip: {},
+                                    layout: layout)
+        let tooHard = TooHardOfferView(state: TooHardOfferState(id: UUID(), easierVersion: .init(name: "Wall Push-Up",
+                                                                                                  amountLabel: "5 reps")),
+                                       onStopHere: {}, onEasierVersion: {}, onDismiss: {}, layout: layout)
+        let bonus = BonusOfferView(state: BonusOfferState(id: UUID(), offered: .reps(1)), showsVoiceHint: true,
+                                   onAccept: {}, onDecline: {}, layout: layout)
+        for (name, anchor, card) in [("effort", "camera.effortCard", AnyView(effort)),
+                                     ("bonus", "camera.bonusCard", AnyView(bonus)),
+                                     ("tooHard", "camera.tooHardCard", AnyView(tooHard))] {
+            let screen = ZStack {
+                WorkoutCameraFixtures.screen(frameID: "camera-active", shape: .wide(gutter: Duo.gutter),
+                                             insets: Duo.dockInsets)
+                inWindow(card, size: Duo.landscape, insets: Duo.dockInsets)
+            }
+            let result = try render(screen, id: "dock-wide-\(name)", size: Duo.landscape)
+            let frame = try XCTUnwrap(result.snapshotMeasuredAnchors[anchor], name)
+            XCTAssertFalse(frame.intersects(Duo.gutter), "\(name) \(frame) crosses the gutter")
+            XCTAssertGreaterThanOrEqual(frame.minX, 515.5 - 0.5, "\(name) \(frame)")
+            XCTAssertLessThanOrEqual(frame.maxX, 867 + 0.5, "\(name) \(frame) reaches the dock strip")
+        }
+    }
+
+    @MainActor
+    func testTheChooserAndCompleteCardStayOffTheFoldInBothPostures() throws {
+        let exercises = [ShoulderPressExercise.definition(), HammerCurlExercise.definition()]
+        var session = WorkoutSession(exercises: exercises, initialExercise: nil,
+                                     plan: WorkoutPlan(name: "Upper Body", items: exercises.map {
+            WorkoutPlanItem(id: UUID(), exerciseID: $0.id, sets: 2, targetReps: $0.targetReps)
+        }))
+        _ = session.handle(.opened, at: 0)
+        let flat = WorkoutHUDLayout.make(size: Duo.landscape, safeInsets: Duo.dockInsets, shape: .wide(gutter: Duo.gutter))
+        let laptop = WorkoutHUDLayout.make(size: Duo.window, safeInsets: Duo.insets, shape: .laptop(fold: Duo.fold))
+        let chooser = { (layout: WorkoutHUDLayout) in
+            AnyView(ExerciseChooserOverlay(session: session, voiceActive: true, onSelect: { _ in }, onCancel: {})
+                .modifier(WorkoutOverlayRoom(layout: layout)))
+        }
+        let complete = { (layout: WorkoutHUDLayout) in
+            AnyView(ExerciseCompleteCard(session: session, onAnotherRound: {}, onChooseExercise: {}, onEndWorkout: {})
+                .modifier(WorkoutOverlayRoom(layout: layout)))
+        }
+        // Open flat: right pane. Half open like a laptop: flat half below the fold band.
+        for (label, anchor, make) in [("chooser", "camera.chooser", chooser), ("complete", "camera.complete", complete)] {
+            let flatResult = try render(inWindow(make(flat), size: Duo.landscape, insets: Duo.dockInsets),
+                                        id: "dock-wide-\(label)", size: Duo.landscape)
+            let frame = try XCTUnwrap(flatResult.snapshotMeasuredAnchors[anchor], label)
+            XCTAssertFalse(frame.intersects(Duo.gutter), "\(label) \(frame) crosses the gutter")
+            XCTAssertGreaterThanOrEqual(frame.minX, 515.5 - 0.5, "\(label) \(frame)")
+            XCTAssertLessThanOrEqual(frame.maxX, 867 + 0.5, "\(label) \(frame)")
+            let laptopResult = try render(inWindow(make(laptop), size: Duo.window, insets: Duo.insets),
+                                          id: "split-\(label)", size: Duo.window)
+            let split = try XCTUnwrap(laptopResult.snapshotMeasuredAnchors[anchor], label)
+            XCTAssertFalse(split.intersects(Duo.fold), "\(label) \(split) crosses the fold")
+            XCTAssertGreaterThanOrEqual(split.minY, 495.5 - 0.5, "\(label) \(split) is not in the flat half")
+        }
+    }
+
+    @MainActor
+    func testAnOrdinaryPhoneKeepsTheChooserWhereItWas() throws {
+        let exercises = [ShoulderPressExercise.definition(), HammerCurlExercise.definition()]
+        var session = WorkoutSession(exercises: exercises, initialExercise: nil, plan: nil)
+        _ = session.handle(.opened, at: 0)
+        let size = CGSize(width: 393, height: 852)
+        let bare = try render(ExerciseChooserOverlay(session: session, voiceActive: true, onSelect: { _ in }, onCancel: {}),
+                              id: "classic-chooser", size: size)
+        let wrapped = try render(ExerciseChooserOverlay(session: session, voiceActive: true, onSelect: { _ in }, onCancel: {})
+                                    .modifier(WorkoutOverlayRoom(layout: .classic)),
+                                 id: "classic-chooser-wrapped", size: size)
+        XCTAssertEqual(wrapped.snapshotMeasuredAnchors["camera.chooser"], bare.snapshotMeasuredAnchors["camera.chooser"])
+        XCTAssertNotNil(bare.snapshotMeasuredAnchors["camera.chooser"])
     }
 
     // MARK: Live fold

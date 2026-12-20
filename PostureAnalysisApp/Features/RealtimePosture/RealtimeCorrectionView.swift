@@ -429,9 +429,12 @@ public class CameraPreviewUIView: UIView {
             rotationObserver = NotificationCenter.default.addObserver(
                 forName: CameraRotationState.appliedDidChange, object: nil, queue: nil) { [weak self] note in
                 let session = note.object as AnyObject?
+                let rotation = note.userInfo?[CameraRotationState.appliedRotationKey] as? AppliedCameraRotation
                 DispatchQueue.main.async {
                     MainActor.assumeIsolated {
                         guard let self, session == nil || session === self.previewLayer.session else { return }
+                        // This block is queued behind the status events, so the overlays are already cleared.
+                        if let session, let rotation { CameraRotationState.shared.acknowledge(rotation, for: session) }
                         self.configureConnection()
                     }
                 }
@@ -458,9 +461,8 @@ public class CameraPreviewUIView: UIView {
     func configureConnection() {
         guard let connection = previewLayer.connection else { return }
         let device = previewLayer.session?.inputs.compactMap { ($0 as? AVCaptureDeviceInput)?.device }.first
-        // Follow what capture applied. With no capture running yet, start at the wanted angle.
-        let wanted = CameraRotationState.shared.applied(for: previewLayer.session)?.angle
-            ?? CameraRotationState.shared.angle(for: device)
+        // Follow what capture applied and the main queue acknowledged. With no capture running, use the wanted angle.
+        let wanted = CameraRotationState.shared.previewAngle(for: previewLayer.session, device: device)
         let angle = CameraConnectionSettings.supportedAngle(wanted: wanted, on: connection)
             ?? CameraConnectionSettings.portraitRotationAngle
         CameraConnectionSettings.preview(isMirrored: isMirrored, rotationAngle: angle).apply(to: connection)
