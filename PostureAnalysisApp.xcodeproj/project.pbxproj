@@ -659,6 +659,7 @@
 		A10000012B00000000013075 /* MovementLabPictureShapeTests.swift in TestSources */ = {isa = PBXBuildFile; fileRef = B10000012B00000000013075 /* MovementLabPictureShapeTests.swift */; };
 		A10000012B00000000013076 /* CameraCapturePlan.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000012B00000000013076 /* CameraCapturePlan.swift */; };
 		A10000012B00000000013077 /* ShapedCamera.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000012B00000000013077 /* ShapedCamera.swift */; };
+		A10000012B00000000013078 /* PictureSwitchTests.swift in TestSources */ = {isa = PBXBuildFile; fileRef = B10000012B00000000013078 /* PictureSwitchTests.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -1326,6 +1327,7 @@
 		B10000012B00000000013075 /* MovementLabPictureShapeTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MovementLabPictureShapeTests.swift; sourceTree = "<group>"; };
 		B10000012B00000000013076 /* CameraCapturePlan.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CameraCapturePlan.swift; sourceTree = "<group>"; };
 		B10000012B00000000013077 /* ShapedCamera.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ShapedCamera.swift; sourceTree = "<group>"; };
+		B10000012B00000000013078 /* PictureSwitchTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PictureSwitchTests.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -1698,6 +1700,7 @@
 				B10000012B00000000013073 /* WorkoutCompleteLayoutTests.swift */,
 				B10000012B00000000013074 /* CameraPictureShapeTests.swift */,
 				B10000012B00000000013075 /* MovementLabPictureShapeTests.swift */,
+				B10000012B00000000013078 /* PictureSwitchTests.swift */,
 			);
 			path = Tests;
 			sourceTree = "<group>";
@@ -3384,6 +3387,7 @@
 				A10000012B00000000013073 /* WorkoutCompleteLayoutTests.swift in TestSources */,
 				A10000012B00000000013074 /* CameraPictureShapeTests.swift in TestSources */,
 				A10000012B00000000013075 /* MovementLabPictureShapeTests.swift in TestSources */,
+				A10000012B00000000013078 /* PictureSwitchTests.swift in TestSources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

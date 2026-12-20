@@ -86,6 +86,34 @@ enum PortraitCameraSession {
         /// A shaped picture was wanted and could not be given: stop asking for it.
         var shapeFailed = false
         var picture = CameraPictureShape.standard
+        /// Even the standard camera could not be set up, so there is no capture left: report it, never `.running`.
+        var failure: String?
+    }
+
+    /// What `configureWithoutPublishing` did.
+    struct ConfigureResult: Equatable {
+        var failure: String?
+        var picture = CameraPictureShape.standard
+    }
+
+    /// Like `configure`, but publishes nothing: the caller announces the picture once its first buffer arrives.
+    static func configureWithoutPublishing(
+        session: AVCaptureSession,
+        output: AVCaptureVideoDataOutput,
+        position: AVCaptureDevice.Position,
+        delegate: AVCaptureVideoDataOutputSampleBufferDelegate,
+        queue: DispatchQueue,
+        allowsShapes: Bool
+    ) -> ConfigureResult {
+        let planned = plannedPicture(position: position, allowsShapes: allowsShapes)
+        if planned != .standard,
+           configure(session: session, output: output, position: position, delegate: delegate, queue: queue,
+                     picture: planned, publishes: false) == nil {
+            return ConfigureResult(picture: planned)
+        }
+        let failure = configure(session: session, output: output, position: position, delegate: delegate, queue: queue,
+                                picture: .standard, publishes: false)
+        return ConfigureResult(failure: failure)
     }
 
     /// Brings a running session to the wanted camera, picture and angle. Capture queue only. The preview is told
@@ -116,7 +144,9 @@ enum PortraitCameraSession {
         // A refused switch falls back to the standard camera, so the set is never left without a picture.
         let fallback = configure(session: session, output: output, position: device.position, delegate: delegate,
                                  queue: queue, picture: .standard, publishes: false)
-        return CaptureRefresh(changed: true, shapeFailed: planned != .standard, picture: fallback == nil ? .standard : current)
+        // Both attempts removed the old inputs, so a failed fallback leaves nothing to capture from.
+        return CaptureRefresh(changed: true, shapeFailed: planned != .standard, picture: fallback == nil ? .standard : current,
+                              failure: fallback)
     }
 
     /// Turns the captured buffers upright for the way the window is held. Call on the capture queue. Returns whether

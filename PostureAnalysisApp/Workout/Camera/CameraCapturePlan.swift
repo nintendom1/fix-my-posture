@@ -82,3 +82,106 @@ struct PictureSwitchWait {
         return picture == .standard ? .arrived : .giveUp
     }
 }
+
+/// The decisions of a switch of picture, apart from the camera so they are tested without one. `applied` is the picture
+/// last published to the stage and preview; `requested` is what the camera was last asked for. They differ from the
+/// moment of a switch until its first matching buffer arrives, and nothing is published in between.
+struct PictureSwitch {
+    /// How long a switch may wait with no frame at all, on the capture queue.
+    static let timeLimit: TimeInterval = 3
+
+    enum Begin: Equatable {
+        /// Nothing to wait for: publish at once, as an ordinary iPhone always does.
+        case publishNow
+        /// Hold `.running` and the new picture until a matching buffer arrives or `ticket`'s time limit runs out.
+        case hold(ticket: Int)
+    }
+
+    enum FrameDecision: Equatable {
+        case deliver
+        case drop
+        /// The first matching buffer came: publish the picture, then deliver this frame.
+        case arrived(CameraPictureShape)
+        /// The shape never came: go back to the standard camera.
+        case giveUp
+    }
+
+    enum TimeoutDecision: Equatable {
+        case ignore
+        case giveUp
+        /// No frame at all for a standard picture, which has nothing to fall back to: publish it as it is.
+        case arrived(CameraPictureShape)
+    }
+
+    private(set) var applied = CameraPictureShape.standard
+    private(set) var requested = CameraPictureShape.standard
+    private(set) var ticket = 0
+    private var wait: PictureSwitchWait?
+
+    var isWaiting: Bool { wait != nil }
+
+    /// A new capture run. Its picture is published when its first buffer arrives; until then the stage shows standard.
+    mutating func begin(picture: CameraPictureShape) -> Begin {
+        ticket += 1
+        applied = .standard
+        requested = picture
+        wait = nil
+        guard picture != .standard else { return .publishNow }
+        wait = PictureSwitchWait(picture: picture)
+        return .hold(ticket: ticket)
+    }
+
+    /// The camera changed to `picture`. A turn with no shape before or after keeps today's order.
+    mutating func request(_ picture: CameraPictureShape) -> Begin {
+        ticket += 1
+        if picture == .standard, requested == .standard, wait == nil {
+            applied = .standard
+            return .publishNow
+        }
+        requested = picture
+        wait = PictureSwitchWait(picture: picture)
+        return .hold(ticket: ticket)
+    }
+
+    mutating func frame(width: Int, height: Int) -> FrameDecision {
+        guard var waiting = wait else { return .deliver }
+        switch waiting.check(width: width, height: height) {
+        case .wait:
+            wait = waiting
+            return .drop
+        case .arrived:
+            return arrive()
+        case .giveUp:
+            wait = nil
+            ticket += 1
+            return .giveUp
+        }
+    }
+
+    /// `ticket` is the one a `.hold` returned. A later switch or a stop has moved on, so an old limit does nothing.
+    mutating func timeout(ticket expired: Int) -> TimeoutDecision {
+        guard expired == ticket, let waiting = wait else { return .ignore }
+        if waiting.picture == .standard {
+            guard case .arrived(let picture) = arrive() else { return .ignore }
+            return .arrived(picture)
+        }
+        wait = nil
+        ticket += 1
+        return .giveUp
+    }
+
+    /// A stop, or a failure with nothing left to wait for.
+    mutating func cancel() {
+        let next = ticket + 1
+        self = PictureSwitch()
+        ticket = next
+    }
+
+    private mutating func arrive() -> FrameDecision {
+        let picture = wait?.picture ?? requested
+        wait = nil
+        ticket += 1
+        applied = picture
+        return .arrived(picture)
+    }
+}
