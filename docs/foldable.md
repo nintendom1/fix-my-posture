@@ -54,7 +54,9 @@ The camera picture is turned by `CameraRotation.angle(interface:isInnerScreen:mo
 
 ## Workout screen at the fold
 
-Open flat and sideways, the workout keeps the vertical fold's band (the gutter). The camera picture stays full width. The title and the effort, bonus and Too hard cards sit in the right pane, 20 pt right of the gutter up to the dock strip. The chooser and the complete card go in the right pane too, or in the flat half when half open like a laptop. Other windows are unchanged.
+The workout keeps the person's body visible in every Duo posture. Laptop: the camera fills the whole upper half and only the cue, tips and rep flash sit on it; everything else is in the flat half. Book: the camera is the right half and everything else is on the left, ending 20 pt before the fold. Closed, upright and flat-sideways windows use a slim one-row bottom bar, with "Too hard?" at about hip height at the trailing side. Cards, the chooser and the complete card open in the control half. Ordinary iPhones are unchanged. The exact placements are in [workout.md](workout.md) (`WorkoutHUDLayout`).
+
+Laptop and book use light text and a visible progress track on the black half, with a huge shrink-to-fit rep count (150 / 130 pt); the book stacks its set and next lines instead of truncating; tall draws the stage behind the clock; and non-`.phone` shapes ask for light status bar content through `preferredColorScheme(.dark)` with the content pinned light (see docs/workout.md).
 
 ## Where the fold comes from
 

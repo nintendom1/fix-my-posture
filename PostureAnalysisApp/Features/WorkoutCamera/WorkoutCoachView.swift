@@ -75,6 +75,8 @@ struct WorkoutCoachView: View {
     @Environment(\.appNow) private var appNow
     @Environment(\.storyWorkoutSink) private var storyWorkoutSink
     @Environment(\.windowShape) private var windowShape
+    /// What an ordinary iPhone's workout draws in. On a foldable this turns dark with the status bar request below.
+    @Environment(\.colorScheme) private var inheritedScheme
     @Environment(\.isHalfFolded) private var isHalfFolded
     @State private var model: any WorkoutCoachViewModeling
     /// Open the Voice Commands help once the guide finishes dismissing.
@@ -102,6 +104,14 @@ struct WorkoutCoachView: View {
     }
 
     var body: some View {
+        content
+            // The Duo's clock and battery are dark on the dark preview, so a window that isn't `.phone` asks for light
+            // status bar content. The content is pinned light below, and the request ends with the workout. Nil leaves an
+            // ordinary iPhone exactly as it was.
+            .preferredColorScheme(windowShape == .phone ? nil : .dark)
+    }
+
+    private var content: some View {
         ZStack {
             Color.black.ignoresSafeArea()
 
@@ -195,6 +205,7 @@ struct WorkoutCoachView: View {
             .presentationDragIndicator(.hidden)
             .presentationBackground(RePhaseColors.porcelain)
         }
+        .environment(\.colorScheme, windowShape == .phone ? inheritedScheme : .light)
         // The app's cue player is silent during a workout, so taps here sound through the workout's own audio. It
         // reads the model when a button is tapped, and stays quiet while the coach is speaking.
         .environment(\.playCue, PlayCueAction { [model, preferences] cue in

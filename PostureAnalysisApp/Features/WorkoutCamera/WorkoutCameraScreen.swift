@@ -67,56 +67,63 @@ struct WorkoutCameraScreen: View {
 
     var body: some View {
         GeometryReader { geometry in
+            let slots = layout.slots(in: geometry.size)
+            let stage = layout.regions(in: geometry.size).stage
             ZStack {
-                cameraScrims
+                cameraScrims(stage: stage)
 
                 Color.clear
                     .contentShape(Rectangle())
                     .onTapGesture { toolbarVisibility.interact() }
 
-                VStack(spacing: 0) {
-                    topGroup(in: geometry.size)
-                    Spacer(minLength: 0)
-                    bottomGroup
-                }
-                .padding(.top, layout.topInset)
+                // A split and a book give every element a place of its own; the other shapes keep them in the flow.
+                if let slots {
+                    slottedControls(slots)
+                } else {
+                    VStack(spacing: 0) {
+                        topGroup(in: geometry.size)
+                        Spacer(minLength: 0)
+                        if layout.slimBar {
+                            slimBottomGroup
+                        } else {
+                            bottomGroup
+                        }
+                    }
+                    .padding(.top, layout.topInset)
 
-                EdgeToolbar(isVisible: toolbarVisibility.isVisible || layout.pinsToolbar,
-                            canRestartSet: state.presentation.isSetInProgress,
-                            canAdvanceSet: state.presentation.canAdvanceSet,
-                            canSkipExercise: state.isFollowingPlan,
-                            canChangeExercise: state.exerciseOptions.count > 1,
-                            showsMeasurements: state.showsMeasurements,
-                            onAction: sendControl,
-                            onReveal: { toolbarVisibility.interact() })
-                    .designAnchor("camera.toolbar")
-                    .position(layout.toolbarCenter(in: geometry.size,
-                                                    isVisible: toolbarVisibility.isVisible || layout.pinsToolbar))
-                    .animation(reduceMotion ? nil : .easeInOut(duration: 0.18), value: toolbarVisibility.isVisible)
+                    EdgeToolbar(isVisible: toolbarVisibility.isVisible || layout.pinsToolbar,
+                                canRestartSet: state.presentation.isSetInProgress,
+                                canAdvanceSet: state.presentation.canAdvanceSet,
+                                canSkipExercise: state.isFollowingPlan,
+                                canChangeExercise: state.exerciseOptions.count > 1,
+                                showsMeasurements: state.showsMeasurements,
+                                onAction: sendControl,
+                                onReveal: { toolbarVisibility.interact() })
+                        .designAnchor("camera.toolbar")
+                        .position(layout.toolbarCenter(in: geometry.size,
+                                                        isVisible: toolbarVisibility.isVisible || layout.pinsToolbar))
+                        .animation(reduceMotion ? nil : .easeInOut(duration: 0.18), value: toolbarVisibility.isVisible)
+                }
 
                 // Only while a set is under way; the offer's card takes its place once it is open.
                 if state.showsTooHardButton {
+                    let place = layout.tooHardPlacement(in: geometry.size)
                     tooHardButton
-                        .padding(.leading, layout.tooHardLeading)
-                        .padding(.bottom, layout.cardClearance)
-                        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomLeading)
+                        .frame(width: place.frame?.width, height: place.frame?.height, alignment: .leading)
+                        .padding(place.padding)
+                        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: place.alignment)
+                        .offset(place.offset)
                 }
 
                 if state.visual.isRepFlashing {
                     repFlashOverlay
-                        .placed(in: layout.regions(in: geometry.size).stage)
+                        .placed(in: stage)
                         // Opacity, not blur: the flash sits over the live preview for a fraction of a second.
                         .transition(.opacity)
                         .animation(reduceMotion ? nil : .easeOut(duration: 0.16), value: state.visual.isRepFlashing)
                 }
 
-                EdgeGlow(tint: state.visual.isRepFlashing ? ColorTokens.palette(for: .dark).success : colors.tint,
-                         glow: state.visual.isRepFlashing ? Color(hex: 0x3CDC96, alpha: 0.55) : colors.glow)
-                    // A split frames only the stage, so the flat half stays a calm control surface.
-                    .frame(width: layout.kind == .split ? layout.regions(in: geometry.size).stage.width : nil,
-                           height: layout.kind == .split ? layout.regions(in: geometry.size).stage.height : nil)
-                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-                    .ignoresSafeArea(edges: layout.kind == .split ? [] : .all)
+                edgeGlow(stage: stage)
             }
             .frame(width: geometry.size.width, height: geometry.size.height)
             .environment(\.colorScheme, .light)
@@ -142,7 +149,39 @@ struct WorkoutCameraScreen: View {
         }
     }
 
-    private var cameraScrims: some View {
+    /// A split and a book frame only the stage, so the control half stays a calm surface.
+    @ViewBuilder private func edgeGlow(stage: CGRect) -> some View {
+        let glow = EdgeGlow(tint: state.visual.isRepFlashing ? ColorTokens.palette(for: .dark).success : colors.tint,
+                            glow: state.visual.isRepFlashing ? Color(hex: 0x3CDC96, alpha: 0.55) : colors.glow)
+        if layout.placesElements {
+            glow.placed(in: stage)
+        } else if layout.stageBehindClock {
+            // Behind the clock too, and down to the window's bottom edge as before.
+            glow.placed(in: CGRect(x: stage.minX, y: stage.minY, width: stage.width,
+                                   height: stage.height + layout.insets.bottom))
+        } else {
+            glow
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+                .ignoresSafeArea(edges: .all)
+        }
+    }
+
+    /// Darkens the camera only where text needs it. A split and a book darken the top of the stage, behind the clock.
+    @ViewBuilder private func cameraScrims(stage: CGRect) -> some View {
+        if layout.placesElements {
+            scrimStack
+                .placed(in: stage)
+                .allowsHitTesting(false)
+                .accessibilityHidden(true)
+        } else {
+            scrimStack
+                .ignoresSafeArea()
+                .allowsHitTesting(false)
+                .accessibilityHidden(true)
+        }
+    }
+
+    private var scrimStack: some View {
         GeometryReader { geometry in
             VStack(spacing: 0) {
                 LinearGradient(colors: [Color(hex: 0x0A0810, alpha: 0.8), .clear],
@@ -155,47 +194,26 @@ struct WorkoutCameraScreen: View {
             }
             .frame(width: geometry.size.width, height: geometry.size.height)
         }
-        .ignoresSafeArea()
-        .allowsHitTesting(false)
-        .accessibilityHidden(true)
     }
 
     private func topGroup(in size: CGSize) -> some View {
         VStack(spacing: 0) {
             topBar(in: size)
 
-            let chip = micChip
-            HStack(spacing: 6) {
-                if let recording = state.recording {
-                    recordingChip(recording)
-                }
-                cameraMicChip(title: chip.title, icon: chip.icon, tint: chip.tint)
-                    .designAnchor("camera.micChip")
-            }
-            .frame(maxWidth: .infinity, alignment: .trailing)
-            .padding(.horizontal, 16)
-            .padding(.top, 10)
+            chipsRow
+                .frame(maxWidth: .infinity, alignment: .trailing)
+                .padding(.horizontal, 16)
+                .padding(.top, 10)
 
             if let heardPhrase = state.heardPhrase {
-                StatusChip(title: "Heard: “\(heardPhrase)”", icon: "waveform",
-                           tint: CameraGlass.ink)
+                heardChip(heardPhrase)
                     .frame(maxWidth: .infinity, alignment: .trailing)
                     .padding(.horizontal, 16)
                     .padding(.top, 6)
-                    // Opacity, not blur: this sits over the live preview.
-                    .transition(.opacity)
-                    .accessibilityLabel("Heard \(heardPhrase)")
             }
 
-            if let instruction = state.presentation.instructionText {
-                HUDPill(icon: state.presentation.pillIcon,
-                        message: instruction,
-                        tint: CameraGlass.tint(for: state.visual.primary),
-                        isTall: state.visual.primary == .ready,
-                        horizontalPadding: [.lost, .tilt].contains(state.visual.primary) ? 18.1 : 17.4)
-                    .designAnchor("camera.statePill")
-                    .accessibilityLabel("\(state.presentation.pillLabel). \(instruction)")
-                    .fixedSize(horizontal: state.visual.primary != .ready, vertical: true)
+            if state.presentation.instructionText != nil {
+                cuePill
                     .padding(.top, 13)
                     .frame(maxWidth: .infinity)
             }
@@ -207,59 +225,102 @@ struct WorkoutCameraScreen: View {
         .animation(reduceMotion ? nil : .easeInOut(duration: 0.2), value: state.heardPhrase)
     }
 
+    /// The REC and Listening chips.
+    private var chipsRow: some View {
+        let chip = micChip
+        return HStack(spacing: 6) {
+            if let recording = state.recording {
+                recordingChip(recording)
+            }
+            cameraMicChip(title: chip.title, icon: chip.icon, tint: chip.tint)
+                .designAnchor("camera.micChip")
+        }
+    }
+
+    private func heardChip(_ phrase: String) -> some View {
+        StatusChip(title: "Heard: “\(phrase)”", icon: "waveform", tint: CameraGlass.ink)
+            // Opacity, not blur: this sits over the live preview.
+            .transition(.opacity)
+            .accessibilityLabel("Heard \(phrase)")
+    }
+
+    /// The coaching cue, on the camera.
+    @ViewBuilder private var cuePill: some View {
+        if let instruction = state.presentation.instructionText {
+            HUDPill(icon: state.presentation.pillIcon,
+                    message: instruction,
+                    tint: CameraGlass.tint(for: state.visual.primary),
+                    isTall: state.visual.primary == .ready,
+                    horizontalPadding: [.lost, .tilt].contains(state.visual.primary) ? 18.1 : 17.4)
+                .designAnchor("camera.statePill")
+                .accessibilityLabel("\(state.presentation.pillLabel). \(instruction)")
+                .fixedSize(horizontal: state.visual.primary != .ready, vertical: true)
+        }
+    }
+
     private func topBar(in size: CGSize) -> some View {
         HStack(spacing: 8) {
-            HUDIconButton(icon: "close",
-                          label: "End workout",
-                          iconSize: 24,
-                          accessibilityIdentifier: "closeWorkoutButton",
-                          cue: .menuBack) {
-                toolbarVisibility.interact()
-                confirmingEnd = true
-            }
-            .designAnchor("camera.close")
-            .offset(layout.topBarOffset(.close, in: size))
+            closeButton
+                .offset(layout.topBarOffset(.close, in: size))
 
             titleArea
-                // Beside a vertical fold the title sits in the right pane.
-                .offset(x: layout.titleOffset(in: size))
 
-            HUDIconButton(icon: state.isCoachMuted ? "volume_off" : "volume_up",
-                          label: state.isCoachMuted ? "Coach voice muted" : "Coach voice on",
-                          isOff: state.isCoachMuted,
-                          accessibilityIdentifier: "workoutCoachVoiceButton") {
-                sendControl(.coachMute)
-            }
-            .designAnchor("camera.speaker")
-            .offset(layout.topBarOffset(.speaker, in: size))
+            speakerButton
+                .offset(layout.topBarOffset(.speaker, in: size))
 
-            HUDIconButton(icon: microphoneIsOff ? "mic_off" : "mic",
-                          label: microphoneIsOff ? "Voice commands off" : "Listening for voice commands",
-                          isOff: microphoneIsOff,
-                          accessibilityHint: "Mutes voice commands. Touch and hold for Voice Commands.",
-                          accessibilityIdentifier: "workoutMicrophoneButton") {
-                sendControl(.microphone)
-            }
-            .contextMenu {
-                Button { sendControl(.voiceCommands) } label: {
-                    Label("Voice Commands", systemImage: "text.bubble")
-                }
-                if state.isMicMuted {
-                    Button { onIntent(.setMicrophoneMuted(false)); toolbarVisibility.interact() } label: {
-                        Label("Unmute Microphone", systemImage: "mic")
-                    }
-                } else if !microphoneIsOff {
-                    Button { onIntent(.setMicrophoneMuted(true)); toolbarVisibility.interact() } label: {
-                        Label("Mute Microphone", systemImage: "mic.slash")
-                    }
-                }
-            }
-            .designAnchor("camera.mic")
-            .offset(layout.topBarOffset(.microphone, in: size))
+            micButton
+                .offset(layout.topBarOffset(.microphone, in: size))
         }
         .frame(height: 44)
         .frame(maxWidth: .infinity)
         .padding(.horizontal, 16)
+    }
+
+    private var closeButton: some View {
+        HUDIconButton(icon: "close",
+                      label: "End workout",
+                      iconSize: 24,
+                      accessibilityIdentifier: "closeWorkoutButton",
+                      cue: .menuBack) {
+            toolbarVisibility.interact()
+            confirmingEnd = true
+        }
+        .designAnchor("camera.close")
+    }
+
+    private var speakerButton: some View {
+        HUDIconButton(icon: state.isCoachMuted ? "volume_off" : "volume_up",
+                      label: state.isCoachMuted ? "Coach voice muted" : "Coach voice on",
+                      isOff: state.isCoachMuted,
+                      accessibilityIdentifier: "workoutCoachVoiceButton") {
+            sendControl(.coachMute)
+        }
+        .designAnchor("camera.speaker")
+    }
+
+    private var micButton: some View {
+        HUDIconButton(icon: microphoneIsOff ? "mic_off" : "mic",
+                      label: microphoneIsOff ? "Voice commands off" : "Listening for voice commands",
+                      isOff: microphoneIsOff,
+                      accessibilityHint: "Mutes voice commands. Touch and hold for Voice Commands.",
+                      accessibilityIdentifier: "workoutMicrophoneButton") {
+            sendControl(.microphone)
+        }
+        .contextMenu {
+            Button { sendControl(.voiceCommands) } label: {
+                Label("Voice Commands", systemImage: "text.bubble")
+            }
+            if state.isMicMuted {
+                Button { onIntent(.setMicrophoneMuted(false)); toolbarVisibility.interact() } label: {
+                    Label("Unmute Microphone", systemImage: "mic")
+                }
+            } else if !microphoneIsOff {
+                Button { onIntent(.setMicrophoneMuted(true)); toolbarVisibility.interact() } label: {
+                    Label("Mute Microphone", systemImage: "mic.slash")
+                }
+            }
+        }
+        .designAnchor("camera.mic")
     }
 
     private var titleArea: some View {
@@ -459,6 +520,269 @@ struct WorkoutCameraScreen: View {
         })
         // After the panel and the rect, so both end before the toolbar column instead of stretching under it.
         .padding(.trailing, layout.repCardTrailingReserve)
+    }
+
+    // MARK: Split and book
+
+    private var isResting: Bool { state.presentation.restCountdownText != nil }
+
+    /// Every element in a place of its own: the cue on the camera, the rest on the control half.
+    private func slottedControls(_ slots: WorkoutHUDLayout.Slots) -> some View {
+        let isSplit = layout.kind == .split
+        return ZStack(alignment: .topLeading) {
+            cuePill
+                .placed(in: slots.cue, alignment: .top)
+                .background(GeometryReader { proxy in
+                    Color.clear.preference(key: WorkoutHUDRects.self,
+                                           value: state.presentation.instructionText == nil
+                                               ? [] : [proxy.frame(in: .named(WorkoutCoachView.coordinateSpace))])
+                })
+
+            titleArea
+                .placed(in: slots.title)
+
+            VStack(alignment: isSplit ? .trailing : .leading, spacing: 6) {
+                chipsRow
+                if let heardPhrase = state.heardPhrase {
+                    heardChip(heardPhrase)
+                }
+            }
+            .placed(in: slots.chips, alignment: isSplit ? .topTrailing : .topLeading)
+            .animation(reduceMotion ? nil : .easeInOut(duration: 0.2), value: state.heardPhrase)
+
+            if state.showsMeasurements {
+                measurementsRow
+                    .placed(in: slots.measurements, alignment: .bottomLeading)
+            }
+
+            slottedCount
+                .designAnchor("camera.setSummary")
+                .placed(in: slots.count, alignment: .leading)
+
+            primaryButton
+                .placed(in: slots.pause)
+
+            ProgressBar(progress: state.presentation.progressValue, gradient: primaryGradient,
+                        track: WorkoutHUDLayout.lightTrack)
+                .designAnchor("camera.progressBar")
+                .placed(in: slots.progress)
+
+            setLine(showsNext: true, onBlack: true)
+                .designAnchor("camera.setLine")
+                .placed(in: slots.setLine, alignment: isSplit ? .center : .bottomLeading)
+
+            controlButtons(slots)
+                .designAnchor("camera.controlStrip")
+                .placed(in: slots.buttons)
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
+
+    /// The count the room can read from across it: huge digits that shrink to fit, never truncate. Near-white, since
+    /// it sits on the bare black half.
+    private var slottedCount: some View {
+        let size = layout.countFontSize
+        let label = WorkoutHUDLayout.lightSecondaryText
+        let digits = Text(state.presentation.counterText)
+            .font(.system(size: size, weight: .heavy, design: .rounded))
+            .foregroundStyle(WorkoutHUDLayout.lightText)
+        let target = Text(state.presentation.counterTargetText.map { " " + $0 } ?? "")
+            .font(.system(size: size * 0.3, weight: .bold, design: .rounded))
+            .foregroundStyle(label)
+        return VStack(alignment: .leading, spacing: 0) {
+            Text(state.presentation.pillLabel.uppercased())
+                .font(.system(size: 14, weight: .heavy, design: .rounded))
+                .tracking(1)
+                .foregroundStyle(label)
+                .lineLimit(1)
+                .designAnchor("camera.stateLabel")
+            (digits + target)
+                .monospacedDigit()
+                .lineLimit(1)
+                .minimumScaleFactor(0.2)
+                .contentTransition(.numericText())
+                .designAnchor("camera.repCount")
+                .accessibilityLabel(isResting ? "Rest countdown \(state.presentation.counterText)"
+                                              : "\(state.presentation.counterText) reps")
+        }
+        .accessibilityElement(children: .combine)
+    }
+
+    /// The set, the side counts and the weight, and the next exercise. `onBlack` swaps the glass panel's ink for
+    /// near-white text. A row that doesn't fit stacks instead of truncating.
+    @ViewBuilder private func setLine(showsNext: Bool, onBlack: Bool = false) -> some View {
+        let primary = onBlack ? WorkoutHUDLayout.lightText : CameraGlass.ink
+        let secondary = onBlack ? WorkoutHUDLayout.lightSecondaryText : CameraGlass.secondary
+        if onBlack {
+            ViewThatFits(in: .horizontal) {
+                HStack(alignment: .firstTextBaseline, spacing: 8) {
+                    setLineParts(primary: primary, secondary: secondary, showsNext: showsNext, fixed: true)
+                }
+                VStack(alignment: .leading, spacing: 2) {
+                    setLineParts(primary: primary, secondary: secondary, showsNext: showsNext, fixed: true)
+                }
+            }
+        } else {
+            HStack(alignment: .firstTextBaseline, spacing: 8) {
+                setLineParts(primary: primary, secondary: secondary, showsNext: showsNext, fixed: false)
+            }
+        }
+    }
+
+    @ViewBuilder private func setLineParts(primary: Color, secondary: Color, showsNext: Bool, fixed: Bool) -> some View {
+        Text(state.presentation.setSummary ?? "")
+            .font(.system(size: 13, weight: .heavy, design: .rounded))
+            .foregroundStyle(primary)
+            .lineLimit(1)
+            .minimumScaleFactor(fixed ? 1 : 0.72)
+            .fixedSize(horizontal: fixed, vertical: false)
+        if let exercise = state.exercise, exercise.countsArmsIndependently {
+            Text("L \(state.sideReps[.left] ?? 0) · R \(state.sideReps[.right] ?? 0)")
+                .font(.system(size: 12, weight: .medium, design: .monospaced))
+                .foregroundStyle(secondary)
+                .lineLimit(1)
+        }
+        if let exercise = state.exercise,
+           let weight = state.currentWeights[exercise.id] {
+            Label(weight.label, systemImage: exercise.equipment == .band ? "lasso" : "scalemass")
+                .font(.system(size: 12, weight: .medium, design: .rounded))
+                .foregroundStyle(secondary)
+                .lineLimit(1)
+                .accessibilityLabel("Weight \(weight.spokenLabel)")
+        }
+        if !fixed { Spacer(minLength: 0) }
+        if showsNext, let nextLine = state.presentation.nextLine {
+            Text(nextLine)
+                .font(.system(size: 13, weight: .heavy, design: .rounded))
+                .foregroundStyle(secondary)
+                .lineLimit(1)
+                .minimumScaleFactor(fixed ? 1 : 0.65)
+                .fixedSize(horizontal: fixed, vertical: false)
+                .multilineTextAlignment(.trailing)
+        }
+    }
+
+    /// Close, sound, mic, guide, restart, skip, change exercise and measurements, spread along their slot.
+    private func controlButtons(_ slots: WorkoutHUDLayout.Slots) -> some View {
+        let items: [AnyView] = [
+            AnyView(closeButton),
+            AnyView(speakerButton),
+            AnyView(micButton),
+            AnyView(toolbarButton("menu_book", label: "Exercise guide", control: .exerciseGuide)),
+            AnyView(toolbarButton("restart_alt", label: "Restart set", control: .restartSet,
+                                  enabled: state.presentation.isSetInProgress)),
+            AnyView(HUDIconButton(icon: "skip_next",
+                                  label: "Next set",
+                                  isEnabled: state.presentation.canAdvanceSet,
+                                  accessibilityIdentifier: "workoutToolbar.next_set") {
+                sendControl(.nextSet)
+            }
+            .contextMenu {
+                if state.isFollowingPlan {
+                    Button { sendControl(.skipExercise) } label: {
+                        Label("Skip to Next Exercise", systemImage: "forward.fill")
+                    }
+                }
+            }),
+            AnyView(toolbarButton("swap_horiz", label: "Change exercise", control: .changeExercise,
+                                  enabled: state.exerciseOptions.count > 1)),
+            AnyView(toolbarButton("straighten",
+                                  label: state.showsMeasurements ? "Hide measurements" : "Show measurements",
+                                  control: .showMeasurements, selected: state.showsMeasurements)),
+        ]
+        let button = WorkoutHUDLayout.controlButton
+        let horizontal = slots.buttonsAxis == .horizontal
+        // Evenly spread along the slot, the first and last flush with its ends.
+        return GeometryReader { box in
+            let length = horizontal ? box.size.width : box.size.height
+            let pitch = (length - button) / CGFloat(items.count - 1)
+            ForEach(items.indices, id: \.self) { index in
+                let along = button / 2 + pitch * CGFloat(index)
+                items[index]
+                    .position(x: horizontal ? along : box.size.width / 2,
+                              y: horizontal ? box.size.height / 2 : along)
+            }
+        }
+    }
+
+    private func toolbarButton(_ icon: String, label: String, control: WorkoutCameraControl,
+                               enabled: Bool = true, selected: Bool = false) -> some View {
+        HUDIconButton(icon: icon,
+                      label: label,
+                      isSelected: selected,
+                      isEnabled: enabled,
+                      accessibilityIdentifier: "workoutToolbar.\(label.lowercased().replacingOccurrences(of: " ", with: "_"))") {
+            sendControl(control)
+        }
+    }
+
+    // MARK: Slim bar
+
+    /// One row at the bottom: the count and its target, a thin progress bar and Pause. The set and next-exercise
+    /// lines join it only while resting.
+    private var slimBottomGroup: some View {
+        VStack(spacing: 0) {
+            if state.showsMeasurements {
+                measurementsRow
+                    .padding(.bottom, 4)
+            }
+
+            VStack(spacing: 6) {
+                HStack(spacing: 14) {
+                    slimCount
+                    ProgressBar(progress: state.presentation.progressValue, gradient: primaryGradient)
+                        .frame(height: Metrics.Size.progressBar)
+                        .designAnchor("camera.progressBar")
+                    primaryButton
+                }
+                if isResting {
+                    setLine(showsNext: true)
+                        .frame(height: WorkoutHUDLayout.setLineHeight)
+                }
+            }
+            .padding(.horizontal, 14)
+            .padding(.vertical, 12)
+            .frame(maxWidth: .infinity)
+            .designAnchor("camera.setSummary")
+            .cameraGlass(in: RoundedRectangle(cornerRadius: 24, style: .continuous))
+            .background(GeometryReader { proxy in
+                Color.clear.preference(key: WorkoutHUDRects.self,
+                                       value: [proxy.frame(in: .named(WorkoutCoachView.coordinateSpace))])
+            })
+        }
+        .padding(.horizontal, 20)
+        .padding(.bottom, WorkoutHUDLayout.slimBarBottomPadding)
+    }
+
+    private var slimCount: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            HStack(alignment: .firstTextBaseline, spacing: 3) {
+                Text(state.presentation.counterText)
+                    .font(.system(size: 40, weight: .heavy, design: .rounded))
+                    .monospacedDigit()
+                    .foregroundStyle(CameraGlass.ink)
+                    .contentTransition(.numericText())
+                    .designAnchor("camera.repCount")
+                    .accessibilityLabel(isResting ? "Rest countdown \(state.presentation.counterText)"
+                                                  : "\(state.presentation.counterText) reps")
+                if let target = state.presentation.counterTargetText {
+                    Text(target)
+                        .font(.system(size: 20, weight: .bold, design: .rounded))
+                        .foregroundStyle(CameraGlass.secondary)
+                        .accessibilityHidden(true)
+                }
+            }
+            .lineLimit(1)
+            .minimumScaleFactor(0.7)
+            if !isResting, let exercise = state.exercise, exercise.countsArmsIndependently {
+                Text("L \(state.sideReps[.left] ?? 0) · R \(state.sideReps[.right] ?? 0)")
+                    .font(.system(size: 12, weight: .medium, design: .monospaced))
+                    .foregroundStyle(CameraGlass.secondary)
+                    .lineLimit(1)
+            }
+        }
+        .fixedSize(horizontal: true, vertical: false)
+        .accessibilityElement(children: .combine)
     }
 
     private var primaryButton: some View {
