@@ -21,6 +21,8 @@ Story time only counts while the app is active (`ActiveSleep`, `AppActivity` in 
 
 ### Layout
 
+`StoryLayout` (`Features/Story/StoryLayout.swift`) holds where everything stands: backdrop, stage, ground, text, menu, controls and advance pad, from the container size, safe insets and `WindowShape`. `StoryStagingMath` runs inside its stage. The overlay makes one `StoryLayout` and gives it to both the gym frame and the player, so they agree. Every shape resolves to the phone arrangement for now. The phone rectangles are in `tools/story-editor/test/fixtures/phone-story-layout.json`, which `StoryLayoutTests` and `layout.test.mjs` both read; `layout.mjs` is still the hand-written JS copy of the math.
+
 - **Text box.** A fixed height (170 pt, scaled with Dynamic Type, at most 40% of the screen), so it does not jump between lines or while typing. A longer line scrolls.
 - **Typing.** The whole line is laid out at once and the part not yet typed is drawn clear (`StoryTypedText`), so no word moves to another line as it appears.
 - **Floor.** An opaque porcelain panel runs from the text box to the bottom edge. The art ends at the waist, and its cut edge always stays behind the floor.

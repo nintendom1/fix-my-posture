@@ -7,6 +7,7 @@ struct TrainHomeScreen: View {
 
     @Environment(\.motionPolicy) private var motionPolicy
     @Environment(\.dynamicTypeSize) var dynamicTypeSize
+    @Environment(\.windowShape) var windowShape
     @State private var tabRootScrollOffset: CGFloat = 0
     @State private var tabRootTitleFrame: CGRect = .zero
 

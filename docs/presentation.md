@@ -23,6 +23,8 @@ Top to bottom (scrolling; Quick Start may fall below the fold):
 2. Adaptive training: eyebrow, heading ("Find your starting point" when calibrating), a line of body text, one full-width 50 pt button ("Start Calibration" when calibrating, "Start" otherwise; its accessibility label stays the full title), and the alternative ("Or start <routine>") on its own row, at least 44 pt.
 3. Quick Start with All Exercises, the tiles (88 pt thumbnails), the last workout.
 
+`HomeLayout` (pure) holds the hero height, lift, sprite size, whether it stacks and the tile columns; `HomeCompanionHeroView` draws it from a picture (`HomeHeroPicture`) and actions (`HomeHeroActions`). Every `WindowShape` resolves to the phone values for now.
+
 At accessibility text sizes the hero stacks: heading, then the picture, then the day record, then Continue Story, all in flow.
 
 **Companion presence and the day.** Home reads `StoryHomeState` from `StoryHomeStateProviding`, which the app backs with the saved story (`StoryProgressHomeStateProvider`). Week numbers are never shown. `isCompanionPresent` decides whether the sprite stands in the gym (the rule is in [narrative.md](narrative.md#story-progress-rules-packagesstoryprogress)). When she is away the gym is shown alone with an even wash, and the text, dots and button keep their places, so nothing leans toward an empty side.

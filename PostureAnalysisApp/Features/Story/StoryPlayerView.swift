@@ -190,20 +190,24 @@ struct StoryPlayerView<WorkoutStep: View>: View {
     var voiceOver = StoryVoiceOver()
     /// The overlay is closing: she fades out with her slide before it goes.
     var isLeaving = false
+    /// The layout the overlay already drew the gym with, so both agree. Used only when it fits this window.
+    var sharedLayout: StoryLayout?
 
     init(model: StoryPlayerModel, entrance: StoryEntrance = .settled, safeInsets: EdgeInsets = EdgeInsets(),
-         isLeaving: Bool = false, onClose: @escaping () -> Void,
+         isLeaving: Bool = false, layout: StoryLayout? = nil, onClose: @escaping () -> Void,
          @ViewBuilder workoutStep: @escaping () -> WorkoutStep) {
         self.model = model
         self.entrance = entrance
         self.safeInsets = safeInsets
         self.isLeaving = isLeaving
+        self.sharedLayout = layout
         self.onClose = onClose
         self.workoutStep = workoutStep
     }
 
     @Environment(\.effectiveReduceMotion) private var reduceMotion
     @Environment(\.playCue) private var playCue
+    @Environment(\.windowShape) private var windowShape
     @AppStorage("story.textSpeed") private var storedSpeed = StoryTextSpeed.normal.rawValue
     @AppStorage("story.autoAdvance") private var storedAuto = false
     @State private var shown = StoryStaging.initial
@@ -217,11 +221,12 @@ struct StoryPlayerView<WorkoutStep: View>: View {
     var body: some View {
         GeometryReader { proxy in
             ZStack {
-                stage(in: proxy.size)
+                let layout = layout(in: proxy.size)
+                stage(layout)
                     .contentShape(Rectangle())
                     .onTapGesture(perform: tapStory)
                     .accessibilityHidden(true)
-                content(in: proxy.size)
+                content(layout)
             }
             .frame(width: proxy.size.width, height: proxy.size.height)
         }
@@ -273,7 +278,17 @@ struct StoryPlayerView<WorkoutStep: View>: View {
 
     // MARK: Layers
 
-    private func stage(in size: CGSize) -> some View {
+    /// The overlay's layout when it was made for this window, else one made here from the same inputs.
+    private func layout(in size: CGSize) -> StoryLayout {
+        if let sharedLayout, abs(sharedLayout.container.width - size.width) < 0.5,
+           abs(sharedLayout.container.height - size.height) < 0.5 {
+            return sharedLayout
+        }
+        return StoryLayout.make(container: size, safeInsets: safeInsets,
+                                scaledDialogueHeight: scaledDialogueHeight, shape: windowShape)
+    }
+
+    private func stage(_ layout: StoryLayout) -> some View {
         let focus = StoryStagingMath.effectiveFocus(shown.backdrop)
         let zoom = StoryStagingMath.zoom(shown.sprite, effect: shown.effect, reduceMotion: reduceMotion)
         return ZStack {
@@ -283,9 +298,10 @@ struct StoryPlayerView<WorkoutStep: View>: View {
                 GymBackdrop(focus: focus, scale: CGFloat(shown.backdrop.scale))
                     .opacity(shown.backdrop.visible ? 1 : 0)
             }
+            .frame(width: layout.backdrop.width, height: layout.backdrop.height)
             .opacity(entrance.backdropOpacity)
             // She rides the transition's own values, so she fades in with it rather than appearing at its end.
-            sprite(in: size, zoom: zoom)
+            sprite(layout, zoom: zoom)
             RePhaseSheenView(flareOpacity: flare)
                 .allowsHitTesting(false)
                 .opacity(entrance.backdropOpacity)
@@ -303,20 +319,12 @@ struct StoryPlayerView<WorkoutStep: View>: View {
         }
     }
 
-    private func dialogueHeight(_ screenHeight: CGFloat) -> CGFloat {
-        StoryStagingMath.dialogueHeight(scaled: scaledDialogueHeight, screenHeight: screenHeight)
-    }
-
-    private func sprite(in size: CGSize, zoom: CGFloat) -> some View {
+    private func sprite(_ layout: StoryLayout, zoom: CGFloat) -> some View {
         let art: RePhaseArt.SpriteArt = shown.sprite.art == .chibi ? .chibi : .full
         let base = RePhaseArt.image(at: RePhaseArt.spriteBaseURL(art))
-        let floorTop = StoryStagingMath.floorTop(screenHeight: size.height, safeBottom: safeInsets.bottom,
-                                                 dialogueHeight: dialogueHeight(size.height))
-        let frame = StoryStagingMath.spriteFrame(in: size, safeTop: max(safeInsets.top, 12),
-                                                 floorTop: floorTop,
-                                                 aspect: base.map { $0.size.width / $0.size.height } ?? 1)
+        let frame = layout.spriteFrame(aspect: base.map { $0.size.width / $0.size.height } ?? 1)
         let present = StoryStagingMath.isPresent(shown.sprite) && !isLeaving
-        let place = StoryStagingMath.placement(shown.sprite, reduceMotion: reduceMotion, in: size)
+        let place = StoryStagingMath.placement(shown.sprite, reduceMotion: reduceMotion, in: layout.stage.size)
         let shift = StoryStagingMath.presenceShift(isPresent: present, reduceMotion: reduceMotion)
         let presence = Animation.easeOut(
             duration: StoryStagingMath.presenceDuration(for: shown, reduceMotion: reduceMotion))
@@ -340,35 +348,32 @@ struct StoryPlayerView<WorkoutStep: View>: View {
             }
     }
 
-    private func content(in size: CGSize) -> some View {
+    private func content(_ layout: StoryLayout) -> some View {
         VStack(spacing: 0) {
             Spacer(minLength: 0)
             controls
-                .padding(.horizontal, HomeStyle.margin)
-                .padding(.bottom, 8)
-            floor(in: size)
+                .padding(.horizontal, layout.controlsMargin)
+                .padding(.bottom, layout.controlsBottomGap)
+            ground(layout)
         }
     }
 
     /// The opaque ground under the text box. It runs to the bottom of the screen and hides where her art is cut.
-    private func floor(in size: CGSize) -> some View {
-        let height = dialogueHeight(size.height)
-        return Group {
+    private func ground(_ layout: StoryLayout) -> some View {
+        Group {
             switch model.phase {
-            case .awaitingWorkout:
-                workoutStep()
-            case .failed(let message):
-                problemPanel(message)
+            case .awaitingWorkout, .failed:
+                menu
             default:
-                if let line = model.line { dialogue(line, height: height) } else { Color.clear.frame(height: height) }
+                text(height: layout.textHeight)
             }
         }
-        .frame(maxWidth: .infinity, minHeight: height, alignment: .bottom)
+        .frame(maxWidth: .infinity, minHeight: layout.textHeight, alignment: .bottom)
         .offset(y: entrance.dialogueYOffset)
         .opacity(entrance.dialogueOpacity)
-        .padding(.horizontal, HomeStyle.margin)
-        .padding(.top, StoryStagingMath.floorTopPadding)
-        .padding(.bottom, StoryStagingMath.floorBottomPadding(safeBottom: safeInsets.bottom))
+        .padding(.horizontal, layout.horizontalMargin)
+        .padding(.top, layout.groundTopPadding)
+        .padding(.bottom, layout.groundBottomPadding)
         .background {
             UnevenRoundedRectangle(topLeadingRadius: 22, topTrailingRadius: 22, style: .continuous)
                 .fill(RePhaseColors.porcelain)
@@ -378,6 +383,18 @@ struct StoryPlayerView<WorkoutStep: View>: View {
                 .onTapGesture(perform: tapStory)
                 .accessibilityHidden(true)
         }
+    }
+
+    /// The line being read, or an empty box of the same height between lines.
+    @ViewBuilder
+    private func text(height: CGFloat) -> some View {
+        if let line = model.line { dialogue(line, height: height) } else { Color.clear.frame(height: height) }
+    }
+
+    /// What takes the text box's place: the workout chooser, or why the scene can't play.
+    @ViewBuilder
+    private var menu: some View {
+        if case .failed(let message) = model.phase { problemPanel(message) } else { workoutStep() }
     }
 
     /// Close, then the reading controls. At the workout step and on a broken scene only Close and History apply.
