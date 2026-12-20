@@ -67,7 +67,7 @@ struct WorkoutCameraScreen: View {
 
     var body: some View {
         GeometryReader { geometry in
-            let slots = layout.slots(in: geometry.size)
+            let slots = layout.slots(in: geometry.size, showsMeasurements: state.showsMeasurements)
             let stage = layout.regions(in: geometry.size).stage
             ZStack {
                 cameraScrims(stage: stage)
@@ -393,10 +393,13 @@ struct WorkoutCameraScreen: View {
             onIntent(.tooHard)
         }) {
             Label("Too hard?", systemImage: "hand.raised.fill")
-                .font(.system(size: 17, weight: .black, design: .rounded))
+                .font(.system(size: layout.isTent ? 15 : 17, weight: .black, design: .rounded))
                 .foregroundStyle(CameraGlass.ink)
-                .padding(.horizontal, 18)
-                .frame(minHeight: 52)
+                // A tent's slot is 136 pt wide, so the label stays on one line and shrinks a little if it must.
+                .lineLimit(1)
+                .minimumScaleFactor(layout.isTent ? 0.8 : 1)
+                .padding(.horizontal, layout.isTent ? 12 : 18)
+                .frame(minHeight: layout.isTent ? 44 : 52)
                 .background(CameraGlass.fill, in: Capsule())
                 .overlay(Capsule().strokeBorder(CameraGlass.warning, lineWidth: 2))
                 .contentShape(Capsule())
@@ -582,7 +585,7 @@ struct WorkoutCameraScreen: View {
     /// The count the room can read from across it: huge digits that shrink to fit, never truncate. Near-white, since
     /// it sits on the bare black half.
     private var slottedCount: some View {
-        let size = layout.countFontSize
+        let size = layout.countFontSize(showsMeasurements: state.showsMeasurements)
         let label = WorkoutHUDLayout.lightSecondaryText
         let digits = Text(state.presentation.counterText)
             .font(.system(size: size, weight: .heavy, design: .rounded))

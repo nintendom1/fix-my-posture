@@ -104,7 +104,8 @@ final class TentModeTests: XCTestCase {
         XCTAssertEqual(regions.stage.width / regions.stage.height, 0.75, accuracy: 0.0001)
         XCTAssertEqual(regions.controls, CGRect(x: 0, y: 0, width: 320.5, height: 432), "an 8 pt gap before the stage")
         XCTAssertEqual(layout.primarySize, 96)
-        XCTAssertEqual(layout.countFontSize, 72)
+        XCTAssertEqual(layout.countFontSize(showsMeasurements: true), 72)
+        XCTAssertEqual(layout.countFontSize(showsMeasurements: false), 110)
     }
 
     func testThePanelHoldsEveryElementInItsOwnPlace() throws {
@@ -119,7 +120,10 @@ final class TentModeTests: XCTestCase {
         XCTAssertEqual(slots.chips, CGRect(x: 20, y: 64, width: 248.5, height: 64))
         XCTAssertEqual(slots.measurements, CGRect(x: 20, y: 242, width: 248.5, height: 40))
         XCTAssertEqual(slots.count, CGRect(x: 20, y: 132, width: 248.5, height: 106), "fills what is free")
-        XCTAssertEqual(slots.cardRoom, CGRect(x: 0, y: 12, width: 268.5, height: 304))
+        XCTAssertEqual(slots.cardRoom, CGRect(x: 12, y: 12, width: 256.5, height: 304), "12 pt from the edge, 8 from the buttons")
+        let bare = try XCTUnwrap(Tent.layout.slots(in: Tent.local, showsMeasurements: false))
+        XCTAssertEqual(bare.measurements.height, 0, "no room reserved while the row is hidden")
+        XCTAssertEqual(bare.count, CGRect(x: 20, y: 132, width: 248.5, height: 146))
 
         let panel: [(String, CGRect)] = [("title", slots.title), ("chips", slots.chips), ("count", slots.count),
                                          ("measurements", slots.measurements), ("pause", slots.pause),
@@ -148,10 +152,11 @@ final class TentModeTests: XCTestCase {
         let size = Tent.layout.countFontSize
         let digits = UIFont.systemFont(ofSize: size, weight: .heavy).rounded
         let target = UIFont.systemFont(ofSize: size * 0.3, weight: .bold).rounded
-        for (number, suffix) in [("15", " /15"), ("0:58", ""), ("15", "/15")] {
+        for (number, suffix) in [("15", " /15"), ("0:58", ""), ("10", " /15"), ("15", " /15")] {
             let width = (number as NSString).size(withAttributes: [.font: digits]).width
                 + (suffix as NSString).size(withAttributes: [.font: target]).width
-            XCTAssertLessThanOrEqual(width, slots.count.width, "\(number)\(suffix) at \(size) pt")
+            // "0:58" and "15/15" shrink a little to fit, never below 85% of 110 pt.
+            XCTAssertLessThanOrEqual(width * 0.85, slots.count.width, "\(number)\(suffix) at \(size) pt")
         }
     }
 
@@ -275,12 +280,23 @@ final class TentModeRenderTests: XCTestCase {
                 XCTAssertGreaterThanOrEqual(target.width, 43.99, "\(name): \(id)")
                 XCTAssertGreaterThanOrEqual(target.height, 43.99, "\(name): \(id)")
             }
-            if let hard = anchors["camera.tooHard"] { XCTAssertGreaterThanOrEqual(hard.height, 43.99, name) }
+            if let hard = anchors["camera.tooHard"] {
+                XCTAssertGreaterThanOrEqual(hard.height, 43.99, name)
+                XCTAssertLessThanOrEqual(hard.height, 46, "\(name): \"Too hard?\" is on one line")
+                XCTAssertLessThanOrEqual(hard.width, 136.5 + 0.5, name)
+            }
             let count = try XCTUnwrap(anchors["camera.repCount"], name)
-            let slots = try XCTUnwrap(Tent.layout.slots(in: Tent.local))
+            let slots = try XCTUnwrap(Tent.layout.slots(in: Tent.local, showsMeasurements: false))
             XCTAssertTrue(slots.count.insetBy(dx: -1, dy: -1).contains(count), "\(name): \(count) leaves \(slots.count)")
-            XCTAssertGreaterThanOrEqual(count.height, 72 * 0.6, "\(name): the digits are big")
+            XCTAssertGreaterThanOrEqual(count.height, 110 * 0.8, "\(name): the digits are big enough for 2-3 m")
         }
+    }
+
+    func testTheTiltCueUsesTheTentWording() {
+        let tent = WorkoutCameraFixtures.viewState(frameID: "camera-tilt", shape: .shortWide)
+        XCTAssertEqual(tent.presentation.instructionText, "Fold the phone a little more")
+        let phone = WorkoutCameraFixtures.viewState(frameID: "camera-tilt")
+        XCTAssertEqual(phone.presentation.instructionText, "The phone is tilted. Stand it upright.")
     }
 
     func testCardsOpenOverThePanelAndNeverTheStage() throws {
@@ -316,7 +332,8 @@ final class TentModeRenderTests: XCTestCase {
             save(result.image, name)
             if name == "chooser" || name == "complete" { continue }
             if let room = result.snapshotMeasuredAnchors["camera.cardRoom"] {
-                XCTAssertLessThanOrEqual(room.maxX, 268.5 + 0.5, "\(name): the card stays left of the buttons")
+                XCTAssertGreaterThanOrEqual(room.minX, 12 - 0.5, "\(name): 12 pt from the edge")
+                XCTAssertLessThanOrEqual(room.maxX, 268.5 + 0.5, "\(name): 8 pt from the buttons")
             }
         }
     }

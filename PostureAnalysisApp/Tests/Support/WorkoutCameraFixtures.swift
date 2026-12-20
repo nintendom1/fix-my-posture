@@ -19,7 +19,7 @@ enum WorkoutCameraFixtures {
         WorkoutCameraDesignFixture(frameID: frameID, shape: shape, insets: insets)
     }
 
-    static func viewState(frameID: String) -> WorkoutHUDViewState {
+    static func viewState(frameID: String, shape: WindowShape = .phone) -> WorkoutHUDViewState {
         let press = ShoulderPressExercise.definition()
         let row = DumbbellRowExercise.definition()
         let curl = HammerCurlExercise.definition()
@@ -60,11 +60,10 @@ enum WorkoutCameraFixtures {
         let visual = WorkoutVisualState.derive(visualInputs)
         let isMicMuted = frameID == "camera-lost-mic-off"
         let micStatus: VoiceStatus = isMicMuted ? .off : .listening
-        let presentation = WorkoutHUDPresenter.derive(WorkoutHUDInputs(
-            session: session,
-            visual: visualInputs,
-            voiceCommandsAvailable: !isMicMuted
-        ))
+        // The model words the tilt cue by shape; so does the fixture.
+        var hudInputs = WorkoutHUDInputs(session: session, visual: visualInputs, voiceCommandsAvailable: !isMicMuted)
+        hudInputs.tiltInstruction = PhoneTiltPolicy.message(for: shape)
+        let presentation = WorkoutHUDPresenter.derive(hudInputs)
 
         return WorkoutHUDViewState(
             presentation: presentation,
@@ -145,7 +144,7 @@ private struct WorkoutCameraDesignFixture: View {
 
     @State private var hudRects: [CGRect] = []
 
-    private var state: WorkoutHUDViewState { WorkoutCameraFixtures.viewState(frameID: frameID) }
+    private var state: WorkoutHUDViewState { WorkoutCameraFixtures.viewState(frameID: frameID, shape: shape) }
     private var exercise: ExerciseDefinition { ShoulderPressExercise.definition() }
     private var overlay: WorkoutOverlayState { WorkoutCameraFixtures.overlay() }
     private var metrics: GuideMetrics { GuideMetrics(upperArm: 82, forearm: 72) }
