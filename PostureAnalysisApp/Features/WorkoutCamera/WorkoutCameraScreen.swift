@@ -9,7 +9,8 @@ struct WorkoutCameraScreen: View {
     let onIntent: (WorkoutIntent) -> Void
 
     @Environment(\.effectiveReduceMotion) private var reduceMotion
-    private let layout = WorkoutHUDLayout.classic
+    /// Where the parts go. A change of window shape moves them; it never rebuilds the screen.
+    let layout: WorkoutHUDLayout
     @State private var toolbarVisibility: EdgeToolbarVisibilityController
     @State private var confirmingEnd = false
     @State private var showingCameraViewPicker = false
@@ -18,9 +19,11 @@ struct WorkoutCameraScreen: View {
          scheduler: (any Scheduling)? = nil,
          isVoiceOverRunning: @escaping () -> Bool = { UIAccessibility.isVoiceOverRunning },
          endNotice: String = "Your finished sets are saved to workout history.",
+         layout: WorkoutHUDLayout = .classic,
          onIntent: @escaping (WorkoutIntent) -> Void) {
         self.state = state
         self.endNotice = endNotice
+        self.layout = layout
         self.onIntent = onIntent
         _toolbarVisibility = State(initialValue: EdgeToolbarVisibilityController(
             scheduler: scheduler,
@@ -72,13 +75,13 @@ struct WorkoutCameraScreen: View {
                     .onTapGesture { toolbarVisibility.interact() }
 
                 VStack(spacing: 0) {
-                    topGroup
+                    topGroup(in: geometry.size)
                     Spacer(minLength: 0)
                     bottomGroup
                 }
                 .padding(.top, layout.topInset)
 
-                EdgeToolbar(isVisible: toolbarVisibility.isVisible,
+                EdgeToolbar(isVisible: toolbarVisibility.isVisible || layout.pinsToolbar,
                             canRestartSet: state.presentation.isSetInProgress,
                             canAdvanceSet: state.presentation.canAdvanceSet,
                             canSkipExercise: state.isFollowingPlan,
@@ -87,19 +90,21 @@ struct WorkoutCameraScreen: View {
                             onAction: sendControl,
                             onReveal: { toolbarVisibility.interact() })
                     .designAnchor("camera.toolbar")
-                    .position(layout.toolbarCenter(in: geometry.size, isVisible: toolbarVisibility.isVisible))
+                    .position(layout.toolbarCenter(in: geometry.size,
+                                                    isVisible: toolbarVisibility.isVisible || layout.pinsToolbar))
                     .animation(reduceMotion ? nil : .easeInOut(duration: 0.18), value: toolbarVisibility.isVisible)
 
                 // Only while a set is under way; the offer's card takes its place once it is open.
                 if state.showsTooHardButton {
                     tooHardButton
                         .padding(.leading, layout.tooHardLeading)
-                        .padding(.bottom, WorkoutHUDLayout.bottomControlsClearance)
+                        .padding(.bottom, layout.cardClearance)
                         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomLeading)
                 }
 
                 if state.visual.isRepFlashing {
                     repFlashOverlay
+                        .placed(in: layout.regions(in: geometry.size).stage)
                         // Opacity, not blur: the flash sits over the live preview for a fraction of a second.
                         .transition(.opacity)
                         .animation(reduceMotion ? nil : .easeOut(duration: 0.16), value: state.visual.isRepFlashing)
@@ -107,7 +112,11 @@ struct WorkoutCameraScreen: View {
 
                 EdgeGlow(tint: state.visual.isRepFlashing ? ColorTokens.palette(for: .dark).success : colors.tint,
                          glow: state.visual.isRepFlashing ? Color(hex: 0x3CDC96, alpha: 0.55) : colors.glow)
-                    .ignoresSafeArea()
+                    // A split frames only the stage, so the flat half stays a calm control surface.
+                    .frame(width: layout.kind == .split ? layout.regions(in: geometry.size).stage.width : nil,
+                           height: layout.kind == .split ? layout.regions(in: geometry.size).stage.height : nil)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+                    .ignoresSafeArea(edges: layout.kind == .split ? [] : .all)
             }
             .frame(width: geometry.size.width, height: geometry.size.height)
             .environment(\.colorScheme, .light)
@@ -151,9 +160,9 @@ struct WorkoutCameraScreen: View {
         .accessibilityHidden(true)
     }
 
-    private var topGroup: some View {
+    private func topGroup(in size: CGSize) -> some View {
         VStack(spacing: 0) {
-            topBar
+            topBar(in: size)
 
             let chip = micChip
             HStack(spacing: 6) {
@@ -198,7 +207,7 @@ struct WorkoutCameraScreen: View {
         .animation(reduceMotion ? nil : .easeInOut(duration: 0.2), value: state.heardPhrase)
     }
 
-    private var topBar: some View {
+    private func topBar(in size: CGSize) -> some View {
         HStack(spacing: 8) {
             HUDIconButton(icon: "close",
                           label: "End workout",
@@ -209,6 +218,7 @@ struct WorkoutCameraScreen: View {
                 confirmingEnd = true
             }
             .designAnchor("camera.close")
+            .offset(layout.topBarOffset(.close, in: size))
 
             titleArea
 
@@ -219,6 +229,7 @@ struct WorkoutCameraScreen: View {
                 sendControl(.coachMute)
             }
             .designAnchor("camera.speaker")
+            .offset(layout.topBarOffset(.speaker, in: size))
 
             HUDIconButton(icon: microphoneIsOff ? "mic_off" : "mic",
                           label: microphoneIsOff ? "Voice commands off" : "Listening for voice commands",
@@ -242,6 +253,7 @@ struct WorkoutCameraScreen: View {
                 }
             }
             .designAnchor("camera.mic")
+            .offset(layout.topBarOffset(.microphone, in: size))
         }
         .frame(height: 44)
         .frame(maxWidth: .infinity)
@@ -443,6 +455,8 @@ struct WorkoutCameraScreen: View {
             Color.clear.preference(key: WorkoutHUDRects.self,
                                    value: [proxy.frame(in: .named(WorkoutCoachView.coordinateSpace))])
         })
+        // After the panel and the rect, so both end before the toolbar column instead of stretching under it.
+        .padding(.trailing, layout.repCardTrailingReserve)
     }
 
     private var primaryButton: some View {
@@ -450,7 +464,7 @@ struct WorkoutCameraScreen: View {
             Image(material: state.presentation.primaryActionIcon ?? "check_circle")
                 .font(.system(size: 30, weight: .heavy, design: .rounded))
                 .foregroundStyle(CameraGlass.ink)
-                .frame(width: Metrics.Size.cameraPrimary, height: Metrics.Size.cameraPrimary)
+                .frame(width: layout.primarySize, height: layout.primarySize)
                 .background(CameraGlass.fill, in: Circle())
                 .overlay(Circle().strokeBorder(primaryGradient, lineWidth: 4))
                 .shadow(color: colors.glow, radius: 14)

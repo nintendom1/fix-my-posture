@@ -53,24 +53,80 @@ struct EffortCardView: View {
     let onRate: (EffortFeedback) -> Void
     let onSkip: () -> Void
 
+    var layout: WorkoutHUDLayout = .classic
+
     private let palette = ColorTokens.palette(for: .light)
 
     var body: some View {
-        VStack(spacing: 0) {
-            Spacer(minLength: 96)
-                .allowsHitTesting(false)
-            card
-            Spacer(minLength: 0)
-                .allowsHitTesting(false)
-            // The bottom controls (Start, Done, rest) stay reachable.
-            Spacer()
-                .frame(height: WorkoutHUDLayout.bottomControlsClearance)
-                .allowsHitTesting(false)
-        }
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        card.designAnchor("camera.effortCard")
+            .modifier(WorkoutCardPlacement(layout: layout, classicTop: 96, hugsBottom: false))
     }
 
-    private var card: some View {
+    @ViewBuilder private var card: some View {
+        if layout.kind == .split {
+            wideCard
+        } else {
+            tallCard
+        }
+    }
+
+    /// For a split's flat half: 669 pt wide and about 200 pt tall, so the title and stepper share a row and Skip sits
+    /// with the ratings. It fits the room without scrolling.
+    private var wideCard: some View {
+        VStack(spacing: 12) {
+            HStack(alignment: .center, spacing: 16) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(state.title)
+                        .font(.system(size: 24, weight: .black, design: .rounded))
+                        .foregroundStyle(palette.textPrimary)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.7)
+                        .accessibilityAddTraits(.isHeader)
+                    if showsVoiceHint {
+                        Text("Or say “too hard”, “okay”, or “easy”.")
+                            .font(.system(size: 13, weight: .semibold, design: .rounded))
+                            .foregroundStyle(palette.textMuted)
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.7)
+                    }
+                }
+                Spacer(minLength: 0)
+                amountRow
+            }
+            HStack(spacing: 10) {
+                ratingButton("Too Hard", effort: .tooHard, tint: palette.warning,
+                             hint: "Rate what you just did as too hard.", identifier: "effortTooHardButton")
+                ratingButton("Okay", effort: .okay, tint: palette.tabActive,
+                             hint: "Rate what you just did as about right.", identifier: "effortOkayButton")
+                ratingButton("Easy", effort: .easy, tint: palette.success,
+                             hint: "Rate what you just did as easy.", identifier: "effortEasyButton")
+                skipButton.frame(minWidth: 72, minHeight: 68)
+            }
+        }
+        .padding(16)
+        .frame(maxWidth: 580)
+        .cameraCard(in: RoundedRectangle(cornerRadius: 28, style: .continuous))
+        .padding(.horizontal, 16)
+        .environment(\.colorScheme, .light)
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier(state.isBonus ? "bonusRatingCard" : "effortCard")
+    }
+
+    private var skipButton: some View {
+        TapButton(action: onSkip) {
+            Text("Skip")
+                .font(.system(size: 15, weight: .heavy, design: .rounded))
+                .foregroundStyle(palette.textSecondary)
+                .frame(minWidth: 72, minHeight: 44)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.tap(.control))
+        .accessibilityLabel("Skip")
+        .accessibilityHint("Closes this question without rating what you just did.")
+        .accessibilityIdentifier("effortSkipButton")
+    }
+
+    private var tallCard: some View {
         VStack(spacing: 14) {
             Text(state.title)
                 .font(.system(size: 24, weight: .black, design: .rounded))
