@@ -202,42 +202,24 @@ struct WorkoutCoachView: View {
     private var workoutContent: some View {
         GeometryReader { geo in
             ZStack {
-                if let captureSession = model.captureSession {
-                    RealtimeCameraPreview(session: captureSession, isMirrored: true)
-                        .frame(width: geo.size.width, height: geo.size.height)
-                        .allowsHitTesting(false)
-                        .clipped()
-                }
-
-                if model.hud.visual.overlay == .ghostDemo, let exercise = model.session.exercise {
-                    WorkoutGhostOverlayView(liveOverlay: model.overlay,
-                                            fitOverlay: model.ghostFitOverlay,
-                                            metrics: model.guideMetrics,
-                                            motion: exercise.guide.motion,
-                                            cameraView: exercise.cameraView)
-                        .id(exercise.id)
-                        .frame(width: geo.size.width, height: geo.size.height)
-                }
-                if model.hud.visual.overlay == .repThresholds, let overlay = model.overlay {
-                    RepThresholdOverlayView(thresholds: model.hud.thresholds, imageSize: overlay.imageSize)
-                        .frame(width: geo.size.width, height: geo.size.height)
-                }
-
-                if let overlay = model.overlay, model.hud.visual.showsLiveSkeleton {
-                WorkoutJointOverlayView(overlay: overlay, visualState: model.hud.visual)
-                        .frame(width: geo.size.width, height: geo.size.height)
-                        .opacity(model.hud.visual.primary == .lost ? 0.2 : 1)
-                    if model.startHoldProgress() != nil {
-                        HoldProgressRingView(overlay: overlay, progress: { model.startHoldProgress() })
+                WorkoutStageView(visual: model.hud.visual,
+                                 exercise: model.session.exercise,
+                                 overlay: model.overlay,
+                                 ghostFitOverlay: model.ghostFitOverlay,
+                                 guideMetrics: model.guideMetrics,
+                                 thresholds: model.hud.thresholds,
+                                 holdProgress: { model.startHoldProgress() },
+                                 tip: model.activeTip,
+                                 hudRects: hudRects,
+                                 tipProtectedRects: { tipProtectedRects(in: $0) }) {
+                    if let captureSession = model.captureSession {
+                        RealtimeCameraPreview(session: captureSession, isMirrored: true)
                             .frame(width: geo.size.width, height: geo.size.height)
+                            .allowsHitTesting(false)
+                            .clipped()
                     }
                 }
-
-                WorkoutTipOverlayView(tip: model.activeTip,
-                                      protectedRects: tipProtectedRects(in: geo.size),
-                                      hudRects: hudRects,
-                                      borderTint: model.hud.visual.primary == .tip ? CameraGlass.warning : nil)
-                    .frame(width: geo.size.width, height: geo.size.height)
+                .frame(width: geo.size.width, height: geo.size.height)
 
                 WorkoutCameraScreen(state: model.hud,
                                     endNotice: WorkoutEndNotice.message(for: model.session, savesHistory: savesHistory,

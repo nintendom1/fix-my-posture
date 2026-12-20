@@ -33,7 +33,7 @@ struct BonusOfferView: View {
                 .allowsHitTesting(false)
             // The bottom controls (Start, Done, rest) stay reachable.
             Spacer()
-                .frame(height: 196)
+                .frame(height: WorkoutHUDLayout.bottomControlsClearance)
                 .allowsHitTesting(false)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)

@@ -33,7 +33,7 @@ struct TooHardOfferView: View {
             card
             // The bottom controls (Done, Pause, rest) stay reachable.
             Spacer()
-                .frame(height: 196)
+                .frame(height: WorkoutHUDLayout.bottomControlsClearance)
                 .allowsHitTesting(false)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)

@@ -645,6 +645,9 @@
 		A10000012B00000000013061 /* CameraRotation.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000012B00000000013061 /* CameraRotation.swift */; };
 		A10000012B00000000013062 /* WindowMotionBinder.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000012B00000000013062 /* WindowMotionBinder.swift */; };
 		A10000012B00000000013063 /* CameraRotationTests.swift in TestSources */ = {isa = PBXBuildFile; fileRef = B10000012B00000000013063 /* CameraRotationTests.swift */; };
+		A10000012B00000000013064 /* WorkoutHUDLayout.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000012B00000000013064 /* WorkoutHUDLayout.swift */; };
+		A10000012B00000000013065 /* WorkoutStageView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000012B00000000013065 /* WorkoutStageView.swift */; };
+		A10000012B00000000013066 /* WorkoutHUDLayoutTests.swift in TestSources */ = {isa = PBXBuildFile; fileRef = B10000012B00000000013066 /* WorkoutHUDLayoutTests.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -1298,6 +1301,9 @@
 		B10000012B00000000013061 /* CameraRotation.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CameraRotation.swift; sourceTree = "<group>"; };
 		B10000012B00000000013062 /* WindowMotionBinder.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WindowMotionBinder.swift; sourceTree = "<group>"; };
 		B10000012B00000000013063 /* CameraRotationTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CameraRotationTests.swift; sourceTree = "<group>"; };
+		B10000012B00000000013064 /* WorkoutHUDLayout.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WorkoutHUDLayout.swift; sourceTree = "<group>"; };
+		B10000012B00000000013065 /* WorkoutStageView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WorkoutStageView.swift; sourceTree = "<group>"; };
+		B10000012B00000000013066 /* WorkoutHUDLayoutTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WorkoutHUDLayoutTests.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -1663,6 +1669,7 @@
 				B10000012B00000000013056 /* CameraOrientationTests.swift */,
 				B10000012B00000000013060 /* WindowShapeTests.swift */,
 				B10000012B00000000013063 /* CameraRotationTests.swift */,
+				B10000012B00000000013066 /* WorkoutHUDLayoutTests.swift */,
 			);
 			path = Tests;
 			sourceTree = "<group>";
@@ -2170,6 +2177,8 @@
 				B10000012B00000000000465 /* EffortCardView.swift */,
 				B10000012B00000000000470 /* BonusOfferView.swift */,
 				B10000012B00000000000472 /* TooHardOfferView.swift */,
+				B10000012B00000000013064 /* WorkoutHUDLayout.swift */,
+				B10000012B00000000013065 /* WorkoutStageView.swift */,
 			);
 			path = WorkoutCamera;
 			sourceTree = "<group>";
@@ -3088,6 +3097,8 @@
 				A10000012B00000000013059 /* WindowShapeReader.swift in Sources */,
 				A10000012B00000000013061 /* CameraRotation.swift in Sources */,
 				A10000012B00000000013062 /* WindowMotionBinder.swift in Sources */,
+				A10000012B00000000013064 /* WorkoutHUDLayout.swift in Sources */,
+				A10000012B00000000013065 /* WorkoutStageView.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -3328,6 +3339,7 @@
 				A10000012B00000000013056 /* CameraOrientationTests.swift in TestSources */,
 				A10000012B00000000013060 /* WindowShapeTests.swift in TestSources */,
 				A10000012B00000000013063 /* CameraRotationTests.swift in TestSources */,
+				A10000012B00000000013066 /* WorkoutHUDLayoutTests.swift in TestSources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

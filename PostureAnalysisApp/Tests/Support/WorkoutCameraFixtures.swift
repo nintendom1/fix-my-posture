@@ -144,36 +144,27 @@ private struct WorkoutCameraDesignFixture: View {
     var body: some View {
         GeometryReader { geometry in
             ZStack {
-                CameraPreviewPattern().ignoresSafeArea()
-
-                if state.visual.overlay == .ghostDemo {
-                    WorkoutGhostOverlayView(liveOverlay: overlay,
-                                            fitOverlay: overlay,
-                                            metrics: metrics,
-                                            motion: exercise.guide.motion,
-                                            cameraView: exercise.cameraView)
-                        .frame(width: geometry.size.width, height: geometry.size.height)
+                WorkoutStageView(visual: state.visual,
+                                 exercise: exercise,
+                                 overlay: overlay,
+                                 ghostFitOverlay: overlay,
+                                 guideMetrics: metrics,
+                                 thresholds: state.thresholds,
+                                 holdProgress: { nil },
+                                 tip: coachingTip,
+                                 hudRects: hudRects,
+                                 tipProtectedRects: { size in
+                                     WorkoutTipLayout.protectedRects(
+                                         pose: overlay.pose,
+                                         envelope: WorkoutTipLayout.envelopeRect(exercise.motionEnvelope,
+                                                                                overlay: overlay,
+                                                                                metrics: metrics,
+                                                                                containerSize: size),
+                                         containerSize: size)
+                                 }) {
+                    CameraPreviewPattern().ignoresSafeArea()
                 }
-                if state.visual.overlay == .repThresholds {
-                    RepThresholdOverlayView(thresholds: state.thresholds, imageSize: overlay.imageSize)
-                        .frame(width: geometry.size.width, height: geometry.size.height)
-                }
-
-                WorkoutJointOverlayView(overlay: overlay, visualState: state.visual)
-                    .frame(width: geometry.size.width, height: geometry.size.height)
-                    .opacity(state.visual.primary == .lost ? 0.2 : 1)
-
-                WorkoutTipOverlayView(tip: coachingTip,
-                                      protectedRects: WorkoutTipLayout.protectedRects(
-                                        pose: overlay.pose,
-                                        envelope: WorkoutTipLayout.envelopeRect(exercise.motionEnvelope,
-                                                                               overlay: overlay,
-                                                                               metrics: metrics,
-                                                                               containerSize: geometry.size),
-                                        containerSize: geometry.size),
-                                      hudRects: hudRects,
-                                      borderTint: coachingTip == nil ? nil : CameraGlass.warning)
-                    .frame(width: geometry.size.width, height: geometry.size.height)
+                .frame(width: geometry.size.width, height: geometry.size.height)
 
                 WorkoutCameraScreen(state: state,
                                     scheduler: ManualScheduler(clock: ManualClock()),

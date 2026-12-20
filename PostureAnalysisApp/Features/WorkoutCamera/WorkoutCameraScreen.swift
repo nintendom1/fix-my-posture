@@ -9,6 +9,7 @@ struct WorkoutCameraScreen: View {
     let onIntent: (WorkoutIntent) -> Void
 
     @Environment(\.effectiveReduceMotion) private var reduceMotion
+    private let layout = WorkoutHUDLayout.classic
     @State private var toolbarVisibility: EdgeToolbarVisibilityController
     @State private var confirmingEnd = false
     @State private var showingCameraViewPicker = false
@@ -75,7 +76,7 @@ struct WorkoutCameraScreen: View {
                     Spacer(minLength: 0)
                     bottomGroup
                 }
-                .padding(.top, 4)
+                .padding(.top, layout.topInset)
 
                 EdgeToolbar(isVisible: toolbarVisibility.isVisible,
                             canRestartSet: state.presentation.isSetInProgress,
@@ -86,15 +87,14 @@ struct WorkoutCameraScreen: View {
                             onAction: sendControl,
                             onReveal: { toolbarVisibility.interact() })
                     .designAnchor("camera.toolbar")
-                    .position(x: geometry.size.width - 14 - (toolbarVisibility.isVisible ? 22 : 14),
-                              y: geometry.size.height / 2 - 2)
+                    .position(layout.toolbarCenter(in: geometry.size, isVisible: toolbarVisibility.isVisible))
                     .animation(reduceMotion ? nil : .easeInOut(duration: 0.18), value: toolbarVisibility.isVisible)
 
                 // Only while a set is under way; the offer's card takes its place once it is open.
                 if state.showsTooHardButton {
                     tooHardButton
-                        .padding(.leading, 20)
-                        .padding(.bottom, 196)
+                        .padding(.leading, layout.tooHardLeading)
+                        .padding(.bottom, WorkoutHUDLayout.bottomControlsClearance)
                         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomLeading)
                 }
 
@@ -138,11 +138,11 @@ struct WorkoutCameraScreen: View {
             VStack(spacing: 0) {
                 LinearGradient(colors: [Color(hex: 0x0A0810, alpha: 0.8), .clear],
                                startPoint: .top, endPoint: .bottom)
-                    .frame(height: min(220, geometry.size.height))
+                    .frame(height: min(layout.topScrimHeight, geometry.size.height))
                 Spacer(minLength: 0)
                 LinearGradient(colors: [.clear, Color(hex: 0x0A0810, alpha: 0.92)],
                                startPoint: .top, endPoint: .bottom)
-                    .frame(height: min(330, geometry.size.height))
+                    .frame(height: min(layout.bottomScrimHeight, geometry.size.height))
             }
             .frame(width: geometry.size.width, height: geometry.size.height)
         }
