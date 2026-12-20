@@ -10,6 +10,8 @@ Position tests were retired by issue 204: tests and the `design-diff`/`design-ch
 
 `LayoutGoldenTests` pins today's positions on ordinary iPhones, so layouts for other window shapes can't move them. It compares the design anchors of Home, Story, Continue Story and the workout camera with `PostureAnalysisApp/Tests/Design/LayoutGoldens.json` at 393×852, 375×667 and 430×932 (0.5 pt for boxes, 2 pt for text). These are the app's own measured positions, not design-bundle values.
 
+The shared scheme runs tests in US English. A simulator's other languages change the system font's line height, so without that the same screen measures a few points differently from one simulator to the next.
+
 After an intended layout change, record again and review the JSON diff:
 
 ```bash
