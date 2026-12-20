@@ -201,6 +201,23 @@ final class WorkoutCoachModelTests: XCTestCase {
         XCTAssertEqual(tiltLines(), 1)
     }
 
+    func testHalfFoldingClearsTheTiltWarningAndKeepsItQuiet() {
+        let harness = WorkoutCoachHarness.make(preferences: InMemoryPreferences())
+        harness.model.onAppear(isApplicationActive: true)
+        harness.camera.emit(.running)
+        harness.tilt.latestTilt = PhoneTilt(pitchDegrees: 40)
+        harness.scheduler.advance(by: 2)
+        XCTAssertTrue(harness.model.isPhoneTilted)
+
+        harness.model.isHalfFolded = true
+        harness.scheduler.advance(by: 3)
+        XCTAssertFalse(harness.model.isPhoneTilted)
+
+        harness.model.isHalfFolded = false
+        harness.scheduler.advance(by: 2)
+        XCTAssertTrue(harness.model.isPhoneTilted, "Flat again, the lean counts.")
+    }
+
     func testAPhoneOnTheFloorForPushUpsIsNotCalledTilted() {
         let floor = PushUpExercise.definition(view: .floor)
         XCTAssertFalse(floor.warnsAboutTilt)

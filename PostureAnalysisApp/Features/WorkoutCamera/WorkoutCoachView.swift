@@ -75,6 +75,7 @@ struct WorkoutCoachView: View {
     @Environment(\.appNow) private var appNow
     @Environment(\.storyWorkoutSink) private var storyWorkoutSink
     @Environment(\.windowShape) private var windowShape
+    @Environment(\.isHalfFolded) private var isHalfFolded
     @State private var model: any WorkoutCoachViewModeling
     /// Open the Voice Commands help once the guide finishes dismissing.
     @State private var showVoiceCommandsAfterGuide = false
@@ -122,6 +123,7 @@ struct WorkoutCoachView: View {
                 )
             }
         }
+        .onChange(of: isHalfFolded, initial: true) { _, folded in model.isHalfFolded = folded }
         .onAppear {
             if !startStamped {
                 startStamped = true
