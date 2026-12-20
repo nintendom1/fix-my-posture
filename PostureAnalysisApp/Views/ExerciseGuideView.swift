@@ -10,6 +10,9 @@ struct ExerciseGuideView: View {
     let onStopReading: (() -> Void)?
     let onShowVoiceCommands: (() -> Void)?
     let onDone: () -> Void
+    /// The sheet's corner radius and grabber; nil keeps the system's.
+    var sheetCornerRadius: CGFloat?
+    var sheetShowsGrabber: Bool?
 
     @Environment(\.effectiveReduceMotion) private var reduceMotion
     @Environment(\.windowShape) private var windowShape
@@ -81,7 +84,7 @@ struct ExerciseGuideView: View {
             .background(palette.backgroundPrimary)
         }
         .rePhaseMenuScreen()
-        .presentationBackground(palette.backgroundPrimary)
+        .dockAwareSheet(background: palette.backgroundPrimary, cornerRadius: sheetCornerRadius, showsGrabber: sheetShowsGrabber)
     }
 
     /// Side by side in a tent (so the figure keeps its room), one above the other everywhere else.

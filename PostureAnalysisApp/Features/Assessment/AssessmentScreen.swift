@@ -53,13 +53,16 @@ struct AssessmentScreen: View {
                     },
                     onCancel: { showLandmarkEditor = false }
                 )
+                .dockAwareSheet()
             } else {
                 ContentUnavailableView("Photo Unavailable", systemImage: "photo")
                     .lightMenuScreen()
+                    .dockAwareSheet()
             }
         }
         .sheet(isPresented: $showDeveloperDiagnostics) {
             DeveloperDebugView(assessment: viewModel.assessment, processingDuration: 0)
+                .dockAwareSheet()
         }
     }
 
