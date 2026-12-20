@@ -30,6 +30,7 @@ final class AgentFoldProbe {
             "gravityForWindow": Self.gravity(windowMotion),
             "hinge": hingeText.map { .string($0) } ?? .null,
             "hingeAngle": hingeAngle.map { .double($0) } ?? .null,
+            "wantedPicture": .string(String(describing: CameraRotationState.shared.context.picture)),
             "cameras": .array(cameras(window: window)),
             "previews": .array(Self.previews(in: window.layer, window: window))
         ]
@@ -133,7 +134,12 @@ final class AgentFoldProbe {
         if let preview = layer as? AVCaptureVideoPreviewLayer, let connection = preview.connection {
             let picture = preview.layerRectConverted(fromMetadataOutputRect: CGRect(x: 0, y: 0, width: 1, height: 1))
             let outputs = preview.session?.outputs.flatMap(\.connections).map(\.videoRotationAngle) ?? []
+            // What capture applied, and what the preview was allowed to follow: the stage fills by the latter.
+            let applied = CameraRotationState.shared.applied(for: preview.session)
+            let acknowledged = CameraRotationState.shared.acknowledged(for: preview.session)
             result.append(.object([
+                "appliedPicture": .string(applied.map { String(describing: $0.picture) } ?? "none"),
+                "acknowledgedPicture": .string(acknowledged.map { String(describing: $0.picture) } ?? "none"),
                 "angle": .double(Double(connection.videoRotationAngle)),
                 "mirrored": .bool(connection.isVideoMirrored),
                 "outputAngles": .array(outputs.map { .double(Double($0)) }),

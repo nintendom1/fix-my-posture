@@ -207,21 +207,23 @@ struct WorkoutCoachView: View {
             let layout = hudLayout(for: geo)
             let stage = layout.regions(in: geo.size).stage
             ZStack {
-                WorkoutStageView(visual: model.hud.visual,
-                                 exercise: model.session.exercise,
-                                 overlay: model.overlay,
-                                 ghostFitOverlay: model.ghostFitOverlay,
-                                 guideMetrics: model.guideMetrics,
-                                 thresholds: model.hud.thresholds,
-                                 holdProgress: { model.startHoldProgress() },
-                                 tip: model.activeTip,
-                                 hudRects: hudRects,
-                                 tipProtectedRects: { tipProtectedRects(in: $0) }) {
-                    if let captureSession = model.captureSession {
-                        RealtimeCameraPreview(session: captureSession, isMirrored: true)
-                            .frame(width: stage.width, height: stage.height)
-                            .allowsHitTesting(false)
-                            .clipped()
+                AppliedCameraPicture(session: model.captureSession) { picture, aspect in
+                    WorkoutStageView(visual: model.hud.visual,
+                                     exercise: model.session.exercise,
+                                     overlay: model.overlay,
+                                     ghostFitOverlay: model.ghostFitOverlay,
+                                     guideMetrics: model.guideMetrics,
+                                     thresholds: model.hud.thresholds,
+                                     holdProgress: { model.startHoldProgress() },
+                                     tip: model.activeTip,
+                                     hudRects: hudRects,
+                                     tipProtectedRects: { tipProtectedRects(in: $0) },
+                                     picture: picture,
+                                     pictureAspect: aspect) {
+                        if let captureSession = model.captureSession {
+                            RealtimeCameraPreview(session: captureSession, isMirrored: true)
+                                .allowsHitTesting(false)
+                        }
                     }
                 }
                 .placed(in: stage)

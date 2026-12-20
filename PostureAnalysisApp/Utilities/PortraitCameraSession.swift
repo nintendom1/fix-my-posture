@@ -4,24 +4,63 @@ import AVFoundation
 /// Buffers are rotated upright and explicitly unmirrored; only previews mirror the selfie view.
 enum PortraitCameraSession {
     /// Call on the capture queue with the session stopped. Returns a user-facing failure message, or nil on success.
+    /// With `allowsShapes`, a foldable's front camera may give a tall or wide picture; any failure there falls back to the
+    /// standard camera, so the set never waits on it.
     static func configure(
         session: AVCaptureSession,
         output: AVCaptureVideoDataOutput,
         position: AVCaptureDevice.Position,
         delegate: AVCaptureVideoDataOutputSampleBufferDelegate,
-        queue: DispatchQueue
+        queue: DispatchQueue,
+        allowsShapes: Bool = false
+    ) -> String? {
+        let planned = plannedPicture(position: position, allowsShapes: allowsShapes)
+        if planned != .standard,
+           configure(session: session, output: output, position: position, delegate: delegate, queue: queue,
+                     picture: planned, publishes: true) == nil {
+            return nil
+        }
+        return configure(session: session, output: output, position: position, delegate: delegate, queue: queue,
+                         picture: .standard, publishes: true)
+    }
+
+    /// The picture the window wants and this phone can give. Standard on every ordinary iPhone.
+    static func plannedPicture(position: AVCaptureDevice.Position, allowsShapes: Bool) -> CameraPictureShape {
+        let standard = AVCaptureDevice.default(.builtInWideAngleCamera, for: .video, position: position)
+        return CameraCapturePlan.resolve(
+            wanted: CameraRotationState.shared.context.picture, position: position, allowsShapes: allowsShapes,
+            isFoldable: CameraRotationState.shared.isFoldable(device: standard),
+            hasShapedCamera: ShapedCamera.device(position: position) != nil)
+    }
+
+    /// One attempt at a picture. A shaped attempt that fails in any step leaves the session for the standard attempt.
+    private static func configure(
+        session: AVCaptureSession,
+        output: AVCaptureVideoDataOutput,
+        position: AVCaptureDevice.Position,
+        delegate: AVCaptureVideoDataOutputSampleBufferDelegate,
+        queue: DispatchQueue,
+        picture: CameraPictureShape,
+        publishes: Bool
     ) -> String? {
         session.beginConfiguration()
         defer { session.commitConfiguration() }
-        session.sessionPreset = .high
         session.inputs.forEach { session.removeInput($0) }
         session.outputs.forEach { session.removeOutput($0) }
 
-        guard let device = AVCaptureDevice.default(.builtInWideAngleCamera, for: .video, position: position),
+        let shaped = picture == .standard ? nil : ShapedCamera.device(position: position)
+        session.sessionPreset = shaped == nil ? .high : .inputPriority
+        guard let device = shaped ?? AVCaptureDevice.default(.builtInWideAngleCamera, for: .video, position: position),
               let input = try? AVCaptureDeviceInput(device: device), session.canAddInput(input) else {
             return "Camera hardware is unavailable. Try again on an iPhone with a camera."
         }
         session.addInput(input)
+        // The sensor's name for the shape depends on the angle, so the angle is settled first.
+        let wantedAngle = CameraRotationState.shared.angle(for: device)
+        if shaped != nil {
+            guard let aspect = CameraCapturePlan.sensorAspect(for: picture, angle: wantedAngle),
+                  ShapedCamera.prepare(device, aspect: aspect) else { return "Shaped capture is unavailable." }
+        }
         output.alwaysDiscardsLateVideoFrames = true
         output.setSampleBufferDelegate(delegate, queue: queue)
         guard session.canAddOutput(output) else {
@@ -29,11 +68,55 @@ enum PortraitCameraSession {
         }
         session.addOutput(output)
         guard let connection = output.connection(with: .video),
-              applyCaptureRotation(to: connection, device: device) != nil else {
+              applyCaptureRotation(to: connection, wanted: wantedAngle) != nil else {
             return "This camera does not support portrait tracking."
         }
-        CameraRotationState.shared.publishApplied(angle: connection.videoRotationAngle, for: session)
+        // A refused angle changes the sensor's shape name, so the picture would no longer be the one asked for.
+        if shaped != nil, connection.videoRotationAngle != wantedAngle { return "Shaped capture is unavailable." }
+        if publishes {
+            CameraRotationState.shared.publishApplied(angle: connection.videoRotationAngle, picture: picture, for: session)
+        }
         return nil
+    }
+
+    /// What `refreshCapture` did.
+    struct CaptureRefresh: Equatable {
+        /// The camera, picture or angle changed, so frames from before are stale.
+        var changed = false
+        /// A shaped picture was wanted and could not be given: stop asking for it.
+        var shapeFailed = false
+        var picture = CameraPictureShape.standard
+    }
+
+    /// Brings a running session to the wanted camera, picture and angle. Capture queue only. The preview is told
+    /// afterwards through `publishAppliedRotation`, once the status events are queued.
+    /// - Parameter current: the picture last asked for. The camera can't be asked: it changes shape a moment later, and
+    ///   until then it reports the old one.
+    static func refreshCapture(session: AVCaptureSession, output: AVCaptureVideoDataOutput, current: CameraPictureShape,
+                               allowsShapes: Bool) -> CaptureRefresh {
+        guard let connection = output.connection(with: .video),
+              let device = session.inputs.compactMap({ ($0 as? AVCaptureDeviceInput)?.device }).first else {
+            return CaptureRefresh()
+        }
+        let planned = plannedPicture(position: device.position, allowsShapes: allowsShapes)
+        // No shape before or after: today's path, which an ordinary iPhone always takes.
+        guard planned != .standard || current != .standard else {
+            return CaptureRefresh(changed: refreshCaptureRotation(session: session, output: output))
+        }
+        let shapedDevice = ShapedCamera.device(position: device.position)
+        let targetDevice = planned == .standard ? nil : shapedDevice
+        let targetAngle = CameraRotationState.shared.angle(for: targetDevice ?? device)
+        let unchanged = planned == current && connection.videoRotationAngle == targetAngle
+        guard !unchanged, let delegate = output.sampleBufferDelegate, let queue = output.sampleBufferCallbackQueue else {
+            return CaptureRefresh(picture: current)
+        }
+        let failure = configure(session: session, output: output, position: device.position, delegate: delegate,
+                                queue: queue, picture: planned, publishes: false)
+        if failure == nil { return CaptureRefresh(changed: true, picture: planned) }
+        // A refused switch falls back to the standard camera, so the set is never left without a picture.
+        let fallback = configure(session: session, output: output, position: device.position, delegate: delegate,
+                                 queue: queue, picture: .standard, publishes: false)
+        return CaptureRefresh(changed: true, shapeFailed: planned != .standard, picture: fallback == nil ? .standard : current)
     }
 
     /// Turns the captured buffers upright for the way the window is held. Call on the capture queue. Returns whether
@@ -69,9 +152,10 @@ enum PortraitCameraSession {
         return applyCaptureRotation(to: connection, wanted: wanted) == true
     }
 
-    /// Tells the preview which angle the buffers now have. Call on the capture queue.
-    static func publishAppliedRotation(session: AVCaptureSession, output: AVCaptureVideoDataOutput) {
+    /// Tells the preview which angle and picture the buffers now have. Call on the capture queue.
+    static func publishAppliedRotation(session: AVCaptureSession, output: AVCaptureVideoDataOutput,
+                                       picture: CameraPictureShape = .standard) {
         guard let connection = output.connection(with: .video) else { return }
-        CameraRotationState.shared.publishApplied(angle: connection.videoRotationAngle, for: session)
+        CameraRotationState.shared.publishApplied(angle: connection.videoRotationAngle, picture: picture, for: session)
     }
 }

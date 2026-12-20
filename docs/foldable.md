@@ -40,6 +40,18 @@ The camera picture is turned by `CameraRotation.angle(interface:isInnerScreen:mo
 - **Landscape buffers.** In laptop posture the buffers are landscape. Rules that use a fraction of image width or height read it per axis, so they still work, but their meaning shifts.
 - **Tilt.** While `\.isHalfFolded` is true the workout passes no pitch, so the tilt warning clears and stays quiet. Otherwise, on iOS 27, `WindowMotionBinder` sets `deviceMotionBody` to the window, so gravity is in the window's own axes and the pitch and roll formulas stay as they are. `HorizonMonitor` does the same. Before iOS 27 nothing changes.
 
+## Camera picture
+
+`WindowShape.cameraPicture` says which upright picture a shape wants: standard (the camera's 16:9), tall (3:4) or wide (4:3). Only the workout's front camera on a foldable acts on it; everything else keeps the standard picture.
+
+- **Camera.** For tall or wide, capture switches to the front ultra-wide, whose square sensor (1280×1280, unbinned) takes `setDynamicAspectRatio` (iOS 26, behind `#if compiler(>=6.4)`), with geometric distortion correction where supported. Standard keeps the wide camera and the `.high` preset exactly. `CameraCapturePlan.resolve` decides; it never leaves standard on an ordinary iPhone (`CameraRotation.isFoldable` is false), on the back camera, or in Realtime Posture.
+- **Sensor names.** Shapes are named before the connection's rotation: at 90 or 270 an upright tall picture is sensor 4×3 and an upright wide one 3×4; at 0 or 180 they match the name.
+- **A turn.** A change of camera, shape or angle is handled like a fold: the capture queue switches, `RotationFrameGate` marks old frames stale, the workout gets `.interrupted` then `.running`, and the preview follows once acknowledged. Frames are also dropped until a buffer has the new size, so the skeleton is never drawn from the old picture.
+- **Failure.** If the switch is refused (no format, lock fails, the angle can't be applied), capture falls back to the standard camera and does not try again that run, so the set never sticks.
+- **Fill.** `WorkoutStageView` gives its contents a frame with the applied picture's own shape that covers the stage, centred and clipped (`WorkoutStageFill`). Overlays keep their aspect-fit math, so `CoordinateConverter` is unchanged. Tips are laid out in the visible stage, not the cropped frame. A standard picture stays fitted, except in a `.tall` window where it grows to cover half of the height the fit leaves empty.
+- **Shape in use.** The stage reads the acknowledged picture (`AppliedCameraPicture`), never the wanted one. The `fold` probe reports `wantedPicture`, and per preview `appliedPicture` and `acknowledgedPicture`.
+- **Rules that use fractions of the picture.** `MovementLabPictureShapeTests` runs the push-up and air squat presets in 9:16, 3:4 and 4:3 canvases, the body keeping its pixel size, and requires the same reps, outcomes and rejections.
+
 ## Workout screen at the fold
 
 Open flat and sideways, the workout keeps the vertical fold's band (the gutter). The camera picture stays full width. The title and the effort, bonus and Too hard cards sit in the right pane, 20 pt right of the gutter up to the dock strip. The chooser and the complete card go in the right pane too, or in the flat half when half open like a laptop. Other windows are unchanged.

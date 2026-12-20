@@ -35,6 +35,12 @@ final class WorkoutCameraController: NSObject, PoseFrameSource, CameraPreviewPro
     private var interrupted = false
     /// Counts accepted samples for the lifetime of the controller, so dropped deliveries show as gaps.
     private var sequence = 0
+    /// The picture the camera gives now. Standard on every ordinary iPhone, always.
+    private var currentPicture = CameraPictureShape.standard
+    /// Set at a switch of picture: frames are dropped until one has this picture's size. Nil on an ordinary iPhone.
+    private var pictureWait: PictureSwitchWait?
+    /// A shaped picture was refused once; the standard camera stays for this run.
+    private var shapesFailed = false
 
     init(estimator: FramePoseEstimator = AppleVisionPoseEstimator()) {
         self.estimator = estimator
@@ -65,9 +71,18 @@ final class WorkoutCameraController: NSObject, PoseFrameSource, CameraPreviewPro
         })
     }
 
-    /// Turns the buffers to the wanted angle. Capture queue only. Returns whether the angle changed.
+    /// Turns the buffers to the wanted angle, camera and picture. Capture queue only. Returns whether any changed.
     private func applyRotation() -> Bool {
-        guard PortraitCameraSession.refreshCaptureRotation(session: session, output: output) else { return false }
+        let refresh = PortraitCameraSession.refreshCapture(session: session, output: output, current: currentPicture,
+                                                           allowsShapes: !shapesFailed)
+        if refresh.shapeFailed { shapesFailed = true }
+        guard refresh.changed else { return false }
+        // Frames at the old size may still be in flight, so wait for one at the new size. A phone that never uses a
+        // shaped picture never waits.
+        if refresh.picture != .standard || currentPicture != .standard {
+            pictureWait = PictureSwitchWait(picture: refresh.picture)
+        }
+        currentPicture = refresh.picture
         // From here, anything captured or queued at the old angle is stale.
         rotationGate.rotationApplied()
         return true
@@ -75,7 +90,7 @@ final class WorkoutCameraController: NSObject, PoseFrameSource, CameraPreviewPro
 
     /// The preview follows only after the pause and reset are queued, so no old overlay is left over a turned picture.
     private func announceRotation() {
-        PortraitCameraSession.publishAppliedRotation(session: session, output: output)
+        PortraitCameraSession.publishAppliedRotation(session: session, output: output, picture: currentPicture)
     }
 
     private func rotationChanged() {
@@ -109,11 +124,13 @@ final class WorkoutCameraController: NSObject, PoseFrameSource, CameraPreviewPro
             self.interrupted = false
             if self.session.isRunning { self.session.stopRunning() }
             if let failure = PortraitCameraSession.configure(session: self.session, output: self.output,
-                    position: .front, delegate: self, queue: self.queue) {
+                    position: .front, delegate: self, queue: self.queue, allowsShapes: !self.shapesFailed) {
                 self.publish(.failed(failure))
                 return
             }
             guard self.isCurrent(generation) else { return }
+            self.currentPicture = CameraRotationState.shared.applied(for: self.session)?.picture ?? .standard
+            self.pictureWait = self.currentPicture == .standard ? nil : PictureSwitchWait(picture: self.currentPicture)
             self.session.startRunning()
             self.publish(self.session.isRunning ? .running : .failed("Unable to start the camera."))
         }
@@ -140,7 +157,23 @@ final class WorkoutCameraController: NSObject, PoseFrameSource, CameraPreviewPro
         let presentationTime = CMSampleBufferGetPresentationTimeStamp(sampleBuffer)
         let time = presentationTime.isValid ? presentationTime.seconds : ProcessInfo.processInfo.systemUptime
         // A sample the camera took before the picture turned is still at the old angle.
-        guard rotationGate.acceptsCapture(at: time), gate.accepts(time: time, rate: Self.frameRate) else { return }
+        guard rotationGate.acceptsCapture(at: time) else { return }
+        if pictureWait != nil {
+            // A switch of picture is not instant: a frame at the old size would put the skeleton off the body.
+            switch pictureWait?.check(width: CVPixelBufferGetWidth(buffer), height: CVPixelBufferGetHeight(buffer)) {
+            case .wait:
+                return
+            case .giveUp:
+                // The shape never came. Go back to the standard camera so the set can carry on.
+                pictureWait = nil
+                shapesFailed = true
+                rotationChanged()
+                return
+            case .arrived, nil:
+                pictureWait = nil
+            }
+        }
+        guard gate.accepts(time: time, rate: Self.frameRate) else { return }
         sequence += 1
         let sequence = sequence
         autoreleasepool {
