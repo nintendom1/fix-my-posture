@@ -19,7 +19,19 @@ enum LayoutGoldens {
     private static let file = URL(fileURLWithPath: #filePath)
         .deletingLastPathComponent().appendingPathComponent("LayoutGoldens.json")
 
-    static var isRecording: Bool { ProcessInfo.processInfo.environment["FMP_RECORD_LAYOUT"] == "1" }
+    /// What a run does with the goldens. Recording never happens on CI, where it would turn a moved anchor into a pass.
+    enum Mode: Equatable {
+        case compare, record, recordingRefused
+    }
+
+    /// `FMP_CI` is set by `scripts/validate.sh` as `TEST_RUNNER_FMP_CI`, because Xcode forwards only prefixed variables.
+    static func mode(environment: [String: String]) -> Mode {
+        guard environment["FMP_RECORD_LAYOUT"] == "1" else { return .compare }
+        let onCI = environment["FMP_CI"] == "1" || environment["CI"] != nil || environment["GITHUB_ACTIONS"] != nil
+        return onCI ? .recordingRefused : .record
+    }
+
+    static var mode: Mode { mode(environment: ProcessInfo.processInfo.environment) }
 
     /// Compares every recorded anchor. New anchors are allowed; a recorded one that is missing fails.
     static func check(_ anchors: [String: CGRect], key: String, screen: CGSize,
@@ -29,9 +41,15 @@ enum LayoutGoldens {
         let visible = anchors.filter {
             !$0.key.hasPrefix("component.") && !$0.key.hasPrefix("train.compactBar") && $0.value.intersects(bounds)
         }
-        if isRecording {
+        switch mode {
+        case .recordingRefused:
+            XCTFail("Layout recording is not allowed on CI. Unset FMP_RECORD_LAYOUT.", file: file, line: line)
+            return
+        case .record:
             try record(visible, key: key)
             return
+        case .compare:
+            break
         }
         let expected = try XCTUnwrap(load()[key], "No recorded layout for \(key)", file: file, line: line)
         XCTAssertFalse(expected.isEmpty, key, file: file, line: line)

@@ -16,6 +16,8 @@ After an intended layout change, record again and review the JSON diff:
 TEST_RUNNER_FMP_RECORD_LAYOUT=1 scripts/orchestrate/test.sh --sim <iPhone 15 Pro id> LayoutGoldenTests
 ```
 
+Recording is refused on CI: `scripts/validate.sh` fails if the flag is set there, and sets `TEST_RUNNER_FMP_CI=1` so the test also fails before writing anything. Xcode forwards only `TEST_RUNNER_` variables to XCTest.
+
 Pass `pinsSafeArea: true` to `SnapshotHost.render` when positions matter: otherwise the simulator's own status bar can push the content down.
 
 ## Screen, frame, and feature map

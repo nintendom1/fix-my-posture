@@ -17,6 +17,15 @@ final class LayoutGoldenTests: XCTestCase {
         Phone(size: CGSize(width: 430, height: 932), insets: EdgeInsets(top: 59, leading: 0, bottom: 34, trailing: 0))
     ]
 
+    func testRecordingIsRefusedOnCIAndOtherwiseOnlyOnRequest() {
+        XCTAssertEqual(LayoutGoldens.mode(environment: [:]), .compare)
+        XCTAssertEqual(LayoutGoldens.mode(environment: ["CI": "true"]), .compare)
+        XCTAssertEqual(LayoutGoldens.mode(environment: ["FMP_RECORD_LAYOUT": "1"]), .record)
+        XCTAssertEqual(LayoutGoldens.mode(environment: ["FMP_RECORD_LAYOUT": "1", "FMP_CI": "1"]), .recordingRefused)
+        XCTAssertEqual(LayoutGoldens.mode(environment: ["FMP_RECORD_LAYOUT": "1", "CI": "true"]), .recordingRefused)
+        XCTAssertEqual(LayoutGoldens.mode(environment: ["FMP_RECORD_LAYOUT": "1", "GITHUB_ACTIONS": "true"]), .recordingRefused)
+    }
+
     func testHome() throws {
         var away = TrainHomeFixtures.designWithToday
         away.story = StoryHomeState(cycle: 1, day: 1, filledDays: 0)

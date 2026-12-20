@@ -11,6 +11,47 @@ final class CameraOrientationTests: XCTestCase {
                        CameraConnectionSettings(rotationAngle: 90, isMirrored: false))
     }
 
+    private final class FakeConnection: CameraConnectionConfigurable {
+        var isVideoMirroringSupported = true
+        var automaticallyAdjustsVideoMirroring = true
+        var isVideoMirrored = false
+        var videoRotationAngle: CGFloat = 0
+        var supportedAngles: Set<CGFloat> = [0, 90, 180, 270]
+        func isVideoRotationAngleSupported(_ angle: CGFloat) -> Bool { supportedAngles.contains(angle) }
+    }
+
+    func testApplyRotatesAndTurnsAutomaticMirroringOff() {
+        let connection = FakeConnection()
+        XCTAssertTrue(CameraConnectionSettings.capture.apply(to: connection))
+        XCTAssertEqual(connection.videoRotationAngle, 90)
+        XCTAssertFalse(connection.isVideoMirrored)
+        XCTAssertFalse(connection.automaticallyAdjustsVideoMirroring)
+    }
+
+    func testApplyMirrorsExplicitlyForThePreview() {
+        let connection = FakeConnection()
+        XCTAssertTrue(CameraConnectionSettings.preview(isMirrored: true).apply(to: connection))
+        XCTAssertTrue(connection.isVideoMirrored)
+        XCTAssertFalse(connection.automaticallyAdjustsVideoMirroring)
+        XCTAssertEqual(connection.videoRotationAngle, 90)
+    }
+
+    func testApplyLeavesMirroringAloneWhenUnsupported() {
+        let connection = FakeConnection()
+        connection.isVideoMirroringSupported = false
+        XCTAssertTrue(CameraConnectionSettings.preview(isMirrored: true).apply(to: connection))
+        XCTAssertFalse(connection.isVideoMirrored)
+        XCTAssertTrue(connection.automaticallyAdjustsVideoMirroring)
+        XCTAssertEqual(connection.videoRotationAngle, 90)
+    }
+
+    func testApplyReportsFailureAndKeepsTheRotationWhenTheAngleIsUnsupported() {
+        let connection = FakeConnection()
+        connection.supportedAngles = [0]
+        XCTAssertFalse(CameraConnectionSettings.capture.apply(to: connection))
+        XCTAssertEqual(connection.videoRotationAngle, 0)
+    }
+
     func testPitchFromGravity() {
         func pitch(leaningBack degrees: Double) -> Double {
             let radians = degrees * .pi / 180

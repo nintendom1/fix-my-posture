@@ -48,6 +48,12 @@ case "$DESTINATION" in
     *) fail "SIMULATOR_DESTINATION must start with 'platform=iOS Simulator,' and identify a simulator by name or id." ;;
 esac
 
+# Xcode forwards only TEST_RUNNER_ variables to XCTest, so this is how the layout goldens learn they are on CI.
+if [[ -n "${CI:-}" || -n "${GITHUB_ACTIONS:-}" ]]; then
+    [[ -z "${TEST_RUNNER_FMP_RECORD_LAYOUT:-}" ]] || fail "Layout recording (TEST_RUNNER_FMP_RECORD_LAYOUT) is not allowed on CI."
+    export TEST_RUNNER_FMP_CI=1
+fi
+
 echo "Building and running unit tests on $DESTINATION..."
 # The test action builds both the app and test bundle before executing XCTest.
 xcodebuild test \

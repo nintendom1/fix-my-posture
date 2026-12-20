@@ -1,5 +1,16 @@
 import AVFoundation
 
+/// The part of an `AVCaptureConnection` that the settings drive, so tests can stand in for it.
+protocol CameraConnectionConfigurable: AnyObject {
+    var isVideoMirroringSupported: Bool { get }
+    var automaticallyAdjustsVideoMirroring: Bool { get set }
+    var isVideoMirrored: Bool { get set }
+    var videoRotationAngle: CGFloat { get set }
+    func isVideoRotationAngleSupported(_ angle: CGFloat) -> Bool
+}
+
+extension AVCaptureConnection: CameraConnectionConfigurable {}
+
 /// How a camera connection turns and flips its picture. Capture and preview use the same rotation, so the overlays
 /// drawn from captured buffers line up with the preview.
 struct CameraConnectionSettings: Equatable {
@@ -19,7 +30,7 @@ struct CameraConnectionSettings: Equatable {
 
     /// Returns false, leaving the rotation alone, when the connection can't turn to `rotationAngle`.
     @discardableResult
-    func apply(to connection: AVCaptureConnection) -> Bool {
+    func apply(to connection: some CameraConnectionConfigurable) -> Bool {
         if connection.isVideoMirroringSupported {
             connection.automaticallyAdjustsVideoMirroring = false
             connection.isVideoMirrored = isMirrored
