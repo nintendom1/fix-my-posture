@@ -8,6 +8,13 @@ struct PhoneTilt: Equatable {
     var pitchDegrees: Double
 }
 
+extension PhoneTilt {
+    /// From Core Motion's gravity. Upright portrait has gravity (0, -1, 0); leaning back moves it toward -z.
+    init(gravityY: Double, gravityZ: Double) {
+        self.init(pitchDegrees: atan2(-gravityZ, -gravityY) * 180 / .pi)
+    }
+}
+
 @MainActor
 protocol PhoneTiltMonitoring: AnyObject {
     /// Nil when motion data is unavailable.
@@ -77,10 +84,9 @@ final class CoreMotionTiltMonitor: PhoneTiltMonitoring {
         manager.deviceMotionUpdateInterval = 0.1
         manager.startDeviceMotionUpdates(to: queue) { [weak self] motion, _ in
             guard let self, let gravity = motion?.gravity else { return }
-            // Upright portrait has gravity (0, -1, 0); leaning back moves it toward -z.
-            let pitch = atan2(-gravity.z, -gravity.y) * 180 / .pi
+            let tilt = PhoneTilt(gravityY: gravity.y, gravityZ: gravity.z)
             self.lock.lock()
-            self.tilt = PhoneTilt(pitchDegrees: pitch)
+            self.tilt = tilt
             self.lock.unlock()
         }
     }

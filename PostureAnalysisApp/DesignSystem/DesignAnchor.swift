@@ -5,7 +5,17 @@ private struct DesignAnchorMarkerNameKey: EnvironmentKey {
     static let defaultValue: String? = nil
 }
 
+private struct DesignAnchorScopeKey: EnvironmentKey {
+    static let defaultValue = 0
+}
+
 extension EnvironmentValues {
+    /// Which render an anchor belongs to. The app's own window, behind a test's, keeps 0.
+    var designAnchorScope: Int {
+        get { self[DesignAnchorScopeKey.self] }
+        set { self[DesignAnchorScopeKey.self] = newValue }
+    }
+
     var designAnchorMarkerName: String? {
         get { self[DesignAnchorMarkerNameKey.self] }
         set { self[DesignAnchorMarkerNameKey.self] = newValue }
@@ -19,6 +29,9 @@ public final class DesignAnchorRegistry {
     private var storedFrames: [String: CGRect] = [:]
 
     private init() {}
+
+    /// Only anchors of this scope are recorded.
+    var activeScope = 0
 
     public var frames: [String: CGRect] { storedFrames }
 
@@ -37,6 +50,7 @@ public final class DesignAnchorRegistry {
 private struct DesignAnchorModifier: ViewModifier {
     let name: String
     @Environment(\.designAnchorMarkerName) private var markerName
+    @Environment(\.designAnchorScope) private var scope
 
     func body(content: Content) -> some View {
         content
@@ -64,6 +78,7 @@ private struct DesignAnchorModifier: ViewModifier {
     }
 
     private func report(_ frame: CGRect) {
+        guard scope == DesignAnchorRegistry.shared.activeScope else { return }
         DesignAnchorRegistry.shared.record(name, frame: frame)
     }
 }

@@ -424,13 +424,7 @@ public class CameraPreviewUIView: UIView {
 
     func configureConnection() {
         guard let connection = previewLayer.connection else { return }
-        if connection.isVideoMirroringSupported {
-            connection.automaticallyAdjustsVideoMirroring = false
-            connection.isVideoMirrored = isMirrored
-        }
-        if connection.isVideoRotationAngleSupported(90) {
-            connection.videoRotationAngle = 90
-        }
+        CameraConnectionSettings.preview(isMirrored: isMirrored).apply(to: connection)
     }
 
     public override class var layerClass: AnyClass {

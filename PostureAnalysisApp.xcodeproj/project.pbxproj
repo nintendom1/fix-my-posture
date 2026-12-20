@@ -634,6 +634,10 @@
 		A10000012B00000000013050 /* ActiveSleep.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000012B00000000013050 /* ActiveSleep.swift */; };
 		A10000012B00000000013051 /* ActiveSleepTests.swift in TestSources */ = {isa = PBXBuildFile; fileRef = B10000012B00000000013051 /* ActiveSleepTests.swift */; };
 		A10000012B00000000013052 /* StoryPresentation.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000012B00000000013052 /* StoryPresentation.swift */; };
+		A10000012B00000000013053 /* CameraConnectionSettings.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000012B00000000013053 /* CameraConnectionSettings.swift */; };
+		A10000012B00000000013054 /* LayoutGoldens.swift in TestSources */ = {isa = PBXBuildFile; fileRef = B10000012B00000000013054 /* LayoutGoldens.swift */; };
+		A10000012B00000000013055 /* LayoutGoldenTests.swift in TestSources */ = {isa = PBXBuildFile; fileRef = B10000012B00000000013055 /* LayoutGoldenTests.swift */; };
+		A10000012B00000000013056 /* CameraOrientationTests.swift in TestSources */ = {isa = PBXBuildFile; fileRef = B10000012B00000000013056 /* CameraOrientationTests.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -1276,6 +1280,10 @@
 		B10000012B00000000013050 /* ActiveSleep.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ActiveSleep.swift; sourceTree = "<group>"; };
 		B10000012B00000000013051 /* ActiveSleepTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ActiveSleepTests.swift; sourceTree = "<group>"; };
 		B10000012B00000000013052 /* StoryPresentation.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StoryPresentation.swift; sourceTree = "<group>"; };
+		B10000012B00000000013053 /* CameraConnectionSettings.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CameraConnectionSettings.swift; sourceTree = "<group>"; };
+		B10000012B00000000013054 /* LayoutGoldens.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LayoutGoldens.swift; sourceTree = "<group>"; };
+		B10000012B00000000013055 /* LayoutGoldenTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LayoutGoldenTests.swift; sourceTree = "<group>"; };
+		B10000012B00000000013056 /* CameraOrientationTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CameraOrientationTests.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -1440,6 +1448,7 @@
 				B10000012B00000000000051 /* HorizonMonitor.swift */,
 				B10000012B00000000000054 /* PortraitCameraSession.swift */,
 				B10000012B00000000000092 /* ProtectedBodyGeometry.swift */,
+				B10000012B00000000013053 /* CameraConnectionSettings.swift */,
 			);
 			path = Utilities;
 			sourceTree = "<group>";
@@ -1635,6 +1644,7 @@
 				B10000012B00000000013047 /* NotificationVoiceTests.swift */,
 				B10000012B00000000013049 /* StoryExtraLinesTests.swift */,
 				B10000012B00000000013051 /* ActiveSleepTests.swift */,
+				B10000012B00000000013056 /* CameraOrientationTests.swift */,
 			);
 			path = Tests;
 			sourceTree = "<group>";
@@ -1850,6 +1860,8 @@
 				B10000012B00000000000551 /* RePhaseTimelineTests.swift */,
 				B10000012B00000000000552 /* RePhaseDesignTests.swift */,
 				B10000012B00000000013033 /* CameraGlassContrastTests.swift */,
+				B10000012B00000000013054 /* LayoutGoldens.swift */,
+				B10000012B00000000013055 /* LayoutGoldenTests.swift */,
 			);
 			path = Design;
 			sourceTree = "<group>";
@@ -3049,6 +3061,7 @@
 				A10000012B00000000013048 /* StoryExtraFacts.swift in Sources */,
 				A10000012B00000000013050 /* ActiveSleep.swift in Sources */,
 				A10000012B00000000013052 /* StoryPresentation.swift in Sources */,
+				A10000012B00000000013053 /* CameraConnectionSettings.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -3284,6 +3297,9 @@
 				A10000012B00000000013047 /* NotificationVoiceTests.swift in TestSources */,
 				A10000012B00000000013049 /* StoryExtraLinesTests.swift in TestSources */,
 				A10000012B00000000013051 /* ActiveSleepTests.swift in TestSources */,
+				A10000012B00000000013054 /* LayoutGoldens.swift in TestSources */,
+				A10000012B00000000013055 /* LayoutGoldenTests.swift in TestSources */,
+				A10000012B00000000013056 /* CameraOrientationTests.swift in TestSources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

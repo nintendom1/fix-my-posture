@@ -7,9 +7,9 @@ This file records current behaviour and coverage for behaviour-preserving change
 `./scripts/validate.sh` is the full validation entry point. It runs:
 
 1. `python3 -m unittest discover -s scripts/tests -q`.
-2. `node --test tools/session-replay/test/*.test.mjs` (Node 20 or later).
+2. `node --test tools/session-replay/test/*.test.mjs` and `node --test tools/story-editor/test/*.test.mjs` (Node 20 or later).
 3. `python3 scripts/pbxproj.py check`.
-4. `swift test --package-path Packages/AdaptiveTraining --quiet` and `swift test --package-path Packages/Narrative --quiet`.
+4. `swift test --package-path Packages/<Name> --quiet` for `AdaptiveTraining`, `Narrative` and `StoryProgress`.
 5. Full Xcode and `simctl` checks.
 6. App XCTest via `xcodebuild test -project PostureAnalysisApp.xcodeproj -scheme PostureAnalysisApp -destination '<simulator>' -derivedDataPath build/validation -parallel-testing-enabled NO CODE_SIGNING_ALLOWED=NO`.
 

@@ -182,6 +182,48 @@ final class WorkoutCoachModelTests: XCTestCase {
         XCTAssertFalse(harness.model.isPhoneTilted)
     }
 
+    func testTiltWarningAppearsAfterASecondSpeaksOnceAndClears() {
+        let harness = WorkoutCoachHarness.make(preferences: InMemoryPreferences())
+        harness.model.onAppear(isApplicationActive: true)
+        harness.camera.emit(.running)
+        func tiltLines() -> Int { harness.speech.utterances.filter { $0.text.contains("phone is tilted") }.count }
+
+        harness.tilt.latestTilt = PhoneTilt(pitchDegrees: 20)
+        harness.scheduler.advance(by: 0.5)
+        XCTAssertFalse(harness.model.isPhoneTilted, "A bump doesn't warn.")
+        harness.scheduler.advance(by: 1.5)
+        XCTAssertTrue(harness.model.isPhoneTilted)
+        XCTAssertEqual(tiltLines(), 1)
+
+        harness.tilt.latestTilt = PhoneTilt(pitchDegrees: 2)
+        harness.scheduler.advance(by: 0.5)
+        XCTAssertFalse(harness.model.isPhoneTilted)
+        XCTAssertEqual(tiltLines(), 1)
+    }
+
+    func testAPhoneOnTheFloorForPushUpsIsNotCalledTilted() {
+        let floor = PushUpExercise.definition(view: .floor)
+        XCTAssertFalse(floor.warnsAboutTilt)
+        let harness = WorkoutCoachHarness.make(showing: floor)
+        harness.model.onAppear(isApplicationActive: true)
+        harness.camera.emit(.running)
+        harness.tilt.latestTilt = PhoneTilt(pitchDegrees: 60)
+        harness.scheduler.advance(by: 3)
+        XCTAssertFalse(harness.model.isPhoneTilted)
+    }
+
+    func testTheTiltMonitorRunsOnlyWhileTheCameraDoes() {
+        let harness = WorkoutCoachHarness.make(preferences: InMemoryPreferences())
+        XCTAssertEqual(harness.tilt.startCount, 0)
+        harness.model.onAppear(isApplicationActive: true)
+        XCTAssertEqual(harness.tilt.startCount, 1)
+        let stops = harness.tilt.stopCount
+        harness.model.setGuidePresented(true)
+        XCTAssertEqual(harness.tilt.stopCount, stops + 1)
+        harness.model.setGuidePresented(false)
+        XCTAssertEqual(harness.tilt.startCount, 2)
+    }
+
     // MARK: - Frames delivered late, after a main-thread stall
 
     func testABacklogCannotCompleteTheStartHoldOnPoseItsLaterFramesContradict() throws {

@@ -28,13 +28,9 @@ enum PortraitCameraSession {
             return "Unable to read camera frames. Close this screen and try again."
         }
         session.addOutput(output)
-        guard let connection = output.connection(with: .video), connection.isVideoRotationAngleSupported(90) else {
+        guard let connection = output.connection(with: .video),
+              CameraConnectionSettings.capture.apply(to: connection) else {
             return "This camera does not support portrait tracking."
-        }
-        connection.videoRotationAngle = 90
-        if connection.isVideoMirroringSupported {
-            connection.automaticallyAdjustsVideoMirroring = false
-            connection.isVideoMirrored = false
         }
         return nil
     }

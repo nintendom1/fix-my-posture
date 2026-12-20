@@ -104,6 +104,7 @@ struct HomeCompanionHeroView<Header: View>: View {
                 // Her face sits in the right half, clear of the heading on the left.
                 CompanionSpriteView(art: .full, expression: "smile")
                     .frame(width: width * 0.6, height: Self.spriteHeight)
+                    .designAnchor("train.hero.sprite")
                     // She never pops: a fade with a small slide, or only the fade with Reduce Motion.
                     .transition(reduceMotion
                         ? .blurFade
