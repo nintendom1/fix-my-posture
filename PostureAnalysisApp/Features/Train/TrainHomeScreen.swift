@@ -26,6 +26,9 @@ struct TrainHomeScreen: View {
         .onPreferenceChange(TabRootTitleFramePreferenceKey.self) { tabRootTitleFrame = $0 }
         .animation(motionPolicy == .reduced ? nil : .easeInOut(duration: 0.18), value: isTabRootHeaderCollapsed)
         .toolbar(.hidden, for: .navigationBar)
+        // Exactly the space offered, however wide the content insists on being. Sideways the column's place comes from
+        // this width, so measuring the content's own width made the two grow each other for ever at the largest text.
+        .frame(minWidth: 0, maxWidth: .infinity, minHeight: 0, maxHeight: .infinity, alignment: .top)
         // Measured in a background, so Home keeps its identity and its layout; only a foldable reads it.
         .background {
             // Inside the safe area, so its insets are real; the window is its size plus them.
