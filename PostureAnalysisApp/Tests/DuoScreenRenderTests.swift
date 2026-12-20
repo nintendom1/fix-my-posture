@@ -40,6 +40,7 @@ struct Host: View {
 @MainActor
 final class DuoScreenRenderTests: XCTestCase {
     private let shortSize = CGSize(width: 466, height: 678)
+    private let tentSize = CGSize(width: 678, height: 466)
     private let wideSize = CGSize(width: 951, height: 669)
     private let uprightSize = CGSize(width: 669, height: 951)
     private let fold = CGRect(x: 0, y: 455.5, width: 669, height: 40)
@@ -49,10 +50,13 @@ final class DuoScreenRenderTests: XCTestCase {
         [("short", .short, shortSize, EdgeInsets(top: 0, leading: 0, bottom: 34, trailing: 84)),
          ("wide", .wide(gutter: nil), wideSize, EdgeInsets(top: 0, leading: 0, bottom: 34, trailing: 84)),
          ("book", .wide(gutter: gutter), wideSize, EdgeInsets(top: 0, leading: 0, bottom: 34, trailing: 84)),
-         ("laptop", .laptop(fold: fold), uprightSize, EdgeInsets(top: 82, leading: 0, bottom: 34, trailing: 0))]
+         ("laptop", .laptop(fold: fold), uprightSize, EdgeInsets(top: 82, leading: 0, bottom: 34, trailing: 0)),
+         ("tent", .shortWide, tentSize, EdgeInsets(top: 0, leading: 0, bottom: 34, trailing: 84))]
     }
 
     private func save(_ image: UIImage, _ name: String) {
+        // Tent pictures are named tent-<screen>.
+        let name = name.contains("tent") ? "tent-" + name.replacingOccurrences(of: "-tent", with: "") : name
         let url = URL(fileURLWithPath: #filePath)
             .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
             .appendingPathComponent("build/design/duo", isDirectory: true)
@@ -128,6 +132,14 @@ final class DuoScreenRenderTests: XCTestCase {
                     XCTAssertLessThanOrEqual(frame.maxX, item.size.width - 84 + 0.5, "\(item.name): \(name) clears the dock")
                 }
                 XCTAssertNotNil(anchors["train.hero.continue"], item.name)
+            case .shortWide:
+                let columnX = item.size.width * StoryLayout.tentPictureShare
+                for name in buttons + ["train.adaptive", "train.quickStart.title"] {
+                    guard let frame = anchors[name] else { continue }
+                    XCTAssertGreaterThanOrEqual(frame.minX, columnX - 0.5, "tent: \(name) is in the column")
+                    XCTAssertLessThanOrEqual(frame.maxX, item.size.width - 84 + 0.5, "tent: \(name) clears the dock")
+                }
+                XCTAssertNotNil(anchors["train.hero.continue"], "tent")
             case .laptop(let band):
                 if let hero = anchors["train.hero"] {
                     XCTAssertLessThanOrEqual(hero.maxY, band.minY - StoryLayout.foldMargin + 0.5,
@@ -201,6 +213,24 @@ final class DuoScreenRenderTests: XCTestCase {
                         XCTAssertLessThanOrEqual(dialogue.height, 110 + 0.5, "the box leaves her the room")
                     }
                 }
+                if case .shortWide = item.shape {
+                    let columnX = item.size.width * StoryLayout.tentPictureShare
+                    let present = controls.compactMap { id in anchors[id].map { (id, $0) } }
+                    // At the chooser the row keeps only Close and History, as in every shape.
+                    XCTAssertEqual(present.count, name == "line" ? 5 : 2, "tent \(name): the controls are drawn")
+                    for (index, first) in present.enumerated() {
+                        XCTAssertGreaterThanOrEqual(first.1.minX, columnX - 0.5, "tent \(name): \(first.0) is in the column")
+                        for second in present[(index + 1)...] {
+                            XCTAssertFalse(first.1.intersects(second.1), "tent \(name): \(first.0) overlaps \(second.0)")
+                        }
+                    }
+                    if name == "workout" {
+                        let panel = try XCTUnwrap(anchors["story.workout"], "tent: the chooser")
+                        XCTAssertGreaterThanOrEqual(panel.minX, columnX - 0.5)
+                        XCTAssertLessThanOrEqual(panel.maxY, item.size.height + 0.5)
+                        XCTAssertNotNil(anchors["story.sprite"], "she stays on the left at the chooser")
+                    }
+                }
                 if case .wide = item.shape, name == "workout" {
                     XCTAssertNotNil(anchors["story.sprite"], "she stays on the left at the chooser")
                 }
@@ -263,7 +293,7 @@ final class DuoScreenRenderTests: XCTestCase {
         await settle()
         let line = model.line?.id
         let typed = model.revealedCount
-        for shape: WindowShape in [.laptop(fold: fold), .wide(gutter: nil), .short, .phone] {
+        for shape: WindowShape in [.laptop(fold: fold), .shortWide, .wide(gutter: nil), .short, .shortWide, .phone] {
             box.shape = shape
             await settle()
             XCTAssertEqual(model.line?.id, line, "\(shape)")
@@ -284,7 +314,7 @@ final class DuoScreenRenderTests: XCTestCase {
         XCTAssertEqual(model.phase, .awaitingWorkout)
         let line = model.line?.id
         XCTAssertEqual(probe.tokens.count, 1)
-        for shape: WindowShape in [.laptop(fold: fold), .phone, .wide(gutter: gutter), .short] {
+        for shape: WindowShape in [.laptop(fold: fold), .shortWide, .phone, .wide(gutter: gutter), .shortWide, .short] {
             box.shape = shape
             await settle()
             XCTAssertEqual(probe.tokens.count, 1, "\(shape): the chooser is the same view, so its page stays")

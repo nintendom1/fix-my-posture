@@ -11,6 +11,7 @@ The app picks its layout from the window, never from the device model. `WindowSh
 | `.short` | Narrower than 600 pt and under 1.6 times as tall as wide. | The outer screen, 466×678 pt. |
 | `.wide(gutter:)` | Wider than tall. `gutter` is a vertical fold with 200 pt or more on each side. | The inner screen held sideways, 951×669 pt. |
 | `.laptop(fold:)` | A horizontal fold with 200 pt or more above and below it. | Inner screen half open: fold band at (0, 455.5, 669, 40). |
+| `.shortWide` | Wider than tall, under 500 pt high, and no usable fold. From size only. The picture is tall (3:4). | Tent mode, the outer screen sideways: 678×466 pt. |
 
 A fold too near an edge is ignored. `WindowShape.resolve(size:fold:)` is a pure function, tested in `WindowShapeTests`.
 
@@ -23,6 +24,16 @@ A fold too near an edge is ignored. `WindowShape.resolve(size:fold:)` is a pure 
 | Open flat, sideways | 951×669 | none | `.wide(gutter: nil)` |
 | Half open, laptop | 669×951 | horizontal | `.laptop` |
 | Half open, book | 951×669 | vertical | `.wide(gutter:)` |
+| Tent, outer screen sideways (assumed, not measured) | 678×466 | none | `.shortWide` |
+
+## Tent mode
+
+Standing in a V with the outer screen sideways. **Sideways numbers are assumed, not measured:** window 678×466 pt, safe insets right 84, bottom 34, top 0, and a clock block at (594, 0, 84, 124). The simulated Duo (iOS 27.3), held upright, reports window 466×678, insets right 84, bottom 34, top 0, a clock block at (382, 0, 84, 174), a cutout at (399.7, 29.3, 37, 37) and a hinge reading "closed"; that simulator does not turn for any app (Safari included) under `devicectl device orientation set`, so the sideways window has not been seen. Read the real insets; nothing here depends on them being exact.
+
+- **Turning rule.** `WorkoutReminderAppDelegate.application(_:supportedInterfaceOrientationsFor:)` returns `OrientationPolicy.supported(isFoldable:)`: portrait, plus landscape left and right only on a foldable. An ordinary iPhone returns exactly portrait. `FoldableProbe` detects a foldable by its hinge: `UIHingeInteraction` (iOS 27.1, added to the window by `WindowShapeReader`) reports a hinge on a foldable, even closed, and none on an ordinary iPhone. It needs no camera and no permission. The hinge says only "is this a foldable", never which layout. Until its first report (shortly after launch) the answer is portrait; then `setNeedsUpdateOfSupportedInterfaceOrientations` is called. Info.plist stays portrait-only. With rotation lock on, tent mode is expected to stay upright.
+- **Workout.** The book layout with a zero-width divider; see [workout.md](workout.md). **Finish page:** the book page. **Story and Home:** the sideways layouts with her picture taking 0.35 of the width (0.5 flat sideways, `StoryLayout.widePictureShare` and `tentPictureShare`); Home's sections scroll, Story's five controls and chooser sit in the column. Other menus scroll.
+- **Tilt.** In tent mode the phone leans on purpose, so the warning waits for 30° and clears under 25° (15° and 10° elsewhere), and says "Fold the phone a little more". Gravity is already in the window's axes on iOS 27.
+- **Camera.** The outer screen's landscape cases already map through `CameraRotation.angle`; `TentModeTests` pins them with literal numbers (landscape left or right, not the inner screen).
 
 ## Camera and tilt
 

@@ -57,6 +57,8 @@ struct WorkoutHUDLayout: Equatable {
     static let dockMinimumInset: CGFloat = 60
     /// Room kept clear on each side of the fold.
     static let foldMargin: CGFloat = 20
+    /// The gap between a tent's panel and its stage, where a book keeps `foldMargin`.
+    static let tentGap: CGFloat = 8
     /// The system clock and battery block of the upright inner screen, in window space.
     static let clockBlock = CGRect(x: 525, y: 0, width: 144, height: 82)
     /// The clock block when the inner screen is on its side.
@@ -111,6 +113,9 @@ struct WorkoutHUDLayout: Equatable {
     var slimBar = false
     /// True when the picture runs behind the clock, up to the window's top edge (`tall`).
     var stageBehindClock = false
+    /// True for a book made from a short, wide window (tent mode): no real fold, so the divider has no width and the
+    /// panel keeps only `tentGap` from the stage.
+    var isTent = false
 
     static let classic = WorkoutHUDLayout()
 
@@ -125,13 +130,19 @@ struct WorkoutHUDLayout: Equatable {
         case .wide(gutter: let band?):
             let local = band.offsetBy(dx: -safeInsets.leading, dy: -safeInsets.top)
             return WorkoutHUDLayout(kind: .book, insets: safeInsets, fold: local, gutter: local)
+        case .shortWide:
+            // A zero-width divider leaves the stage exactly 3:4 and the window's full height.
+            let stageWidth = size.height * 3 / 4
+            let band = CGRect(x: size.width - stageWidth - safeInsets.leading, y: -safeInsets.top, width: 0,
+                              height: size.height)
+            return WorkoutHUDLayout(kind: .book, insets: safeInsets, fold: band, gutter: band, isTent: true)
         case .phone, .short, .tall, .wide(gutter: nil):
             // The closed screen, the flat screen and a split all keep a strip down the trailing edge.
             let kind: Kind = safeInsets.trailing >= dockMinimumInset ? .dock : .classic
             let slim: Bool
             switch shape {
             case .short, .tall, .wide: slim = true
-            case .phone, .laptop: slim = false
+            case .phone, .laptop, .shortWide: slim = false
             }
             var layout = WorkoutHUDLayout(kind: kind, insets: safeInsets, slimBar: slim)
             if case .tall = shape { layout.stageBehindClock = true }
@@ -197,7 +208,7 @@ struct WorkoutHUDLayout: Equatable {
     static let lightTrack = Color.white.opacity(0.28)
 
     /// The size of the rep count's digits: what fills the free space of a split or a book.
-    var countFontSize: CGFloat { kind == .split ? 150 : 130 }
+    var countFontSize: CGFloat { isTent ? 72 : (kind == .split ? 150 : 130) }
 
     /// A split's tooHard rect and toolbar etc. are slots; this is how "Too hard?" is placed on every shape.
     struct TooHardPlacement {
@@ -230,6 +241,7 @@ struct WorkoutHUDLayout: Equatable {
         switch kind {
         case .classic: return Metrics.Size.cameraPrimary
         case .dock: return Self.largePrimarySize
+        case .book where isTent: return Self.largePrimarySize
         case .split, .book: return Self.splitPrimarySize
         }
     }
@@ -275,7 +287,8 @@ struct WorkoutHUDLayout: Equatable {
             let band = gutter ?? .zero
             let stage = CGRect(x: band.maxX, y: -insets.top,
                                width: max(0, size.width + insets.trailing - band.maxX), height: window.height)
-            let controls = CGRect(x: 0, y: 0, width: max(0, band.minX - Self.foldMargin), height: size.height)
+            let controls = CGRect(x: 0, y: 0, width: max(0, band.minX - (isTent ? Self.tentGap : Self.foldMargin)),
+                                  height: size.height)
             return Regions(stage: stage, controls: controls, dock: nil)
         case .dock:
             let top = dockTop
@@ -387,6 +400,7 @@ struct WorkoutHUDLayout: Equatable {
     }
 
     private func bookSlots(in size: CGSize) -> Slots {
+        if isTent { return tentSlots(in: size) }
         let margin = Self.sideMargin
         let controls = regions(in: size).controls
         let columnWidth = Self.controlButton
@@ -409,6 +423,43 @@ struct WorkoutHUDLayout: Equatable {
         let count = CGRect(x: margin, y: countTop, width: 190, height: measurements.minY - 4 - countTop)
         let tooHard = CGRect(x: count.maxX + 8, y: count.midY - 26, width: max(0, columnX - 8 - count.maxX - 8),
                              height: 52)
+        let room = CGRect(x: 0, y: 12, width: columnX - 8, height: max(0, pause.minY - 8 - 12))
+        // On the stage, below the clock block and the cutout.
+        let stage = regions(in: size).stage
+        let belowClock = max(Self.sidewaysClockBlock.maxY, Self.sidewaysCutout.maxY) + 8 - insets.top
+        let cue = CGRect(x: stage.minX + 12, y: belowClock, width: max(0, stage.width - 24), height: Self.cueHeight)
+        return Slots(title: title, chips: chips, cue: cue, count: count, tooHard: tooHard, pause: pause,
+                     progress: progress, setLine: setLine, measurements: measurements, buttons: buttons,
+                     buttonsAxis: .vertical, cardRoom: room)
+    }
+}
+
+extension WorkoutHUDLayout {
+    /// A tent's panel, about 320 pt wide and the safe height (432 pt measured): title, chips, the count filling what is
+    /// free, the measurements, then Pause lower left with the set line, "Too hard?" and the progress bar to its right.
+    /// The eight buttons are one column, 44 pt each and 8 pt apart, which is 408 pt.
+    fileprivate func tentSlots(in size: CGSize) -> Slots {
+        let margin = Self.sideMargin
+        let controls = regions(in: size).controls
+        let columnX = controls.maxX - Self.controlButton
+        let textWidth = max(0, columnX - 8 - margin)
+        let buttons = CGRect(x: columnX, y: 12, width: Self.controlButton, height: size.height - 24)
+        let bottom = size.height - 12
+        let pause = CGRect(x: margin, y: bottom - Self.largePrimarySize, width: Self.largePrimarySize,
+                           height: Self.largePrimarySize)
+        let sideX = pause.maxX + 12
+        let sideWidth = max(0, columnX - 12 - sideX)
+        let progress = CGRect(x: sideX, y: bottom - Self.progressHeight, width: sideWidth, height: Self.progressHeight)
+        // "Too hard?" has no room beside the count, so it sits above the bar, beside Pause.
+        let tooHard = CGRect(x: sideX, y: progress.minY - 6 - Self.controlButton, width: sideWidth,
+                             height: Self.controlButton)
+        // Full width above Pause: its lines are about 176 pt wide, more than the column beside Pause.
+        let setLine = CGRect(x: margin, y: pause.minY - 4 - 34, width: textWidth, height: 34)
+        let title = CGRect(x: margin, y: 12, width: 202, height: Self.controlButton)
+        let chips = CGRect(x: margin, y: title.maxY + 8, width: textWidth, height: 64)
+        let measurements = CGRect(x: margin, y: setLine.minY - 4 - 40, width: textWidth, height: 40)
+        let countTop = chips.maxY + 4
+        let count = CGRect(x: margin, y: countTop, width: textWidth, height: max(0, measurements.minY - 4 - countTop))
         let room = CGRect(x: 0, y: 12, width: columnX - 8, height: max(0, pause.minY - 8 - 12))
         // On the stage, below the clock block and the cutout.
         let stage = regions(in: size).stage

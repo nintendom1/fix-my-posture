@@ -63,15 +63,11 @@ struct HomeLayout: Equatable {
                               columnLeading: 0, pictureWidth: nil, pictureHeight: hero + 100, pinsPicture: false,
                               contentTopGap: 0, headerClearance: 0)
         }
-        guard window.size.width > 0, window.size.height > 0 else { return phone() }
-        switch shape {
-        case .phone, .tall:
-            return phone()
-        case .short:
-            return phone(hero: min(standard, (shortHeroShare * window.size.height).rounded()))
-        case .wide(let gutter):
-            let leftWidth = gutter?.minX ?? window.size.width / 2
-            let columnX = gutter?.maxX ?? window.size.width / 2
+        /// The picture pinned on the left, `share` of the width unless a gutter says otherwise, and the sections
+        /// scrolling in a column on the right.
+        func sideways(gutter: CGRect?, share: CGFloat) -> HomeLayout {
+            let leftWidth = gutter?.minX ?? window.size.width * share
+            let columnX = gutter?.maxX ?? window.size.width * share
             // The Dynamic Island sits in the content here, as the top inset is 0: the heading starts below it.
             let clearance = max(0, cutoutClearance - window.safeTop)
             let base = phone(hero: standard + clearance)
@@ -82,6 +78,18 @@ struct HomeLayout: Equatable {
                               tileColumns: isAccessibilitySize ? 1 : 2, columnLeading: columnX,
                               pictureWidth: leftWidth, pictureHeight: window.size.height,
                               pinsPicture: true, contentTopGap: 0, headerClearance: clearance)
+        }
+
+        guard window.size.width > 0, window.size.height > 0 else { return phone() }
+        switch shape {
+        case .phone, .tall:
+            return phone()
+        case .short:
+            return phone(hero: min(standard, (shortHeroShare * window.size.height).rounded()))
+        case .wide(let gutter):
+            return sideways(gutter: gutter, share: StoryLayout.widePictureShare)
+        case .shortWide:
+            return sideways(gutter: nil, share: StoryLayout.tentPictureShare)
         case .laptop(let fold):
             let keepOutTop = fold.minY - StoryLayout.foldMargin
             let keepOutBottom = fold.maxY + StoryLayout.foldMargin

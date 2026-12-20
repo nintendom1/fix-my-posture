@@ -660,6 +660,8 @@
 		A10000012B00000000013076 /* CameraCapturePlan.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000012B00000000013076 /* CameraCapturePlan.swift */; };
 		A10000012B00000000013077 /* ShapedCamera.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000012B00000000013077 /* ShapedCamera.swift */; };
 		A10000012B00000000013078 /* PictureSwitchTests.swift in TestSources */ = {isa = PBXBuildFile; fileRef = B10000012B00000000013078 /* PictureSwitchTests.swift */; };
+		A10000012B00000000013079 /* OrientationPolicy.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000012B00000000013079 /* OrientationPolicy.swift */; };
+		A10000012B00000000013080 /* TentModeTests.swift in TestSources */ = {isa = PBXBuildFile; fileRef = B10000012B00000000013080 /* TentModeTests.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -1328,6 +1330,8 @@
 		B10000012B00000000013076 /* CameraCapturePlan.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CameraCapturePlan.swift; sourceTree = "<group>"; };
 		B10000012B00000000013077 /* ShapedCamera.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ShapedCamera.swift; sourceTree = "<group>"; };
 		B10000012B00000000013078 /* PictureSwitchTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PictureSwitchTests.swift; sourceTree = "<group>"; };
+		B10000012B00000000013079 /* OrientationPolicy.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OrientationPolicy.swift; sourceTree = "<group>"; };
+		B10000012B00000000013080 /* TentModeTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TentModeTests.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -1495,6 +1499,7 @@
 				B10000012B00000000013053 /* CameraConnectionSettings.swift */,
 				B10000012B00000000013061 /* CameraRotation.swift */,
 				B10000012B00000000013062 /* WindowMotionBinder.swift */,
+				B10000012B00000000013079 /* OrientationPolicy.swift */,
 			);
 			path = Utilities;
 			sourceTree = "<group>";
@@ -1701,6 +1706,7 @@
 				B10000012B00000000013074 /* CameraPictureShapeTests.swift */,
 				B10000012B00000000013075 /* MovementLabPictureShapeTests.swift */,
 				B10000012B00000000013078 /* PictureSwitchTests.swift */,
+				B10000012B00000000013080 /* TentModeTests.swift */,
 			);
 			path = Tests;
 			sourceTree = "<group>";
@@ -3140,6 +3146,7 @@
 				A10000012B00000000013072 /* WorkoutCompleteLayout.swift in Sources */,
 				A10000012B00000000013076 /* CameraCapturePlan.swift in Sources */,
 				A10000012B00000000013077 /* ShapedCamera.swift in Sources */,
+				A10000012B00000000013079 /* OrientationPolicy.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -3388,6 +3395,7 @@
 				A10000012B00000000013074 /* CameraPictureShapeTests.swift in TestSources */,
 				A10000012B00000000013075 /* MovementLabPictureShapeTests.swift in TestSources */,
 				A10000012B00000000013078 /* PictureSwitchTests.swift in TestSources */,
+				A10000012B00000000013080 /* TentModeTests.swift in TestSources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

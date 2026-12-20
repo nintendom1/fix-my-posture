@@ -31,6 +31,7 @@ private struct WindowShapeReader: ViewModifier {
             .background {
                 GeometryReader { proxy in
                     Color.clear
+                        .background(HingeWatcher())
                         .onChange(of: Self.snapshot(of: proxy), initial: true) { _, new in snapshot = new }
                 }
                 .ignoresSafeArea()
@@ -53,4 +54,17 @@ private struct WindowShapeReader: ViewModifier {
 extension View {
     /// Sets `\.windowShape` and `\.isHalfFolded` for everything below. Apply it once, at the top of the app.
     func readsWindowShape() -> some View { modifier(WindowShapeReader()) }
+}
+
+/// Puts the hinge probe on this view's window once it has one.
+private struct HingeWatcher: UIViewRepresentable {
+    final class Carrier: UIView {
+        override func didMoveToWindow() {
+            super.didMoveToWindow()
+            FoldableProbe.shared.observe(self)
+        }
+    }
+
+    func makeUIView(context: Context) -> Carrier { Carrier() }
+    func updateUIView(_ view: Carrier, context: Context) {}
 }

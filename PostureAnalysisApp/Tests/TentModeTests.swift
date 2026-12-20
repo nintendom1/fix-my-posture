@@ -1,0 +1,342 @@
+import SwiftUI
+import UIKit
+import XCTest
+@testable import PostureAnalysisApp
+
+/// Tent mode: a foldable standing in a V with the outer screen sideways, 678 x 466 pt, assumed insets right 84 and
+/// bottom 34 and a clock block at (594, 0, 84, 124). None of this is measured on the phone yet.
+private enum Tent {
+    static let window = CGSize(width: 678, height: 466)
+    static let insets = EdgeInsets(top: 0, leading: 0, bottom: 34, trailing: 84)
+    static let local = CGSize(width: 594, height: 432)
+    static let clock = CGRect(x: 594, y: 0, width: 84, height: 124)
+    /// The 3:4 stage: full height, so 349.5 wide, starting at 328.5.
+    static let stage = CGRect(x: 328.5, y: 0, width: 349.5, height: 466)
+    static let layout = WorkoutHUDLayout.make(size: window, safeInsets: insets, shape: .shortWide)
+}
+
+final class TentModeTests: XCTestCase {
+    // MARK: Shape
+
+    func testShortWideNeedsWiderThanTallUnderFiveHundredAndNoFold() {
+        XCTAssertEqual(WindowShape.resolve(size: Tent.window, fold: nil), .shortWide)
+        XCTAssertEqual(WindowShape.resolve(size: CGSize(width: 700, height: 499), fold: nil), .shortWide)
+        XCTAssertEqual(WindowShape.resolve(size: CGSize(width: 700, height: 500), fold: nil), .wide(gutter: nil))
+        XCTAssertEqual(WindowShape.resolve(size: CGSize(width: 951, height: 669), fold: nil), .wide(gutter: nil))
+        XCTAssertEqual(WindowShape.resolve(size: CGSize(width: 466, height: 678), fold: nil), .short)
+        // A usable fold keeps the book, however short the window.
+        let band = CGRect(x: 319, y: 0, width: 40, height: 466)
+        XCTAssertEqual(WindowShape.resolve(size: Tent.window, fold: band), .wide(gutter: band))
+        // A fold too near an edge is ignored, which leaves a short wide window.
+        XCTAssertEqual(WindowShape.resolve(size: Tent.window, fold: CGRect(x: 100, y: 0, width: 40, height: 466)), .shortWide)
+        XCTAssertEqual(WindowShape.resolve(size: .zero, fold: nil), .phone)
+    }
+
+    func testShortWideWantsTheTallPicture() {
+        XCTAssertEqual(WindowShape.shortWide.cameraPicture, .tall)
+    }
+
+    // MARK: Turning
+
+    func testOrdinaryPhonesAllowPortraitOnlyAndFoldablesAlsoBothLandscapes() {
+        XCTAssertEqual(OrientationPolicy.supported(isFoldable: false), .portrait)
+        XCTAssertEqual(OrientationPolicy.supported(isFoldable: true), [.portrait, .landscapeLeft, .landscapeRight])
+        XCTAssertFalse(OrientationPolicy.supported(isFoldable: true).contains(.portraitUpsideDown))
+    }
+
+    @MainActor
+    func testTheAppDelegateAnswersPortraitUntilAFoldableIsKnown() {
+        // The simulator is an ordinary phone, so whatever the hinge says, it never allows landscape.
+        let mask = WorkoutReminderAppDelegate().application(UIApplication.shared, supportedInterfaceOrientationsFor: nil)
+        XCTAssertEqual(mask, FoldableProbe.shared.cachedAnswer == true ? [.portrait, .landscapeLeft, .landscapeRight] : .portrait)
+    }
+
+    // MARK: Camera angle
+
+    func testTheOuterScreenTurnsTheFrontCameraWhenSideways() {
+        let duoFront = CameraMountAngles(portrait: 270, portraitUpsideDown: 90, landscapeRight: 180, landscapeLeft: 0)
+        XCTAssertEqual(CameraRotation.angle(interface: .landscapeLeft, isInnerScreen: false, mount: duoFront), 0)
+        XCTAssertEqual(CameraRotation.angle(interface: .landscapeRight, isInnerScreen: false, mount: duoFront), 180)
+        let duoBack = CameraMountAngles(portrait: 90, portraitUpsideDown: 270, landscapeRight: 0, landscapeLeft: 180)
+        // A back camera on a foldable is not told apart on the outer screen; it keeps the ordinary angle.
+        XCTAssertEqual(CameraRotation.angle(interface: .landscapeLeft, isInnerScreen: false, mount: duoBack), 90)
+        XCTAssertEqual(CameraRotation.angle(interface: .landscapeRight, isInnerScreen: false, mount: nil), 90)
+    }
+
+    // MARK: Tilt
+
+    func testTentModeWarnsAboveThirtyAndClearsBelowTwentyFive() {
+        XCTAssertEqual(PhoneTiltPolicy.limits(for: .shortWide).tilted, 30)
+        XCTAssertEqual(PhoneTiltPolicy.limits(for: .shortWide).upright, 25)
+        for shape in [WindowShape.phone, .short, .tall, .wide(gutter: nil), .laptop(fold: .zero)] {
+            XCTAssertEqual(PhoneTiltPolicy.limits(for: shape).tilted, 15, "\(shape)")
+            XCTAssertEqual(PhoneTiltPolicy.limits(for: shape).upright, 10, "\(shape)")
+            XCTAssertEqual(PhoneTiltPolicy.message(for: shape), "The phone is tilted. Stand it upright.")
+        }
+        XCTAssertEqual(PhoneTiltPolicy.message(for: .shortWide), "Fold the phone a little more")
+
+        var tent = PhoneTiltDetector()
+        XCTAssertFalse(tent.update(pitchDegrees: 20, at: 0, shape: .shortWide))
+        XCTAssertFalse(tent.update(pitchDegrees: 20, at: 5, shape: .shortWide), "20 degrees is the V's own lean")
+        XCTAssertFalse(tent.update(pitchDegrees: 31, at: 6, shape: .shortWide))
+        XCTAssertTrue(tent.update(pitchDegrees: 31, at: 7.1, shape: .shortWide))
+        XCTAssertTrue(tent.update(pitchDegrees: 26, at: 8, shape: .shortWide), "still above 25")
+        XCTAssertFalse(tent.update(pitchDegrees: 24, at: 9, shape: .shortWide))
+
+        var ordinary = PhoneTiltDetector()
+        XCTAssertFalse(ordinary.update(pitchDegrees: 20, at: 0))
+        XCTAssertTrue(ordinary.update(pitchDegrees: 20, at: 1.1))
+    }
+
+    // MARK: Workout layout
+
+    func testTheStageIsExactlyThreeByFourAndFullHeight() {
+        let layout = Tent.layout
+        XCTAssertEqual(layout.kind, .book)
+        XCTAssertTrue(layout.isTent)
+        XCTAssertFalse(layout.slimBar)
+        XCTAssertEqual(layout.gutter, CGRect(x: 328.5, y: 0, width: 0, height: 466))
+        let regions = layout.regions(in: Tent.local)
+        XCTAssertEqual(regions.stage, Tent.stage)
+        XCTAssertEqual(regions.stage.width / regions.stage.height, 0.75, accuracy: 0.0001)
+        XCTAssertEqual(regions.controls, CGRect(x: 0, y: 0, width: 320.5, height: 432), "an 8 pt gap before the stage")
+        XCTAssertEqual(layout.primarySize, 96)
+        XCTAssertEqual(layout.countFontSize, 72)
+    }
+
+    func testThePanelHoldsEveryElementInItsOwnPlace() throws {
+        let slots = try XCTUnwrap(Tent.layout.slots(in: Tent.local))
+        XCTAssertEqual(slots.buttonsAxis, .vertical)
+        XCTAssertEqual(slots.buttons, CGRect(x: 276.5, y: 12, width: 44, height: 408), "eight 44 pt buttons, 8 pt apart")
+        XCTAssertEqual(slots.pause, CGRect(x: 20, y: 324, width: 96, height: 96), "lower left")
+        XCTAssertEqual(slots.progress, CGRect(x: 128, y: 410, width: 136.5, height: 10))
+        XCTAssertEqual(slots.tooHard, CGRect(x: 128, y: 360, width: 136.5, height: 44), "beside Pause, above the bar")
+        XCTAssertEqual(slots.setLine, CGRect(x: 20, y: 286, width: 248.5, height: 34), "full width above Pause")
+        XCTAssertEqual(slots.title, CGRect(x: 20, y: 12, width: 202, height: 44))
+        XCTAssertEqual(slots.chips, CGRect(x: 20, y: 64, width: 248.5, height: 64))
+        XCTAssertEqual(slots.measurements, CGRect(x: 20, y: 242, width: 248.5, height: 40))
+        XCTAssertEqual(slots.count, CGRect(x: 20, y: 132, width: 248.5, height: 106), "fills what is free")
+        XCTAssertEqual(slots.cardRoom, CGRect(x: 0, y: 12, width: 268.5, height: 304))
+
+        let panel: [(String, CGRect)] = [("title", slots.title), ("chips", slots.chips), ("count", slots.count),
+                                         ("measurements", slots.measurements), ("pause", slots.pause),
+                                         ("setLine", slots.setLine), ("tooHard", slots.tooHard),
+                                         ("progress", slots.progress), ("buttons", slots.buttons)]
+        for (index, first) in panel.enumerated() {
+            XCTAssertLessThanOrEqual(first.1.maxX, 320.5, "\(first.0) is left of the stage")
+            XCTAssertLessThanOrEqual(first.1.maxY, 432, "\(first.0) is inside the safe area")
+            for second in panel[(index + 1)...] {
+                XCTAssertFalse(first.1.intersects(second.1), "\(first.0) \(first.1) overlaps \(second.0) \(second.1)")
+            }
+        }
+        for target in [slots.tooHard, slots.pause, slots.title] {
+            XCTAssertGreaterThanOrEqual(target.height, 44)
+        }
+        // The cue stays on the stage, clear of the clock block.
+        XCTAssertFalse(slots.cue.intersects(Tent.clock))
+        XCTAssertGreaterThanOrEqual(slots.cue.minX, Tent.stage.minX)
+        XCTAssertLessThanOrEqual(slots.cue.maxX, Tent.window.width)
+        XCTAssertEqual(Tent.layout.overlayRoom(in: Tent.local), CGRect(x: 0, y: 0, width: 268.5, height: 432),
+                       "large overlays never cover the buttons or the stage")
+    }
+
+    func testTheCountAndTheRestClockFitUntruncated() throws {
+        let slots = try XCTUnwrap(Tent.layout.slots(in: Tent.local))
+        let size = Tent.layout.countFontSize
+        let digits = UIFont.systemFont(ofSize: size, weight: .heavy).rounded
+        let target = UIFont.systemFont(ofSize: size * 0.3, weight: .bold).rounded
+        for (number, suffix) in [("15", " /15"), ("0:58", ""), ("15", "/15")] {
+            let width = (number as NSString).size(withAttributes: [.font: digits]).width
+                + (suffix as NSString).size(withAttributes: [.font: target]).width
+            XCTAssertLessThanOrEqual(width, slots.count.width, "\(number)\(suffix) at \(size) pt")
+        }
+    }
+
+    func testOrdinaryAndBookLayoutsAreUnchanged() {
+        XCTAssertFalse(Posture.book.isTent)
+        XCTAssertEqual(Posture.book.regions(in: CGSize(width: 867, height: 635)).controls.width, 435.5, "20 pt fold margin")
+        XCTAssertEqual(Posture.book.primarySize, 110)
+        XCTAssertEqual(Posture.book.countFontSize, 130)
+        XCTAssertFalse(WorkoutHUDLayout.classic.isTent)
+    }
+
+    // MARK: Complete
+
+    func testCompleteUsesTheBookPage() throws {
+        let frame = CGRect(x: 0, y: 0, width: 594, height: 432)
+        let layout = WorkoutCompleteLayout.make(frame: frame, shape: .shortWide, rowCount: 3, offersHistory: true)
+        XCTAssertTrue(layout.isSplit)
+        // Buttons on the left, results on the right of a line 38% across, with an 8 pt gap.
+        let line = 594 * WorkoutCompleteLayout.tentButtonsShare
+        XCTAssertLessThanOrEqual(layout.done.maxX, line - 8)
+        XCTAssertLessThanOrEqual(layout.history.maxX, line - 8)
+        XCTAssertGreaterThanOrEqual(layout.results.minX, line + 8)
+        XCTAssertLessThanOrEqual(layout.results.maxX, 594)
+        XCTAssertGreaterThanOrEqual(layout.done.height, 44)
+        XCTAssertGreaterThanOrEqual(layout.history.height, 44)
+        XCTAssertEqual(layout.results.height, 432)
+        // The ordinary wide window keeps its single page.
+        XCTAssertFalse(WorkoutCompleteLayout.make(frame: frame, shape: .wide(gutter: nil), rowCount: 3,
+                                                  offersHistory: true).isSplit)
+    }
+
+    // MARK: Story and Home
+
+    func testTheWideBranchesTakeThePicturesShareAsAValue() {
+        XCTAssertEqual(StoryLayout.widePictureShare, 0.5)
+        XCTAssertEqual(StoryLayout.tentPictureShare, 0.35)
+        let story = StoryLayout.make(container: Tent.window, safeInsets: Tent.insets, scaledDialogueHeight: 130,
+                                     shape: .shortWide)
+        XCTAssertEqual(story.column.minX, 678 * 0.35, accuracy: 0.01)
+        let flat = StoryLayout.make(container: CGSize(width: 951, height: 669), safeInsets: Tent.insets,
+                                    scaledDialogueHeight: 130, shape: .wide(gutter: nil))
+        XCTAssertEqual(flat.column.minX, 475.5, accuracy: 0.01, ".wide is unchanged")
+        let home = HomeLayout.make(shape: .shortWide, isAccessibilitySize: false,
+                                   window: HomeWindow(size: Tent.window, safeTop: 0))
+        XCTAssertEqual(home.columnLeading, 678 * 0.35, accuracy: 0.01)
+        XCTAssertTrue(home.pinsPicture)
+        let wideHome = HomeLayout.make(shape: .wide(gutter: nil), isAccessibilitySize: false,
+                                       window: HomeWindow(size: CGSize(width: 951, height: 669), safeTop: 0))
+        XCTAssertEqual(wideHome.columnLeading, 475.5, accuracy: 0.01)
+    }
+
+    private enum Posture {
+        static let book = WorkoutHUDLayout.make(
+            size: CGSize(width: 951, height: 669), safeInsets: EdgeInsets(top: 0, leading: 0, bottom: 34, trailing: 84),
+            shape: .wide(gutter: CGRect(x: 455.5, y: 0, width: 40, height: 669)))
+    }
+}
+
+private extension UIFont {
+    var rounded: UIFont {
+        guard let descriptor = fontDescriptor.withDesign(.rounded) else { return self }
+        return UIFont(descriptor: descriptor, size: pointSize)
+    }
+}
+
+// MARK: Pictures and measured anchors
+
+@MainActor
+final class TentModeRenderTests: XCTestCase {
+    private func save(_ image: UIImage, _ name: String) {
+        let url = URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+            .appendingPathComponent("build/design/duo", isDirectory: true)
+        try? FileManager.default.createDirectory(at: url, withIntermediateDirectories: true)
+        try? image.pngData()?.write(to: url.appendingPathComponent("tent-\(name).png"), options: .atomic)
+    }
+
+    private func screen(_ frame: String) -> some View {
+        WorkoutCameraFixtures.screen(frameID: frame, shape: .shortWide, insets: Tent.insets)
+    }
+
+    /// Draws `content` under the tent's safe area, so it never depends on the simulator.
+    private func inWindow(_ content: AnyView) -> some View {
+        content
+            .frame(width: Tent.local.width, height: Tent.local.height)
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+            .ignoresSafeArea()
+    }
+
+    func testEveryStateKeepsThePanelApartFromTheStageAndTheClock() throws {
+        for (name, frame) in [("active", "camera-active"), ("ready", "camera-ready"), ("rest", "camera-rest-coach-muted"),
+                              ("paused", "camera-paused"), ("tilt", "camera-tilt"), ("tip", "camera-tip")] {
+            let result = try SnapshotHost.render(screen(frame), frameId: "tent-\(name)", size: Tent.window)
+            save(result.image, name)
+            let anchors = result.snapshotMeasuredAnchors
+            for (id, rect) in anchors where id.hasPrefix("camera.") {
+                if id == "camera.statePill" {
+                    XCTAssertGreaterThanOrEqual(rect.minX, Tent.stage.minX - 0.5, "\(name): the cue is on the stage")
+                    XCTAssertLessThanOrEqual(rect.maxX, Tent.window.width + 0.5, name)
+                }
+                if id == "camera.cardRoom" { continue }
+                XCTAssertFalse(rect.intersects(Tent.clock), "\(name): \(id) \(rect) is under the clock block")
+                if id != "camera.statePill" {
+                    XCTAssertLessThanOrEqual(rect.maxX, 320.5 + 0.5, "\(name): \(id) \(rect) is on the stage")
+                }
+            }
+            let panel = ["camera.title", "camera.micChip", "camera.repCount", "camera.tooHard", "camera.primary",
+                         "camera.progressBar", "camera.setLine", "camera.controlStrip"]
+            let present = panel.compactMap { id in anchors[id].map { (id, $0) } }
+            XCTAssertGreaterThanOrEqual(present.count, 6, name)
+            for (index, first) in present.enumerated() {
+                for second in present[(index + 1)...] {
+                    XCTAssertFalse(first.1.insetBy(dx: 0.5, dy: 0.5).intersects(second.1),
+                                   "\(name): \(first.0) \(first.1) overlaps \(second.0) \(second.1)")
+                }
+            }
+            let strip = try XCTUnwrap(anchors["camera.controlStrip"], name)
+            XCTAssertGreaterThanOrEqual(strip.height, 8 * 44, "\(name): eight 44 pt buttons in one column")
+            for id in ["camera.close", "camera.speaker", "camera.mic", "camera.primary"] {
+                let target = try XCTUnwrap(anchors[id], "\(name): \(id)")
+                XCTAssertGreaterThanOrEqual(target.width, 43.99, "\(name): \(id)")
+                XCTAssertGreaterThanOrEqual(target.height, 43.99, "\(name): \(id)")
+            }
+            if let hard = anchors["camera.tooHard"] { XCTAssertGreaterThanOrEqual(hard.height, 43.99, name) }
+            let count = try XCTUnwrap(anchors["camera.repCount"], name)
+            let slots = try XCTUnwrap(Tent.layout.slots(in: Tent.local))
+            XCTAssertTrue(slots.count.insetBy(dx: -1, dy: -1).contains(count), "\(name): \(count) leaves \(slots.count)")
+            XCTAssertGreaterThanOrEqual(count.height, 72 * 0.6, "\(name): the digits are big")
+        }
+    }
+
+    func testCardsOpenOverThePanelAndNeverTheStage() throws {
+        let layout = Tent.layout
+        let exercises = [ShoulderPressExercise.definition(), HammerCurlExercise.definition()]
+        var session = WorkoutSession(exercises: exercises, initialExercise: nil,
+                                     plan: WorkoutPlan(name: "Upper Body", items: exercises.map {
+            WorkoutPlanItem(id: UUID(), exerciseID: $0.id, sets: 2, targetReps: $0.targetReps)
+        }))
+        _ = session.handle(.opened, at: 0)
+        let cards: [(String, AnyView)] = [
+            ("effort", AnyView(EffortCardView(state: EffortCardState(id: UUID(), unit: .reps, setCount: 1, amount: 8),
+                                              showsVoiceHint: true, onAdjust: { _ in }, onRate: { _ in },
+                                              onSkip: {}, layout: layout))),
+            ("bonus", AnyView(BonusOfferView(state: BonusOfferState(id: UUID(), offered: .reps(1)),
+                                             showsVoiceHint: true, onAccept: {}, onDecline: {}, layout: layout))),
+            ("tooHard", AnyView(TooHardOfferView(state: TooHardOfferState(id: UUID(), easierVersion: .init(
+                                                     name: "Wall Push-Up", amountLabel: "5 reps")),
+                                                 onStopHere: {}, onEasierVersion: {}, onDismiss: {}, layout: layout))),
+            ("chooser", AnyView(ExerciseChooserOverlay(session: session, voiceActive: true,
+                                                       onSelect: { _ in }, onCancel: {})
+                .modifier(WorkoutOverlayRoom(layout: layout)))),
+            ("complete", AnyView(ExerciseCompleteCard(session: session, onAnotherRound: {}, onChooseExercise: {},
+                                                      onEndWorkout: {})
+                .modifier(WorkoutOverlayRoom(layout: layout)))),
+        ]
+        for (name, card) in cards {
+            let combined = ZStack {
+                screen("camera-active")
+                inWindow(card)
+            }
+            let result = try SnapshotHost.render(combined, frameId: "tent-\(name)", size: Tent.window)
+            save(result.image, name)
+            if name == "chooser" || name == "complete" { continue }
+            if let room = result.snapshotMeasuredAnchors["camera.cardRoom"] {
+                XCTAssertLessThanOrEqual(room.maxX, 268.5 + 0.5, "\(name): the card stays left of the buttons")
+            }
+        }
+    }
+
+    func testTheFinishPageSplitsLeftAndRight() throws {
+        let model = WorkoutCompleteViewModel(record: WorkoutCompleteFixtures.record, router: AppRouter())
+        let result = try SnapshotHost.render(
+            WorkoutCompleteScreen(viewModel: model, onDone: {})
+                .safeAreaPadding(.bottom, Tent.insets.bottom)
+                .safeAreaPadding(.trailing, Tent.insets.trailing)
+                .ignoresSafeArea()
+                .environment(\.windowShape, .shortWide),
+            frameId: "tent-finish", testCase: self, size: Tent.window, colorScheme: .light)
+        save(result.image, "finish")
+        let anchors = result.snapshotMeasuredAnchors
+        for id in ["complete.done", "complete.history", "complete.close"] {
+            let frame = try XCTUnwrap(anchors[id], id)
+            XCTAssertLessThanOrEqual(frame.maxX, 594 * 0.38 - 8 + 0.5, "\(id) is left of the results")
+        }
+        for id in ["complete.title", "complete.stats", "complete.exercises"] {
+            let frame = try XCTUnwrap(anchors[id], id)
+            XCTAssertGreaterThanOrEqual(frame.minX, 594 * 0.38 + 8 - 0.5, "\(id) is right of the line")
+            XCTAssertLessThanOrEqual(frame.maxX, 594 + 0.5, "\(id) clears the dock strip")
+        }
+    }
+}

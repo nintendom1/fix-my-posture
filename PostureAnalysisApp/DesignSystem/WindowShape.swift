@@ -11,6 +11,9 @@ enum WindowShape: Equatable {
     case tall
     /// Wider than tall. `gutter` is the fold when it is standing half open like a book.
     case wide(gutter: CGRect?)
+    /// Wider than tall, under 500 pt high and with no usable fold: a foldable standing in a V with its outer screen
+    /// sideways (tent mode), 678×466 pt.
+    case shortWide
     /// Half open with the fold across the window: an upright half above it and a flat half below.
     case laptop(fold: CGRect)
 
@@ -21,6 +24,8 @@ enum WindowShape: Equatable {
     static let phoneWidthLimit: CGFloat = 600
     /// Each side of a fold needs this much room before a layout splits there.
     static let minimumHalf: CGFloat = 200
+    /// A wider-than-tall window under this height, with no fold, is `shortWide`.
+    static let shortWideHeightLimit: CGFloat = 500
 
     /// - Parameters:
     ///   - size: the whole window, safe areas included.
@@ -33,7 +38,9 @@ enum WindowShape: Equatable {
         }
         if size.width > size.height {
             guard let fold, fold.height > fold.width,
-                  fold.minX >= minimumHalf, size.width - fold.maxX >= minimumHalf else { return .wide(gutter: nil) }
+                  fold.minX >= minimumHalf, size.width - fold.maxX >= minimumHalf else {
+                return size.height < shortWideHeightLimit ? .shortWide : .wide(gutter: nil)
+            }
             return .wide(gutter: fold)
         }
         if size.width >= phoneWidthLimit { return .tall }
@@ -45,7 +52,7 @@ enum WindowShape: Equatable {
     var cameraPicture: CameraPictureShape {
         switch self {
         case .phone, .short: return .standard
-        case .tall, .wide(gutter: .some): return .tall
+        case .tall, .shortWide, .wide(gutter: .some): return .tall
         case .wide(gutter: nil), .laptop: return .wide
         }
     }

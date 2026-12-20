@@ -303,7 +303,15 @@ final class WorkoutReminderAppDelegate: NSObject, UIApplicationDelegate, UNUserN
     ) -> Bool {
         UNUserNotificationCenter.current().delegate = self
         NotificationCategoryRegistrar.register()
+        // A foldable's answer arrives later, from its hinge; turning is then re-read.
+        MainActor.assumeIsolated { FoldableProbe.shared.onFoldable = { FoldableProbe.refreshSupportedOrientations() } }
         return true
+    }
+
+    /// Portrait, plus both landscapes on a foldable. Every ordinary iPhone gets exactly portrait.
+    func application(_ application: UIApplication,
+                     supportedInterfaceOrientationsFor window: UIWindow?) -> UIInterfaceOrientationMask {
+        OrientationPolicy.supported(isFoldable: MainActor.assumeIsolated { FoldableProbe.shared.cachedAnswer } ?? false)
     }
 
     /// Called only while the app is open. Without this, iOS delivers the notification silently.
