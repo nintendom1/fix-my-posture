@@ -112,13 +112,13 @@ struct PhotoAssessmentFlowScreen: View {
                     },
                     onCancel: { showEditLandmarks = false }
                 )
-                .dockAwareSheet()
+                .fullWidthSheet()
             }
         }
         .sheet(isPresented: $showDebugView) {
             if let assessment = currentAssessment {
                 DeveloperDebugView(assessment: assessment, processingDuration: processingTime)
-                    .dockAwareSheet()
+                    .fullWidthSheet()
             }
         }
     }

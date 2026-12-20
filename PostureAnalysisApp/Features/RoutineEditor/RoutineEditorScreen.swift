@@ -53,7 +53,7 @@ struct RoutineEditorScreen: View {
         .sheet(isPresented: pickerBinding) {
             AddExerciseSheet(state: state, send: send)
                 .presentationDetents([.height(724)])
-                .dockAwareSheet(background: RePhaseColors.porcelain, cornerRadius: 32, showsGrabber: false)
+                .fullWidthSheet(background: RePhaseColors.porcelain, cornerRadius: 32, showsGrabber: false)
         }
         .alert(deleteTitle, isPresented: deleteConfirmationBinding) {
             Button("Delete Routine", role: .destructive) { send(.confirmDelete) }

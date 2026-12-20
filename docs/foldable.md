@@ -38,7 +38,7 @@ Standing in a V with the outer screen sideways. **Sideways numbers, measured on 
 
 ## Panes
 
-A pane the user can dismiss stops at the window's side strip. When the sheet's own horizontal safe inset is above zero (the Duo closed, flat sideways, split, or tent), `dockAwareSheet` (`DesignSystem/DockAwareSheet.swift`) pads the content by the inset and draws the card itself, rounded, with the strip left uncovered and the app dimmed behind it; the system background and grabber are hidden, and the grabber is drawn on the card. An ordinary iPhone has no such inset, so it presents exactly as before. Every `.sheet` uses it. A pane that must not be dismissed would instead cover the strip and wrap its text across it; none exists today.
+Panes are Apple's standard full-width sheets. A pane covers the window's side strip (the Duo's dock with the clock and battery), and its content (text, buttons, background) runs across the strip with the usual margins from the real window edges, so there is no blank band. `fullWidthSheet` (`DesignSystem/FullWidthSheet.swift`) is applied to the root view of every `.sheet`: it sets the sheet's own background, corner radius and grabber as plain values (nil keeps the system default) and ignores the horizontal container safe area. An ordinary iPhone has no horizontal safe inset, so it is unchanged. Only a pane that must not be dismissed would call for something else; none exists. A custom card that stopped at the strip was tried and still showed Apple's panel behind the strip, so it was removed.
 
 ## Camera and tilt
 
