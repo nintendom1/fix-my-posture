@@ -263,7 +263,7 @@ final class WorkoutHUDLayoutTests: XCTestCase {
         let preferences = InMemoryPreferences()
         for exercise in ExerciseCatalog.all { preferences.setGuideSeen(true, for: exercise.id.rawValue) }
         let harness = WorkoutCoachHarness.make(preferences: preferences)
-        let box = ShapeBox()
+        let box = HUDShapeBox()
         let host = UIHostingController(rootView: LiveCoach(model: harness.model, box: box, preferences: preferences))
         let window = DesignWindow(size: Duo.window)
         window.rootViewController = host
@@ -338,14 +338,14 @@ private final class RectBox {
 }
 
 @MainActor
-private final class ShapeBox: ObservableObject {
+private final class HUDShapeBox: ObservableObject {
     @Published var shape: WindowShape = .phone
 }
 
 @MainActor
 private struct LiveCoach: View {
     let model: WorkoutCoachModel
-    @ObservedObject var box: ShapeBox
+    @ObservedObject var box: HUDShapeBox
     let preferences: any AppPreferencesStoring
 
     var body: some View {
