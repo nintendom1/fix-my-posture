@@ -434,11 +434,13 @@ struct StoryPlayerView<WorkoutStep: View>: View {
         .background(alignment: .bottomTrailing) {
             // The floor runs the window's width even when the column is only the right part of it. Where the text
             // floats over the picture there is no floor.
+            // One value names the floor and hides it, so a test that finds the name finds the opacity too.
+            let floorHidden = layout.solidChoices && isAtMenu
             UnevenRoundedRectangle(topLeadingRadius: 22, topTrailingRadius: 22, style: .continuous)
                 .fill(RePhaseColors.porcelain)
                 .frame(width: layout.ground.width)
                 // Named apart while hidden, so a test can tell the one surface from two.
-                .designAnchor(layout.solidChoices && isAtMenu ? "story.floor.hidden" : "story.floor")
+                .designAnchor(floorHidden ? "story.floor.hidden" : "story.floor")
                 // In place as soon as she starts to fade in, ahead of the words.
                 .opacity(max(entrance.dialogueOpacity, min(1, entrance.companionOpacity * 4)))
                 .onTapGesture(perform: tapStory)
@@ -446,7 +448,7 @@ struct StoryPlayerView<WorkoutStep: View>: View {
                 .opacity(layout.floatsText ? 0 : 1)
                 .allowsHitTesting(!layout.floatsText)
                 // The tent's chooser is its own solid card, so the floor steps aside while it shows: one surface.
-                .opacity(layout.solidChoices && isAtMenu ? 0 : 1)
+                .opacity(floorHidden ? 0 : 1)
                 .animation(reduceMotion ? nil : .easeInOut(duration: StoryLayout.boxSeconds), value: isAtMenu)
         }
     }
