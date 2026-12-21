@@ -551,6 +551,31 @@ final class PersonaCoordinatorTests: XCTestCase {
         XCTAssertEqual(traces.state.engagement, [real], "only the suffix marks a preview")
     }
 
+    func testStatusReportsRemindersStyleAndTheLastKnownPermission() async {
+        let preferences = characterPreferences()
+        let scheduler = MemoryWorkoutReminderScheduler()
+        scheduler.status = .denied
+        let coordinator = makeCoordinator(preferences: preferences, scheduler: scheduler, traces: MemoryPersonaTraceStore(),
+                                          now: { self.date(day: 17, hour: 12) })
+        XCTAssertNil(coordinator.personaStatus().authorization, "nothing asked iOS yet")
+
+        await coordinator.reconcileNow()
+        let denied = coordinator.personaStatus()
+        XCTAssertEqual(denied.authorization, .denied)
+        XCTAssertEqual(denied.availabilityLabel(contentLoadFailed: false), "Notifications not allowed in iOS Settings")
+
+        var settings = preferences.workoutReminderSettings
+        settings.style = .plain
+        preferences.workoutReminderSettings = settings
+        XCTAssertEqual(coordinator.personaStatus().availabilityLabel(contentLoadFailed: false), "Style is Plain")
+
+        settings.enabled = false
+        preferences.workoutReminderSettings = settings
+        let off = coordinator.personaStatus()
+        XCTAssertFalse(off.remindersEnabled)
+        XCTAssertEqual(off.availabilityLabel(contentLoadFailed: false), "Reminders are off")
+    }
+
     func testStatusReportsTheCapQuietHoursAndActivity() {
         let coordinator = makeCoordinator(traces: MemoryPersonaTraceStore(), now: { self.date(day: 17, hour: 23) })
 

@@ -253,6 +253,15 @@ struct SettingsDeveloperDiagnosticsPage: View {
                         .accessibilityIdentifier("settingsStoryDayNote")
                 }
             }
+
+            if viewModel.canResetStory {
+                TapButton("Reset story", action: viewModel.requestStoryReset)
+                    .font(HomeStyle.sans(.body, weight: .medium))
+                    .foregroundStyle(ColorTokens.palette(for: .light).tabActive)
+                    .frame(maxWidth: .infinity, minHeight: 52)
+                    .homeGlass(opacity: 0.6)
+                    .accessibilityIdentifier("settingsResetStoryButton")
+            }
         }
         .alert("Reset week?", isPresented: Binding(
             get: { viewModel.isWeekResetConfirmationPresented },
@@ -262,6 +271,15 @@ struct SettingsDeveloperDiagnosticsPage: View {
             Button("Cancel", role: .cancel, action: viewModel.cancelWeekReset)
         } message: {
             Text("The current story week ends now and is rated. The next one starts at Day 1. Your workouts stay.")
+        }
+        .alert("Reset story?", isPresented: Binding(
+            get: { viewModel.isStoryResetConfirmationPresented },
+            set: { if !$0 { viewModel.cancelStoryReset() } }
+        )) {
+            Button("Reset", role: .destructive, action: viewModel.confirmStoryReset)
+            Button("Cancel", role: .cancel, action: viewModel.cancelStoryReset)
+        } message: {
+            Text(SettingsViewModel.storyResetMessage)
         }
         .alert("Move to the next day?", isPresented: Binding(
             get: { viewModel.isNextDayConfirmationPresented },

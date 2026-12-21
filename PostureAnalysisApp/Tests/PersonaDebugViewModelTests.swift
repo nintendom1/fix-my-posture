@@ -26,6 +26,28 @@ func makeDebugCoordinator(
 }
 
 final class PersonaDebugViewModelTests: XCTestCase {
+    func testAvailabilityNamesTheExactReason() {
+        func label(
+            extra: Bool = true, active: Bool = true, reminders: Bool = true, style: WorkoutReminderStyle = .character,
+            authorization: WorkoutReminderAuthorizationStatus? = .authorized, loadFailed: Bool = false
+        ) -> String {
+            var status = PersonaStatus.inactive.with(extraPersonableEnabled: extra, isActive: active)
+            status.remindersEnabled = reminders
+            status.style = style
+            status.authorization = authorization
+            return status.availabilityLabel(contentLoadFailed: loadFailed)
+        }
+        XCTAssertEqual(label(), "Active")
+        XCTAssertEqual(label(extra: false, active: false), "Inactive")
+        XCTAssertEqual(label(active: false, reminders: false), "Reminders are off")
+        XCTAssertEqual(label(active: false, style: .plain), "Style is Plain")
+        XCTAssertEqual(label(reminders: false, style: .plain), "Reminders are off", "reminders come first")
+        XCTAssertEqual(label(authorization: .denied), "Notifications not allowed in iOS Settings")
+        XCTAssertEqual(label(authorization: nil), "Active", "an unknown permission is not blamed")
+        XCTAssertEqual(label(active: false), "Inactive")
+        XCTAssertEqual(label(loadFailed: true), "Content unavailable")
+    }
+
     @MainActor
     func testRefreshSortsAndLimitsSentAndSuppressedTraces() {
         let sent = (0..<12).map { offset in
