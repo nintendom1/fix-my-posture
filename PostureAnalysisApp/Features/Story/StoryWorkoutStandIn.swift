@@ -7,7 +7,17 @@ private struct StoryChoicesStyleKey: EnvironmentKey {
     static let defaultValue = StoryChoicesStyle.standard
 }
 
+private struct StoryChoicesSolidKey: EnvironmentKey {
+    static let defaultValue = false
+}
+
 extension EnvironmentValues {
+    /// True when the chooser carries its own solid porcelain, because the ground is not under it.
+    var storyChoicesSolid: Bool {
+        get { self[StoryChoicesSolidKey.self] }
+        set { self[StoryChoicesSolidKey.self] = newValue }
+    }
+
     /// How large the chooser is drawn: as on a phone, or in the big box of tent mode and the sideways windows.
     var storyChoicesStyle: StoryChoicesStyle {
         get { self[StoryChoicesStyleKey.self] }
@@ -30,6 +40,7 @@ struct StoryWorkoutChooser: View {
 
     @State private var page = Page.root
     @Environment(\.storyChoicesStyle) private var style
+    @Environment(\.storyChoicesSolid) private var solid
 
     init(today: StoryWorkoutEntry? = nil, routines: [StoryWorkoutEntry] = [], exercises: [StoryWorkoutEntry] = [],
          unused: [WorkoutRecord] = [], problem: String? = nil, page: Page = .root,
@@ -100,9 +111,9 @@ struct StoryWorkoutChooser: View {
             }
         }
         .padding(big ? 12 : 16)
-        .frame(maxWidth: .infinity, maxHeight: big ? .infinity : nil, alignment: big && page == .root ? .leading : .topLeading)
-        // Tent mode's box stands over her cut edge, so it is solid porcelain under the glass.
-        .background { if style == .tent { RePhasePanelShape().fill(RePhaseColors.porcelain) } }
+        .frame(maxWidth: .infinity, maxHeight: big && page != .root ? .infinity : nil, alignment: .topLeading)
+        // Where the ground is not under it (tent mode, the dock strip), it is solid porcelain under the glass.
+        .background { if solid { RePhasePanelShape().fill(RePhaseColors.porcelain) } }
         .rePhasePanel()
         .designAnchor("story.workout")
         .accessibilityElement(children: .contain)

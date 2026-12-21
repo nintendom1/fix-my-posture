@@ -407,6 +407,8 @@ struct StoryPlayerView<WorkoutStep: View>: View {
                 // A column in tent mode stands over the flow's one-row slot, so it never pushes the ground.
                 .frame(width: layout.controlsBox?.width, height: layout.controlsBox?.height, alignment: .topLeading)
                 .frame(height: layout.controlsBox == nil ? nil : StoryLayout.controlsHeight, alignment: .topLeading)
+                // A column in the strip stands over the ground's edge, not under it.
+                .zIndex(1)
                 .padding(.leading, layout.controlsMargin)
                 .padding(.trailing, layout.controlsMargin + layout.trailingInset)
                 .padding(.bottom, layout.controlsBottomGap)
@@ -421,6 +423,7 @@ struct StoryPlayerView<WorkoutStep: View>: View {
     private func ground(_ layout: StoryLayout) -> some View {
         box(layout)
         .environment(\.storyChoicesStyle, layout.choicesStyle)
+        .environment(\.storyChoicesSolid, layout.solidChoices)
         .frame(maxWidth: .infinity, minHeight: layout.textHeight, alignment: .bottom)
         .offset(y: entrance.dialogueYOffset)
         .opacity(entrance.dialogueOpacity)
@@ -441,6 +444,9 @@ struct StoryPlayerView<WorkoutStep: View>: View {
                 .accessibilityHidden(true)
                 .opacity(layout.floatsText ? 0 : 1)
                 .allowsHitTesting(!layout.floatsText)
+                // The tent's chooser is its own solid card, so the floor steps aside while it shows: one surface.
+                .opacity(layout.solidChoices && isAtMenu ? 0 : 1)
+                .animation(reduceMotion ? nil : .easeInOut(duration: StoryLayout.boxSeconds), value: isAtMenu)
         }
     }
 
@@ -465,6 +471,9 @@ struct StoryPlayerView<WorkoutStep: View>: View {
                 // Only a laptop moves the chooser, onto the pad; the same view either way, so its page stays.
                 menu
                     .frame(height: resizes ? nil : layout.menuSlot.height, alignment: .top)
+                    // A chooser that stands over the text box's place without growing the ground takes its own height.
+                    .fixedSize(horizontal: false,
+                               vertical: !resizes && layout.menuSlot.height == nil && layout.menuSlot.layoutHeight != nil)
                     .frame(height: resizes ? nil : layout.menuSlot.layoutHeight, alignment: .bottom)
                     .offset(resizes ? .zero : layout.menuSlot.offset)
                     .transition(resizes ? .opacity : .identity)

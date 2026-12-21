@@ -93,7 +93,7 @@ struct EffortCardView: View {
                 Spacer(minLength: 0)
                 amountRow
             }
-            HStack(spacing: 10) {
+            HStack(spacing: layout.isTent ? 6 : 10) {
                 ratingButton("Too Hard", effort: .tooHard, tint: palette.warning,
                              hint: "Rate what you just did as too hard.", identifier: "effortTooHardButton")
                 ratingButton("Okay", effort: .okay, tint: palette.tabActive,
@@ -135,7 +135,7 @@ struct EffortCardView: View {
 
             amountRow
 
-            HStack(spacing: 10) {
+            HStack(spacing: layout.isTent ? 6 : 10) {
                 ratingButton("Too Hard", effort: .tooHard, tint: palette.warning,
                              hint: "Rate what you just did as too hard.", identifier: "effortTooHardButton")
                 ratingButton("Okay", effort: .okay, tint: palette.tabActive,
@@ -163,7 +163,7 @@ struct EffortCardView: View {
             .accessibilityHint("Closes this question without rating what you just did.")
             .accessibilityIdentifier("effortSkipButton")
         }
-        .padding(layout.isTent ? 16 : 20)
+        .padding(layout.isTent ? 12 : 20)
         .frame(maxWidth: 360)
         .cameraCard(in: RoundedRectangle(cornerRadius: 28, style: .continuous))
         // A tent's room already keeps 12 pt from the edge and 8 pt from the buttons.
@@ -222,8 +222,8 @@ struct EffortCardView: View {
                 .foregroundStyle(palette.textPrimary)
                 .lineLimit(1)
                 .minimumScaleFactor(layout.isTent ? 0.6 : 0.8)
-                // Text stays 8 pt clear of the border in a tent's narrow card.
-                .padding(.horizontal, layout.isTent ? 8 : 0)
+                // A tent's card is 213 pt wide: each button is about 59 pt, so "Too Hard" keeps only 4 pt of margin.
+                .padding(.horizontal, layout.isTent ? 4 : 0)
                 .frame(maxWidth: .infinity, minHeight: 68)
                 .background(tint.opacity(isPreselected ? CameraGlass.selectedChoiceFillOpacity
                                                        : CameraGlass.choiceFillOpacity),

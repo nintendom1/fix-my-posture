@@ -391,12 +391,12 @@ struct WorkoutCameraScreen: View {
             onIntent(.tooHard)
         }) {
             Label("Too hard?", systemImage: "hand.raised.fill")
-                .font(.system(size: layout.isTent ? 15 : 17, weight: .black, design: .rounded))
+                .font(.system(size: layout.isTent ? 14 : 17, weight: .black, design: .rounded))
                 .foregroundStyle(CameraGlass.ink)
-                // A tent's slot is 136 pt wide, so the label stays on one line and shrinks a little if it must.
+                // A tent's slot is 101 pt wide, so the label stays on one line and shrinks a little if it must.
                 .lineLimit(1)
                 .minimumScaleFactor(layout.isTent ? 0.8 : 1)
-                .padding(.horizontal, layout.isTent ? 12 : 18)
+                .padding(.horizontal, layout.isTent ? 8 : 18)
                 .frame(minHeight: layout.isTent ? 44 : 52)
                 .background(CameraGlass.fill, in: Capsule())
                 .overlay(Capsule().strokeBorder(CameraGlass.warning, lineWidth: 2))
