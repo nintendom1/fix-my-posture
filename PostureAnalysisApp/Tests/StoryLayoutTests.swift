@@ -62,4 +62,28 @@ final class StoryLayoutTests: XCTestCase {
         XCTAssertEqual(layout.text.height, 852 * 0.4, accuracy: 0.01)
         XCTAssertEqual(layout.ground.maxY, 852, accuracy: 0.01)
     }
+
+    /// The text box and the chooser box it grows into, as literals, sideways and in tent mode.
+    func testTheTextBoxAndTheChoicesBoxAreFixedNumbers() {
+        let docked = EdgeInsets(top: 0, leading: 0, bottom: 34, trailing: 84)
+        let leftDocked = EdgeInsets(top: 0, leading: 84, bottom: 34, trailing: 0)
+        let flat = CGSize(width: 951, height: 669), tent = CGSize(width: 678, height: 466)
+        let gutter = CGRect(x: 455.5, y: 0, width: 40, height: 669)
+        // name, container, insets, shape, scaled text height, text box, choices box
+        let table: [(String, CGSize, EdgeInsets, WindowShape, CGFloat, CGRect, CGRect)] = [
+            ("flat", flat, docked, .wide(gutter: nil), 170, CGRect(x: 418.44, y: 457, width: 430.56, height: 170), CGRect(x: 418.44, y: 326, width: 430.56, height: 301)),
+            ("flat largest", flat, docked, .wide(gutter: nil), 900, CGRect(x: 418.44, y: 359.4, width: 430.56, height: 267.6), CGRect(x: 418.44, y: 326, width: 430.56, height: 301)),
+            ("book", flat, docked, .wide(gutter: gutter), 170, CGRect(x: 513.5, y: 457, width: 335.5, height: 170), CGRect(x: 513.5, y: 326, width: 335.5, height: 301)),
+            ("book largest", flat, docked, .wide(gutter: gutter), 900, CGRect(x: 513.5, y: 359.4, width: 335.5, height: 267.6), CGRect(x: 513.5, y: 326, width: 335.5, height: 301)),
+            ("tent right", tent, docked, .shortWide, 130, CGRect(x: 18, y: 306, width: 558, height: 118), CGRect(x: 18, y: 224, width: 558, height: 200)),
+            ("tent right largest", tent, docked, .shortWide, 900, CGRect(x: 18, y: 306, width: 558, height: 118), CGRect(x: 18, y: 224, width: 558, height: 200)),
+            ("tent left", tent, leftDocked, .shortWide, 130, CGRect(x: 102, y: 306, width: 558, height: 118), CGRect(x: 102, y: 224, width: 558, height: 200)),
+            ("tent left largest", tent, leftDocked, .shortWide, 900, CGRect(x: 102, y: 306, width: 558, height: 118), CGRect(x: 102, y: 224, width: 558, height: 200))
+        ]
+        for (name, size, insets, shape, scaled, text, choices) in table {
+            let layout = StoryLayout.make(container: size, safeInsets: insets, scaledDialogueHeight: scaled, shape: shape)
+            assertEqual(layout.text, text, "\(name) text")
+            assertEqual(layout.choices, choices, "\(name) choices")
+        }
+    }
 }

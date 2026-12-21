@@ -69,8 +69,14 @@ final class TentModeTests: XCTestCase {
         XCTAssertEqual(CameraRotation.angle(interface: .landscapeLeft, isInnerScreen: false, mount: duoFront), 0)
         XCTAssertEqual(CameraRotation.angle(interface: .landscapeRight, isInnerScreen: false, mount: duoFront), 180)
         let duoBack = CameraMountAngles(portrait: 90, portraitUpsideDown: 270, landscapeRight: 0, landscapeLeft: 180)
-        // A back camera on a foldable is not told apart on the outer screen; it keeps the ordinary angle.
-        XCTAssertEqual(CameraRotation.angle(interface: .landscapeLeft, isInnerScreen: false, mount: duoBack), 90)
+        // The Duo's back camera follows its mount on the outer screen once the phone is known to be a foldable.
+        XCTAssertEqual(CameraRotation.angle(interface: .portrait, isInnerScreen: false, mount: duoBack, isFoldableDevice: true), 90)
+        XCTAssertEqual(CameraRotation.angle(interface: .landscapeLeft, isInnerScreen: false, mount: duoBack, isFoldableDevice: true), 180)
+        XCTAssertEqual(CameraRotation.angle(interface: .landscapeRight, isInnerScreen: false, mount: duoBack, isFoldableDevice: true), 0)
+        // An ordinary iPhone has the same mount numbers but is never told it is foldable: always 90.
+        for interface in [UIInterfaceOrientation.portrait, .landscapeLeft, .landscapeRight] {
+            XCTAssertEqual(CameraRotation.angle(interface: interface, isInnerScreen: false, mount: duoBack), 90)
+        }
         XCTAssertEqual(CameraRotation.angle(interface: .landscapeRight, isInnerScreen: false, mount: nil), 90)
     }
 
@@ -300,23 +306,29 @@ final class TentModeTests: XCTestCase {
         XCTAssertEqual(reported.controls.maxY, 350 - 12, accuracy: 0.01, "above the reported clock block")
     }
 
-    func testTentChooserTakesTheTextBoxsPlaceAndStaysShort() {
+    func testTentChooserIsATallBoxThatGrowsFromTheTextBox() {
         for insets in [Tent.insets, Tent.leftInsets] {
             for scaled in [130, 900] as [CGFloat] {
                 let layout = StoryLayout.make(container: Tent.window, safeInsets: insets, scaledDialogueHeight: scaled,
                                               shape: .shortWide)
-                XCTAssertTrue(layout.compactMenu)
-                XCTAssertEqual(layout.menuMaxHeight ?? 0, 186, accuracy: 0.01, "at most 40% of 466")
-                XCTAssertEqual(layout.menu.height, 186, accuracy: 0.01)
-                XCTAssertEqual(layout.menu.maxY, layout.text.maxY, accuracy: 0.01, "it ends where the text box ends")
-                XCTAssertEqual(layout.menu.minX, layout.text.minX)
-                XCTAssertEqual(layout.menu.width, layout.text.width)
+                XCTAssertEqual(layout.choicesStyle, .tent)
+                XCTAssertEqual(layout.choicesStyle.buttonHeight, 56)
+                XCTAssertEqual(layout.choices.height, 200, "about 43% of 466, at either text size")
+                XCTAssertLessThanOrEqual(layout.choices.height, 0.45 * 466, "capped at 45%")
+                XCTAssertEqual(layout.choices.maxY, layout.text.maxY, accuracy: 0.01, "it grows up from the text's bottom")
+                XCTAssertEqual(layout.choices.minX, layout.text.minX)
+                XCTAssertEqual(layout.choices.width, layout.text.width)
+                XCTAssertGreaterThan(layout.choices.height, layout.text.height)
                 XCTAssertEqual(layout.menuSlot.layoutHeight, layout.text.height, "the ground does not grow")
                 XCTAssertNil(layout.menuSlot.height)
-                XCTAssertFalse(layout.menu.intersects(layout.controls), "the dock column stays clear")
-                XCTAssertLessThanOrEqual(layout.menu.height, 0.4 * 466 + 0.01)
+                XCTAssertFalse(layout.choices.intersects(layout.controls), "the dock column stays clear")
             }
         }
+        let right = StoryLayout.make(container: Tent.window, safeInsets: Tent.insets, scaledDialogueHeight: 130,
+                                     shape: .shortWide)
+        let left = StoryLayout.make(container: Tent.window, safeInsets: Tent.leftInsets, scaledDialogueHeight: 130,
+                                    shape: .shortWide)
+        XCTAssertEqual(right.choices.size, left.choices.size, "the same box either way up")
     }
 
     func testTentHomeIsThePhoneArrangementScaledToTheWindow() {

@@ -419,20 +419,8 @@ struct StoryPlayerView<WorkoutStep: View>: View {
 
     /// The opaque ground under the text box. It runs to the bottom of the screen and hides where her art is cut.
     private func ground(_ layout: StoryLayout) -> some View {
-        ZStack(alignment: .bottom) {
-            if !isAtMenu || layout.keepsTextAtMenu {
-                text(height: layout.textHeight, keepsLastLine: layout.keepsTextAtMenu, floats: layout.floatsText)
-            }
-            if isAtMenu {
-                // Only a laptop moves the chooser, onto the pad; the same view either way, so its page stays.
-                menu
-                    .environment(\.compactStoryMenu, layout.compactMenu)
-                    .frame(maxHeight: layout.menuMaxHeight, alignment: .top)
-                    .frame(height: layout.menuSlot.height, alignment: .top)
-                    .frame(height: layout.menuSlot.layoutHeight, alignment: .bottom)
-                    .offset(layout.menuSlot.offset)
-            }
-        }
+        box(layout)
+        .environment(\.storyChoicesStyle, layout.choicesStyle)
         .frame(maxWidth: .infinity, minHeight: layout.textHeight, alignment: .bottom)
         .offset(y: entrance.dialogueYOffset)
         .opacity(entrance.dialogueOpacity)
@@ -456,14 +444,48 @@ struct StoryPlayerView<WorkoutStep: View>: View {
         }
     }
 
-    /// The line being read, or an empty box of the same height between lines.
+    /// The text and, in its place, the chooser, in one structure for every shape: only values change when the window
+    /// folds or turns, so the line's scroll position and the chooser's page stay. Where the chooser is large
+    /// (`resizes`) the box's frame animates from the text's height to the choices' (it stands on the same bottom edge,
+    /// so it grows upward over the picture while the ground keeps the text's height), the text fades out and the
+    /// choices fade in. With Reduce Motion the frame changes at once and only the contents cross-fade.
+    private func box(_ layout: StoryLayout) -> some View {
+        let resizes = layout.choicesStyle.resizes
+        let height = isAtMenu ? layout.choices.height : layout.textHeight
+        let fade = Animation.easeInOut(duration: reduceMotion ? TimelineMath.reducedFadeDuration : StoryLayout.boxSeconds)
+        return ZStack(alignment: .bottom) {
+            if !isAtMenu || layout.keepsTextAtMenu || resizes {
+                text(height: resizes ? height : layout.textHeight, keepsLastLine: layout.keepsTextAtMenu || resizes,
+                     floats: layout.floatsText, fills: resizes)
+                    .opacity(resizes && isAtMenu ? 0 : 1)
+                    .allowsHitTesting(!(resizes && isAtMenu))
+                    .accessibilityHidden(resizes && isAtMenu)
+            }
+            if isAtMenu {
+                // Only a laptop moves the chooser, onto the pad; the same view either way, so its page stays.
+                menu
+                    .frame(height: resizes ? nil : layout.menuSlot.height, alignment: .top)
+                    .frame(height: resizes ? nil : layout.menuSlot.layoutHeight, alignment: .bottom)
+                    .offset(resizes ? .zero : layout.menuSlot.offset)
+                    .transition(resizes ? .opacity : .identity)
+            }
+        }
+        .animation(resizes ? fade.freezingWhenInactive : nil, value: isAtMenu)
+        .frame(height: resizes ? height : nil, alignment: .bottom)
+        .animation(resizes && !reduceMotion ? fade.freezingWhenInactive : nil, value: isAtMenu)
+        .frame(height: resizes ? layout.menuSlot.layoutHeight : nil, alignment: .bottom)
+    }
+
+    /// The line being read, or an empty box of the same height between lines. With `fills` the box takes whatever
+    /// height it is given, so a growing frame grows it.
     @ViewBuilder
-    private func text(height: CGFloat, keepsLastLine: Bool, floats: Bool) -> some View {
+    private func text(height: CGFloat, keepsLastLine: Bool, floats: Bool, fills: Bool = false) -> some View {
         if let line = model.line {
-            dialogue(line, height: height, revealed: model.revealedCount, isCurrent: true, floats: floats)
+            dialogue(line, height: height, revealed: model.revealedCount, isCurrent: true, floats: floats,
+                     fills: fills)
         } else if keepsLastLine, isAtMenu, let last = model.history.last {
-            // A laptop keeps the last line up while the chooser is on the pad.
-            dialogue(last, height: height, revealed: last.text.count, isCurrent: false, floats: floats)
+            // The last line stays up behind the chooser: on a laptop it is read, sideways it fades out.
+            dialogue(last, height: height, revealed: last.text.count, isCurrent: false, floats: floats, fills: fills)
         } else {
             Color.clear.frame(height: height)
         }
@@ -526,7 +548,7 @@ struct StoryPlayerView<WorkoutStep: View>: View {
     }
 
     private func dialogue(_ line: StoryLine, height: CGFloat, revealed: Int, isCurrent: Bool,
-                          floats: Bool) -> some View {
+                          floats: Bool, fills: Bool = false) -> some View {
         VStack(alignment: .leading, spacing: 6) {
             if let label = line.label {
                 Text(label)
@@ -548,7 +570,8 @@ struct StoryPlayerView<WorkoutStep: View>: View {
             .id(line.id)
         }
         .padding(16)
-        .frame(maxWidth: .infinity, minHeight: height, maxHeight: height, alignment: .topLeading)
+        .frame(maxWidth: .infinity, minHeight: fills ? nil : height, maxHeight: fills ? .infinity : height,
+               alignment: .topLeading)
         .modifier(DialoguePanelStyle(isNarration: line.isNarration, floats: floats))
         .contentShape(Rectangle())
         .onTapGesture(perform: tapStory)
@@ -680,30 +703,40 @@ struct StoryTypedText: View {
 }
 
 /// Speech sits in a firm glass panel; narration in a lighter one with a rule down its edge, so the two read apart.
-private struct DialoguePanelStyle: ViewModifier {
+/// The content always stands in the same place: folding or turning the phone only changes the values of the layers
+/// behind and over it, so a long line keeps its scroll position.
+struct DialoguePanelStyle: ViewModifier {
     let isNarration: Bool
     /// The panel floats over the picture, so it blurs what is behind it.
     var floats = false
 
     func body(content: Content) -> some View {
-        if floats {
-            if isNarration {
-                content.homeGlass(blurred: true, opacity: 0.5)
-                    .overlay(alignment: .leading) {
-                        Capsule().fill(HomeStyle.muted.opacity(0.5)).frame(width: 3).padding(.vertical, 12).padding(.leading, 6)
-                    }
-            } else {
-                content.rePhasePanel().background(RePhasePanelShape().fill(.thinMaterial))
-            }
-        } else if isNarration {
-            content
-                .homeGlass(blurred: true, opacity: 0.38)
-                .overlay(alignment: .leading) {
-                    Capsule().fill(HomeStyle.muted.opacity(0.5)).frame(width: 3).padding(.vertical, 12).padding(.leading, 6)
+        let panel = RePhasePanelShape()
+        content
+            .background {
+                ZStack {
+                    // Narration is frosted either way; speech is frosted only over the picture.
+                    panel.fill(.thinMaterial).opacity(isNarration ? 0.6 : (floats ? 1 : 0))
+                    panel.fill(Color.white.opacity(isNarration ? (floats ? 0.5 : 0.38) : 0))
+                    panel.fill(LinearGradient(colors: [Color(hex: 0xFFFFFF, alpha: 0.875),
+                                                       Color(hex: 0xF4FAF9, alpha: 0.745)],
+                                              startPoint: .topLeading, endPoint: .bottomTrailing))
+                        .shadow(color: Color(hex: 0x38596B, alpha: 0.05), radius: 7, x: 0, y: 3)
+                        .opacity(isNarration ? 0 : 1)
                 }
-        } else {
-            content.rePhasePanel()
-        }
+            }
+            .overlay(panel.stroke(Color.white.opacity(isNarration ? 0.85 : 1), lineWidth: 1))
+            .overlay(alignment: .topLeading) {
+                Rectangle()
+                    .fill(RePhaseColors.panelAccent)
+                    .frame(width: 43, height: 2)
+                    .opacity(isNarration ? 0 : 1)
+                    .accessibilityHidden(true)
+            }
+            .overlay(alignment: .leading) {
+                Capsule().fill(HomeStyle.muted.opacity(0.5)).frame(width: 3).padding(.vertical, 12).padding(.leading, 6)
+                    .opacity(isNarration ? 1 : 0)
+            }
     }
 }
 

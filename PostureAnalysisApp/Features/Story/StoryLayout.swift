@@ -1,5 +1,23 @@
 import SwiftUI
 
+/// How the workout chooser is drawn. `.tent` and `.wide` are large boxes that grow from the text box; `.tent` puts the
+/// three main choices in one row when they fit, `.wide` always stacks them.
+enum StoryChoicesStyle: Equatable {
+    case standard, tent, wide
+
+    /// The height of each choice button.
+    var buttonHeight: CGFloat {
+        switch self {
+        case .standard: return HomeStyle.minimumTouchTarget
+        case .tent: return 56
+        case .wide: return 64
+        }
+    }
+
+    /// True when the chooser is a box that resizes from the text box.
+    var resizes: Bool { self != .standard }
+}
+
 /// Where the story's parts stand, from the container, the safe insets and the window's shape. Pure, so tests and the
 /// story editor's preview can check the rectangles without drawing. All rectangles are in the container's own
 /// coordinates (the full-bleed screen). `.phone` is the arrangement every ordinary iPhone has. `.short` is the same
@@ -34,8 +52,12 @@ struct StoryLayout: Equatable {
     static let minimumStrip: CGFloat = 52
     /// Where the floating text box begins, as a share of the window's width, when no fold is in the way.
     static let floatingTextShare: CGFloat = 0.44
-    /// The most of the window's height the tent's chooser takes; it scrolls past that.
-    static let tentMenuShare: CGFloat = 0.4
+    /// How long the box takes to grow between the text and the choices.
+    static let boxSeconds = 0.35
+    /// The tent's chooser box: about this share of the window's height, and never more than the cap below.
+    static let tentChoicesShare: CGFloat = 0.43
+    /// The most of the window's height the chooser box takes when sideways or in tent mode; its list scrolls past that.
+    static let choicesCapShare: CGFloat = 0.45
     /// Where her eyes sit when she stands beside the column or in tent mode, as a share of the way down to the floor.
     static let wideEyeShare: CGFloat = 0.38
     /// The tallest she grows there, as a share of the stage's height; her head, not this, is what stops her.
@@ -65,7 +87,8 @@ struct StoryLayout: Equatable {
     let ground: CGRect
     /// The dialogue box, standing on the ground.
     let text: CGRect
-    /// The workout chooser and the problem panel, which take the text box's place.
+    /// The workout chooser and the problem panel, which take the text box's place. Where `choicesStyle` is not
+    /// `.standard` this is the larger box the text box grows into, standing on the same bottom edge.
     let menu: CGRect
     /// Close, History, Auto, Speed and Skip, in one row.
     let controls: CGRect
@@ -84,6 +107,8 @@ struct StoryLayout: Equatable {
     /// How far the controls move from where the column puts them.
     let controlsOffset: CGSize
     let menuSlot: MenuSlot
+    /// The chooser's rectangle: the text box's place at the standard size, the larger box where it grows.
+    var choices: CGRect { menu }
     /// True when the last line stays on screen while the chooser is up.
     let keepsTextAtMenu: Bool
     /// Which way the five controls run: along a row, or down a column against the dock strip in tent mode.
@@ -94,10 +119,8 @@ struct StoryLayout: Equatable {
     var floatsText = false
     /// Where her eyes sit between `spriteSafeTop` and the floor, how tall she may grow as a share of the stage, and
     /// how near the stage's top her head may come. The defaults are the phone's.
-    /// The tallest the chooser grows when it is sized to its content; nil leaves it to its slot.
-    var menuMaxHeight: CGFloat?
-    /// True when the chooser takes the small text-box place in compact form (tent mode).
-    var compactMenu = false
+    /// How the chooser is drawn: as on a phone, or large in a box that grows from the text box (`menu` is its rectangle).
+    var choicesStyle: StoryChoicesStyle = .standard
     var spriteEyeShare: CGFloat = 0.5
     var spriteHeightShare: CGFloat?
     var spriteHeadTop: CGFloat?
@@ -192,10 +215,11 @@ struct StoryLayout: Equatable {
         let column = CGRect(x: left - margin, y: 0, width: width + 2 * margin, height: container.height)
         let groundTop = text.minY - StoryStagingMath.floorTopPadding
         let ground = CGRect(x: column.minX, y: groundTop, width: column.width, height: container.height - groundTop)
-        // The chooser takes the text box's place and runs up from it, below the camera cutout; it scrolls if it needs more.
-        let menuTop = min(cutoutClearance, text.minY)
-        let menu = CGRect(x: text.minX, y: menuTop, width: width, height: text.maxY - menuTop)
-        // Sized to its content, standing on the text box's bottom edge, and growing up from it.
+        // The chooser box stands on the text box's bottom edge and grows up from it: 45% of the height, below the cutout.
+        let choicesHeight = max(dialogueHeight, min((choicesCapShare * container.height).rounded(.down),
+                                                    text.maxY - cutoutClearance))
+        let menu = CGRect(x: text.minX, y: text.maxY - choicesHeight, width: width, height: choicesHeight)
+        // The ground holds only the text box's height; the chooser grows over it.
         let slot = MenuSlot(height: nil, layoutHeight: dialogueHeight, offset: .zero)
         let natural = CGPoint(x: column.minX + margin, y: groundTop - controlsGap - controlsHeight)
         return StoryLayout(container: container, backdrop: whole, stage: CGRect(x: 0, y: 0, width: stageWidth,
@@ -205,7 +229,7 @@ struct StoryLayout: Equatable {
                            pad: .zero,
                            controlsOffset: CGSize(width: controls.minX - natural.x, height: controls.minY - natural.y),
                            menuSlot: slot, keepsTextAtMenu: false, controlsAxis: .vertical,
-                           controlsBox: controls.size, floatsText: true, menuMaxHeight: menu.height,
+                           controlsBox: controls.size, floatsText: true, choicesStyle: .wide,
                            spriteEyeShare: wideEyeShare,
                            spriteHeightShare: wideHeightShare, spriteHeadTop: 0.05 * container.height)
     }
@@ -249,8 +273,9 @@ struct StoryLayout: Equatable {
         let text = CGRect(x: column.minX + margin, y: groundTop + StoryStagingMath.floorTopPadding,
                           width: column.width - 2 * margin, height: dialogueHeight)
         let natural = CGPoint(x: column.minX + margin, y: groundTop - controlsGap - controlsHeight)
-        // The chooser takes the text box's place at the bottom, compact, and never more than the share of the height.
-        let menuHeight = (tentMenuShare * container.height).rounded()
+        // The chooser box stands on the text box's bottom edge and grows up from it, about 43% of the height.
+        let menuHeight = min((tentChoicesShare * container.height).rounded(),
+                             (choicesCapShare * container.height).rounded(.down))
         let menu = CGRect(x: text.minX, y: text.maxY - menuHeight, width: text.width, height: menuHeight)
         return StoryLayout(container: container, backdrop: whole, stage: free, ground: ground, text: text,
                            menu: menu, controls: controls, advancePad: whole, spriteSafeTop: max(safeInsets.top, 12),
@@ -258,7 +283,7 @@ struct StoryLayout: Equatable {
                            controlsOffset: CGSize(width: controls.minX - natural.x, height: controls.minY - natural.y),
                            menuSlot: MenuSlot(height: nil, layoutHeight: dialogueHeight, offset: .zero),
                            keepsTextAtMenu: false, controlsAxis: .vertical,
-                           controlsBox: controls.size, menuMaxHeight: menuHeight, compactMenu: true,
+                           controlsBox: controls.size, choicesStyle: .tent,
                            spriteEyeShare: wideEyeShare, spriteHeightShare: wideHeightShare,
                            spriteHeadTop: 12)
     }
