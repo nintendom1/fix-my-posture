@@ -15,8 +15,11 @@ enum WorkoutCameraFixtures {
     /// The same screen on a window of another shape. `insets` stands in for the window's safe area, which the whole
     /// window is drawn under, so the test names it rather than reading the simulator's.
     @MainActor
-    static func screen(frameID: String, shape: WindowShape, insets: EdgeInsets) -> some View {
-        WorkoutCameraDesignFixture(frameID: frameID, shape: shape, insets: insets)
+    /// `picture` is the camera's applied picture, as production hands it to the stage; its synthetic pose is made in the
+    /// same aspect so overlays and picture agree.
+    static func screen(frameID: String, shape: WindowShape, insets: EdgeInsets,
+                       picture: CameraPictureShape = .standard) -> some View {
+        WorkoutCameraDesignFixture(frameID: frameID, shape: shape, insets: insets, picture: picture)
     }
 
     static func viewState(frameID: String, shape: WindowShape = .phone) -> WorkoutHUDViewState {
@@ -98,8 +101,14 @@ enum WorkoutCameraFixtures {
         }
     }
 
-    static func overlay() -> WorkoutOverlayState {
-        let size = CGSize(width: 390, height: 360)
+    static func overlay(picture: CameraPictureShape = .standard) -> WorkoutOverlayState {
+        // The standard picture keeps the fixture's long-standing size so existing goldens hold.
+        let size: CGSize
+        switch picture {
+        case .standard: size = CGSize(width: 390, height: 360)
+        case .tall: size = CGSize(width: 360, height: 480)
+        case .wide: size = CGSize(width: 480, height: 360)
+        }
         let locations: [LandmarkType: CGPoint] = [
             .nose: CGPoint(x: 0.5, y: 0.91),
             .neck: CGPoint(x: 0.5, y: 0.79),
@@ -141,12 +150,13 @@ private struct WorkoutCameraDesignFixture: View {
     let shape: WindowShape
     /// Nil keeps the window's own safe area; set, the fixture draws under it and applies these instead.
     let insets: EdgeInsets?
+    var picture: CameraPictureShape = .standard
 
     @State private var hudRects: [CGRect] = []
 
     private var state: WorkoutHUDViewState { WorkoutCameraFixtures.viewState(frameID: frameID, shape: shape) }
     private var exercise: ExerciseDefinition { ShoulderPressExercise.definition() }
-    private var overlay: WorkoutOverlayState { WorkoutCameraFixtures.overlay() }
+    private var overlay: WorkoutOverlayState { WorkoutCameraFixtures.overlay(picture: picture) }
     private var metrics: GuideMetrics { GuideMetrics(upperArm: 82, forearm: 72) }
     private var coachingTip: CoachingTip? { frameID == "camera-tip" ? WorkoutCameraFixtures.tip() : nil }
 
@@ -184,7 +194,8 @@ private struct WorkoutCameraDesignFixture: View {
                              thresholds: state.thresholds,
                              holdProgress: { nil },
                              tip: coachingTip,
-                             hudRects: hudRects,
+                             // Measured on the screen, placed on the stage, as WorkoutCoachView does.
+                             hudRects: WorkoutHUDLayout.onStage(hudRects, stage: region),
                              tipProtectedRects: { size in
                                  WorkoutTipLayout.protectedRects(
                                      pose: overlay.pose,
@@ -193,7 +204,9 @@ private struct WorkoutCameraDesignFixture: View {
                                                                             metrics: metrics,
                                                                             containerSize: size),
                                      containerSize: size)
-                             }) {
+                             },
+                             picture: picture,
+                             pictureAspect: CameraCapturePlan.aspectRatio(of: picture, angle: CameraRotation.ordinaryAngle)) {
                 CameraPreviewPattern().ignoresSafeArea()
             }
             .placed(in: region)

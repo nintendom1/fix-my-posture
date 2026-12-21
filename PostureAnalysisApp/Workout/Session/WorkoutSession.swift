@@ -235,6 +235,8 @@ struct WorkoutSession {
     private var lastPoseObservedAt: TimeInterval?
     private var readySince: TimeInterval?
     private var lastTiltWarningAt: TimeInterval?
+    /// True while the phone stands in tent mode, where the tilt cue must say what the HUD says, not "stand it upright".
+    var isTentMode = false
     private var restLeadsToNextExercise = false
     private var coaching: CoachingCueScheduler
     private var isCoachSpeaking = false
@@ -252,6 +254,8 @@ struct WorkoutSession {
     static let holdCountdownSeconds: TimeInterval = 5
     /// The tilt warning is spoken at most this often.
     static let tiltWarningInterval: TimeInterval = 30
+    /// The spoken tilt cue in tent mode: the HUD's own wording.
+    static let tentTiltCue = PhoneTiltPolicy.tentMessage
 
     init(exercises: [ExerciseDefinition], initialExercise: ExerciseID?, plan: WorkoutPlan? = nil,
          settings: WorkoutSettings = WorkoutSettings()) {
@@ -437,7 +441,8 @@ struct WorkoutSession {
             // Advisory only: counting continues, and the warning never blocks a set.
             guard tilted, lastTiltWarningAt.map({ now - $0 >= Self.tiltWarningInterval }) ?? true else { return [] }
             lastTiltWarningAt = now
-            return [.speak(Utterance(text: "Your phone is tilted. Stand it upright so your reps are measured accurately."))]
+            let text = isTentMode ? Self.tentTiltCue : "Your phone is tilted. Stand it upright so your reps are measured accurately."
+            return [.speak(Utterance(text: text))]
         case .tick:
             return inactiveSince == nil ? tick(at: now) : []
         case .appBackgrounded:

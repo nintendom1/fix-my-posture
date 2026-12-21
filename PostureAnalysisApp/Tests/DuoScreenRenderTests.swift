@@ -35,6 +35,18 @@ struct Host: View {
 }
 
 
+/// A panel around a probe, floating or not as the box says.
+struct PanelHost: View {
+    let box: ShapeBox
+    let probe: Probe
+    let isNarration: Bool
+    var body: some View {
+        var floats = false
+        if case .wide = box.shape { floats = true }
+        return ProbeView(probe: probe).modifier(DialoguePanelStyle(isNarration: isNarration, floats: floats))
+    }
+}
+
 /// Home, the story and the rating screen drawn in each foldable shape. The anchors keep clear of the fold, the gutter
 /// and the dock strip, and folding mid-line or at the chooser keeps what the person was doing.
 @MainActor
@@ -253,7 +265,8 @@ final class DuoScreenRenderTests: XCTestCase {
                     if name == "workout" {
                         let panel = try XCTUnwrap(anchors["story.workout"], "tent: the chooser")
                         XCTAssertLessThanOrEqual(panel.maxY, item.size.height + 0.5)
-                        XCTAssertLessThanOrEqual(panel.height, 140, "tent: the chooser is a compact box")
+                        XCTAssertEqual(panel.height, 200, accuracy: 1, "tent: the chooser is the tall box")
+                        XCTAssertLessThanOrEqual(panel.height, 0.45 * item.size.height + 0.5)
                         let touch = ["story.workout.today", "story.workout.routines", "story.workout.quickStart",
                                      "story.workout.notToday", "story.workout.neverMind"]
                             .compactMap { anchors[$0] }
@@ -291,6 +304,12 @@ final class DuoScreenRenderTests: XCTestCase {
                     }
                 }
                 if case .wide = item.shape, name == "workout" {
+                    let panel = try XCTUnwrap(anchors["story.workout"], "wide: the chooser")
+                    XCTAssertLessThanOrEqual(panel.height, 0.45 * item.size.height + 0.5, "wide: capped at 45%")
+                    XCTAssertGreaterThan(panel.height, 250, "wide: a big box")
+                    for id in ["story.workout.today", "story.workout.quickStart"] {
+                        if let button = anchors[id] { XCTAssertGreaterThanOrEqual(button.height, 64 - 0.5, id) }
+                    }
                     XCTAssertNotNil(anchors["story.sprite"], "she stays on the left at the chooser")
                 }
             }
@@ -381,5 +400,25 @@ final class DuoScreenRenderTests: XCTestCase {
             XCTAssertEqual(model.phase, .awaitingWorkout)
         }
         window.isHidden = true
+    }
+
+    /// The dialogue's scroll view sits inside this panel: it must be the same view whether the text floats or not, or a
+    /// fold or a turn mid-line loses the scroll position (Sol F2).
+    func testTheDialogueKeepsItsViewWhenTheTextStartsAndStopsFloating() async throws {
+        for isNarration in [false, true] {
+            let box = ShapeBox()
+            let probe = Probe()
+            let controller = UIHostingController(rootView: PanelHost(box: box, probe: probe, isNarration: isNarration))
+            let window = UIWindow(frame: CGRect(origin: .zero, size: wideSize))
+            window.rootViewController = controller
+            window.makeKeyAndVisible()
+            try await Task.sleep(nanoseconds: 150_000_000)
+            for shape in [WindowShape.wide(gutter: nil), .phone, .wide(gutter: gutter), .shortWide] {
+                box.shape = shape
+                try await Task.sleep(nanoseconds: 150_000_000)
+            }
+            XCTAssertEqual(probe.tokens.count, 1, "narration \(isNarration): one view through every change of shape")
+            window.isHidden = true
+        }
     }
 }

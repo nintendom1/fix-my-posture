@@ -532,6 +532,15 @@ final class WorkoutSessionTests: XCTestCase {
         XCTAssertEqual(spoken(session.handle(.phoneTiltChanged(true), at: 36)).count, 1)
     }
 
+    func testTiltCueUsesTheTentWordingInTentMode() {
+        var tent = readySession()
+        tent.isTentMode = true
+        XCTAssertEqual(spoken(tent.handle(.phoneTiltChanged(true), at: 5)), ["Fold the phone a little more"])
+        var ordinary = readySession()
+        XCTAssertEqual(spoken(ordinary.handle(.phoneTiltChanged(true), at: 5)),
+                       ["Your phone is tilted. Stand it upright so your reps are measured accurately."])
+    }
+
     func testSetStartShowsReminderWithoutSpeakingIt() throws {
         var session = readySession()
         let effects = session.handle(.command(.start), at: 2)

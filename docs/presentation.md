@@ -23,7 +23,7 @@ Top to bottom (scrolling; Quick Start may fall below the fold):
 2. Adaptive training: eyebrow, heading ("Find your starting point" when calibrating), a line of body text, one full-width 50 pt button ("Start Calibration" when calibrating, "Start" otherwise; its accessibility label stays the full title), and the alternative ("Or start <routine>") on its own row, at least 44 pt.
 3. Quick Start with All Exercises, the tiles (88 pt thumbnails), the last workout.
 
-`HomeLayout` (pure) holds the hero height, lift, sprite size, whether it stacks and the tile columns; `HomeCompanionHeroView` draws it from a picture (`HomeHeroPicture`) and actions (`HomeHeroActions`). Every `WindowShape` resolves to the phone values for now.
+`HomeLayout` (pure) holds the hero height, lift, sprite size, whether it stacks and the tile columns; `HomeCompanionHeroView` draws it from a picture (`HomeHeroPicture`) and actions (`HomeHeroActions`). An ordinary phone (`WindowShape.phone`) gets the phone values; the foldable shapes (short, tall, wide, laptop, tent) resolve to their own arrangements, described under *Foldable shapes* below and in [foldable.md](foldable.md).
 
 At accessibility text sizes the hero stacks: heading, then the picture, then the day record, then Continue Story, all in flow.
 
