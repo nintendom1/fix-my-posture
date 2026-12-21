@@ -373,4 +373,14 @@ final class WindowChromeTests: XCTestCase {
             XCTAssertEqual(chrome.cutout, entry.cutout, entry.name)
         }
     }
+
+    /// Sol P1 confirm F3: turning the tent over must select the other strip's hardware, not keep the old entry.
+    func testTurningTheTentOverSelectsTheOtherEntry() {
+        for (from, to) in [(DuoPostures.tentRight, DuoPostures.tentLeft), (DuoPostures.tentLeft, DuoPostures.tentRight)] {
+            let turned = from.chrome.fitted(size: to.size, safeInsets: to.safeInsets, shape: to.shape)
+            XCTAssertEqual(turned.source, .fallback(to.name), "\(from.name) -> \(to.name)")
+            XCTAssertEqual(turned.clock, to.clock, "\(from.name) -> \(to.name)")
+            XCTAssertEqual(turned.cutout, to.cutout, "\(from.name) -> \(to.name)")
+        }
+    }
 }

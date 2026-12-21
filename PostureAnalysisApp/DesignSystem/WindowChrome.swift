@@ -167,7 +167,9 @@ struct WindowChrome: Equatable, Sendable {
                                   source: reported ? .system : .none)
         if let shape { chrome.shape = shape }
         let hasDivision = !divisions.isEmpty
+        // A kept entry must still fit: a strip that moved to the other side (tent turned over) is another posture.
         var entry = preferring.flatMap { DuoPostures.entry(named: $0, shape: chrome.shape) }
+            .flatMap { chrome.strip == nil || $0.stripSide == chrome.strip?.side ? $0 : nil }
             ?? DuoPostures.entry(shape: chrome.shape, stripSide: chrome.strip?.side, hasDivision: hasDivision)
         if entry == nil, lenient {
             entry = DuoPostures.entry(shape: chrome.shape, hasDivision: hasDivision)
