@@ -40,9 +40,45 @@ final class DuoScreenLayoutTests: XCTestCase {
         XCTAssertLessThanOrEqual(large.controls.maxY, large.ground.minY)
         let closed = StoryLayout.make(container: shortSize, safeInsets: docked, scaledDialogueHeight: 170, shape: .short)
         XCTAssertEqual(closed.text.maxX, 364, accuracy: 0.01, "the text stops a margin short of the 84 pt dock")
-        XCTAssertEqual(closed.controls.maxX, 364, accuracy: 0.01)
         XCTAssertEqual(closed.trailingInset, 84, accuracy: 0.01)
-        XCTAssertLessThanOrEqual(closed.controls.maxX, 382, "clear of the clock block's x range")
+        XCTAssertEqual(closed.controlsAxis, .vertical, "closed: the controls are a column in the strip")
+    }
+
+    /// Closed: the five controls form a column in the dock strip below the clock block (382, 0, 84, 174).
+    func testClosedDuoPutsTheControlsInTheDockStrip() {
+        let clock = CGRect(x: 382, y: 0, width: 84, height: 174)
+        for shape in [WindowShape.phone, .short] {
+            for scaled in [CGFloat(170), 900] {
+                let layout = StoryLayout.make(container: shortSize, safeInsets: docked, scaledDialogueHeight: scaled,
+                                              shape: shape, clock: clock)
+                let label = "\(shape) \(scaled)"
+                XCTAssertEqual(layout.controlsAxis, .vertical, label)
+                assertEqual(layout.controls, CGRect(x: 402, y: 186, width: 44, height: 268), label)
+                XCTAssertGreaterThanOrEqual(layout.controls.minX, 382, label)
+                XCTAssertLessThanOrEqual(layout.controls.maxX, 466, label)
+                XCTAssertGreaterThanOrEqual(layout.controls.minY, 174 + 12, label)
+                XCTAssertLessThanOrEqual(layout.controls.maxY, 678 - 34, label)
+                XCTAssertFalse(layout.controls.intersects(clock), label)
+                XCTAssertLessThanOrEqual(layout.text.maxX, 382, "the text stops short of the strip: \(label)")
+                XCTAssertLessThanOrEqual(layout.menu.maxX, 382, label)
+            }
+        }
+        // With no clock reported the closed fallback (174) is used.
+        let fallback = StoryLayout.make(container: shortSize, safeInsets: docked, scaledDialogueHeight: 170,
+                                        shape: .phone)
+        assertEqual(fallback.controls, CGRect(x: 402, y: 186, width: 44, height: 268), "fallback")
+    }
+
+    /// An ordinary iPhone has no side inset and keeps the row above the text box.
+    func testOrdinaryPhoneKeepsTheControlsRow() {
+        let layout = StoryLayout.make(container: CGSize(width: 390, height: 844),
+                                      safeInsets: EdgeInsets(top: 47, leading: 0, bottom: 34, trailing: 0),
+                                      scaledDialogueHeight: 170, shape: .phone)
+        XCTAssertEqual(layout.controlsAxis, .horizontal)
+        XCTAssertNil(layout.controlsBox)
+        XCTAssertEqual(layout.controls.height, 44)
+        XCTAssertEqual(layout.controls.width, 390 - 2 * StoryLayout.margin, accuracy: 0.01)
+        XCTAssertLessThanOrEqual(layout.controls.maxY, layout.ground.minY)
     }
 
     // MARK: Story, wide

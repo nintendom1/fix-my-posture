@@ -48,6 +48,8 @@ struct StoryLayout: Equatable {
     /// used when the system reports no occlusion region. Measured on the phone.
     static let flatClockHeight: CGFloat = 124
     static let tentClockHeight: CGFloat = 82
+    /// The clock block's height when the Duo is closed and the system reports none; the block is taller than flat's.
+    static let closedClockHeight: CGFloat = 174
     /// A strip narrower than this cannot hold the controls column, so it stands in the window's right margin instead.
     static let minimumStrip: CGFloat = 52
     /// Where the floating text box begins, as a share of the window's width, when no fold is in the way.
@@ -121,6 +123,9 @@ struct StoryLayout: Equatable {
     /// how near the stage's top her head may come. The defaults are the phone's.
     /// How the chooser is drawn: as on a phone, or large in a box that grows from the text box (`menu` is its rectangle).
     var choicesStyle: StoryChoicesStyle = .standard
+    /// True when the chooser is its own solid porcelain card, and the ground steps aside while it shows: the tent's
+    /// box, and the standard chooser when the controls stand in a strip (the ground cannot grow under it then).
+    var solidChoices: Bool { choicesStyle == .tent || (choicesStyle == .standard && controlsAxis == .vertical) }
     var spriteEyeShare: CGFloat = 0.5
     var spriteHeightShare: CGFloat?
     var spriteHeadTop: CGFloat?
@@ -133,13 +138,15 @@ struct StoryLayout: Equatable {
                      shape: WindowShape = .phone, clock: CGRect? = nil) -> StoryLayout {
         switch shape {
         case .phone, .tall:
-            return phone(container: container, safeInsets: safeInsets, scaledDialogueHeight: scaledDialogueHeight)
+            return phone(container: container, safeInsets: safeInsets, scaledDialogueHeight: scaledDialogueHeight,
+                         clock: clock)
         case .short:
             let share = shortGroundShare * container.height
             let room = share - StoryStagingMath.floorTopPadding
                 - StoryStagingMath.floorBottomPadding(safeBottom: safeInsets.bottom)
             return phone(container: container, safeInsets: safeInsets,
-                         scaledDialogueHeight: min(scaledDialogueHeight, max(minimumShortDialogue, room)))
+                         scaledDialogueHeight: min(scaledDialogueHeight, max(minimumShortDialogue, room)),
+                         clock: clock)
         case .wide(let gutter):
             return wide(container: container, safeInsets: safeInsets, scaledDialogueHeight: scaledDialogueHeight,
                         gutter: gutter, clock: clock)
@@ -152,13 +159,15 @@ struct StoryLayout: Equatable {
         }
     }
 
-    private static func phone(container: CGSize, safeInsets: EdgeInsets, scaledDialogueHeight: CGFloat) -> StoryLayout {
-        beside(container: container, safeInsets: safeInsets, scaledDialogueHeight: scaledDialogueHeight, splitAt: nil)
+    private static func phone(container: CGSize, safeInsets: EdgeInsets, scaledDialogueHeight: CGFloat,
+                              clock: CGRect? = nil) -> StoryLayout {
+        beside(container: container, safeInsets: safeInsets, scaledDialogueHeight: scaledDialogueHeight, splitAt: nil,
+               clock: clock)
     }
 
     /// The phone arrangement, or with `splitAt` her on the left of that x and the column on the right.
     private static func beside(container: CGSize, safeInsets: EdgeInsets, scaledDialogueHeight: CGFloat,
-                               splitAt: (stageWidth: CGFloat, columnX: CGFloat)?) -> StoryLayout {
+                               splitAt: (stageWidth: CGFloat, columnX: CGFloat)?, clock: CGRect? = nil) -> StoryLayout {
         let whole = CGRect(origin: .zero, size: container)
         let dialogueHeight = StoryStagingMath.dialogueHeight(scaled: scaledDialogueHeight,
                                                              screenHeight: container.height)
@@ -176,12 +185,26 @@ struct StoryLayout: Equatable {
                           width: column.width - 2 * margin - dock, height: dialogueHeight)
         let controls = CGRect(x: columnX + margin, y: groundTop - controlsGap - controlsHeight,
                               width: column.width - 2 * margin - dock, height: controlsHeight)
-        return StoryLayout(container: container, backdrop: whole, stage: stage, ground: ground, text: text,
-                           menu: text, controls: controls, advancePad: whole,
-                           spriteSafeTop: max(safeInsets.top, 12),
-                           spriteFloorTop: splitAt == nil ? groundTop : container.height,
-                           column: column, scene: whole, pad: .zero,
-                           controlsOffset: .zero, menuSlot: .natural, keepsTextAtMenu: false)
+        var layout = StoryLayout(container: container, backdrop: whole, stage: stage, ground: ground, text: text,
+                                 menu: text, controls: controls, advancePad: whole,
+                                 spriteSafeTop: max(safeInsets.top, 12),
+                                 spriteFloorTop: splitAt == nil ? groundTop : container.height,
+                                 column: column, scene: whole, pad: .zero,
+                                 controlsOffset: .zero, menuSlot: .natural, keepsTextAtMenu: false)
+        // A real strip (the closed Duo's) holds the controls as a column below its clock block; the row above the text
+        // box goes, and she keeps that space. Ordinary iPhones have no side inset and keep the row.
+        if splitAt == nil, dock >= minimumStrip {
+            let stripX = container.width - dock
+            let columnHeight = 5 * controlsHeight + 4 * controlsColumnGap
+            let clockBlock = clock ?? CGRect(x: stripX, y: 0, width: dock, height: closedClockHeight)
+            let bottomMargin = max(safeInsets.bottom, margin)
+            let wantedY = clockBlock.maxY + controlsColumnGap
+            let controlsY = max(0, min(wantedY, container.height - bottomMargin - columnHeight))
+            let box = CGRect(x: stripX + (dock - controlsHeight) / 2, y: controlsY, width: controlsHeight,
+                             height: columnHeight)
+            layout = layout.withControlsColumn(box, natural: controls.origin)
+        }
+        return layout
     }
 
     /// Sideways: her on the left, large, and the scene across the whole window. The text floats in a frosted box over
@@ -316,6 +339,23 @@ struct StoryLayout: Equatable {
                            column: upright, scene: upright, pad: pad,
                            controlsOffset: CGSize(width: controls.minX - natural.x, height: controls.minY - natural.y),
                            menuSlot: slot, keepsTextAtMenu: true)
+    }
+
+    /// The same layout with the controls moved into a column at `box`, from where the column's flow puts the row.
+    private func withControlsColumn(_ box: CGRect, natural: CGPoint) -> StoryLayout {
+        var copy = self
+        copy = StoryLayout(container: container, backdrop: backdrop, stage: stage, ground: ground, text: text,
+                           menu: menu, controls: box, advancePad: advancePad, spriteSafeTop: spriteSafeTop,
+                           spriteFloorTop: spriteFloorTop, column: column, scene: scene, pad: pad,
+                           controlsOffset: CGSize(width: box.minX - natural.x, height: box.minY - natural.y),
+                           // The chooser stands over the text box's place without growing the ground, so the column
+                           // in the strip keeps its place when the chooser opens.
+                           menuSlot: MenuSlot(height: nil, layoutHeight: text.height, offset: .zero),
+                           keepsTextAtMenu: keepsTextAtMenu, controlsAxis: .vertical,
+                           controlsBox: box.size, floatsText: floatsText, choicesStyle: choicesStyle,
+                           spriteEyeShare: spriteEyeShare, spriteHeightShare: spriteHeightShare,
+                           spriteHeadTop: spriteHeadTop)
+        return copy
     }
 
     /// Her frame in container coordinates, for art of this width over height.

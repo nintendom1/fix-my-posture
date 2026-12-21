@@ -59,6 +59,12 @@ struct WorkoutHUDLayout: Equatable {
     static let foldMargin: CGFloat = 20
     /// The gap between a tent's panel and its stage, where a book keeps `foldMargin`.
     static let tentGap: CGFloat = 8
+    /// The share of a tent's usable width (the window less the dock strip) the camera takes. 52% is the largest share
+    /// that keeps the 202 pt title and the "Too hard?" button whole in the panel beside it.
+    static let tentStageShare: CGFloat = 0.52
+
+    /// A tent's visible stage width, from the width the strip leaves.
+    static func tentStageWidth(usable: CGFloat) -> CGFloat { (usable * tentStageShare).rounded() }
     /// Tent mode's clock blocks, measured on the simulated Duo, in window space. Strip on the right (turned left,
     /// interface orientation 4): bottom right, cutout (612, 400, 37, 37). Strip on the left (turned right, 3): top
     /// left, cutout (29, 29, 37, 37).
@@ -139,11 +145,12 @@ struct WorkoutHUDLayout: Equatable {
             let local = band.offsetBy(dx: -safeInsets.leading, dy: -safeInsets.top)
             return WorkoutHUDLayout(kind: .book, insets: safeInsets, fold: local, gutter: local)
         case .shortWide:
-            // A zero-width divider leaves the stage exactly 3:4 and the window's full height.
-            let stageWidth = size.height * 3 / 4
+            // A zero-width divider; the stage is a share of what the strip leaves and the window's full height.
+            let stageWidth = tentStageWidth(usable: size.width - safeInsets.leading - safeInsets.trailing)
             // The camera goes on the strip's side, so a strip on the left mirrors the whole panel.
             let mirrored = safeInsets.leading >= dockMinimumInset && safeInsets.trailing < dockMinimumInset
-            let bandX = mirrored ? stageWidth - safeInsets.leading : size.width - stageWidth - safeInsets.leading
+            // In the screen's space (origin at the safe area), the stage's inner edge: the strip is never under it.
+            let bandX = mirrored ? stageWidth : size.width - safeInsets.leading - safeInsets.trailing - stageWidth
             let band = CGRect(x: bandX, y: -safeInsets.top, width: 0, height: size.height)
             return WorkoutHUDLayout(kind: .book, insets: safeInsets, fold: band, gutter: band, isTent: true,
                                     isMirrored: mirrored)
@@ -308,14 +315,17 @@ struct WorkoutHUDLayout: Equatable {
         case .book:
             let band = gutter ?? .zero
             if isMirrored {
-                let stage = CGRect(x: -insets.leading, y: -insets.top, width: band.minX + insets.leading,
-                                   height: window.height)
+                // A tent's stage ends where the strip begins, so the strip is never over the picture.
+                let stage = isTent
+                    ? CGRect(x: 0, y: -insets.top, width: band.minX, height: window.height)
+                    : CGRect(x: -insets.leading, y: -insets.top, width: band.minX + insets.leading, height: window.height)
                 let left = band.maxX + Self.tentGap
                 return Regions(stage: stage, controls: CGRect(x: left, y: 0, width: max(0, size.width - left),
                                                               height: size.height), dock: nil)
             }
             let stage = CGRect(x: band.maxX, y: -insets.top,
-                               width: max(0, size.width + insets.trailing - band.maxX), height: window.height)
+                               width: max(0, size.width + (isTent ? 0 : insets.trailing) - band.maxX),
+                               height: window.height)
             let controls = CGRect(x: 0, y: 0, width: max(0, band.minX - (isTent ? Self.tentGap : Self.foldMargin)),
                                   height: size.height)
             return Regions(stage: stage, controls: controls, dock: nil)
@@ -464,16 +474,15 @@ struct WorkoutHUDLayout: Equatable {
 }
 
 extension WorkoutHUDLayout {
-    /// A tent's panel, about 320 pt wide and the safe height (432 pt measured): title, chips, the count filling what is
+    /// A tent's panel, about 277 pt wide and the safe height (432 pt measured): title, chips, the count filling what is
     /// free, the measurements, then Pause lower left with the set line, "Too hard?" and the progress bar to its right.
     /// The eight buttons are one column, 44 pt each and 8 pt apart, which is 408 pt.
     fileprivate func tentSlots(in size: CGSize, showsMeasurements: Bool) -> Slots {
         guard isMirrored else { return unmirroredTentSlots(in: size, showsMeasurements: showsMeasurements) }
         // The same panel with the strip on the right, flipped across the window. Only the cue is placed afresh.
         let strip = insets.leading
-        let window = windowSize(for: size)
-        let stageWidth = window.height * 3 / 4
-        let band = CGRect(x: window.width - stageWidth, y: -insets.top, width: 0, height: size.height)
+        let stageWidth = Self.tentStageWidth(usable: size.width)
+        let band = CGRect(x: size.width - stageWidth, y: -insets.top, width: 0, height: size.height)
         let plain = WorkoutHUDLayout(
             kind: .book,
             insets: EdgeInsets(top: insets.top, leading: 0, bottom: insets.bottom, trailing: strip + insets.trailing),
@@ -501,8 +510,9 @@ extension WorkoutHUDLayout {
         let bottom = size.height - 12
         let pause = CGRect(x: margin, y: bottom - Self.largePrimarySize, width: Self.largePrimarySize,
                            height: Self.largePrimarySize)
-        let sideX = pause.maxX + 12
-        let sideWidth = max(0, columnX - 12 - sideX)
+        // 8 pt gaps on both sides: the "Too hard?" button needs every point of this narrow column.
+        let sideX = pause.maxX + 8
+        let sideWidth = max(0, columnX - 8 - sideX)
         let progress = CGRect(x: sideX, y: bottom - Self.progressHeight, width: sideWidth, height: Self.progressHeight)
         // "Too hard?" has no room beside the count, so it sits above the bar, beside Pause.
         let tooHard = CGRect(x: sideX, y: progress.minY - 6 - Self.controlButton, width: sideWidth,
