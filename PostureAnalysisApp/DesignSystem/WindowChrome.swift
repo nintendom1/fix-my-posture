@@ -155,22 +155,25 @@ struct WindowChrome: Equatable, Sendable {
 
     /// The chrome from what the system reported, with every category it left out filled in from the matching
     /// `DuoPostures` entry. `shape` overrides the resolved shape (an injected `\.windowShape`).
-    /// - Parameter lenient: for `fitted` and `legacy`, which honour an injected shape: when no entry matches the strip,
-    ///   take the shape's first entry and leave out its clock, which belongs to a strip this window does not have.
+    /// - Parameters:
+    ///   - lenient: for `fitted` and `legacy`, which honour an injected shape: when no entry matches the strip, take
+    ///     the shape's first entry. Either way an entry's clock is left out unless its strip is on this window's side.
+    ///   - preferring: the entry a fitted chrome came from; kept while its shape still fits, so a split's fixture
+    ///     stays a split rather than becoming the closed screen once its filled-in division is set aside.
     static func resolved(size: CGSize, safeInsets: EdgeInsets, divisions: [Division], occlusions: [Occlusion],
-                         shape: WindowShape? = nil, lenient: Bool = false) -> WindowChrome {
+                         shape: WindowShape? = nil, lenient: Bool = false, preferring: String? = nil) -> WindowChrome {
         let reported = !divisions.isEmpty || !occlusions.isEmpty
         var chrome = WindowChrome(size: size, safeInsets: safeInsets, divisions: divisions, occlusions: occlusions,
                                   source: reported ? .system : .none)
         if let shape { chrome.shape = shape }
         let hasDivision = !divisions.isEmpty
-        var entry = DuoPostures.entry(shape: chrome.shape, stripSide: chrome.strip?.side, hasDivision: hasDivision)
-        var keepsClock = true
+        var entry = preferring.flatMap { DuoPostures.entry(named: $0, shape: chrome.shape) }
+            ?? DuoPostures.entry(shape: chrome.shape, stripSide: chrome.strip?.side, hasDivision: hasDivision)
         if entry == nil, lenient {
             entry = DuoPostures.entry(shape: chrome.shape, hasDivision: hasDivision)
-            keepsClock = false
         }
         guard let entry else { return chrome }
+        let keepsClock = entry.stripSide == chrome.strip?.side
         var filled = false
         if divisions.isEmpty, var division = entry.division {
             division.region.frame = DuoPostures.reanchor(division.frame, from: entry.size, to: size)
@@ -190,9 +193,19 @@ struct WindowChrome: Equatable, Sendable {
     /// The same chrome for a view's measured container, keeping what the system reported and filling the rest in
     /// again for this shape. `shape` honours an injected `\.windowShape`; like the old signatures, a shape whose
     /// strip is missing still gets its entry's cutout (see `resolved`'s `lenient`).
+    /// The entry it came from is kept while it fits the shape, so fitting unchanged geometry changes nothing.
     func fitted(size: CGSize, safeInsets: EdgeInsets, shape: WindowShape) -> WindowChrome {
         Self.resolved(size: size, safeInsets: safeInsets, divisions: divisions.filter { !$0.isFallback },
-                      occlusions: occlusions.filter { !$0.isFallback }, shape: shape, lenient: true)
+                      occlusions: occlusions.filter { !$0.isFallback }, shape: shape, lenient: true,
+                      preferring: entryName)
+    }
+
+    /// The `DuoPostures` entry some of these fields came from; nil when none did.
+    var entryName: String? {
+        switch source {
+        case .mixed(let name), .fallback(let name): return name
+        case .system, .none: return nil
+        }
     }
 
     /// The old signatures' bridge: chrome from a size, insets and shape, the shape's fold as the reported division, a
@@ -360,6 +373,11 @@ enum DuoPostures {
     static func entry(shape: WindowShape, stripSide: WindowChrome.Strip.Side?, hasDivision: Bool) -> Entry? {
         let wanted = family(shape) == .phone && stripSide != nil ? .short : family(shape)
         return pick(all.filter { family($0.shape) == wanted && $0.stripSide == stripSide }, hasDivision: hasDivision)
+    }
+
+    /// The named entry while it is of this shape's kind; for `fitted`, which keeps the entry a chrome came from.
+    static func entry(named name: String, shape: WindowShape) -> Entry? {
+        all.first { $0.name == name && family($0.shape) == family(shape) }
     }
 
     /// The shape's entry whatever its strip; for `fitted` and `legacy` only.

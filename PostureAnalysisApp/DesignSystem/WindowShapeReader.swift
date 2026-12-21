@@ -24,17 +24,33 @@ extension EnvironmentValues {
 }
 
 private struct WindowShapeReader: ViewModifier {
-    @State private var chrome = WindowChrome.unknown
+    /// The full window and what the system reports in it, measured with the safe area ignored.
+    struct Window: Equatable {
+        var size = CGSize.zero
+        var divisions: [WindowChrome.Division] = []
+        var occlusions: [WindowChrome.Occlusion] = []
+    }
+
+    @State private var window = Window()
+    /// The window's own safe area, measured before anything ignores it: a reader that ignores the safe area sees none.
+    @State private var safeInsets = EdgeInsets()
 
     func body(content: Content) -> some View {
         content
-            .windowChrome(chrome)
+            .windowChrome(Self.chrome(window: window, safeInsets: safeInsets))
             // In a background, so the content keeps its identity and its layout; ordinary iPhones only ever see `.phone`.
             .background {
                 GeometryReader { proxy in
                     Color.clear
+                        .onChange(of: proxy.safeAreaInsets, initial: true) { _, new in safeInsets = new }
+                }
+                .allowsHitTesting(false)
+            }
+            .background {
+                GeometryReader { proxy in
+                    Color.clear
                         .background(HingeWatcher())
-                        .onChange(of: Self.chrome(of: proxy), initial: true) { _, new in chrome = new }
+                        .onChange(of: Self.window(of: proxy), initial: true) { _, new in window = new }
                 }
                 .ignoresSafeArea()
                 .allowsHitTesting(false)
@@ -43,22 +59,25 @@ private struct WindowShapeReader: ViewModifier {
 
     /// The window's chrome: what the system reports on iOS 27.1, each category it leaves out filled in from
     /// `DuoPostures`. Reported geometry is never replaced.
-    private static func chrome(of proxy: GeometryProxy) -> WindowChrome {
-        var divisions: [WindowChrome.Division] = []
-        var occlusions: [WindowChrome.Occlusion] = []
+    static func chrome(window: Window, safeInsets: EdgeInsets) -> WindowChrome {
+        WindowChrome.resolved(size: window.size, safeInsets: safeInsets, divisions: window.divisions,
+                              occlusions: window.occlusions)
+    }
+
+    private static func window(of proxy: GeometryProxy) -> Window {
+        var window = Window(size: proxy.size)
         #if compiler(>=6.4)
         if #available(iOS 27.1, *) {
-            divisions = proxy.reservedRegions(kind: .division, options: .includeInactive).map {
+            window.divisions = proxy.reservedRegions(kind: .division, options: .includeInactive).map {
                 WindowChrome.Division(region: .init(frame: $0.frame, margins: $0.margins), isActive: $0.isActive,
                                       isFallback: false)
             }
-            occlusions = WindowChrome.classify(
+            window.occlusions = WindowChrome.classify(
                 proxy.reservedRegions(kind: .occlusion).map { WindowChrome.Region(frame: $0.frame, margins: $0.margins) },
                 size: proxy.size)
         }
         #endif
-        return WindowChrome.resolved(size: proxy.size, safeInsets: proxy.safeAreaInsets, divisions: divisions,
-                                     occlusions: occlusions)
+        return window
     }
 }
 
