@@ -3,6 +3,19 @@ import SwiftUI
 /// The workout step's chooser, shown while the scene waits: Today's Session, a routine, Quick Start, today's unused
 /// workout, or "Not today". Every list has Back at its top, and the first page has "Never mind", which leaves the
 /// step without recording anything; both stay put while the choices scroll.
+private struct CompactStoryMenuKey: EnvironmentKey {
+    static let defaultValue = false
+}
+
+extension EnvironmentValues {
+    /// True when the chooser takes the text box's small place (tent mode): the primary choices in one row, the two ways
+    /// out in a second, and no title.
+    var compactStoryMenu: Bool {
+        get { self[CompactStoryMenuKey.self] }
+        set { self[CompactStoryMenuKey.self] = newValue }
+    }
+}
+
 struct StoryWorkoutChooser: View {
     enum Page { case root, routines, quickStart }
 
@@ -17,6 +30,7 @@ struct StoryWorkoutChooser: View {
     var onNeverMind: () -> Void = {}
 
     @State private var page = Page.root
+    @Environment(\.compactStoryMenu) private var compact
 
     init(today: StoryWorkoutEntry? = nil, routines: [StoryWorkoutEntry] = [], exercises: [StoryWorkoutEntry] = [],
          unused: [WorkoutRecord] = [], problem: String? = nil, page: Page = .root,
@@ -40,8 +54,34 @@ struct StoryWorkoutChooser: View {
     @ScaledMetric(relativeTo: .body) private var listHeight: CGFloat = 190
     private static let tallest: CGFloat = 320
 
+    /// A list page in the compact chooser scrolls past this height.
+    private static let compactListHeight: CGFloat = 90
+
     var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
+        if compact && page == .root { compactRoot } else { fullBody }
+    }
+
+    /// The root page in the text box's place: one row of the primary choices, one of the ways out.
+    private var compactRoot: some View {
+        CappedHeight(maximum: 150) {
+            ScrollView {
+                VStack(spacing: 8) {
+                    HStack(spacing: 8) { rootChoices }
+                    HStack(spacing: 8) { ways }
+                }
+            }
+            .scrollBounceBehavior(.basedOnSize)
+        }
+        .padding(12)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .rePhasePanel()
+        .designAnchor("story.workout")
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel(title)
+    }
+
+    private var fullBody: some View {
+        VStack(alignment: .leading, spacing: compact ? 8 : 12) {
             HStack(spacing: 10) {
                 if page != .root {
                     TapButton(cue: .menuBack, action: { page = .root }) {
@@ -60,7 +100,7 @@ struct StoryWorkoutChooser: View {
                     .foregroundStyle(HomeStyle.ink)
                     .accessibilityAddTraits(.isHeader)
             }
-            CappedHeight(maximum: min(page == .root ? rootHeight : listHeight, Self.tallest)) {
+            CappedHeight(maximum: compact ? Self.compactListHeight : min(page == .root ? rootHeight : listHeight, Self.tallest)) {
                 ScrollView { choices }
                     .scrollBounceBehavior(.basedOnSize)
             }
@@ -78,7 +118,7 @@ struct StoryWorkoutChooser: View {
                     .foregroundStyle(HomeStyle.muted)
             }
         }
-        .padding(16)
+        .padding(compact ? 12 : 16)
         .frame(maxWidth: .infinity, alignment: .leading)
         .rePhasePanel()
         .designAnchor("story.workout")
@@ -98,18 +138,23 @@ struct StoryWorkoutChooser: View {
         VStack(spacing: 10) {
             switch page {
             case .root:
-                if !unused.isEmpty, let latest = unused.last {
-                    button("Use today's workout", id: "useToday") { onUse(latest) }
-                }
-                if let today { button(today.title, id: "today") { onLaunch(today.option) } }
-                if !routines.isEmpty { button("A routine", id: "routines") { page = .routines } }
-                button("Quick Start", id: "quickStart") { page = .quickStart }
+                rootChoices
             case .routines:
                 entries(routines)
             case .quickStart:
                 entries(exercises)
             }
         }
+    }
+
+    @ViewBuilder
+    private var rootChoices: some View {
+        if !unused.isEmpty, let latest = unused.last {
+            button("Use today's workout", id: "useToday") { onUse(latest) }
+        }
+        if let today { button(today.title, id: "today") { onLaunch(today.option) } }
+        if !routines.isEmpty { button("A routine", id: "routines") { page = .routines } }
+        button("Quick Start", id: "quickStart") { page = .quickStart }
     }
 
     @ViewBuilder

@@ -202,7 +202,13 @@ final class DuoScreenRenderTests: XCTestCase {
                     if case .wide(let gap?) = item.shape {
                         XCTAssertFalse(frame.intersects(gap), "\(item.name) \(name): \(id) crosses the gutter")
                     }
-                    if case .laptop = item.shape {} else {
+                    // The controls stand in the strip when sideways; everything else clears it.
+                    let inStrip: Bool
+                    switch item.shape {
+                    case .wide, .shortWide: inStrip = controls.contains(id)
+                    default: inStrip = false
+                    }
+                    if case .laptop = item.shape {} else if !inStrip {
                         XCTAssertLessThanOrEqual(frame.maxX, item.size.width - item.insets.trailing + 0.5,
                                                  "\(item.name) \(name): \(id) clears the dock")
                     }
@@ -231,10 +237,10 @@ final class DuoScreenRenderTests: XCTestCase {
                     XCTAssertEqual(present.count, name == "line" ? 5 : 2, "\(item.name) \(name): the controls are drawn")
                     let strip = item.insets.leading > 0
                     for (index, first) in present.enumerated() {
-                        let edge = strip ? first.1.minX - item.insets.leading : item.size.width - item.insets.trailing - first.1.maxX
+                        let edge = strip ? first.1.minX : first.1.minX - (item.size.width - item.insets.trailing)
                         XCTAssertGreaterThanOrEqual(first.1.minY, 0, "\(item.name) \(name): \(first.0) is on screen")
                         XCTAssertLessThanOrEqual(first.1.maxY, item.size.height, "\(item.name) \(name): \(first.0) is on screen")
-                        XCTAssertEqual(edge, 18, accuracy: 1, "\(item.name) \(name): \(first.0) stands against the strip")
+                        XCTAssertEqual(edge, 20, accuracy: 1, "\(item.name) \(name): \(first.0) is centred in the strip")
                         for second in present[(index + 1)...] {
                             XCTAssertFalse(first.1.intersects(second.1), "\(item.name) \(name): \(first.0) overlaps \(second.0)")
                         }
@@ -247,13 +253,41 @@ final class DuoScreenRenderTests: XCTestCase {
                     if name == "workout" {
                         let panel = try XCTUnwrap(anchors["story.workout"], "tent: the chooser")
                         XCTAssertLessThanOrEqual(panel.maxY, item.size.height + 0.5)
+                        XCTAssertLessThanOrEqual(panel.height, 140, "tent: the chooser is a compact box")
+                        let touch = ["story.workout.today", "story.workout.routines", "story.workout.quickStart",
+                                     "story.workout.notToday", "story.workout.neverMind"]
+                            .compactMap { anchors[$0] }
+                        XCTAssertEqual(touch.count, 5, "tent: all five choices are drawn")
+                        for frame in touch {
+                            XCTAssertGreaterThanOrEqual(frame.height, 44 - 0.5)
+                            XCTAssertFalse(frame.intersects(anchors["story.close"] ?? .null), "tent: clear of the dock column")
+                        }
+                        if let sprite = anchors["story.sprite"] {
+                            XCTAssertLessThanOrEqual(sprite.minY + 0.35 * sprite.height, panel.minY,
+                                                     "tent: her face is above the chooser")
+                        }
                         XCTAssertNotNil(anchors["story.sprite"], "she stays at the chooser")
                     }
                 }
-                if case .wide = item.shape, let close = anchors["story.close"] {
-                    XCTAssertGreaterThanOrEqual(close.minY, 70 - 0.5, "\(item.name) \(name): the row is below the cutout")
-                    if let dialogue = anchors["story.dialogue"] {
-                        XCTAssertLessThanOrEqual(close.maxY, dialogue.minY, "\(item.name): the row is above the text")
+                if case .wide = item.shape {
+                    let present = controls.compactMap { id in anchors[id].map { (id, $0) } }
+                    XCTAssertEqual(present.count, name == "line" ? 5 : 2, "\(item.name) \(name): the controls are drawn")
+                    for (index, first) in present.enumerated() {
+                        XCTAssertGreaterThanOrEqual(first.1.minX, item.size.width - 84 - 0.5,
+                                                    "\(item.name) \(name): \(first.0) is in the strip")
+                        XCTAssertLessThanOrEqual(first.1.maxX, item.size.width + 0.5, "\(first.0)")
+                        XCTAssertGreaterThanOrEqual(first.1.minY, 124 + 12 - 0.5,
+                                                    "\(item.name) \(name): \(first.0) is below the clock block")
+                        XCTAssertLessThanOrEqual(first.1.maxY, item.size.height - 34, "\(first.0)")
+                        for second in present[(index + 1)...] {
+                            XCTAssertFalse(first.1.intersects(second.1), "\(first.0) overlaps \(second.0)")
+                        }
+                    }
+                    for id in ["story.dialogue", "story.workout"] {
+                        if let block = anchors[id] {
+                            XCTAssertGreaterThanOrEqual(block.minX, 0.42 * item.size.width - 0.5, "\(item.name) \(name): \(id)")
+                            XCTAssertGreaterThanOrEqual(block.minY, 70 - 0.5, "\(item.name) \(name): \(id) is below the cutout")
+                        }
                     }
                 }
                 if case .wide = item.shape, name == "workout" {
