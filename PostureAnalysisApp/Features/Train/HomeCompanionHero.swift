@@ -36,7 +36,8 @@ struct HomeCompanionHeroView<Header: View>: View {
             .padding(.leading, layout.columnLeading)
         }
         .frame(maxWidth: .infinity)
-        .frame(height: layout.heroHeight, alignment: .top)
+        // Sideways the hero is only as tall as its content, so nothing sits between the heading and the Day strip.
+        .frame(height: layout.hugsHero ? nil : layout.heroHeight, alignment: .top)
         .background(alignment: .bottom) {
             // The gym runs up behind the status bar and the heading. The picture is taller than the hero by `lift`
             // and bottom aligned, so it overflows upward; the scroll view's own bounds (the screen top) trim it, and

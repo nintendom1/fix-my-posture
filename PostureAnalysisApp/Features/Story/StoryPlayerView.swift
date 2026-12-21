@@ -64,12 +64,19 @@ enum StoryStagingMath {
         screenHeight - floorBottomPadding(safeBottom: safeBottom) - dialogueHeight - floorTopPadding
     }
 
-    /// Her frame: eyes halfway between the safe top and the floor, bottom edge hidden below the floor's top.
-    static func spriteFrame(in size: CGSize, safeTop: CGFloat, floorTop: CGFloat, aspect: CGFloat) -> CGRect {
+    /// Her frame: eyes `eyeShare` of the way from the safe top to the floor (halfway by default), bottom edge hidden
+    /// below the floor's top.
+    /// - Parameters:
+    ///   - heightShare: the tallest she grows, as a share of the stage's height.
+    ///   - headTop: when set, she grows no taller than leaves her head this far below the stage's top.
+    static func spriteFrame(in size: CGSize, safeTop: CGFloat, floorTop: CGFloat, aspect: CGFloat,
+                            eyeShare: CGFloat = 0.5, heightShare: CGFloat? = nil, headTop: CGFloat? = nil) -> CGRect {
         // The eyes are `faceAnchor.y` down the art, so this much of its height is between them and the bottom.
         let belowEyes = 1 - faceAnchor.y
-        let centered = ((floorTop - safeTop) / 2 + cutOverlap) / belowEyes
-        let height = max(0, min(size.height * spriteHeightShare, centered))
+        let centered = ((floorTop - safeTop) * (1 - eyeShare) + cutOverlap) / belowEyes
+        var tallest = size.height * (heightShare ?? spriteHeightShare)
+        if let headTop { tallest = min(tallest, floorTop + cutOverlap - headTop) }
+        let height = max(0, min(tallest, centered))
         let width = height * aspect
         return CGRect(x: (size.width - width) / 2, y: floorTop + cutOverlap - height, width: width, height: height)
     }
@@ -393,13 +400,17 @@ struct StoryPlayerView<WorkoutStep: View>: View {
 
     /// The text, chooser and controls stand in the layout's column; the controls may be moved off it by the layout.
     private func content(_ layout: StoryLayout) -> some View {
-        VStack(spacing: 0) {
+        VStack(alignment: .leading, spacing: 0) {
             Spacer(minLength: 0)
-            controls
+            controls(axis: layout.controlsAxis)
+                // A column in tent mode stands over the flow's one-row slot, so it never pushes the ground.
+                .frame(width: layout.controlsBox?.width, height: layout.controlsBox?.height, alignment: .topLeading)
+                .frame(height: layout.controlsBox == nil ? nil : StoryLayout.controlsHeight, alignment: .topLeading)
                 .padding(.leading, layout.controlsMargin)
                 .padding(.trailing, layout.controlsMargin + layout.trailingInset)
                 .padding(.bottom, layout.controlsBottomGap)
                 .offset(layout.controlsOffset)
+                .offset(y: isAtMenu ? layout.menuGrowth : 0)
             ground(layout)
         }
         .frame(width: layout.column.width, height: layout.column.height)
@@ -458,9 +469,12 @@ struct StoryPlayerView<WorkoutStep: View>: View {
     }
 
     /// Close, then the reading controls. At the workout step and on a broken scene only Close and History apply.
-    private var controls: some View {
+    private func controls(axis: Axis) -> some View {
         let reads = model.phase != .awaitingWorkout && !isFailed
-        return HStack(spacing: 10) {
+        // The same buttons either way, so a turn mid-line keeps them.
+        let arrangement = axis == .horizontal ? AnyLayout(HStackLayout(spacing: 10))
+                                              : AnyLayout(VStackLayout(spacing: StoryLayout.controlsColumnGap))
+        return arrangement {
             controlButton("xmark", label: StoryAccessibility.close, id: "story.close",
                           cue: .menuBack) { asksToClose = true }
             Spacer(minLength: 0)

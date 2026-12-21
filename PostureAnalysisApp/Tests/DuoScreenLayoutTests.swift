@@ -47,23 +47,36 @@ final class DuoScreenLayoutTests: XCTestCase {
 
     // MARK: Story, wide
 
-    func testWideStoryPutsHerOnTheLeftAndTheTextOnTheRight() {
+    func testWideStoryPutsHerLargeOnTheLeftAndTheControlsAboveTheTextOnTheRight() {
         let layout = StoryLayout.make(container: wideSize, safeInsets: docked, scaledDialogueHeight: 170,
                                       shape: .wide(gutter: nil))
         assertEqual(layout.stage, CGRect(x: 0, y: 0, width: 475.5, height: 669), "stage")
         assertEqual(layout.column, CGRect(x: 475.5, y: 0, width: 475.5, height: 669), "column")
-        assertEqual(layout.ground, CGRect(x: 475.5, y: 445, width: 475.5, height: 224), "the porcelain covers only the column")
+        assertEqual(layout.ground, CGRect(x: 475.5, y: 223, width: 475.5, height: 446), "the porcelain takes the lower two thirds of the column")
         XCTAssertEqual(layout.spriteFloorTop, 669, "she stands to the window's bottom")
-        XCTAssertGreaterThanOrEqual(layout.spriteFrame(aspect: 0.5).maxY, 669, "her cut edge is at or below the bottom")
-        XCTAssertGreaterThan(layout.spriteFrame(aspect: 0.5).height, 400, "full height on the left")
-        assertEqual(layout.text, CGRect(x: 493.5, y: 457, width: 355.5, height: 170), "text")
-        assertEqual(layout.controls, CGRect(x: 493.5, y: 393, width: 355.5, height: 44), "controls")
+        assertEqual(layout.controls, CGRect(x: 493.5, y: 70, width: 355.5, height: 44), "the row starts below the camera cutout")
+        assertEqual(layout.text, CGRect(x: 493.5, y: 289.5, width: 355.5, height: 170), "centred under the controls")
+        assertEqual(layout.menu, CGRect(x: 493.5, y: 235, width: 355.5, height: 392), "the chooser fills the porcelain")
+        XCTAssertEqual(layout.menuSlot.height, 392)
+        XCTAssertEqual(layout.menuSlot.layoutHeight, 170, "the ground counts only the text's height")
+        XCTAssertEqual(layout.menuSlot.offset.height, 167.5, accuracy: 0.01)
+        XCTAssertEqual(layout.controlsOffset.height, -101, accuracy: 0.01, "from just above the ground to the top")
+        XCTAssertEqual(layout.controlsOffset.width, 0, accuracy: 0.01)
+        XCTAssertEqual(layout.controlsAxis, .horizontal)
+        XCTAssertGreaterThanOrEqual(layout.controls.minY, 62, "below the cutout (y 22...62)")
+        XCTAssertLessThanOrEqual(layout.controls.maxY, layout.text.minY, "above the text box")
         assertEqual(layout.advancePad, CGRect(origin: .zero, size: wideSize), "advance")
         XCTAssertEqual(layout.pad, .zero)
-        XCTAssertEqual(layout.menuSlot, .natural)
-        XCTAssertEqual(layout.controlsOffset, .zero)
         XCTAssertLessThanOrEqual(layout.text.maxX, 867, "left of the clock block")
+        XCTAssertLessThanOrEqual(layout.controls.maxX, 867)
+        // Her head is in the upper half and on screen, and she is half as tall again as before (441).
         let sprite = layout.spriteFrame(aspect: 0.5)
+        XCTAssertEqual(sprite.height, 667.55, accuracy: 0.01)
+        XCTAssertGreaterThanOrEqual(sprite.maxY, 669, "her cut edge is at or below the bottom")
+        XCTAssertGreaterThanOrEqual(sprite.minY, 0)
+        let eyes = sprite.minY + StoryStagingMath.faceAnchor.y * sprite.height
+        XCTAssertEqual(eyes, 320.5, accuracy: 0.5)
+        XCTAssertLessThan(eyes, 0.5 * 669, "her eyes are in the upper half")
         XCTAssertLessThanOrEqual(sprite.maxX, layout.stage.maxX)
         XCTAssertEqual(sprite.midX, layout.stage.midX, accuracy: 0.01)
     }
@@ -72,14 +85,26 @@ final class DuoScreenLayoutTests: XCTestCase {
         let layout = StoryLayout.make(container: wideSize, safeInsets: docked, scaledDialogueHeight: 170,
                                       shape: .wide(gutter: gutter))
         assertEqual(layout.stage, CGRect(x: 0, y: 0, width: 455.5, height: 669), "stage")
-        assertEqual(layout.ground, CGRect(x: 495.5, y: 445, width: 455.5, height: 224), "ground")
-        assertEqual(layout.text, CGRect(x: 513.5, y: 457, width: 335.5, height: 170), "text")
-        assertEqual(layout.controls, CGRect(x: 513.5, y: 393, width: 335.5, height: 44), "controls")
+        assertEqual(layout.ground, CGRect(x: 495.5, y: 223, width: 455.5, height: 446), "ground")
+        assertEqual(layout.text, CGRect(x: 513.5, y: 289.5, width: 335.5, height: 170), "text")
+        assertEqual(layout.controls, CGRect(x: 513.5, y: 70, width: 335.5, height: 44), "controls")
         for rect in [layout.text, layout.menu, layout.controls] {
             XCTAssertFalse(rect.intersects(gutter), "\(rect) crosses the gutter")
             XCTAssertGreaterThanOrEqual(rect.minX, gutter.maxX + 18)
         }
         XCTAssertLessThanOrEqual(layout.spriteFrame(aspect: 0.5).maxX, gutter.minX)
+    }
+
+    func testTheWideStoryKeepsEveryPartApartAtLargeTextSizes() {
+        for scaled in [140, 170, 300, 900] as [CGFloat] {
+            let layout = StoryLayout.make(container: wideSize, safeInsets: docked, scaledDialogueHeight: scaled,
+                                          shape: .wide(gutter: nil))
+            XCTAssertLessThanOrEqual(layout.controls.maxY, layout.menu.minY, "\(scaled): the row is above the chooser")
+            XCTAssertLessThanOrEqual(layout.controls.maxY, layout.text.minY, "\(scaled): the row is above the text")
+            XCTAssertGreaterThanOrEqual(layout.text.minY, layout.ground.minY, "\(scaled)")
+            XCTAssertLessThanOrEqual(layout.text.maxY, 669, "\(scaled)")
+            XCTAssertGreaterThanOrEqual(layout.controls.height, 44)
+        }
     }
 
     // MARK: Story, laptop
@@ -190,10 +215,14 @@ final class DuoScreenLayoutTests: XCTestCase {
         XCTAssertEqual(flat.columnLeading, 475.5)
         XCTAssertEqual(flat.pictureWidth, 475.5)
         XCTAssertEqual(flat.pictureHeight, 669)
-        XCTAssertEqual(flat.spriteHeight, 401)
+        XCTAssertEqual(flat.spriteHeight, 636, "she stands large, her head in the upper half")
         XCTAssertEqual(flat.spriteWidthShare, 0.9)
-        XCTAssertEqual(flat.heroHeight, 355, "285 plus the 70 pt that clears the camera cutout")
+        XCTAssertEqual(flat.heroHeight, 270, "the 70 pt that clears the camera cutout plus the heading, Day strip and button")
+        XCTAssertTrue(flat.hugsHero, "no empty hero between the heading and the Day strip")
         XCTAssertEqual(flat.headerClearance, 70)
+        // Continue Story ends in the top 45% of the window, and Today's session starts on the first screen.
+        XCTAssertLessThan(flat.heroHeight, 0.45 * 669)
+        XCTAssertLessThan(flat.heroHeight + HomeStyle.sectionSpacing * 2, 669 / 2)
         XCTAssertTrue(flat.pinsPicture)
         XCTAssertEqual(flat.contentTopGap, 0)
         let book = HomeLayout.make(shape: .wide(gutter: gutter), isAccessibilitySize: false,
@@ -220,7 +249,7 @@ final class DuoScreenLayoutTests: XCTestCase {
         let withInset = HomeLayout.make(shape: .wide(gutter: nil), isAccessibilitySize: false,
                                         window: HomeWindow(size: wideSize, safeTop: 70))
         XCTAssertEqual(withInset.headerClearance, 0)
-        XCTAssertEqual(withInset.heroHeight, 285)
+        XCTAssertEqual(withInset.heroHeight, 200)
     }
 
     func testHomeWithoutAMeasuredWindowIsThePhone() {
