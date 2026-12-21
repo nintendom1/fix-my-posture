@@ -5,6 +5,17 @@ import UIKit
 import XCTest
 @testable import PostureAnalysisApp
 
+private struct ChooserStyleHost: View {
+    let style: StoryChoicesStyle
+    let entries: [StoryWorkoutEntry]
+    var body: some View {
+        StoryWorkoutChooser(exercises: entries, page: .quickStart, onLaunch: { _ in }, onNotToday: {})
+            .environment(\.storyChoicesStyle, style)
+            // The story gives the big chooser a box of its own, as the real layout does.
+            .frame(width: 600, height: 700)
+    }
+}
+
 @Observable
 final class ShapeBox {
     var shape: WindowShape = .phone
@@ -120,6 +131,44 @@ final class DuoScreenRenderTests: XCTestCase {
         StoryWorkoutChooser(today: StoryWorkoutEntry(title: "Today's Session", option: .todaySession),
                             routines: [StoryWorkoutEntry(title: "Upper Body", option: .routine(UUID()))],
                             onLaunch: { _ in }, onNotToday: {})
+    }
+
+    /// F6: changing between the standard and big chooser keeps the same scroll view and its offset.
+    @MainActor
+    func testChooserKeepsItsScrollViewAcrossShapeChanges() throws {
+        let entries = (0..<30).map { StoryWorkoutEntry(title: "Exercise \($0)", option: .routine(UUID())) }
+        let window = UIWindow(frame: CGRect(x: 0, y: 0, width: 669, height: 951))
+        let controller = UIHostingController(rootView: ChooserStyleHost(style: .standard, entries: entries))
+        window.rootViewController = controller
+        window.makeKeyAndVisible()
+        func settle() {
+            RunLoop.main.run(until: Date().addingTimeInterval(0.4))
+            window.layoutIfNeeded()
+        }
+        func scrollViews(_ view: UIView) -> [UIScrollView] {
+            (view as? UIScrollView).map { [$0] + [] } ?? view.subviews.flatMap(scrollViews)
+        }
+        settle()
+        window.layoutIfNeeded()
+        let before = try XCTUnwrap(scrollViews(controller.view).first)
+        before.contentOffset.y = 120
+        settle()
+        XCTAssertEqual(before.contentOffset.y, 120, accuracy: 0.5, "the list can scroll")
+        for style in [StoryChoicesStyle.wide, .tent, .standard] {
+            controller.rootView = ChooserStyleHost(style: style, entries: entries)
+            controller.view.setNeedsLayout()
+            settle()
+            settle()
+            let after = try XCTUnwrap(scrollViews(controller.view).first)
+            if style == .wide {
+                XCTAssertGreaterThan(after.frame.height, 400, "the big style applied")
+            } else if style == .standard {
+                XCTAssertEqual(after.frame.height, 190, accuracy: 1, "the standard style applied")
+            }
+            XCTAssertTrue(after === before, "\(style) kept the scroll view")
+            XCTAssertEqual(after.contentOffset.y, 120, accuracy: 0.5, "\(style) kept the scroll position")
+        }
+        window.isHidden = true
     }
 
     // MARK: Home

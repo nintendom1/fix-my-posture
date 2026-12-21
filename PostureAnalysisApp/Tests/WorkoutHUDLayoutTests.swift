@@ -564,7 +564,11 @@ final class WorkoutHUDLayoutTests: XCTestCase {
             let result = try render(WorkoutCameraFixtures.screen(frameID: "camera-tip", shape: posture.shape,
                                                                  insets: posture.insets, picture: picture),
                                     id: "tip-stage-\(posture.name)-\(picture)", size: posture.window)
-            // A picture that fills the stage may leave no clear spot, and then the tip is only spoken.
+            // The pinned cases must place a bubble; the others may leave no clear spot, and then the tip is only spoken.
+            let pinned = (posture.name == "tall" && picture == .tall) || (posture.name == "book" && picture == .wide)
+            if pinned {
+                XCTAssertNotNil(result.snapshotMeasuredAnchors["tip.bubble"], "\(label): the pinned case must place a bubble")
+            }
             guard let tip = result.snapshotMeasuredAnchors["tip.bubble"] else { continue }
             placedTips += 1
             let cue = try XCTUnwrap(result.snapshotMeasuredAnchors["camera.statePill"], label)
