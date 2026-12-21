@@ -40,18 +40,8 @@ struct StoryLayout: Equatable {
     static let minimumShortDialogue: CGFloat = 118
     /// The share of the width her picture takes beside the column when flat sideways.
     static let widePictureShare: CGFloat = 0.5
-    /// How far down a sideways window's camera cutout reaches (it sits at y 22...62), with a gap.
-    static let cutoutClearance: CGFloat = 70
     /// Space between the buttons of the controls column in the dock strip.
     static let controlsColumnGap: CGFloat = 12
-    /// The height of the clock and battery block at the top of the strip when flat, and at either end of it in tent mode;
-    /// used when the system reports no occlusion region. Measured on the phone.
-    static let flatClockHeight: CGFloat = 124
-    static let tentClockHeight: CGFloat = 82
-    /// The clock block's height when the Duo is closed and the system reports none; the block is taller than flat's.
-    static let closedClockHeight: CGFloat = 174
-    /// A strip narrower than this cannot hold the controls column, so it stands in the window's right margin instead.
-    static let minimumStrip: CGFloat = 52
     /// Where the floating text box begins, as a share of the window's width, when no fold is in the way.
     static let floatingTextShare: CGFloat = 0.44
     /// How long the box takes to grow between the text and the choices.
@@ -130,29 +120,38 @@ struct StoryLayout: Equatable {
     var spriteHeightShare: CGFloat?
     var spriteHeadTop: CGFloat?
 
+    /// The old signature, through `WindowChrome.legacy`.
     /// - Parameters:
-    ///   - scaledDialogueHeight: the text box's height at the current text size.
     ///   - shape: the window's shape; every ordinary iPhone is `.phone`.
-    ///   - clock: where the system reports the clock and battery block; nil uses the measured numbers.
+    ///   - clock: where the system reports the clock and battery block; nil uses `DuoPostures`.
     static func make(container: CGSize, safeInsets: EdgeInsets, scaledDialogueHeight: CGFloat,
                      shape: WindowShape = .phone, clock: CGRect? = nil) -> StoryLayout {
-        switch shape {
+        make(container: container, safeInsets: safeInsets, scaledDialogueHeight: scaledDialogueHeight,
+             chrome: .legacy(size: container, safeInsets: safeInsets, shape: shape, clock: clock))
+    }
+
+    /// - Parameters:
+    ///   - scaledDialogueHeight: the text box's height at the current text size.
+    ///   - chrome: the window's hardware, fitted to `container`; its shape picks the arrangement.
+    static func make(container: CGSize, safeInsets: EdgeInsets, scaledDialogueHeight: CGFloat,
+                     chrome: WindowChrome) -> StoryLayout {
+        switch chrome.shape {
         case .phone, .tall:
             return phone(container: container, safeInsets: safeInsets, scaledDialogueHeight: scaledDialogueHeight,
-                         clock: clock)
+                         chrome: chrome)
         case .short:
             let share = shortGroundShare * container.height
             let room = share - StoryStagingMath.floorTopPadding
                 - StoryStagingMath.floorBottomPadding(safeBottom: safeInsets.bottom)
             return phone(container: container, safeInsets: safeInsets,
                          scaledDialogueHeight: min(scaledDialogueHeight, max(minimumShortDialogue, room)),
-                         clock: clock)
+                         chrome: chrome)
         case .wide(let gutter):
             return wide(container: container, safeInsets: safeInsets, scaledDialogueHeight: scaledDialogueHeight,
-                        gutter: gutter, clock: clock)
+                        gutter: gutter, chrome: chrome)
         case .shortWide:
             return tent(container: container, safeInsets: safeInsets, scaledDialogueHeight: scaledDialogueHeight,
-                        clock: clock)
+                        chrome: chrome)
         case .laptop(let fold):
             return laptop(container: container, safeInsets: safeInsets, scaledDialogueHeight: scaledDialogueHeight,
                           fold: fold)
@@ -160,14 +159,30 @@ struct StoryLayout: Equatable {
     }
 
     private static func phone(container: CGSize, safeInsets: EdgeInsets, scaledDialogueHeight: CGFloat,
-                              clock: CGRect? = nil) -> StoryLayout {
+                              chrome: WindowChrome) -> StoryLayout {
         beside(container: container, safeInsets: safeInsets, scaledDialogueHeight: scaledDialogueHeight, splitAt: nil,
-               clock: clock)
+               chrome: chrome)
+    }
+
+    /// The five controls as a column in the strip (`WindowChrome.dockColumn`). Where it does not fit clear of the
+    /// clock, the column is clamped into the window beside the clock, as before.
+    private static func stripColumn(_ chrome: WindowChrome, bottomMargin: CGFloat) -> CGRect {
+        if let column = chrome.dockColumn(count: 5, target: controlsHeight, gap: controlsColumnGap) { return column }
+        // No strip (a tent window with too narrow an inset): the trailing inset, as before.
+        let trailing = max(0, chrome.safeInsets.trailing)
+        let strip = chrome.strip?.rect ?? CGRect(x: chrome.size.width - trailing, y: 0, width: trailing,
+                                                 height: chrome.size.height)
+        let height = 5 * controlsHeight + 4 * controlsColumnGap
+        let clock = chrome.clock ?? CGRect(x: strip.minX, y: 0, width: strip.width, height: 0)
+        let wanted = clock.midY < chrome.size.height / 2 ? clock.maxY + controlsColumnGap
+                                                         : clock.minY - controlsColumnGap - height
+        let y = max(0, min(wanted, chrome.size.height - bottomMargin - height))
+        return CGRect(x: strip.midX - controlsHeight / 2, y: y, width: controlsHeight, height: height)
     }
 
     /// The phone arrangement, or with `splitAt` her on the left of that x and the column on the right.
     private static func beside(container: CGSize, safeInsets: EdgeInsets, scaledDialogueHeight: CGFloat,
-                               splitAt: (stageWidth: CGFloat, columnX: CGFloat)?, clock: CGRect? = nil) -> StoryLayout {
+                               splitAt: (stageWidth: CGFloat, columnX: CGFloat)?, chrome: WindowChrome) -> StoryLayout {
         let whole = CGRect(origin: .zero, size: container)
         let dialogueHeight = StoryStagingMath.dialogueHeight(scaled: scaledDialogueHeight,
                                                              screenHeight: container.height)
@@ -193,15 +208,8 @@ struct StoryLayout: Equatable {
                                  controlsOffset: .zero, menuSlot: .natural, keepsTextAtMenu: false)
         // A real strip (the closed Duo's) holds the controls as a column below its clock block; the row above the text
         // box goes, and she keeps that space. Ordinary iPhones have no side inset and keep the row.
-        if splitAt == nil, dock >= minimumStrip {
-            let stripX = container.width - dock
-            let columnHeight = 5 * controlsHeight + 4 * controlsColumnGap
-            let clockBlock = clock ?? CGRect(x: stripX, y: 0, width: dock, height: closedClockHeight)
-            let bottomMargin = max(safeInsets.bottom, margin)
-            let wantedY = clockBlock.maxY + controlsColumnGap
-            let controlsY = max(0, min(wantedY, container.height - bottomMargin - columnHeight))
-            let box = CGRect(x: stripX + (dock - controlsHeight) / 2, y: controlsY, width: controlsHeight,
-                             height: columnHeight)
+        if splitAt == nil, chrome.strip?.side == .trailing {
+            let box = stripColumn(chrome, bottomMargin: max(safeInsets.bottom, margin))
             layout = layout.withControlsColumn(box, natural: controls.origin)
         }
         return layout
@@ -211,23 +219,26 @@ struct StoryLayout: Equatable {
     /// the lower part of the picture to the right of her (right of the gutter, when there is one), and the five controls
     /// stand in a column inside the dock strip, below the clock block.
     private static func wide(container: CGSize, safeInsets: EdgeInsets, scaledDialogueHeight: CGFloat,
-                             gutter: CGRect?, clock: CGRect?) -> StoryLayout {
+                             gutter: CGRect?, chrome: WindowChrome) -> StoryLayout {
         let whole = CGRect(origin: .zero, size: container)
         let stageWidth = gutter?.minX ?? container.width * widePictureShare
         let dialogueHeight = StoryStagingMath.dialogueHeight(scaled: scaledDialogueHeight,
                                                              screenHeight: container.height)
         // The strip on the right holds the controls. Without one they stand in the window's right margin.
         let dock = max(0, safeInsets.trailing)
-        let hasStrip = dock >= minimumStrip
+        let hasStrip = chrome.strip?.side == .trailing
         let reserve = hasStrip ? dock : controlsHeight + 2 * margin
         let stripX = container.width - reserve
         let columnHeight = 5 * controlsHeight + 4 * controlsColumnGap
-        let clockBlock = clock ?? CGRect(x: stripX, y: 0, width: dock, height: flatClockHeight)
         let bottomMargin = max(safeInsets.bottom, margin)
-        let wantedY = hasStrip ? clockBlock.maxY + controlsColumnGap : max(safeInsets.top, margin)
-        let controlsY = max(0, min(wantedY, container.height - bottomMargin - columnHeight))
-        let controls = CGRect(x: stripX + (reserve - controlsHeight) / 2, y: controlsY, width: controlsHeight,
+        let controls: CGRect
+        if hasStrip {
+            controls = stripColumn(chrome, bottomMargin: bottomMargin)
+        } else {
+            let controlsY = max(0, min(max(safeInsets.top, margin), container.height - bottomMargin - columnHeight))
+            controls = CGRect(x: stripX + (reserve - controlsHeight) / 2, y: controlsY, width: controlsHeight,
                               height: columnHeight)
+        }
         // The text box: right of her, and of the gutter, and short of the strip.
         let left = max(container.width * floatingTextShare, (gutter?.maxX ?? 0) + margin)
         let right = (hasStrip ? stripX : controls.minX) - margin
@@ -239,8 +250,9 @@ struct StoryLayout: Equatable {
         let groundTop = text.minY - StoryStagingMath.floorTopPadding
         let ground = CGRect(x: column.minX, y: groundTop, width: column.width, height: container.height - groundTop)
         // The chooser box stands on the text box's bottom edge and grows up from it: 45% of the height, below the cutout.
+        let belowCutout = chrome.topClearance(over: text.minX...max(text.minX, text.maxX))
         let choicesHeight = max(dialogueHeight, min((choicesCapShare * container.height).rounded(.down),
-                                                    text.maxY - cutoutClearance))
+                                                    text.maxY - belowCutout))
         let menu = CGRect(x: text.minX, y: text.maxY - choicesHeight, width: width, height: choicesHeight)
         // The ground holds only the text box's height; the chooser grows over it.
         let slot = MenuSlot(height: nil, layoutHeight: dialogueHeight, offset: .zero)
@@ -261,28 +273,16 @@ struct StoryLayout: Equatable {
     /// leaves, the text runs along the bottom across the window less the strip, and the five controls form a column
     /// inside the strip, clear of the clock block (below it at the top, above it at the bottom).
     private static func tent(container: CGSize, safeInsets: EdgeInsets, scaledDialogueHeight: CGFloat,
-                             clock: CGRect?) -> StoryLayout {
+                             chrome: WindowChrome) -> StoryLayout {
         let whole = CGRect(origin: .zero, size: container)
         // The strip is on the left when the phone is turned the other way, as the tent workout finds it.
-        let strip = WorkoutHUDLayout.dockMinimumInset
-        let mirrored = safeInsets.leading >= strip && safeInsets.trailing < strip
+        let mirrored = chrome.isMirrored
         let stripLeading = mirrored ? safeInsets.leading : 0
         let stripTrailing = mirrored ? 0 : max(0, safeInsets.trailing)
         let free = CGRect(x: stripLeading, y: 0, width: container.width - stripLeading - stripTrailing,
                           height: container.height)
-        let dock = mirrored ? stripLeading : stripTrailing
-        let columnHeight = 5 * controlsHeight + 4 * controlsColumnGap
-        let stripX = mirrored ? 0 : free.maxX
-        // The clock block is at the top of a left strip and the bottom of a right one.
-        let clockBlock = clock ?? (mirrored
-            ? CGRect(x: 0, y: 0, width: dock, height: tentClockHeight)
-            : CGRect(x: stripX, y: container.height - tentClockHeight, width: dock, height: tentClockHeight))
-        let clockAtTop = clockBlock.midY < container.height / 2
-        let wantedY = clockAtTop ? clockBlock.maxY + controlsColumnGap
-                                 : clockBlock.minY - controlsColumnGap - columnHeight
-        let controlsY = max(0, min(wantedY, container.height - columnHeight))
-        let controls = CGRect(x: stripX + (dock - controlsHeight) / 2, y: controlsY, width: controlsHeight,
-                              height: columnHeight)
+        // The clock block is at the top of a left strip and the bottom of a right one; the column stands against it.
+        let controls = stripColumn(chrome, bottomMargin: 0)
         // The porcelain and the text fill the window less the strip.
         let column = free
         // A short window's rule: the ground takes about 30% of the height, and a long line scrolls.
@@ -393,9 +393,17 @@ struct StoryRatingLayout: Equatable {
     /// The continue button in the view's own coordinates; empty unless the phone is a laptop.
     let continueButton: CGRect
 
-    /// - Parameter frame: the view's rectangle in the window.
+    /// The old signature: only the shape is read.
     static func make(frame: CGRect, shape: WindowShape) -> StoryRatingLayout {
-        switch shape {
+        make(frame: frame, chrome: .legacy(size: CGSize(width: frame.maxX, height: frame.maxY),
+                                           safeInsets: EdgeInsets(), shape: shape))
+    }
+
+    /// - Parameters:
+    ///   - frame: the view's rectangle in the window.
+    ///   - chrome: the window's hardware; only its shape is read.
+    static func make(frame: CGRect, chrome: WindowChrome) -> StoryRatingLayout {
+        switch chrome.shape {
         case .phone, .tall, .short, .shortWide:
             return StoryRatingLayout(maxContentWidth: nil, leadingReserve: 0, bottomReserve: 0, continueButton: .zero)
         case .wide(let gutter):

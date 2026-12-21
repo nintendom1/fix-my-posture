@@ -10,6 +10,17 @@ struct HomeWindow: Equatable {
     var safeLeading: CGFloat = 0
 
     static let unknown = HomeWindow(size: .zero, safeTop: 0)
+
+    /// What Home reads of the window's chrome.
+    init(chrome: WindowChrome) {
+        self.init(size: chrome.size, safeTop: chrome.safeInsets.top, safeLeading: chrome.safeInsets.leading)
+    }
+
+    init(size: CGSize, safeTop: CGFloat, safeLeading: CGFloat = 0) {
+        self.size = size
+        self.safeTop = safeTop
+        self.safeLeading = safeLeading
+    }
 }
 
 /// The sizes and arrangement Home's story hero and Quick Start grid take, from the window's shape and the text size.
@@ -25,8 +36,6 @@ struct HomeWindow: Equatable {
 struct HomeLayout: Equatable {
     /// The hero at its tallest, below the status bar, 270-300 pt.
     static let standardHeroHeight: CGFloat = 285
-    /// How far down a sideways window's camera cutout reaches (it sits at y 22...62), with a gap.
-    static let cutoutClearance: CGFloat = 70
     /// How much of a short window's height the hero takes.
     static let shortHeroShare: CGFloat = 0.33
     /// How much of a tent window's height the hero takes.
@@ -68,7 +77,19 @@ struct HomeLayout: Equatable {
     /// True when the hero is only as tall as its heading, record and button, with no empty gap between them.
     var hugsHero = false
 
+    /// The old signature, through `WindowChrome.legacy`.
     static func make(shape: WindowShape = .phone, isAccessibilitySize: Bool, window: HomeWindow = .unknown) -> HomeLayout {
+        make(chrome: .legacy(size: window.size,
+                             safeInsets: EdgeInsets(top: window.safeTop, leading: window.safeLeading, bottom: 0,
+                                                    trailing: 0),
+                             shape: shape),
+             isAccessibilitySize: isAccessibilitySize)
+    }
+
+    /// - Parameter chrome: the window's hardware, fitted to Home's window; unknown (zero size) is the phone.
+    static func make(chrome: WindowChrome, isAccessibilitySize: Bool) -> HomeLayout {
+        let shape = chrome.shape
+        let window = HomeWindow(chrome: chrome)
         let standard = standardHeroHeight
         func phone(hero: CGFloat = standard) -> HomeLayout {
             let scale = hero / standard
@@ -84,7 +105,9 @@ struct HomeLayout: Equatable {
             let leftWidth = gutter?.minX ?? window.size.width * share
             let columnX = gutter?.maxX ?? window.size.width * share
             // The Dynamic Island sits in the content here, as the top inset is 0: the heading starts below it.
-            let clearance = max(0, cutoutClearance - window.safeTop)
+            let content = chrome.content
+            let clearance = max(0, chrome.topClearance(over: content.minX...max(content.minX, content.maxX))
+                - window.safeTop)
             let base = phone(hero: standard + clearance)
             let compactHero = clearance + compactHeroBodyHeight
             // The picture is the window's full height and stays at the window's top as the sections scroll.
