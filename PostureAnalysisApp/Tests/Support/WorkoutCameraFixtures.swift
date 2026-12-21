@@ -158,7 +158,11 @@ private struct WorkoutCameraDesignFixture: View {
     private var exercise: ExerciseDefinition { ShoulderPressExercise.definition() }
     private var overlay: WorkoutOverlayState { WorkoutCameraFixtures.overlay(picture: picture) }
     private var metrics: GuideMetrics { GuideMetrics(upperArm: 82, forearm: 72) }
-    private var coachingTip: CoachingTip? { frameID == "camera-tip" ? WorkoutCameraFixtures.tip() : nil }
+    /// Held back until the HUD's measured rects have arrived, so the tip is always placed against the real exclusions
+    /// and never keeps a slot chosen while they were still empty.
+    private var coachingTip: CoachingTip? {
+        frameID == "camera-tip" && !hudRects.isEmpty ? WorkoutCameraFixtures.tip() : nil
+    }
 
     var body: some View {
         if let insets {

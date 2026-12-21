@@ -55,6 +55,11 @@ struct StoryWorkoutChooser: View {
 
     private var big: Bool { style.resizes }
 
+    private var choicesMaximum: CGFloat {
+        if big { return page == .root ? .infinity : 10_000 }
+        return min(page == .root ? rootHeight : listHeight, Self.tallest)
+    }
+
     var body: some View {
         VStack(alignment: .leading, spacing: big ? 10 : 12) {
             // The big root page needs no title; its box is labelled for VoiceOver below.
@@ -78,23 +83,15 @@ struct StoryWorkoutChooser: View {
                         .accessibilityAddTraits(.isHeader)
                 }
             }
-            if big {
-                // The box has a height of its own: the choices scroll inside it and the ways out stay below them.
-                // The root page is centred in the box; a list takes all the room and scrolls.
-                CappedHeight(maximum: page == .root ? .infinity : 10_000) {
-                    ScrollView { choices }
-                        .scrollBounceBehavior(.basedOnSize)
-                }
-                .id(page)
-                .frame(maxHeight: page == .root ? nil : .infinity, alignment: .top)
-            } else {
-                CappedHeight(maximum: min(page == .root ? rootHeight : listHeight, Self.tallest)) {
-                    ScrollView { choices }
-                        .scrollBounceBehavior(.basedOnSize)
-                }
-                // Each page starts from its top.
-                .id(page)
+            // One scroll view in every style, so changing shape keeps its scroll position; only values differ.
+            // Big: the box has a height of its own, the root page is centred in it and a list takes all the room.
+            CappedHeight(maximum: choicesMaximum) {
+                ScrollView { choices }
+                    .scrollBounceBehavior(.basedOnSize)
             }
+            // Each page starts from its top.
+            .id(page)
+            .frame(maxHeight: big && page != .root ? .infinity : nil, alignment: .top)
             if page == .root { waysOut }
             if let problem {
                 Text(problem)
