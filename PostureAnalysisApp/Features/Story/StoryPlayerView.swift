@@ -217,6 +217,7 @@ struct StoryPlayerView<WorkoutStep: View>: View {
     @Environment(\.effectiveReduceMotion) private var reduceMotion
     @Environment(\.playCue) private var playCue
     @Environment(\.windowShape) private var windowShape
+    @Environment(\.dockClock) private var dockClock
     @AppStorage("story.textSpeed") private var storedSpeed = StoryTextSpeed.normal.rawValue
     @AppStorage("story.autoAdvance") private var storedAuto = false
     @State private var shown = StoryStaging.initial
@@ -299,7 +300,7 @@ struct StoryPlayerView<WorkoutStep: View>: View {
             return sharedLayout
         }
         return StoryLayout.make(container: size, safeInsets: safeInsets,
-                                scaledDialogueHeight: scaledDialogueHeight, shape: windowShape)
+                                scaledDialogueHeight: scaledDialogueHeight, shape: windowShape, clock: dockClock)
     }
 
     private func stage(_ layout: StoryLayout) -> some View {
@@ -410,7 +411,6 @@ struct StoryPlayerView<WorkoutStep: View>: View {
                 .padding(.trailing, layout.controlsMargin + layout.trailingInset)
                 .padding(.bottom, layout.controlsBottomGap)
                 .offset(layout.controlsOffset)
-                .offset(y: isAtMenu ? layout.menuGrowth : 0)
             ground(layout)
         }
         .frame(width: layout.column.width, height: layout.column.height)
@@ -420,10 +420,14 @@ struct StoryPlayerView<WorkoutStep: View>: View {
     /// The opaque ground under the text box. It runs to the bottom of the screen and hides where her art is cut.
     private func ground(_ layout: StoryLayout) -> some View {
         ZStack(alignment: .bottom) {
-            if !isAtMenu || layout.keepsTextAtMenu { text(height: layout.textHeight, keepsLastLine: layout.keepsTextAtMenu) }
+            if !isAtMenu || layout.keepsTextAtMenu {
+                text(height: layout.textHeight, keepsLastLine: layout.keepsTextAtMenu, floats: layout.floatsText)
+            }
             if isAtMenu {
                 // Only a laptop moves the chooser, onto the pad; the same view either way, so its page stays.
                 menu
+                    .environment(\.compactStoryMenu, layout.compactMenu)
+                    .frame(maxHeight: layout.menuMaxHeight, alignment: .top)
                     .frame(height: layout.menuSlot.height, alignment: .top)
                     .frame(height: layout.menuSlot.layoutHeight, alignment: .bottom)
                     .offset(layout.menuSlot.offset)
@@ -437,7 +441,8 @@ struct StoryPlayerView<WorkoutStep: View>: View {
         .padding(.top, layout.groundTopPadding)
         .padding(.bottom, layout.groundBottomPadding)
         .background(alignment: .bottomTrailing) {
-            // The floor runs the window's width even when the column is only the right part of it.
+            // The floor runs the window's width even when the column is only the right part of it. Where the text
+            // floats over the picture there is no floor.
             UnevenRoundedRectangle(topLeadingRadius: 22, topTrailingRadius: 22, style: .continuous)
                 .fill(RePhaseColors.porcelain)
                 .frame(width: layout.ground.width)
@@ -446,17 +451,19 @@ struct StoryPlayerView<WorkoutStep: View>: View {
                 .opacity(max(entrance.dialogueOpacity, min(1, entrance.companionOpacity * 4)))
                 .onTapGesture(perform: tapStory)
                 .accessibilityHidden(true)
+                .opacity(layout.floatsText ? 0 : 1)
+                .allowsHitTesting(!layout.floatsText)
         }
     }
 
     /// The line being read, or an empty box of the same height between lines.
     @ViewBuilder
-    private func text(height: CGFloat, keepsLastLine: Bool) -> some View {
+    private func text(height: CGFloat, keepsLastLine: Bool, floats: Bool) -> some View {
         if let line = model.line {
-            dialogue(line, height: height, revealed: model.revealedCount, isCurrent: true)
+            dialogue(line, height: height, revealed: model.revealedCount, isCurrent: true, floats: floats)
         } else if keepsLastLine, isAtMenu, let last = model.history.last {
             // A laptop keeps the last line up while the chooser is on the pad.
-            dialogue(last, height: height, revealed: last.text.count, isCurrent: false)
+            dialogue(last, height: height, revealed: last.text.count, isCurrent: false, floats: floats)
         } else {
             Color.clear.frame(height: height)
         }
@@ -477,7 +484,8 @@ struct StoryPlayerView<WorkoutStep: View>: View {
         return arrangement {
             controlButton("xmark", label: StoryAccessibility.close, id: "story.close",
                           cue: .menuBack) { asksToClose = true }
-            Spacer(minLength: 0)
+            // A row keeps Close at its start; a column keeps every button at the same spacing from the top.
+            if axis == .horizontal { Spacer(minLength: 0) }
             if reads {
                 controlButton(
                     model.isAutoOn ? "forward.circle.fill" : "forward.circle",
@@ -517,7 +525,8 @@ struct StoryPlayerView<WorkoutStep: View>: View {
         .designAnchor(id)
     }
 
-    private func dialogue(_ line: StoryLine, height: CGFloat, revealed: Int, isCurrent: Bool) -> some View {
+    private func dialogue(_ line: StoryLine, height: CGFloat, revealed: Int, isCurrent: Bool,
+                          floats: Bool) -> some View {
         VStack(alignment: .leading, spacing: 6) {
             if let label = line.label {
                 Text(label)
@@ -540,7 +549,7 @@ struct StoryPlayerView<WorkoutStep: View>: View {
         }
         .padding(16)
         .frame(maxWidth: .infinity, minHeight: height, maxHeight: height, alignment: .topLeading)
-        .modifier(DialoguePanelStyle(isNarration: line.isNarration))
+        .modifier(DialoguePanelStyle(isNarration: line.isNarration, floats: floats))
         .contentShape(Rectangle())
         .onTapGesture(perform: tapStory)
         .designAnchor("story.dialogue")
@@ -673,9 +682,20 @@ struct StoryTypedText: View {
 /// Speech sits in a firm glass panel; narration in a lighter one with a rule down its edge, so the two read apart.
 private struct DialoguePanelStyle: ViewModifier {
     let isNarration: Bool
+    /// The panel floats over the picture, so it blurs what is behind it.
+    var floats = false
 
     func body(content: Content) -> some View {
-        if isNarration {
+        if floats {
+            if isNarration {
+                content.homeGlass(blurred: true, opacity: 0.5)
+                    .overlay(alignment: .leading) {
+                        Capsule().fill(HomeStyle.muted.opacity(0.5)).frame(width: 3).padding(.vertical, 12).padding(.leading, 6)
+                    }
+            } else {
+                content.rePhasePanel().background(RePhasePanelShape().fill(.thinMaterial))
+            }
+        } else if isNarration {
             content
                 .homeGlass(blurred: true, opacity: 0.38)
                 .overlay(alignment: .leading) {

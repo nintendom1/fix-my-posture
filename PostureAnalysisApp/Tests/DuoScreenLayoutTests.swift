@@ -47,29 +47,47 @@ final class DuoScreenLayoutTests: XCTestCase {
 
     // MARK: Story, wide
 
-    func testWideStoryPutsHerLargeOnTheLeftAndTheControlsAboveTheTextOnTheRight() {
+    /// The five controls stand in the dock strip below the clock block (867, 0, 84, 124), and the text floats right of her.
+    private func assertControlsInTheStrip(_ layout: StoryLayout, file: StaticString = #filePath, line: UInt = #line) {
+        let clock = CGRect(x: 867, y: 0, width: 84, height: 124)
+        XCTAssertEqual(layout.controlsAxis, .vertical, file: file, line: line)
+        XCTAssertGreaterThanOrEqual(layout.controls.minX, 867, file: file, line: line)
+        XCTAssertLessThanOrEqual(layout.controls.maxX, 951, file: file, line: line)
+        XCTAssertEqual(layout.controls.midX, 909, accuracy: 0.01, "centred in the strip", file: file, line: line)
+        XCTAssertGreaterThanOrEqual(layout.controls.minY, clock.maxY + 12, "below the clock", file: file, line: line)
+        XCTAssertLessThanOrEqual(layout.controls.maxY, 669 - 34 - 12, "above the bottom margin", file: file, line: line)
+        XCTAssertFalse(layout.controls.intersects(clock), file: file, line: line)
+        XCTAssertEqual(layout.controls.width, 44, file: file, line: line)
+        XCTAssertEqual(layout.controls.height, 5 * 44 + 4 * 12, "five 44 pt targets, 12 pt apart", file: file, line: line)
+    }
+
+    func testWideStoryPutsHerLargeOnTheLeftTheControlsInTheStripAndTheTextFloating() {
         let layout = StoryLayout.make(container: wideSize, safeInsets: docked, scaledDialogueHeight: 170,
                                       shape: .wide(gutter: nil))
         assertEqual(layout.stage, CGRect(x: 0, y: 0, width: 475.5, height: 669), "stage")
-        assertEqual(layout.column, CGRect(x: 475.5, y: 0, width: 475.5, height: 669), "column")
-        assertEqual(layout.ground, CGRect(x: 475.5, y: 223, width: 475.5, height: 446), "the porcelain takes the lower two thirds of the column")
+        assertEqual(layout.scene, CGRect(origin: .zero, size: wideSize), "the scene spans the window")
+        assertEqual(layout.backdrop, CGRect(origin: .zero, size: wideSize), "backdrop")
         XCTAssertEqual(layout.spriteFloorTop, 669, "she stands to the window's bottom")
-        assertEqual(layout.controls, CGRect(x: 493.5, y: 70, width: 355.5, height: 44), "the row starts below the camera cutout")
-        assertEqual(layout.text, CGRect(x: 493.5, y: 289.5, width: 355.5, height: 170), "centred under the controls")
-        assertEqual(layout.menu, CGRect(x: 493.5, y: 235, width: 355.5, height: 392), "the chooser fills the porcelain")
-        XCTAssertEqual(layout.menuSlot.height, 392)
-        XCTAssertEqual(layout.menuSlot.layoutHeight, 170, "the ground counts only the text's height")
-        XCTAssertEqual(layout.menuSlot.offset.height, 167.5, accuracy: 0.01)
-        XCTAssertEqual(layout.controlsOffset.height, -101, accuracy: 0.01, "from just above the ground to the top")
-        XCTAssertEqual(layout.controlsOffset.width, 0, accuracy: 0.01)
-        XCTAssertEqual(layout.controlsAxis, .horizontal)
-        XCTAssertGreaterThanOrEqual(layout.controls.minY, 62, "below the cutout (y 22...62)")
-        XCTAssertLessThanOrEqual(layout.controls.maxY, layout.text.minY, "above the text box")
+        XCTAssertTrue(layout.floatsText)
+        assertEqual(layout.controls, CGRect(x: 887, y: 136, width: 44, height: 268), "the column in the strip")
+        assertControlsInTheStrip(layout)
+        assertEqual(layout.text, CGRect(x: 418.44, y: 457, width: 430.56, height: 170), "floats over the lower picture")
+        XCTAssertGreaterThanOrEqual(layout.text.minX, 0.42 * 951)
+        XCTAssertLessThanOrEqual(layout.text.maxX, 867 - 18, "left of the strip")
+        assertEqual(layout.menu, CGRect(x: 418.44, y: 70, width: 430.56, height: 557), "the chooser may run up from the text")
+        XCTAssertNil(layout.menuSlot.height, "the chooser is as tall as its content")
+        XCTAssertEqual(layout.menuMaxHeight, 557)
+        XCTAssertFalse(layout.compactMenu)
+        XCTAssertEqual(layout.menuSlot.layoutHeight, 170, "the chooser leaves the text box's own place")
+        XCTAssertEqual(layout.menuSlot.offset.height, 0, accuracy: 0.01, "it ends where the text ends")
+        XCTAssertEqual(layout.controlsOffset.width, 468.56, accuracy: 0.01)
+        XCTAssertEqual(layout.controlsOffset.height, -257, accuracy: 0.01)
         assertEqual(layout.advancePad, CGRect(origin: .zero, size: wideSize), "advance")
         XCTAssertEqual(layout.pad, .zero)
-        XCTAssertLessThanOrEqual(layout.text.maxX, 867, "left of the clock block")
-        XCTAssertLessThanOrEqual(layout.controls.maxX, 867)
-        // Her head is in the upper half and on screen, and she is half as tall again as before (441).
+        XCTAssertGreaterThanOrEqual(layout.menu.minY, 62, "below the cutout (y 22...62)")
+        XCTAssertFalse(layout.text.intersects(layout.controls))
+        XCTAssertFalse(layout.menu.intersects(layout.controls))
+        // Her head is in the upper half and on screen.
         let sprite = layout.spriteFrame(aspect: 0.5)
         XCTAssertEqual(sprite.height, 667.55, accuracy: 0.01)
         XCTAssertGreaterThanOrEqual(sprite.maxY, 669, "her cut edge is at or below the bottom")
@@ -81,17 +99,25 @@ final class DuoScreenLayoutTests: XCTestCase {
         XCTAssertEqual(sprite.midX, layout.stage.midX, accuracy: 0.01)
     }
 
+    func testWideStoryUsesTheSystemsClockBlockWhenItReportsOne() {
+        let clock = CGRect(x: 867, y: 0, width: 84, height: 160)
+        let layout = StoryLayout.make(container: wideSize, safeInsets: docked, scaledDialogueHeight: 170,
+                                      shape: .wide(gutter: nil), clock: clock)
+        XCTAssertEqual(layout.controls.minY, 172, accuracy: 0.01, "a gap under the reported block")
+    }
+
     func testWideStoryStaysClearOfAGutter() {
         let layout = StoryLayout.make(container: wideSize, safeInsets: docked, scaledDialogueHeight: 170,
                                       shape: .wide(gutter: gutter))
         assertEqual(layout.stage, CGRect(x: 0, y: 0, width: 455.5, height: 669), "stage")
-        assertEqual(layout.ground, CGRect(x: 495.5, y: 223, width: 455.5, height: 446), "ground")
-        assertEqual(layout.text, CGRect(x: 513.5, y: 289.5, width: 335.5, height: 170), "text")
-        assertEqual(layout.controls, CGRect(x: 513.5, y: 70, width: 335.5, height: 44), "controls")
-        for rect in [layout.text, layout.menu, layout.controls] {
+        assertEqual(layout.text, CGRect(x: 513.5, y: 457, width: 335.5, height: 170), "text")
+        assertEqual(layout.controls, CGRect(x: 887, y: 136, width: 44, height: 268), "controls")
+        assertControlsInTheStrip(layout)
+        for rect in [layout.text, layout.menu, layout.column] {
             XCTAssertFalse(rect.intersects(gutter), "\(rect) crosses the gutter")
-            XCTAssertGreaterThanOrEqual(rect.minX, gutter.maxX + 18)
+            XCTAssertGreaterThanOrEqual(rect.minX, gutter.maxX)
         }
+        XCTAssertGreaterThanOrEqual(layout.text.minX, gutter.maxX + 18)
         XCTAssertLessThanOrEqual(layout.spriteFrame(aspect: 0.5).maxX, gutter.minX)
     }
 
@@ -99,12 +125,23 @@ final class DuoScreenLayoutTests: XCTestCase {
         for scaled in [140, 170, 300, 900] as [CGFloat] {
             let layout = StoryLayout.make(container: wideSize, safeInsets: docked, scaledDialogueHeight: scaled,
                                           shape: .wide(gutter: nil))
-            XCTAssertLessThanOrEqual(layout.controls.maxY, layout.menu.minY, "\(scaled): the row is above the chooser")
-            XCTAssertLessThanOrEqual(layout.controls.maxY, layout.text.minY, "\(scaled): the row is above the text")
-            XCTAssertGreaterThanOrEqual(layout.text.minY, layout.ground.minY, "\(scaled)")
+            XCTAssertFalse(layout.text.intersects(layout.controls), "\(scaled)")
+            XCTAssertFalse(layout.menu.intersects(layout.controls), "\(scaled)")
+            XCTAssertGreaterThanOrEqual(layout.text.minY, 70, "\(scaled): below the cutout")
             XCTAssertLessThanOrEqual(layout.text.maxY, 669, "\(scaled)")
-            XCTAssertGreaterThanOrEqual(layout.controls.height, 44)
+            XCTAssertGreaterThanOrEqual(layout.text.minY, layout.ground.minY, "\(scaled)")
+            assertControlsInTheStrip(layout)
         }
+    }
+
+    func testTheClockBlockIsTheNarrowRegionAgainstASideEdge() {
+        let clock = CGRect(x: 867, y: 0, width: 84, height: 124)
+        let cutout = CGRect(x: 659, y: 22, width: 62, height: 40)
+        XCTAssertEqual(dockClock(in: [cutout, clock], width: 951), clock)
+        XCTAssertEqual(dockClock(in: [CGRect(x: 0, y: 0, width: 84, height: 82)], width: 678),
+                       CGRect(x: 0, y: 0, width: 84, height: 82))
+        XCTAssertNil(dockClock(in: [cutout], width: 951), "a cutout in the middle is not the strip")
+        XCTAssertNil(dockClock(in: [], width: 951))
     }
 
     // MARK: Story, laptop

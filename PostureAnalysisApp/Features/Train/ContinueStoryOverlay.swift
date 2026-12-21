@@ -61,6 +61,7 @@ struct ContinueStoryOverlay: View {
 
     @Environment(\.motionPolicy) private var motionPolicy
     @Environment(\.windowShape) private var windowShape
+    @Environment(\.dockClock) private var dockClock
     @ScaledMetric(relativeTo: .title3) private var scaledDialogueHeight = StoryStagingMath.dialogueBaseHeight
     @State private var isReady = false
     @State private var isLeaving = false
@@ -73,7 +74,8 @@ struct ContinueStoryOverlay: View {
             let layout = StoryLayout.make(
                 container: CGSize(width: outer.size.width + outer.safeAreaInsets.leading + outer.safeAreaInsets.trailing,
                                   height: outer.size.height + outer.safeAreaInsets.top + outer.safeAreaInsets.bottom),
-                safeInsets: outer.safeAreaInsets, scaledDialogueHeight: scaledDialogueHeight, shape: windowShape)
+                safeInsets: outer.safeAreaInsets, scaledDialogueHeight: scaledDialogueHeight, shape: windowShape,
+                clock: dockClock)
             let paused = isReady || !AppActivity.shared.isActive
             TimelineView(.animation(minimumInterval: nil, paused: paused)) { context in
                 let elapsed = max(0, AppActivity.shared.activeElapsed(since: openedAt, at: context.date))

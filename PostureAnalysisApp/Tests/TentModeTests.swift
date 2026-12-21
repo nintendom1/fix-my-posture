@@ -268,9 +268,14 @@ final class TentModeTests: XCTestCase {
         let left = StoryLayout.make(container: Tent.window, safeInsets: Tent.leftInsets, scaledDialogueHeight: 130,
                                     shape: .shortWide)
         XCTAssertEqual(right.controlsAxis, .vertical)
-        // 5 x 44 plus four gaps of 10, against the strip with the usual margin.
-        XCTAssertEqual(right.controls, CGRect(x: 532, y: 86, width: 44, height: 260))
-        XCTAssertEqual(left.controls, CGRect(x: 102, y: 86, width: 44, height: 260))
+        // 5 x 44 plus four gaps of 12, centred in the strip: above the clock block at the bottom of the right strip,
+        // below the one at the top of the left strip.
+        XCTAssertEqual(right.controls, CGRect(x: 614, y: 104, width: 44, height: 268))
+        XCTAssertEqual(left.controls, CGRect(x: 20, y: 94, width: 44, height: 268))
+        XCTAssertGreaterThanOrEqual(right.controls.minX, 594)
+        XCTAssertLessThanOrEqual(right.controls.maxY, 384 - 12)
+        XCTAssertLessThanOrEqual(left.controls.maxX, 84)
+        XCTAssertGreaterThanOrEqual(left.controls.minY, 82 + 12)
         XCTAssertEqual(right.stage, CGRect(x: 0, y: 0, width: 594, height: 466), "she is centred in what the strip leaves")
         XCTAssertEqual(left.stage, CGRect(x: 84, y: 0, width: 594, height: 466))
         for (layout, clock) in [(right, Tent.clock), (left, Tent.leftClock)] {
@@ -286,10 +291,32 @@ final class TentModeTests: XCTestCase {
             XCTAssertGreaterThanOrEqual(sprite.height, 300, "she stands large")
         }
         XCTAssertEqual(right.text.minX, 18)
-        XCTAssertEqual(right.text.maxX, 506, "a margin short of the porcelain, which stops a gap short of the controls")
-        XCTAssertEqual(left.text.minX, 172)
+        XCTAssertEqual(right.text.maxX, 576, "a margin short of the strip")
+        XCTAssertEqual(left.text.minX, 102)
         XCTAssertEqual(left.text.maxX, 660)
-        XCTAssertEqual(right.controlsOffset.width, 514, accuracy: 0.01, "the column is moved from the flow's own place")
+        XCTAssertEqual(right.controlsOffset.width, 596, accuracy: 0.01, "the column is moved from the flow's own place")
+        let reported = StoryLayout.make(container: Tent.window, safeInsets: Tent.insets, scaledDialogueHeight: 130,
+                                        shape: .shortWide, clock: CGRect(x: 594, y: 350, width: 84, height: 116))
+        XCTAssertEqual(reported.controls.maxY, 350 - 12, accuracy: 0.01, "above the reported clock block")
+    }
+
+    func testTentChooserTakesTheTextBoxsPlaceAndStaysShort() {
+        for insets in [Tent.insets, Tent.leftInsets] {
+            for scaled in [130, 900] as [CGFloat] {
+                let layout = StoryLayout.make(container: Tent.window, safeInsets: insets, scaledDialogueHeight: scaled,
+                                              shape: .shortWide)
+                XCTAssertTrue(layout.compactMenu)
+                XCTAssertEqual(layout.menuMaxHeight ?? 0, 186, accuracy: 0.01, "at most 40% of 466")
+                XCTAssertEqual(layout.menu.height, 186, accuracy: 0.01)
+                XCTAssertEqual(layout.menu.maxY, layout.text.maxY, accuracy: 0.01, "it ends where the text box ends")
+                XCTAssertEqual(layout.menu.minX, layout.text.minX)
+                XCTAssertEqual(layout.menu.width, layout.text.width)
+                XCTAssertEqual(layout.menuSlot.layoutHeight, layout.text.height, "the ground does not grow")
+                XCTAssertNil(layout.menuSlot.height)
+                XCTAssertFalse(layout.menu.intersects(layout.controls), "the dock column stays clear")
+                XCTAssertLessThanOrEqual(layout.menu.height, 0.4 * 466 + 0.01)
+            }
+        }
     }
 
     func testTentHomeIsThePhoneArrangementScaledToTheWindow() {
