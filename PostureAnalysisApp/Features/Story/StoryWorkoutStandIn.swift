@@ -113,7 +113,9 @@ struct StoryWorkoutChooser: View {
         .padding(big ? 12 : 16)
         .frame(maxWidth: .infinity, maxHeight: big && page != .root ? .infinity : nil, alignment: .topLeading)
         // Where the ground is not under it (tent mode, the dock strip), it is solid porcelain under the glass.
-        .background { if solid { RePhasePanelShape().fill(RePhaseColors.porcelain) } }
+        .background {
+            if solid { RePhasePanelShape().fill(RePhaseColors.porcelain).designAnchor("story.workout.solid") }
+        }
         .rePhasePanel()
         .designAnchor("story.workout")
         .accessibilityElement(children: .contain)

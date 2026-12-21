@@ -127,6 +127,32 @@ final class DuoScreenRenderTests: XCTestCase {
         return model
     }
 
+    /// F1: a scene that can't play has its own solid panel wherever the floor steps aside.
+    @MainActor
+    func testFailedSceneIsSolidWhereFloorStepsAside() throws {
+        for item in shapes where ["short", "tent", "tentleft"].contains(item.name) {
+            let model = try storyModel(at: "n06")
+            model.resume(scene: "gone", node: nil, picks: [:], result: nil)
+            guard case .failed = model.phase else { return XCTFail("the scene should fail") }
+            let result = try SnapshotHost.render(
+                ZStack {
+                    RePhaseColors.porcelain.ignoresSafeArea()
+                    StoryPlayerView(model: model, safeInsets: item.insets, onClose: {}) { self.chooser() }
+                        .ignoresSafeArea()
+                }
+                .environment(\.windowShape, item.shape),
+                frameId: "duo-story-\(item.name)-failed", testCase: self, size: item.size,
+                motionPolicy: .reduced, colorScheme: .light)
+            let anchors = result.snapshotMeasuredAnchors
+            let panel = try XCTUnwrap(anchors["story.problem"], "\(item.name): the problem panel is drawn")
+            XCTAssertNotNil(anchors["story.floor.hidden"], "\(item.name): the floor steps aside")
+            XCTAssertNil(anchors["story.floor"], "\(item.name): one surface")
+            let solid = try XCTUnwrap(anchors["story.problem.solid"], "\(item.name): the panel has its own porcelain")
+            XCTAssertEqual(solid.minY, panel.minY, accuracy: 1, item.name)
+            XCTAssertEqual(solid.maxY, panel.maxY, accuracy: 1, item.name)
+        }
+    }
+
     private func chooser() -> some View {
         StoryWorkoutChooser(today: StoryWorkoutEntry(title: "Today's Session", option: .todaySession),
                             routines: [StoryWorkoutEntry(title: "Upper Body", option: .routine(UUID()))],
@@ -314,12 +340,22 @@ final class DuoScreenRenderTests: XCTestCase {
                     if name == "workout" {
                         let panel = try XCTUnwrap(anchors["story.workout"], "tent: the chooser")
                         XCTAssertLessThanOrEqual(panel.maxY, item.size.height + 0.5)
-                        XCTAssertLessThanOrEqual(panel.height, 200 + 1, "tent: the card fits its buttons, within its box")
                         XCTAssertLessThanOrEqual(panel.height, 0.45 * item.size.height + 0.5)
                         let touch = ["story.workout.today", "story.workout.routines", "story.workout.quickStart",
                                      "story.workout.notToday", "story.workout.neverMind"]
                             .compactMap { anchors[$0] }
                         XCTAssertEqual(touch.count, 5, "tent: all five choices are drawn")
+                        // The default root card hugs its buttons with the big chooser's 12 pt padding, not a fixed box.
+                        let top = touch.map(\.minY).min() ?? 0
+                        let bottom = touch.map(\.maxY).max() ?? 0
+                        XCTAssertEqual(panel.minY, top - 12, accuracy: 1.5, "tent: the card starts 12 pt above its buttons")
+                        XCTAssertEqual(panel.maxY, bottom + 12, accuracy: 1.5, "tent: the card ends 12 pt below its buttons")
+                        // One surface: the card carries the porcelain and the floor has stepped aside.
+                        XCTAssertNil(anchors["story.floor"], "tent: no floor shows behind the chooser")
+                        XCTAssertNotNil(anchors["story.floor.hidden"], "tent: the floor is the one that faded")
+                        let solid = try XCTUnwrap(anchors["story.workout.solid"], "tent: the card has its own porcelain")
+                        XCTAssertEqual(solid.minY, panel.minY, accuracy: 1)
+                        XCTAssertEqual(solid.maxY, panel.maxY, accuracy: 1)
                         for frame in touch {
                             XCTAssertGreaterThanOrEqual(frame.height, 44 - 0.5)
                             XCTAssertFalse(frame.intersects(anchors["story.close"] ?? .null), "tent: clear of the dock column")
@@ -335,6 +371,7 @@ final class DuoScreenRenderTests: XCTestCase {
                     // Closed: the controls stand in the dock strip below the clock block (382, 0, 84, 174).
                     let present = controls.compactMap { id in anchors[id].map { (id, $0) } }
                     XCTAssertEqual(present.count, name == "line" ? 5 : 2, "\(item.name) \(name): the controls are drawn")
+                    XCTAssertEqual(anchors["story.floor.hidden"] != nil, name == "workout", "closed: the floor fades at the chooser")
                     for (index, first) in present.enumerated() {
                         XCTAssertGreaterThanOrEqual(first.1.minX, 382 - 0.5, "\(first.0) is in the strip")
                         XCTAssertLessThanOrEqual(first.1.maxX, 466 + 0.5, "\(first.0)")

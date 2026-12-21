@@ -437,7 +437,8 @@ struct StoryPlayerView<WorkoutStep: View>: View {
             UnevenRoundedRectangle(topLeadingRadius: 22, topTrailingRadius: 22, style: .continuous)
                 .fill(RePhaseColors.porcelain)
                 .frame(width: layout.ground.width)
-                .designAnchor("story.floor")
+                // Named apart while hidden, so a test can tell the one surface from two.
+                .designAnchor(layout.solidChoices && isAtMenu ? "story.floor.hidden" : "story.floor")
                 // In place as soon as she starts to fade in, ahead of the words.
                 .opacity(max(entrance.dialogueOpacity, min(1, entrance.companionOpacity * 4)))
                 .onTapGesture(perform: tapStory)
@@ -607,6 +608,9 @@ struct StoryPlayerView<WorkoutStep: View>: View {
         .padding(16)
         .frame(maxWidth: .infinity, alignment: .leading)
         .rePhasePanel()
+        // The floor steps aside at a failed scene too, so where the chooser is solid this panel is as well.
+        .modifier(StoryProblemBacking())
+        .designAnchor("story.problem")
     }
 
     // MARK: Time
@@ -800,5 +804,16 @@ struct StoryHistoryView: View {
             }
         }
         .presentationDetents([.medium, .large])
+    }
+}
+
+/// Solid porcelain under the failed-scene panel wherever the chooser is solid, since the floor is not under it.
+private struct StoryProblemBacking: ViewModifier {
+    @Environment(\.storyChoicesSolid) private var solid
+
+    func body(content: Content) -> some View {
+        content.background {
+            if solid { RePhasePanelShape().fill(RePhaseColors.porcelain).designAnchor("story.problem.solid") }
+        }
     }
 }
