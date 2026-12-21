@@ -6,6 +6,7 @@ struct WorkoutCompleteScreen: View {
 
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @Environment(\.windowShape) private var windowShape
+    @Environment(\.windowChrome) private var windowChrome
 
     private let palette = ColorTokens.palette(for: .light)
     /// For the two buttons that fill half the screen beside a fold.
@@ -13,8 +14,9 @@ struct WorkoutCompleteScreen: View {
 
     var body: some View {
         GeometryReader { proxy in
+            let frame = proxy.frame(in: .global)
             let layout = WorkoutCompleteLayout.make(
-                frame: proxy.frame(in: .global), shape: windowShape,
+                frame: frame, chrome: WorkoutCompleteLayout.chrome(frame: frame, from: windowChrome, shape: windowShape),
                 rowCount: viewModel.state.stats.exerciseRows.count, offersHistory: viewModel.offersHistory)
             ZStack(alignment: .topLeading) {
                 // The same scroll view in every shape, so folding keeps its position; only its frame moves.

@@ -8,13 +8,16 @@ struct TrainHomeScreen: View {
     @Environment(\.motionPolicy) private var motionPolicy
     @Environment(\.dynamicTypeSize) var dynamicTypeSize
     @Environment(\.windowShape) var windowShape
+    @Environment(\.windowChrome) private var windowChrome
     @State private var tabRootScrollOffset: CGFloat = 0
     @State private var tabRootTitleFrame: CGRect = .zero
-    @State private var window = HomeWindow.unknown
+    /// Home's window and its safe area, measured below; zero until the first measurement.
+    @State private var window = MeasuredWindow()
 
     /// Where Home's parts stand for this window's shape and text size.
     var homeLayout: HomeLayout {
-        HomeLayout.make(shape: windowShape, isAccessibilitySize: dynamicTypeSize.isAccessibilitySize, window: window)
+        HomeLayout.make(chrome: windowChrome.fitted(size: window.size, safeInsets: window.insets, shape: windowShape),
+                        isAccessibilitySize: dynamicTypeSize.isAccessibilitySize)
     }
 
     /// The seven opening layers, in order: heading, hero, training, cycle, Quick Start title, exercises, tab bar.
@@ -37,7 +40,7 @@ struct TrainHomeScreen: View {
                 let size = CGSize(width: proxy.size.width + insets.leading + insets.trailing,
                                   height: proxy.size.height + insets.top + insets.bottom)
                 Color.clear
-                    .onChange(of: HomeWindow(size: size, safeTop: insets.top, safeLeading: insets.leading), initial: true) { _, new in
+                    .onChange(of: MeasuredWindow(size: size, insets: insets), initial: true) { _, new in
                         window = new
                     }
             }
@@ -152,4 +155,10 @@ struct TrainHomeScreen: View {
             set: { if !$0 { send(.dismissRoutinePicker) } }
         )
     }
+}
+
+/// A window's size with its safe areas, and those safe areas.
+private struct MeasuredWindow: Equatable {
+    var size: CGSize = .zero
+    var insets = EdgeInsets()
 }

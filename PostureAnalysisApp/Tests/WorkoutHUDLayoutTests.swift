@@ -21,8 +21,8 @@ private enum Duo {
     static let closed = CGSize(width: 466, height: 678)
     static let closedLocal = CGSize(width: 382, height: 644)
     /// The camera's cutout in the sideways window, and the clock block beside it.
-    static let sidewaysCutout = CGRect(x: 659, y: 22, width: 62, height: 40)
-    static let sidewaysClock = CGRect(x: 867, y: 0, width: 84, height: 124)
+    static let sidewaysCutout = DuoPostures.flat.cutout
+    static let sidewaysClock = DuoPostures.flat.clock
 }
 
 /// One posture of the phone, with the window it fills and the shape that window has.
@@ -56,7 +56,7 @@ final class WorkoutHUDLayoutTests: XCTestCase {
             XCTAssertEqual(WorkoutHUDLayout.make(size: size, safeInsets: phone, shape: shape).kind, .classic, "\(shape)")
         }
         // A strip narrower than the minimum stays classic too.
-        let narrowStrip = EdgeInsets(top: 0, leading: 0, bottom: 0, trailing: 59)
+        let narrowStrip = EdgeInsets(top: 0, leading: 0, bottom: 0, trailing: WindowChrome.stripMinimum - 1)
         XCTAssertEqual(WorkoutHUDLayout.make(size: Duo.landscape, safeInsets: narrowStrip,
                                              shape: .wide(gutter: nil)).kind, .classic)
     }
@@ -73,9 +73,9 @@ final class WorkoutHUDLayoutTests: XCTestCase {
         XCTAssertFalse(Posture.book.layout.slimBar)
     }
 
-    func testDockStartsAtSixtyPoints() {
-        XCTAssertEqual(WorkoutHUDLayout.dockMinimumInset, 60)
-        let strip = EdgeInsets(top: 0, leading: 0, bottom: 0, trailing: 60)
+    func testDockStartsAtTheStripMinimum() {
+        XCTAssertEqual(WindowChrome.stripMinimum, 52)
+        let strip = EdgeInsets(top: 0, leading: 0, bottom: 0, trailing: 52)
         XCTAssertEqual(WorkoutHUDLayout.make(size: Duo.landscape, safeInsets: strip,
                                              shape: .wide(gutter: nil)).kind, .dock)
         // The closed screen (466x678) and the right split (469x669) are not wide, and dock all the same.
@@ -253,7 +253,7 @@ final class WorkoutHUDLayoutTests: XCTestCase {
         }
         // The cue is on the stage, below the clock block (82 pt) and above the fold.
         XCTAssertEqual(slots.cue.minY, 8)
-        XCTAssertGreaterThanOrEqual(slots.cue.minY + 82, WorkoutHUDLayout.clockBlock.maxY)
+        XCTAssertGreaterThanOrEqual(slots.cue.minY + 82, DuoPostures.laptop.clock.maxY)
         XCTAssertLessThan(slots.cue.maxY, 373.5)
         XCTAssertEqual(slots.cue.height, 130)
         // Cards open above the count row and below the fold's margin.
@@ -275,7 +275,7 @@ final class WorkoutHUDLayoutTests: XCTestCase {
                 XCTAssertGreaterThanOrEqual(frame.minY, fold.maxY + 20 - 0.5, "\(id): \(name) is not in the flat half")
             }
             if let pill = anchors["camera.statePill"] {
-                XCTAssertFalse(pill.intersects(WorkoutHUDLayout.clockBlock), "\(id): the cue covers the clock")
+                XCTAssertFalse(pill.intersects(DuoPostures.laptop.clock), "\(id): the cue covers the clock")
                 XCTAssertLessThanOrEqual(pill.maxY, fold.minY, "\(id): the cue is on the picture")
             }
             for name in ["camera.close", "camera.speaker", "camera.mic", "camera.title", "camera.primary",
@@ -448,12 +448,16 @@ final class WorkoutHUDLayoutTests: XCTestCase {
         XCTAssertEqual(layout.kind, .dock)
         let regions = layout.regions(in: Duo.dockLocal)
         XCTAssertEqual(regions.stage, CGRect(x: 0, y: 0, width: 867, height: 635))
-        XCTAssertEqual(regions.dock, CGRect(x: 867, y: 196, width: 84, height: 473))
-        XCTAssertEqual(layout.dockedControlCenter(.close, in: Duo.dockLocal), CGPoint(x: 909, y: 228))
-        XCTAssertEqual(layout.dockedControlCenter(.speaker, in: Duo.dockLocal), CGPoint(x: 909, y: 282))
-        XCTAssertEqual(layout.dockedControlCenter(.microphone, in: Duo.dockLocal), CGPoint(x: 909, y: 336))
-        XCTAssertEqual(layout.toolbarCenter(in: Duo.dockLocal, isVisible: false), CGPoint(x: 909, y: 498))
-        XCTAssertEqual(layout.topBarOffset(.close, in: Duo.dockLocal), CGSize(width: 632.5, height: 120))
+        // Flat, the strip starts below the flat clock block (124 pt, `DuoPostures.flat`).
+        XCTAssertEqual(regions.dock, CGRect(x: 867, y: 124, width: 84, height: 545))
+        XCTAssertEqual(layout.dockedControlCenter(.close, in: Duo.dockLocal), CGPoint(x: 909, y: 156))
+        XCTAssertEqual(layout.dockedControlCenter(.speaker, in: Duo.dockLocal), CGPoint(x: 909, y: 210))
+        XCTAssertEqual(layout.dockedControlCenter(.microphone, in: Duo.dockLocal), CGPoint(x: 909, y: 264))
+        XCTAssertEqual(layout.toolbarCenter(in: Duo.dockLocal, isVisible: false), CGPoint(x: 909, y: 426))
+        XCTAssertEqual(layout.topBarOffset(.close, in: Duo.dockLocal), CGSize(width: 632.5, height: 48))
+        // Closed, below the closed one (196 pt).
+        XCTAssertEqual(Posture.closed.layout.regions(in: Duo.closedLocal).dock,
+                       CGRect(x: 382, y: 196, width: 84, height: 482))
         XCTAssertEqual(layout.primarySize, 56, "the slim bar's Pause")
         XCTAssertTrue(layout.pinsToolbar)
     }
@@ -469,11 +473,12 @@ final class WorkoutHUDLayoutTests: XCTestCase {
                                                              insets: Duo.dockInsets),
                                 id: "r2-wide-active", size: Duo.landscape)
         let anchors = result.snapshotMeasuredAnchors
-        let strip = CGRect(x: 867, y: 196, width: 84, height: 473)
+        // Below the flat clock block (`DuoPostures.flat`, 124 pt).
+        let strip = CGRect(x: 867, y: 124, width: 84, height: 545)
         for name in ["camera.close", "camera.speaker", "camera.mic", "camera.toolbar"] {
             let frame = try XCTUnwrap(anchors[name], name)
             XCTAssertTrue(strip.insetBy(dx: -0.5, dy: -0.5).contains(frame), "\(name) \(frame) is outside the strip")
-            XCTAssertGreaterThanOrEqual(frame.minY, 196, "\(name) is above the clock block's bottom")
+            XCTAssertGreaterThanOrEqual(frame.minY, 124, "\(name) is above the clock block's bottom")
         }
         let primary = try XCTUnwrap(anchors["camera.primary"])
         XCTAssertLessThanOrEqual(primary.maxX, 867)

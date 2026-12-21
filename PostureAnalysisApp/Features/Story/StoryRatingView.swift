@@ -77,6 +77,7 @@ struct StoryRatingView: View {
 
     @Environment(\.effectiveReduceMotion) private var reduceMotion
     @Environment(\.windowShape) private var windowShape
+    @Environment(\.windowChrome) private var windowChrome
     @ScaledMetric(relativeTo: .largeTitle) private var letterSize: CGFloat = 96
     @State private var reveal = StoryRatingReveal()
     @State private var playedFanfare = false
@@ -92,7 +93,10 @@ struct StoryRatingView: View {
 
     var body: some View {
         GeometryReader { proxy in
-            let layout = StoryRatingLayout.make(frame: proxy.frame(in: .global), shape: windowShape)
+            let frame = proxy.frame(in: .global)
+            let layout = StoryRatingLayout.make(
+                frame: frame, chrome: windowChrome.fitted(size: CGSize(width: frame.maxX, height: frame.maxY),
+                                                          safeInsets: EdgeInsets(), shape: windowShape))
             ZStack(alignment: .topLeading) {
                 ScrollView {
                     content

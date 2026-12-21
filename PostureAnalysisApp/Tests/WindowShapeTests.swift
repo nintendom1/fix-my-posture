@@ -1,3 +1,4 @@
+import SwiftUI
 import XCTest
 @testable import PostureAnalysisApp
 
@@ -53,9 +54,21 @@ final class WindowShapeTests: XCTestCase {
         XCTAssertEqual(shape(400, 0), .phone)
     }
 
-    func testTheSnapshotResolvesItsShape() {
+    func testTheChromeResolvesItsShapeFromTheActiveReportedDivision() {
         let fold = CGRect(x: 0, y: 455.5, width: 669, height: 40)
-        XCTAssertEqual(WindowShapeSnapshot(size: CGSize(width: 669, height: 951), fold: fold).shape, .laptop(fold: fold))
-        XCTAssertEqual(WindowShapeSnapshot(size: .zero, fold: nil).shape, .phone)
+        func chrome(_ size: CGSize, _ divisions: [WindowChrome.Division]) -> WindowChrome {
+            WindowChrome(size: size, safeInsets: EdgeInsets(), divisions: divisions, occlusions: [], source: .system)
+        }
+        let active = WindowChrome.Division(region: .init(frame: fold), isActive: true, isFallback: false)
+        XCTAssertEqual(chrome(CGSize(width: 669, height: 951), [active]).shape, .laptop(fold: fold))
+        XCTAssertEqual(chrome(.zero, []).shape, .phone)
+        // An inactive or filled-in division is no fold.
+        var inactive = active
+        inactive.isActive = false
+        XCTAssertEqual(chrome(CGSize(width: 669, height: 951), [inactive]).shape, .tall)
+        var filled = active
+        filled.isFallback = true
+        XCTAssertEqual(chrome(CGSize(width: 669, height: 951), [filled]).shape, .tall)
+        XCTAssertEqual(WindowChrome.unknown.shape, .phone)
     }
 }
