@@ -1,4 +1,5 @@
 import SwiftUI
+import UIKit
 import XCTest
 @testable import PostureAnalysisApp
 
@@ -277,6 +278,99 @@ final class WindowChromeTests: XCTestCase {
                            entry.name)
             XCTAssertEqual(StoryRatingLayout.make(frame: frame, chrome: reported),
                            StoryRatingLayout.make(frame: frame, shape: .phone), entry.name)
+        }
+    }
+
+    // MARK: Fitting
+
+    /// Fitting a chrome to its own size, insets and shape changes nothing, the filled-in fields and their entry included.
+    func testFittingAnEntrysOwnGeometryChangesNothing() {
+        for entry in DuoPostures.all {
+            let chrome = entry.chrome
+            XCTAssertEqual(chrome.fitted(size: chrome.size, safeInsets: chrome.safeInsets, shape: chrome.shape), chrome,
+                           entry.name)
+        }
+    }
+
+    /// A split's fixture keeps its own clock (124 pt, not the closed screen's 196) once fitted, unchanged or adapted.
+    func testASplitFixtureKeepsItsEntryThroughTheFittingPath() {
+        for entry in [DuoPostures.splitFlat, DuoPostures.splitBook] {
+            let chrome = entry.chrome
+            let fitted = chrome.fitted(size: entry.size, safeInsets: entry.safeInsets, shape: chrome.shape)
+            let story = StoryLayout.make(container: entry.size, safeInsets: entry.safeInsets, scaledDialogueHeight: 170,
+                                         chrome: fitted)
+            XCTAssertEqual(story.controls.minY, 136, accuracy: 0.5, "below the 124 pt clock, \(entry.name)")
+            let workout = WorkoutHUDLayout.make(chrome: fitted)
+            XCTAssertEqual(workout.kind, .dock, entry.name)
+            XCTAssertEqual(workout.clock?.maxY, 124, entry.name)
+            XCTAssertEqual(workout.cutout, entry.cutout, entry.name)
+            // A slightly different container keeps the entry, its geometry re-anchored.
+            let shorter = CGSize(width: entry.size.width, height: entry.size.height - 20)
+            let adapted = chrome.fitted(size: shorter, safeInsets: entry.safeInsets, shape: chrome.shape)
+            XCTAssertEqual(adapted.source, .fallback(entry.name))
+            XCTAssertEqual(adapted.clock, entry.clock, entry.name)
+            XCTAssertEqual(adapted.cutout, entry.cutout, entry.name)
+        }
+        // The closed screen is still what a split's size alone resolves to.
+        let bare = WindowChrome.resolved(size: DuoPostures.splitFlat.size, safeInsets: DuoPostures.splitFlat.safeInsets,
+                                         divisions: [], occlusions: [])
+        XCTAssertEqual(bare.fitted(size: bare.size, safeInsets: bare.safeInsets, shape: bare.shape), bare)
+    }
+
+    // MARK: Live reader
+
+    private final class ChromeBox { var chrome = WindowChrome.unknown }
+
+    private struct ChromeProbe: View {
+        let box: ChromeBox
+        @Environment(\.windowChrome) private var chrome
+
+        var body: some View {
+            Color.clear.onChange(of: chrome, initial: true) { _, new in box.chrome = new }
+        }
+    }
+
+    /// The chrome `readsWindowShape()` builds for a hosted window of `size` with these extra side insets.
+    @MainActor
+    private func liveChrome(size: CGSize, leading: CGFloat = 0, trailing: CGFloat = 0) -> WindowChrome {
+        let box = ChromeBox()
+        let host = UIHostingController(rootView: ChromeProbe(box: box).readsWindowShape())
+        let container = UIViewController()
+        container.additionalSafeAreaInsets = UIEdgeInsets(top: 0, left: leading, bottom: 0, right: trailing)
+        container.addChild(host)
+        container.view.addSubview(host.view)
+        host.view.frame = CGRect(origin: .zero, size: size)
+        host.didMove(toParent: container)
+        let window = UIWindow(frame: CGRect(origin: .zero, size: size))
+        window.rootViewController = container
+        window.isHidden = false
+        for _ in 0..<5 {
+            container.view.setNeedsLayout()
+            container.view.layoutIfNeeded()
+            RunLoop.main.run(until: Date().addingTimeInterval(0.05))
+        }
+        window.isHidden = true
+        return box.chrome
+    }
+
+    /// The root reader measures the window's own safe area, so a dock strip with nothing reported finds its entry.
+    @MainActor
+    func testTheLiveReaderFindsTheStripAndItsEntryWithNothingReported() {
+        let cases: [(DuoPostures.Entry, CGFloat, CGFloat)] = [
+            (DuoPostures.closed, 0, 84), (DuoPostures.tentRight, 0, 84), (DuoPostures.tentLeft, 84, 0),
+        ]
+        for (entry, leading, trailing) in cases {
+            let chrome = liveChrome(size: entry.size, leading: leading, trailing: trailing)
+            #if compiler(>=6.4)
+            if #available(iOS 27.1, *) { continue }  // The system may report regions there; this checks the fallback.
+            #endif
+            XCTAssertEqual(chrome.size, entry.size, entry.name)
+            XCTAssertEqual(chrome.safeInsets.leading, leading, accuracy: 0.5, entry.name)
+            XCTAssertEqual(chrome.safeInsets.trailing, trailing, accuracy: 0.5, entry.name)
+            XCTAssertEqual(chrome.strip?.side, entry.stripSide, entry.name)
+            XCTAssertEqual(chrome.source, .fallback(entry.name))
+            XCTAssertEqual(chrome.clock, entry.clock, entry.name)
+            XCTAssertEqual(chrome.cutout, entry.cutout, entry.name)
         }
     }
 }
