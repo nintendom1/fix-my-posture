@@ -76,6 +76,8 @@ final class WorkoutReminderCoordinator: WorkoutReminderManaging, WorkoutObservin
     private let assessments: (any AssessmentRepository)?
     private let personaCatalog: PersonaContentCatalog?
     private let personaTraces: (any PersonaTraceStoring)?
+    /// The notification permission as of the last reconcile, for the persona debug page, which cannot await iOS.
+    private var lastKnownAuthorization: WorkoutReminderAuthorizationStatus?
     private let quietHours: any QuietHoursProviding
     private let personaPolicy: PersonaPolicy
     private let isAppActive: () -> Bool
@@ -237,7 +239,9 @@ final class WorkoutReminderCoordinator: WorkoutReminderManaging, WorkoutObservin
     }
 
     func authorizationStatus() async -> WorkoutReminderAuthorizationStatus {
-        await scheduler.authorizationStatus()
+        let status = await scheduler.authorizationStatus()
+        lastKnownAuthorization = status
+        return status
     }
 
     func reconcileNow(requestAuthorizationIfNeeded: Bool = false, evaluatesPersona: Bool = true) async {
@@ -253,6 +257,7 @@ final class WorkoutReminderCoordinator: WorkoutReminderManaging, WorkoutObservin
         if authorization == .notDetermined && requestAuthorizationIfNeeded {
             authorization = await scheduler.requestAuthorization()
         }
+        lastKnownAuthorization = authorization
         guard authorization == .authorized else {
             eventLog.record("reconcile: notifications are not authorized (\(authorization)), cleared pending reminders")
             await scheduler.replaceRequests([])
@@ -748,7 +753,10 @@ extension WorkoutReminderCoordinator: PersonaDebugProviding {
             pendingCount: state.sent.filter { $0.isPending(asOf: currentTime) }.count,
             quietHoursSummary: quietHours.summary,
             isQuietNow: quietHours.quietInterval(containing: currentTime, calendar: calendar) != nil,
-            personaResetDate: preferences.personaResetDate
+            personaResetDate: preferences.personaResetDate,
+            remindersEnabled: context.settings.enabled,
+            style: context.settings.style,
+            authorization: lastKnownAuthorization
         )
     }
 

@@ -18,6 +18,35 @@ struct PersonaStatus: Equatable {
     let quietHoursSummary: String
     let isQuietNow: Bool
     let personaResetDate: Date?
+    /// Workout Reminders are on. The three facts below name why the persona cannot speak when `isActive` is false.
+    var remindersEnabled = true
+    var style: WorkoutReminderStyle = .character
+    /// The last notification permission the coordinator saw; nil until it has asked iOS once.
+    var authorization: WorkoutReminderAuthorizationStatus?
+
+    /// A copy with the two headline facts changed, for tests and previews.
+    func with(extraPersonableEnabled: Bool, isActive: Bool) -> PersonaStatus {
+        var copy = PersonaStatus(
+            extraPersonableEnabled: extraPersonableEnabled, isActive: isActive, familiarity: familiarity,
+            trajectory: trajectory, cooling: cooling, standaloneCountToday: standaloneCountToday, dailyCap: dailyCap,
+            pendingCount: pendingCount, quietHoursSummary: quietHoursSummary, isQuietNow: isQuietNow,
+            personaResetDate: personaResetDate
+        )
+        copy.remindersEnabled = remindersEnabled
+        copy.style = style
+        copy.authorization = authorization
+        return copy
+    }
+
+    /// The exact reason the persona can or cannot speak, for the debug page.
+    func availabilityLabel(contentLoadFailed: Bool) -> String {
+        if contentLoadFailed { return "Content unavailable" }
+        guard extraPersonableEnabled else { return "Inactive" }
+        if !remindersEnabled { return "Reminders are off" }
+        if style != .character { return "Style is Plain" }
+        if authorization == .denied { return "Notifications not allowed in iOS Settings" }
+        return isActive ? "Active" : "Inactive"
+    }
 
     static let inactive = PersonaStatus(
         extraPersonableEnabled: false, isActive: false, familiarity: .new, trajectory: .unknown, cooling: .none,

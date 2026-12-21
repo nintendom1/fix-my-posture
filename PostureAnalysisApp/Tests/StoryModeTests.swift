@@ -258,6 +258,58 @@ final class StoryModeTests: XCTestCase {
         XCTAssertEqual(settings.storyDayNote, "No week is running.")
     }
 
+    // MARK: Reset story
+
+    func testResetStoryFromSettingsAsksFirstThenPlaysFirstRunWithNoCreditForOldWorkouts() {
+        let keeper = makeKeeper()
+        keeper.apply(.visitStarted(sceneID: "first-run"))
+        keeper.apply(.visitWorkoutReached)
+        history.records = [record(startedAt: clock.date)]
+        keeper.launch()
+        keeper.apply(.visitStarted(sceneID: "daily"))
+        XCTAssertNotNil(keeper.state.activeVisit)
+        var changes = 0
+        keeper.onChange = { changes += 1 }
+        clock.advance(days: 1)
+        let settings = SettingsViewModel(preferences: InMemoryPreferences(), router: AppRouter(),
+                                         restartStory: { keeper.resetStory() })
+
+        XCTAssertTrue(settings.canResetStory)
+        settings.requestStoryReset()
+        XCTAssertTrue(settings.isStoryResetConfirmationPresented)
+        settings.cancelStoryReset()
+        XCTAssertFalse(settings.isStoryResetConfirmationPresented)
+        XCTAssertNotNil(keeper.state.currentCycle, "cancel changes nothing")
+
+        settings.requestStoryReset()
+        settings.confirmStoryReset()
+
+        XCTAssertFalse(settings.isStoryResetConfirmationPresented)
+        XCTAssertGreaterThan(changes, 0, "Home is told")
+        XCTAssertNil(keeper.state.activeVisit, "the resume point goes")
+        XCTAssertEqual(keeper.plan(playedThisVisit: []), [.scene("first-run")])
+        let home = StoryProgressHomeStateProvider(keeper: keeper).homeState(asOf: clock.date)
+        XCTAssertEqual(home.summary, "Day 1")
+        // The workout from before the reset stays in history but earns the new story nothing, even on relaunch.
+        keeper.launch()
+        XCTAssertTrue(keeper.state.creditedWorkoutIDs.isEmpty)
+        XCTAssertTrue(keeper.state.preIntroWorkouts.isEmpty)
+        XCTAssertEqual(history.records.count, 1)
+    }
+
+    func testResetStoryReplansHerVoiceWhenItHadAStory() {
+        let keeper = makeKeeper()
+        keeper.apply(.visitStarted(sceneID: "first-run"))
+        keeper.apply(.visitWorkoutReached)
+        history.records = [record(startedAt: clock.date)]
+        keeper.workoutSaved(StoryWorkoutFacts(record: history.records[0]))
+        keeper.apply(.sceneCompleted(id: "first-run"))
+        var replans = 0
+        keeper.onVoiceInputsChanged = { replans += 1 }
+        keeper.resetStory()
+        XCTAssertGreaterThan(replans, 0)
+    }
+
     func testAWeeksHighlightsAfterNextDayAreItsOwnWorkouts() {
         let keeper = makeKeeper()
         keeper.apply(.visitStarted(sceneID: "first-run"))

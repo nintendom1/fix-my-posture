@@ -227,6 +227,7 @@ final class AdvanceDayTests: XCTestCase {
         )
         state.workoutStartDates = ["a": day(2)]
         state.ignoredThrough = day(-30)
+        state.playthroughStartedAt = day(-40)
         // A new field must be filled in above, or its day keys would go unchecked.
         assertFilled(state, path: "state")
 

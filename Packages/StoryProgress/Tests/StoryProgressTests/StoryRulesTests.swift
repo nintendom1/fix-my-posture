@@ -413,6 +413,7 @@ final class StoryRulesTests: XCTestCase {
         let fresh = Fx.apply(.newPlaythrough, s, now)
         var expected = StoryState()
         expected.lastSeenDate = now
+        expected.playthroughStartedAt = now
         XCTAssertEqual(fresh, expected)
     }
 
