@@ -261,22 +261,48 @@ final class TentModeTests: XCTestCase {
 
     // MARK: Story and Home
 
-    func testTheWideBranchesTakeThePicturesShareAsAValue() {
+    func testTentStoryIsThePortraitArrangementWithTheControlsAgainstTheStrip() {
         XCTAssertEqual(StoryLayout.widePictureShare, 0.5)
-        XCTAssertEqual(StoryLayout.tentPictureShare, 0.35)
-        let story = StoryLayout.make(container: Tent.window, safeInsets: Tent.insets, scaledDialogueHeight: 130,
+        let right = StoryLayout.make(container: Tent.window, safeInsets: Tent.insets, scaledDialogueHeight: 130,
                                      shape: .shortWide)
-        XCTAssertEqual(story.column.minX, 678 * 0.35, accuracy: 0.01)
-        let flat = StoryLayout.make(container: CGSize(width: 951, height: 669), safeInsets: Tent.insets,
-                                    scaledDialogueHeight: 130, shape: .wide(gutter: nil))
-        XCTAssertEqual(flat.column.minX, 475.5, accuracy: 0.01, ".wide is unchanged")
+        let left = StoryLayout.make(container: Tent.window, safeInsets: Tent.leftInsets, scaledDialogueHeight: 130,
+                                    shape: .shortWide)
+        XCTAssertEqual(right.controlsAxis, .vertical)
+        // 5 x 44 plus four gaps of 10, against the strip with the usual margin.
+        XCTAssertEqual(right.controls, CGRect(x: 532, y: 86, width: 44, height: 260))
+        XCTAssertEqual(left.controls, CGRect(x: 102, y: 86, width: 44, height: 260))
+        XCTAssertEqual(right.stage, CGRect(x: 0, y: 0, width: 594, height: 466), "she is centred in what the strip leaves")
+        XCTAssertEqual(left.stage, CGRect(x: 84, y: 0, width: 594, height: 466))
+        for (layout, clock) in [(right, Tent.clock), (left, Tent.leftClock)] {
+            XCTAssertFalse(layout.text.intersects(layout.controls))
+            XCTAssertFalse(layout.text.intersects(clock))
+            XCTAssertFalse(layout.ground.intersects(layout.controls))
+            XCTAssertFalse(layout.controls.intersects(clock))
+            XCTAssertGreaterThanOrEqual(layout.controls.width, 44)
+            XCTAssertEqual(layout.text.height, 118, "the ground keeps to about 30% of the height")
+            let sprite = layout.spriteFrame(aspect: 0.6)
+            XCTAssertEqual(sprite.midX, layout.stage.midX, accuracy: 0.01)
+            XCTAssertGreaterThanOrEqual(sprite.minY, 0, "her head stays on screen")
+            XCTAssertGreaterThanOrEqual(sprite.height, 300, "she stands large")
+        }
+        XCTAssertEqual(right.text.minX, 18)
+        XCTAssertEqual(right.text.maxX, 506, "a margin short of the porcelain, which stops a gap short of the controls")
+        XCTAssertEqual(left.text.minX, 172)
+        XCTAssertEqual(left.text.maxX, 660)
+        XCTAssertEqual(right.controlsOffset.width, 514, accuracy: 0.01, "the column is moved from the flow's own place")
+    }
+
+    func testTentHomeIsThePhoneArrangementScaledToTheWindow() {
         let home = HomeLayout.make(shape: .shortWide, isAccessibilitySize: false,
                                    window: HomeWindow(size: Tent.window, safeTop: 0))
-        XCTAssertEqual(home.columnLeading, 678 * 0.35, accuracy: 0.01)
-        XCTAssertTrue(home.pinsPicture)
+        XCTAssertEqual(home.heroHeight, 256, "about 55% of 466")
+        XCTAssertEqual(home.columnLeading, 0)
+        XCTAssertFalse(home.pinsPicture)
+        XCTAssertFalse(home.hugsHero)
         let wideHome = HomeLayout.make(shape: .wide(gutter: nil), isAccessibilitySize: false,
                                        window: HomeWindow(size: CGSize(width: 951, height: 669), safeTop: 0))
         XCTAssertEqual(wideHome.columnLeading, 475.5, accuracy: 0.01)
+        XCTAssertTrue(wideHome.hugsHero)
     }
 
     private enum Posture {
