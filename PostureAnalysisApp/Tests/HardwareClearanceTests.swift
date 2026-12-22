@@ -37,6 +37,13 @@ final class HardwareClearanceTests: XCTestCase {
         XCTAssertEqual(padding.trailing, 54)
     }
 
+    func testAScrollViewAcrossTheLaptopFoldEndsAboveIt() throws {
+        let laptop = try chrome("laptop")
+        XCTAssertEqual(laptop.roomUnderFold(of: CGRect(x: 0, y: 100, width: 669, height: 600)), 244.5)
+        XCTAssertEqual(laptop.roomUnderFold(of: CGRect(x: 0, y: 500, width: 669, height: 400)), 0)
+        XCTAssertEqual(try chrome("tall").roomUnderFold(of: CGRect(x: 0, y: 100, width: 669, height: 600)), 0)
+    }
+
     func testOrdinaryIPhonesGetNoRoom() throws {
         for name in ["se", "pro", "proMax"] {
             let phone = try chrome(name)

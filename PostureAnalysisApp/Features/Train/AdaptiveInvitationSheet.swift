@@ -21,22 +21,31 @@ struct AdaptiveInvitationSheet: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 18) {
-            VStack(alignment: .leading, spacing: 10) {
-                Text(AdaptiveInvitationCopy.title)
-                    .font(HomeStyle.storyHeading)
-                    .foregroundStyle(ColorTokens.palette(for: .light).textPrimary)
-                    .accessibilityIdentifier("adaptiveInvitationTitle")
-                    .designAnchor("adaptive.title", role: .text,
-                                  reference: Text(AdaptiveInvitationCopy.title).font(HomeStyle.storyHeading))
+            // At the largest text the words outgrow the sheet: they scroll, and the two buttons stay where they are.
+            ScrollView {
+                VStack(alignment: .leading, spacing: 10) {
+                    Text(AdaptiveInvitationCopy.title)
+                        .font(HomeStyle.storyHeading)
+                        .foregroundStyle(ColorTokens.palette(for: .light).textPrimary)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .accessibilityIdentifier("adaptiveInvitationTitle")
+                        .designAnchor("adaptive.title", role: .text,
+                                      reference: Text(AdaptiveInvitationCopy.title).font(HomeStyle.storyHeading))
 
-                Text(AdaptiveInvitationCopy.body)
-                    .font(HomeStyle.sans(.callout))
-                    .foregroundStyle(ColorTokens.palette(for: .light).textSecondary)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .accessibilityIdentifier("adaptiveInvitationBody")
+                    Text(AdaptiveInvitationCopy.body)
+                        .font(HomeStyle.sans(.callout))
+                        .foregroundStyle(ColorTokens.palette(for: .light).textSecondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .accessibilityIdentifier("adaptiveInvitationBody")
+                        .designAnchor("adaptive.body", role: .text,
+                                      reference: Text(AdaptiveInvitationCopy.body).font(HomeStyle.sans(.callout)))
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .designAuditScrollContent("adaptive")
             }
-
-            Spacer(minLength: 0)
+            .scrollBounceBehavior(.basedOnSize)
+            .designAuditScrollViewport("adaptive")
+            .stopsAboveFold()
 
             PrimaryButton(
                 title: AdaptiveInvitationCopy.findStartingPoint,
@@ -46,6 +55,8 @@ struct AdaptiveInvitationSheet: View {
                 variant: .rePhase,
                 action: onAccept
             )
+            // At the largest text on one side of a book fold the label would otherwise be cut short.
+            .minimumScaleFactor(0.8)
             .frame(maxWidth: .infinity)
             .accessibilityIdentifier("adaptiveInvitationFindStartingPoint")
             .designAnchor("adaptive.accept", role: .control)

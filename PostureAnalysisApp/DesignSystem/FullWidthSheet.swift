@@ -53,6 +53,7 @@ private struct SheetClearance: ViewModifier {
         if #available(iOS 18.0, *) {
             room.presentationSizing(BesideFoldSizing(width: chrome.cardWidthBesideFold))
         } else {
+            // No fallback for a book card too narrow to pick a side of the fold: no foldable runs iOS 17.
             room
         }
     }

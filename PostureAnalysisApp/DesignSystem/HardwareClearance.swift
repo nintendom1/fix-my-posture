@@ -49,6 +49,14 @@ extension WindowChrome {
         return EdgeInsets(top: 0, leading: leading, bottom: 0, trailing: trailing)
     }
 
+    /// How much of the bottom of a scroll view at `rect` must give way so that it ends above a flat half-open fold:
+    /// words then scroll on the upright half, never resting across it.
+    func roomUnderFold(of rect: CGRect) -> CGFloat {
+        let fold = divisions.first { $0.isActive && $0.frame.width >= $0.frame.height }?.frame
+        guard let fold, fold.minY > rect.minY, fold.minY < rect.maxY else { return 0 }
+        return rect.maxY - fold.minY
+    }
+
     /// The extra room beyond `margin` that content in `area` keeps at a side to pass a camera cutout against it.
     private func sideCutoutPadding(margin: CGFloat, in area: CGRect) -> CGFloat {
         var padding: CGFloat = 0
@@ -140,6 +148,20 @@ private struct RestsClear: ViewModifier {
     }
 }
 
+private struct StopsAboveFold: ViewModifier {
+    @Environment(\.windowChrome) private var chrome
+    /// The room offered, the part given up included, so measuring never feeds back.
+    @State private var frame = CGRect.zero
+
+    func body(content: Content) -> some View {
+        content
+            .padding(.bottom, chrome.roomUnderFold(of: frame))
+            .onGeometryChange(for: CGRect.self) { [active = chrome.hasHardware] in
+                active ? $0.frame(in: .global) : .zero
+            } action: { new in Task { @MainActor in frame = new } }
+    }
+}
+
 private struct HardwareColumn: ViewModifier {
     let margin: CGFloat
     @Environment(\.windowChrome) private var chrome
@@ -154,6 +176,9 @@ extension View {
     func restsClear(in space: String, origin: CGPoint? = nil) -> some View {
         modifier(RestsClear(space: space, origin: origin))
     }
+
+    /// On a scroll view that takes the rest of a page or sheet.
+    func stopsAboveFold() -> some View { modifier(StopsAboveFold()) }
 
     /// On a scrolling column that keeps `margin` at its sides.
     func hardwareColumn(margin: CGFloat) -> some View { modifier(HardwareColumn(margin: margin)) }

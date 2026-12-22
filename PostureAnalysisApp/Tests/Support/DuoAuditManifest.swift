@@ -509,6 +509,13 @@ enum DuoAuditManifest {
                     "Developer diagnostics"]
         let settings = ["settings.done", "settings.slider.settingsMusicVolume",
                         "settings.slider.settingsEffectsVolume"] + rows.map { "settings.row.\($0)" }
+        let switches = ["Spoken coaching", "Voice commands", "Music", "Effects", "Start by holding position",
+                        "Tilt warnings"].map { rowSwitch in
+            var requirement = AuditRequirement(id: "settings.row.\(rowSwitch).switch", role: .control)
+            requirement.within = "settings.row.\(rowSwitch)"
+            requirement.isNativeSwitch = true
+            return requirement
+        }
         let roots: [(String, [String], @MainActor () -> AnyView)] = [
             ("routines", routines + cards.flatMap { ["\($0).menu", "\($0).start"] },
              { AnyView(RoutinesFixtures.designTabView) }),
@@ -517,11 +524,12 @@ enum DuoAuditManifest {
             ("settings", settings, { AnyView(SettingsFixtures.screen()) })
         ]
         return roots.map { screen, controls, make in
-            ScreenState(screen: screen, state: "root", variant: "base", sizes: standardOnly, make: { _, _ in make() },
+            ScreenState(screen: screen, state: "root", variant: "base", sizes: large, make: { _, _ in make() },
                         required: { _ in
                 // Settings is presented over the tabs.
                 (screen == "settings" ? [] : tabBar)
                     + [AuditRequirement(id: "\(screen).title", role: .text)]
+                    + (screen == "settings" ? switches : [])
                     + controls.map { id in
                         var requirement = AuditRequirement(id: id, role: .control)
                         // A routine card is one button, with its menu and Start drawn on top of it on purpose.
@@ -544,6 +552,7 @@ enum DuoAuditManifest {
             })
         }, required: { _ in
             [AuditRequirement(id: "adaptive.title", role: .text),
+             AuditRequirement(id: "adaptive.body", role: .text),
              AuditRequirement(id: "adaptive.accept", role: .control),
              AuditRequirement(id: "adaptive.notNow", role: .control)]
         })]

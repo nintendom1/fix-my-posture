@@ -47,11 +47,18 @@ final class DuoAuditTests: XCTestCase {
         var renders = 0
         for state in states {
             for fixture in fixtures {
+                var standard: Data?
                 for size in state.sizes {
                     let cell = Cell(screen: state.screen, state: state.state, variant: state.variant,
                                     posture: fixture.name, size: size)
-                    let (found, count) = try audit(state, fixture: fixture, size: size)
+                    let (found, count, drawn) = try audit(state, fixture: fixture, size: size)
                     renders += count
+                    // Every screen scales, so two sizes drawn alike mean the larger one never reached it.
+                    if size.isAccessibilitySize, drawn == standard {
+                        failures.append("\(cell.screen)-\(cell.state)-\(cell.variant)-\(cell.posture): draws the same at "
+                                        + "both text sizes, so the largest text was never audited")
+                    }
+                    if size == .large { standard = drawn }
                     let ledger = fixture.isDuo ? DuoAuditKnownFailures.all : DuoAuditPhoneBaseline.all
                     let entries = ledger.filter {
                         $0.matches(screen: cell.screen, state: cell.state, variant: cell.variant, posture: cell.posture,
@@ -92,9 +99,10 @@ final class DuoAuditTests: XCTestCase {
         XCTAssertTrue(failures.isEmpty, "\(failures.count) audit mismatches:\n" + failures.joined(separator: "\n"))
     }
 
-    /// One cell's violations; a second render without her art when her cut edge is inside the window.
+    /// One cell's violations, the renders it took and the pixels drawn; a second render without her art when her cut
+    /// edge is inside the window.
     private func audit(_ state: ScreenState, fixture: PostureFixture,
-                       size: DynamicTypeSize) throws -> ([DuoViolation], Int) {
+                       size: DynamicTypeSize) throws -> ([DuoViolation], Int, Data?) {
         let chrome = fixture.chrome
         let pictures = Self.savesPictures
         let key = "\(state.key)-\(fixture.name)-\(Self.sizeName(size))"
@@ -144,7 +152,7 @@ final class DuoAuditTests: XCTestCase {
             let image = DuoHardwareOverlay.compose(sharp.image, chrome: chrome)
             try image.pngData()?.write(to: url.appendingPathComponent("\(key).png"), options: .atomic)
         }
-        return (violations, renders)
+        return (violations, renders, result.image.cgImage?.dataProvider?.data as Data?)
     }
 
     /// The last 12 pt of her picture above its cut edge, inside the window: it must be covered (rule R5). Nil when
@@ -319,8 +327,19 @@ final class DuoAuditTests: XCTestCase {
             // F1: a system tab button on the clock is judged like any control; scroll content may pass under it.
             "tabOnClock": record(CGRect(x: 390, y: 100, width: 60, height: 48), .control),
             "tabOverList": record(CGRect(x: 120, y: 620, width: 60, height: 48), .control),
-            "listRow": record(CGRect(x: 100, y: 630, width: 100, height: 44), .control, scroll: "list")
+            "listRow": record(CGRect(x: 100, y: 630, width: 100, height: 44), .control, scroll: "list"),
+            // F9: a switch whose row takes taps only on its label has dead strips beside the switch.
+            "deadRow": record(CGRect(x: 120, y: 120, width: 240, height: 52), .control),
+            "deadRow.switch": record(CGRect(x: 300, y: 130, width: 51, height: 31), .control),
+            "liveRow": record(CGRect(x: 120, y: 420, width: 240, height: 52), .control),
+            "liveRow.switch": record(CGRect(x: 300, y: 430, width: 51, height: 31), .control)
         ]
+        func nativeSwitch(of row: String) -> AuditRequirement {
+            var requirement = AuditRequirement(id: "\(row).switch", role: .control)
+            requirement.within = row
+            requirement.isNativeSwitch = true
+            return requirement
+        }
         let required = [
             AuditRequirement(id: "clean", role: .control, planned: column, dock: true),
             AuditRequirement(id: "onCutout", role: .control),
@@ -341,10 +360,14 @@ final class DuoAuditTests: XCTestCase {
             AuditRequirement(id: "tabOnClock", role: .control, isSystemBar: true),
             AuditRequirement(id: "tabOverList", role: .control, isSystemBar: true),
             AuditRequirement(id: "listRow", role: .control),
-            AuditRequirement(id: "tabAbsent", role: .control, isSystemBar: true)
+            AuditRequirement(id: "tabAbsent", role: .control, isSystemBar: true),
+            AuditRequirement(id: "deadRow", role: .control), nativeSwitch(of: "deadRow"),
+            AuditRequirement(id: "liveRow", role: .control), nativeSwitch(of: "liveRow")
         ]
+        // The label's share of the first row, and the whole of the second.
+        let taps = [CGRect(x: 120, y: 120, width: 180, height: 52), CGRect(x: 120, y: 420, width: 240, height: 52)]
         let ids = Set(DuoAudit.violations(records: records, scrolls: [:], required: required, chrome: chrome,
-                                          isHandheld: true, isAccessibilitySize: false).map(\.id))
+                                          isHandheld: true, isAccessibilitySize: false, tapTargets: taps).map(\.id))
         let expected: Set<ViolationID> = [
             ViolationID("R1", "onCutout", "cutout"), ViolationID("R1", "onCutout", "clock"),
             ViolationID("R2", "small", "size"), ViolationID("R2", "overlapA", "overlapB"),
@@ -354,7 +377,8 @@ final class DuoAuditTests: XCTestCase {
             ViolationID("R4", "farSide", "strip"), ViolationID("R9", "farSide", "strip"),
             ViolationID("M", "twice", "duplicate"), ViolationID("M", "absent", "missing"),
             ViolationID("R6", "squashed", "height"), ViolationID("R6", "scaledShort", "height"),
-            ViolationID("R1", "tabOnClock", "clock"), ViolationID("M", "tabAbsent", "missing")
+            ViolationID("R1", "tabOnClock", "clock"), ViolationID("M", "tabAbsent", "missing"),
+            ViolationID("R2", "deadRow.switch", "row")
         ]
         XCTAssertEqual(ids, expected)
     }

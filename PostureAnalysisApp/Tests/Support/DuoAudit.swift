@@ -48,6 +48,9 @@ struct AuditRequirement {
     /// A button of a system bar that scroll content passes under, as the tab bar is: overlapping such content is not
     /// a finding, and it claims no tap target.
     var isSystemBar = false
+    /// The system's switch inside the row named by `within`. Its own size is the system's; the row's tap target must
+    /// cover the whole row, so no strip beside the switch is dead.
+    var isNativeSwitch = false
     /// Her picture may not show within its frame: it would cross her (rule R5, judged on pixels).
     var clearOfArt = false
 }
@@ -85,8 +88,8 @@ enum DuoAudit {
         for (id, record) in controls where !listed.contains(id) {
             add("M", id, "unlisted", "\(record.frame) is in no requirement")
         }
-        let systemBar = Set(required.filter(\.isSystemBar).map(\.id))
-        let (claimed, unanchored) = claim(tapTargets, by: controls.filter { !systemBar.contains($0.key) })
+        let systemOwned = Set(required.filter { $0.isSystemBar || $0.isNativeSwitch }.map(\.id))
+        let (claimed, unanchored) = claim(tapTargets, by: controls.filter { !systemOwned.contains($0.key) })
         if !unanchored.isEmpty {
             let frames = unanchored.map { "\($0.integral)" }.sorted().joined(separator: ", ")
             add("M", "tapTarget", "unanchored", "no control anchor on \(frames)")
@@ -121,10 +124,12 @@ enum DuoAudit {
 
             // R1: nothing read or tapped within 8 pt of an occlusion, nor across an active fold.
             if onScreen, [.control, .text, .card].contains(role) {
-                for occlusion in chrome.occlusions where chrome.keepOut(occlusion).intersects(frame) {
+                // Flush with a keep-out is clear of it: a layout that steps exactly past one lands a float either side.
+                let solid = frame.insetBy(dx: 0.01, dy: 0.01)
+                for occlusion in chrome.occlusions where chrome.keepOut(occlusion).intersects(solid) {
                     add("R1", id, name(occlusion.kind), "\(frame) meets \(occlusion.frame) + 8")
                 }
-                for division in chrome.divisions where division.isActive && division.frame.intersects(frame) {
+                for division in chrome.divisions where division.isActive && division.frame.intersects(solid) {
                     add("R1", id, "division", "\(frame) crosses \(division.frame)")
                 }
             }
@@ -133,7 +138,15 @@ enum DuoAudit {
             if role == .control {
                 let whole = record.frame
                 // The size is the tappable one, which a frame around a button does not enlarge.
-                let size = claimed[id]?.size ?? whole.size
+                if requirement.isNativeSwitch {
+                    let row = requirement.within.flatMap { owner in records[owner].map { ($0.frame, claimed[owner]) } }
+                    if let (frame, target) = row, target?.insetBy(dx: -1, dy: -1).contains(frame) != true {
+                        add("R2", id, "row", "the switch at \(record.frame) has no row target covering \(frame)")
+                    }
+                }
+                let size = requirement.isNativeSwitch ? CGSize(width: AgentLayoutReport.minimumTarget,
+                                                               height: AgentLayoutReport.minimumTarget)
+                    : claimed[id]?.size ?? whole.size
                 if size.width < AgentLayoutReport.minimumTarget - 0.5
                     || size.height < AgentLayoutReport.minimumTarget - 0.5 {
                     add("R2", id, "size", "target \(size)")

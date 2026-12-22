@@ -113,6 +113,8 @@ enum SnapshotHost {
         }
         let window = DesignWindow(size: size, safeArea: safeArea)
         window.overrideUserInterfaceStyle = colorScheme == .dark ? .dark : .light
+        // A presented sheet reads its text size from the window's traits, not from the presenter's environment.
+        if chrome != nil { window.traitOverrides.preferredContentSizeCategory = UIContentSizeCategory(dynamicTypeSize) }
         let previousKeyWindow = UIApplication.shared.windows.first(where: \.isKeyWindow)
         window.rootViewController = controller
         controller.view.backgroundColor = .clear
@@ -165,6 +167,7 @@ enum SnapshotHost {
         let layoutsAtCapture = DesignAnchorRegistry.shared.layouts
         let targetsAtCapture = DesignAnchorRegistry.shared.tapTargets
         let tabsAtCapture = chrome == nil ? [] : tabBarButtons(in: window)
+        let switchesAtCapture = chrome == nil ? [] : frames(of: UISwitch.self, in: window)
         let hostSafeAreaInsets = controller.view.safeAreaInsets
         let hostFrameInWindow = controller.view.convert(controller.view.bounds, to: window)
         let format = UIGraphicsImageRendererFormat()
@@ -195,6 +198,14 @@ enum SnapshotHost {
                 result.records["tabBar.tab\(index)"] = DesignAnchorRecord(frame: frame, role: .control, planned: nil,
                                                                         count: 1, text: nil, scroll: nil)
             }
+            // Each native switch is named after the smallest control it sits in, its row.
+            for (index, frame) in switchesAtCapture.enumerated() {
+                let row = recordsAtCapture
+                    .filter { $0.value.role == .control && $0.value.frame.contains(CGPoint(x: frame.midX, y: frame.midY)) }
+                    .min { $0.value.frame.width * $0.value.frame.height < $1.value.frame.width * $1.value.frame.height }
+                result.records[row.map { "\($0.key).switch" } ?? "switch.\(index)"] = DesignAnchorRecord(
+                    frame: frame, role: .control, planned: nil, count: 1, text: nil, scroll: row?.value.scroll)
+            }
             result.scrolls = scrollsAtCapture
             result.layouts = layoutsAtCapture
             result.tapTargets = targetsAtCapture
@@ -219,16 +230,26 @@ enum SnapshotHost {
         return result
     }
 
+    /// The view and everything shown inside it.
+    @MainActor
+    private static func shown(_ view: UIView) -> [UIView] {
+        guard !view.isHidden, view.alpha > 0.01 else { return [] }
+        return [view] + view.subviews.flatMap { shown($0) }
+    }
+
+    /// Every shown view of a type, as drawn, in window points: for system controls, which no anchor can sit on.
+    @MainActor
+    static func frames<V: UIView>(of type: V.Type, in window: UIWindow) -> [CGRect] {
+        shown(window).compactMap { $0 as? V }.map { $0.convert($0.bounds, to: window) }
+            .filter { $0.width > 0.5 && $0.height > 0.5 }
+    }
+
     /// The native tab bar's buttons as drawn, left to right, in window points. The system lays them out, so no anchor
     /// can sit on them: they are read from the hosted view hierarchy.
     @MainActor
     static func tabBarButtons(in window: UIWindow) -> [CGRect] {
-        func shown(_ view: UIView) -> [UIView] {
-            guard !view.isHidden, view.alpha > 0.01 else { return [] }
-            return [view] + view.subviews.flatMap(shown)
-        }
         let frames = shown(window).compactMap { $0 as? UITabBar }
-            .flatMap(shown)
+            .flatMap { shown($0) }
             .compactMap { $0 as? UIControl }
             .map { $0.convert($0.bounds, to: window) }
             .filter { $0.width > 0.5 && $0.height > 0.5 }
