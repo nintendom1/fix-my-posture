@@ -415,9 +415,10 @@ struct WorkoutCameraScreen: View {
                                // Once, and only what still applies: the card can be tapped while it fades out, and
                                // the set may have moved on under the finger.
                                guard isFanOpen, offeredNow.contains(choice) else { return }
-                               playCue(.menuSelect)
-                               closeFan(returningFocus: true)
-                               sendControl(choice)
+                               TapButton<EmptyView>.fire(cue: .menuSelect, play: { playCue($0) }) {
+                                   closeFan(returningFocus: true)
+                                   sendControl(choice)
+                               }
                            },
                            onClose: { closeFan(returningFocus: true) })
                     // The card grows out of the button's side of itself, in one piece.
