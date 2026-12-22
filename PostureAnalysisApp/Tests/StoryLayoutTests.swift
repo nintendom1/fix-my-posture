@@ -194,6 +194,20 @@ final class StoryLayoutTests: XCTestCase {
         XCTAssertEqual(layout.spriteFrame(aspect: aspect).minY - rise + 0.113 * 441.54, 70, accuracy: 0.01)
     }
 
+    /// A scene that draws her larger lowers her chin and raises her hair, so both are read as drawn.
+    func testAZoomIsPartOfHerRise() {
+        func rise(_ layout: StoryLayout, _ box: CGFloat) -> CGFloat {
+            layout.spriteRise(aspect: aspect, zoom: 1.6, over: layout.panel(choicesHeight: box))
+        }
+        let pro = StoryLayout.make(container: CGSize(width: 393, height: 852),
+                                   safeInsets: .init(top: 59, leading: 0, bottom: 34, trailing: 0), scaledDialogueHeight: 170)
+        XCTAssertEqual(rise(pro, 310.33), 2.87, accuracy: 0.1, "her hair reaches the safe area at 59")
+        XCTAssertEqual(rise(pro, 0), 0, "not while reading")
+        XCTAssertEqual(rise(story(DuoPostures.closed, 170), 310), 12.57, accuracy: 0.1, "her hair reaches 12")
+        XCTAssertEqual(rise(story(DuoPostures.splitFlat, 170), 310), 0, "her hair is already past the lens")
+        XCTAssertEqual(rise(story(DuoPostures.laptop, 170), 310), 0, "the sheet under her does not grow")
+    }
+
     /// In every posture, text size and chooser height her chin is clear or she is as high as she may go, and the sheet
     /// has risen at least as far as she has, so her cut edge stays behind it.
     func testHerChinIsClearAndHerCutEdgeCoveredEverywhere() {
@@ -230,6 +244,23 @@ final class StoryLayoutTests: XCTestCase {
             XCTAssertEqual(CappedHeight.cut(rows, room: room), height, accuracy: 0.01, "\(room)")
         }
         XCTAssertEqual(CappedHeight.cut([], room: 90), 90, "no rows known")
+    }
+
+    // MARK: Cut text
+
+    /// Text that does not fit ends well into a line, using the padding under it where that shows more. Where only the first
+    /// line could be cut, it stays whole and the end fades.
+    func testCutTextEndsPartWayThroughALineOrFades() {
+        let lines: [ClosedRange<CGFloat>] = (0..<4).map { CGFloat($0) * 60...CGFloat($0) * 60 + 60 }
+        for (room, spill, height, fade) in [(CGFloat(240), CGFloat(0), CGFloat(240), CGFloat(0)), (239.8, 0, 239.8, 0),
+                                            (180, 0, 159, 0), (209, 0, 159, 0), (210, 0, 210, 0), (232, 0, 219, 0),
+                                            (180, 40, 219, 0), (200, 12, 212, 0), (120, 0, 99, 0), (85, 0, 85, 21),
+                                            (85, 12, 97, 0), (60, 0, 60, 21), (30, 0, 30, 21), (10, 0, 10, 10)] {
+            let end = LineCut.end(of: lines, room: room, spill: spill)
+            XCTAssertEqual(end.height, height, accuracy: 0.01, "\(room) + \(spill)")
+            XCTAssertEqual(end.fade, fade, accuracy: 0.01, "\(room) + \(spill)")
+        }
+        XCTAssertEqual(LineCut.end(of: [], room: 90, spill: 12).height, 90, "nothing to read")
     }
 
     private func story(_ entry: DuoPostures.Entry, _ scaled: CGFloat) -> StoryLayout {
