@@ -403,20 +403,23 @@ struct StoryPlayerView<WorkoutStep: View>: View {
         }
     }
 
-    /// The text, chooser and controls stand in the layout's column; the controls may be moved off it by the layout.
+    /// The text, chooser and controls stand in the layout's column. A row of controls rides just above the ground; a
+    /// column is drawn exactly at `layout.controls`, measured from the column's top, whatever the ground's height.
     private func content(_ layout: StoryLayout) -> some View {
-        VStack(alignment: .leading, spacing: 0) {
+        // A column's slot takes all the room above the ground, so it starts at the top and never pushes the ground.
+        let isColumn = layout.controlsBox != nil
+        return VStack(alignment: .leading, spacing: 0) {
             Spacer(minLength: 0)
-            controls(axis: layout.controlsAxis)
-                // A column in tent mode stands over the flow's one-row slot, so it never pushes the ground.
+            controls(layout)
                 .frame(width: layout.controlsBox?.width, height: layout.controlsBox?.height, alignment: .topLeading)
-                .frame(height: layout.controlsBox == nil ? nil : StoryLayout.controlsHeight, alignment: .topLeading)
+                .frame(minHeight: isColumn ? 0 : nil, maxHeight: isColumn ? .infinity : nil, alignment: .topLeading)
                 // A column in the strip stands over the ground's edge, not under it.
                 .zIndex(1)
                 .padding(.leading, layout.controlsMargin)
                 .padding(.trailing, layout.controlsMargin + layout.trailingInset)
-                .padding(.bottom, layout.controlsBottomGap)
-                .offset(layout.controlsOffset)
+                .padding(.bottom, isColumn ? 0 : layout.controlsBottomGap)
+                .offset(x: layout.controlsOffset.width,
+                        y: isColumn ? layout.controls.minY - layout.column.minY : layout.controlsOffset.height)
             ground(layout)
         }
         .frame(width: layout.column.width, height: layout.column.height)
@@ -515,11 +518,12 @@ struct StoryPlayerView<WorkoutStep: View>: View {
     }
 
     /// Close, then the reading controls. At the workout step and on a broken scene only Close and History apply.
-    private func controls(axis: Axis) -> some View {
+    private func controls(_ layout: StoryLayout) -> some View {
+        let axis = layout.controlsAxis
         let reads = model.phase != .awaitingWorkout && !isFailed
         // The same buttons either way, so a turn mid-line keeps them.
         let arrangement = axis == .horizontal ? AnyLayout(HStackLayout(spacing: 10))
-                                              : AnyLayout(VStackLayout(spacing: StoryLayout.controlsColumnGap))
+                                              : AnyLayout(VStackLayout(spacing: layout.columnGap))
         return arrangement {
             controlButton("xmark", label: StoryAccessibility.close, id: "story.close",
                           cue: .menuBack) { asksToClose = true }

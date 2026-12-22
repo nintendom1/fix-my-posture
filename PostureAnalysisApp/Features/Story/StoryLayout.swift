@@ -107,6 +107,8 @@ struct StoryLayout: Equatable {
     var controlsAxis: Axis = .horizontal
     /// The size the controls take when it is not the column's width by one touch target (the tent's column).
     var controlsBox: CGSize?
+    /// The space between the column's buttons: `controlsColumnGap`, or less where the strip is short.
+    var columnGap: CGFloat { (controls.height - 5 * Self.controlsHeight) / 4 }
     /// True when the text floats over the picture on frosted glass, with no porcelain under it.
     var floatsText = false
     /// Where her eyes sit between `spriteSafeTop` and the floor, how tall she may grow as a share of the stage, and
@@ -164,20 +166,38 @@ struct StoryLayout: Equatable {
                chrome: chrome)
     }
 
-    /// The five controls as a column in the strip (`WindowChrome.dockColumn`). Where it does not fit clear of the
-    /// clock, the column is clamped into the window beside the clock, as before.
-    private static func stripColumn(_ chrome: WindowChrome, bottomMargin: CGFloat) -> CGRect {
-        if let column = chrome.dockColumn(count: 5, target: controlsHeight, gap: controlsColumnGap) { return column }
-        // No strip (a tent window with too narrow an inset): the trailing inset, as before.
+    /// The five controls as a column in the strip (`WindowChrome.dockColumn`), clear of every occlusion at either end.
+    /// Where 12 pt gaps do not fit, the gap shrinks, never below the 8 pt clearance, before any clearance is given up.
+    private static func stripColumn(_ chrome: WindowChrome) -> CGRect {
+        let tightest = WindowChrome.clearance
+        for gap in stride(from: controlsColumnGap, through: tightest, by: -1) {
+            if let column = chrome.dockColumn(count: 5, target: controlsHeight, gap: gap) { return column }
+        }
+        // Past the strip's usual edge margins, or with no strip (a tent window with too narrow an inset), the trailing
+        // inset: the free stretch nearest the clock that holds the column.
         let trailing = max(0, chrome.safeInsets.trailing)
         let strip = chrome.strip?.rect ?? CGRect(x: chrome.size.width - trailing, y: 0, width: trailing,
                                                  height: chrome.size.height)
-        let height = 5 * controlsHeight + 4 * controlsColumnGap
-        let clock = chrome.clock ?? CGRect(x: strip.minX, y: 0, width: strip.width, height: 0)
-        let wanted = clock.midY < chrome.size.height / 2 ? clock.maxY + controlsColumnGap
-                                                         : clock.minY - controlsColumnGap - height
-        let y = max(0, min(wanted, chrome.size.height - bottomMargin - height))
-        return CGRect(x: strip.midX - controlsHeight / 2, y: y, width: controlsHeight, height: height)
+        let x = strip.midX - controlsHeight / 2
+        let spans = chrome.freeSpans(over: x...x + controlsHeight)
+        let buttons = 5 * controlsHeight
+        let clockY = chrome.clock?.midY ?? 0
+        func length(_ span: ClosedRange<CGFloat>) -> CGFloat { span.upperBound - span.lowerBound }
+        func distance(_ span: ClosedRange<CGFloat>) -> CGFloat {
+            max(0, span.lowerBound - clockY, clockY - span.upperBound)
+        }
+        let y: CGFloat
+        let height: CGFloat
+        if let span = spans.filter({ length($0) >= buttons + 4 * tightest }).min(by: { distance($0) < distance($1) }) {
+            height = min(length(span), buttons + 4 * controlsColumnGap)
+            y = clockY <= span.lowerBound ? span.lowerBound : span.upperBound - height
+        } else {
+            // Nothing holds it clear (no measured posture): centred on the largest free stretch, inside the window.
+            height = buttons + 4 * tightest
+            let middle = spans.max { length($0) < length($1) }.map { ($0.lowerBound + $0.upperBound) / 2 } ?? 0
+            y = max(0, min(middle - height / 2, chrome.size.height - height))
+        }
+        return CGRect(x: x, y: y, width: controlsHeight, height: height)
     }
 
     /// The phone arrangement, or with `splitAt` her on the left of that x and the column on the right.
@@ -209,7 +229,7 @@ struct StoryLayout: Equatable {
         // A real strip (the closed Duo's) holds the controls as a column below its clock block; the row above the text
         // box goes, and she keeps that space. Ordinary iPhones have no side inset and keep the row.
         if splitAt == nil, chrome.strip?.side == .trailing {
-            let box = stripColumn(chrome, bottomMargin: max(safeInsets.bottom, margin))
+            let box = stripColumn(chrome)
             layout = layout.withControlsColumn(box, natural: controls.origin)
         }
         return layout
@@ -233,7 +253,7 @@ struct StoryLayout: Equatable {
         let bottomMargin = max(safeInsets.bottom, margin)
         let controls: CGRect
         if hasStrip {
-            controls = stripColumn(chrome, bottomMargin: bottomMargin)
+            controls = stripColumn(chrome)
         } else {
             let controlsY = max(0, min(max(safeInsets.top, margin), container.height - bottomMargin - columnHeight))
             controls = CGRect(x: stripX + (reserve - controlsHeight) / 2, y: controlsY, width: controlsHeight,
@@ -282,7 +302,7 @@ struct StoryLayout: Equatable {
         let free = CGRect(x: stripLeading, y: 0, width: container.width - stripLeading - stripTrailing,
                           height: container.height)
         // The clock block is at the top of a left strip and the bottom of a right one; the column stands against it.
-        let controls = stripColumn(chrome, bottomMargin: 0)
+        let controls = stripColumn(chrome)
         // The porcelain and the text fill the window less the strip.
         let column = free
         // A short window's rule: the ground takes about 30% of the height, and a long line scrolls.
