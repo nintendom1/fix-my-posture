@@ -88,6 +88,46 @@ final class StoryPlayerViewTests: XCTestCase {
                           file: file, line: line)
     }
 
+    // MARK: The dock strip
+
+    /// The buttons as drawn, not as planned: with the Duo closed sideways, Skip once sat on the camera lens while the
+    /// layout's own numbers were clear of it.
+    func testTheDrawnDockButtonsStayClearOfTheClockAndTheLens() throws {
+        let all = ["story.close", "story.auto", "story.speed", "story.history", "story.skip"]
+        for posture in ["tentRight", "tentLeft"] {
+            let fixture = try XCTUnwrap(DuoPostureFixtures.named(posture))
+            let chrome = fixture.chrome
+            let window = CGRect(origin: .zero, size: chrome.size)
+            let clock = try XCTUnwrap(chrome.clock), cutout = try XCTUnwrap(chrome.cutout)
+            for (state, ids) in [("line", all), ("chooserRoot", ["story.close", "story.history"])] {
+                let model = try DuoAuditManifest.storyModel(state: state, long: false)
+                let result = try SnapshotHost.render(
+                    GeometryReader { proxy in
+                        StoryPlayerView(model: model, safeInsets: proxy.safeAreaInsets, onClose: {}) {
+                            DuoAuditManifest.chooser(page: .root, longName: false)
+                        }
+                        .ignoresSafeArea()
+                    },
+                    frameId: "story-dock-\(posture)-\(state)", chrome: chrome, imageScale: 1)
+                for id in ids {
+                    let frame = try XCTUnwrap(result.records[id]?.frame, "\(posture) \(state) \(id)")
+                    let label = "\(posture) \(state) \(id) \(frame)"
+                    XCTAssertGreaterThanOrEqual(distance(frame, clock), 8, "\(label) is on the clock \(clock)")
+                    XCTAssertGreaterThanOrEqual(distance(frame, cutout), 8, "\(label) is on the lens \(cutout)")
+                    XCTAssertTrue(window.contains(frame), "\(label) leaves the window")
+                    XCTAssertGreaterThanOrEqual(frame.width, 44, label)
+                    XCTAssertGreaterThanOrEqual(frame.height, 44, label)
+                }
+            }
+        }
+    }
+
+    /// The gap between two rectangles; zero where they meet.
+    private func distance(_ first: CGRect, _ second: CGRect) -> CGFloat {
+        hypot(max(0, max(second.minX - first.maxX, first.minX - second.maxX)),
+              max(0, max(second.minY - first.maxY, first.minY - second.maxY)))
+    }
+
     // MARK: Layout
 
     func testNarrationOverTheVeilFitsAtStandardSize() throws {

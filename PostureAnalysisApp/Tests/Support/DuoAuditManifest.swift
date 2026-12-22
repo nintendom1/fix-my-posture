@@ -157,7 +157,7 @@ enum DuoAuditManifest {
         var result: [String: CGRect] = [:]
         if layout.controlsAxis == .vertical {
             for (index, id) in ids.enumerated() {
-                result[id] = CGRect(x: box.minX, y: box.minY + CGFloat(index) * (side + StoryLayout.controlsColumnGap),
+                result[id] = CGRect(x: box.minX, y: box.minY + CGFloat(index) * (side + layout.columnGap),
                                     width: side, height: side)
             }
         } else {

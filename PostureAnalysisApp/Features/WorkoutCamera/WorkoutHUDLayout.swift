@@ -120,6 +120,9 @@ struct WorkoutHUDLayout: Equatable {
     /// The clock block and the camera cutout in window space, from the window's chrome; nil on a classic screen.
     var clock: CGRect?
     var cutout: CGRect?
+    /// A dock's stretch of the window: the largest the occlusions leave of its strip, so the column starts below a
+    /// clock at the top and ends above one at the bottom.
+    var dockStretch: ClosedRange<CGFloat>?
 
     static let classic = WorkoutHUDLayout()
 
@@ -163,6 +166,11 @@ struct WorkoutHUDLayout: Equatable {
             }
             layout = WorkoutHUDLayout(kind: kind, insets: safeInsets, slimBar: slim)
             if case .tall = chrome.shape { layout.stageBehindClock = true }
+            if kind == .dock, let strip = chrome.strip {
+                let x = strip.rect.midX - controlButton / 2
+                layout.dockStretch = chrome.freeSpans(over: x...x + controlButton, margin: 0)
+                    .max { $0.upperBound - $0.lowerBound < $1.upperBound - $1.lowerBound }
+            }
         }
         if layout.kind != .classic {
             layout.clock = chrome.clock
@@ -336,9 +344,13 @@ struct WorkoutHUDLayout: Equatable {
                                   height: size.height)
             return Regions(stage: stage, controls: controls, dock: nil)
         case .dock:
-            let top = dockTop
-            let strip = CGRect(x: size.width, y: top, width: insets.trailing,
-                               height: max(0, size.height + insets.bottom - top))
+            let top = max(0, (dockStretch?.lowerBound ?? 0) - insets.top)
+            // Its end is the window's bottom, or the clearance above whatever stands lower in the strip.
+            var bottom = size.height + insets.bottom
+            if let end = dockStretch?.upperBound, end < windowSize(for: size).height {
+                bottom = end - insets.top - WindowChrome.clearance
+            }
+            let strip = CGRect(x: size.width, y: top, width: insets.trailing, height: max(0, bottom - top))
             return Regions(stage: classicStage(in: size), controls: whole, dock: strip)
         }
     }
@@ -349,9 +361,6 @@ struct WorkoutHUDLayout: Equatable {
             ? CGRect(x: 0, y: -insets.top, width: size.width, height: size.height + insets.top)
             : CGRect(origin: .zero, size: size)
     }
-
-    /// The dock strip starts below the clock block.
-    var dockTop: CGFloat { max(0, clockBottom - insets.top) }
 
     /// Centre of the edge toolbar. Classic tucks it against the trailing edge, a little further out when hidden; a
     /// dock puts it in the strip below the top-bar controls. A split and a book put the buttons in `Slots`.

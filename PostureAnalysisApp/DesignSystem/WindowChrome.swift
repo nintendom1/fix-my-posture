@@ -257,6 +257,22 @@ extension WindowChrome {
         return lowest + margin
     }
 
+    /// The stretches of the window's height that no occlusion's keep-out meets anywhere over `span`, top to bottom.
+    func freeSpans(over span: ClosedRange<CGFloat>, margin: CGFloat = clearance) -> [ClosedRange<CGFloat>] {
+        let blocks = occlusions.map { keepOut($0, margin: margin) }
+            .filter { $0.maxX > span.lowerBound && $0.minX < span.upperBound }
+            .sorted { $0.minY < $1.minY }
+        var result: [ClosedRange<CGFloat>] = []
+        var top: CGFloat = 0
+        for block in blocks {
+            let end = min(block.minY, size.height)
+            if end > top { result.append(top...end) }
+            top = max(top, block.maxY)
+        }
+        if size.height > top { result.append(top...size.height) }
+        return result
+    }
+
     /// Rule R4: a column of `count` targets in the strip, centred in its width, `gap` apart and `gap` clear of every
     /// occlusion in it, against the clock's side (below a clock at the top, above one at the bottom), and above
     /// `max(safe bottom, 20)`. Nil without a strip, or when the column does not fit.
