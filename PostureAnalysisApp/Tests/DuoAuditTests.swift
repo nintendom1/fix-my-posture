@@ -766,8 +766,8 @@ final class DuoAuditTests: XCTestCase {
 
     private struct NeverRested: Error, CustomStringConvertible { let description: String }
 
-    /// The screen once it is at rest: drawn, and the same a tenth of a second later. Throws where that never comes; every
-    /// audited screen does rest, since Reduce Motion stops the workout's ghost.
+    /// The screen once it is at rest: drawn, and exactly the same a tenth of a second later. Throws where that never comes.
+    /// Every audited screen does rest: Reduce Motion stops the workout's ghost, and no layout here moves by itself.
     private func rested(_ screen: TurningScreen, _ label: String, attempts: Int = 40) throws -> [UInt8] {
         var isDrawn = false
         var last = try picture(screen.window)
@@ -781,39 +781,31 @@ final class DuoAuditTests: XCTestCase {
         throw NeverRested(description: "\(label): \(isDrawn ? "never came to rest" : "was never drawn")")
     }
 
-    func testXRest() throws {
-        try withAnimations {
-            for state in DuoAuditManifest.complete().filter({ $0.variant == "base" }) {
-                for name in ["tentLeft", "tentRight", "closed"] {
-                    let screen = try TurningScreen(state, in: XCTUnwrap(DuoPostureFixtures.named(name)))
-                    var last = try picture(screen.window)
-                    let started = Date()
-                    for i in 0..<50 {
-                        screen.settle(for: 0.1)
-                        let now = try picture(screen.window)
-                        var n = 0, x0 = Int.max, x1 = 0, y0 = Int.max, y1 = 0, most = 0
-                        let w = Int(screen.window.bounds.width.rounded())
-                        for b in stride(from: 0, to: now.count, by: 4) where now[b] != last[b] || now[b+1] != last[b+1] || now[b+2] != last[b+2] {
-                            let px = b / 4
-                            n += 1; x0 = min(x0, px % w); x1 = max(x1, px % w); y0 = min(y0, px / w); y1 = max(y1, px / w)
-                            most = max(most, abs(Int(now[b]) - Int(last[b])))
-                        }
-                        if n > 0 { print("XREST", state.key, name, i, String(format: "%.1f", Date().timeIntervalSince(started)), "n", n, "x", x0, x1, "y", y0, y1, "most", most, "w", w, "bytes", now.count) }
-                        last = now
-                    }
-                    print("XREST end", state.key, name)
-                    screen.close()
-                }
-            }
-        }
-    }
-
     /// Two blank windows are alike, so a blank one must fail and not count as a match.
     func testABlankScreenIsNotAtRest() throws {
         let state = try XCTUnwrap(DuoAuditManifest.story().first)
         let blank = try TurningScreen(state, in: XCTUnwrap(DuoPostureFixtures.named("closed")), content: AnyView(Color.white.ignoresSafeArea()))
         defer { blank.close() }
         XCTAssertThrowsError(try rested(blank, "blank closed", attempts: 5)) { XCTAssertEqual("\($0)", "blank closed: was never drawn") }
+    }
+
+    /// The pictures show an animation on its way, so a screen that keeps moving is not at rest.
+    func testAMovingScreenIsNotAtRest() throws {
+        let state = try XCTUnwrap(DuoAuditManifest.story().first)
+        let screen = try TurningScreen(state, in: XCTUnwrap(DuoPostureFixtures.named("closed")), content: AnyView(Color.white.ignoresSafeArea()))
+        defer { screen.close() }
+        let dot = UIView(frame: CGRect(x: 0, y: 100, width: 60, height: 60))
+        dot.backgroundColor = .black
+        screen.window.addSubview(dot)
+        let slide = CABasicAnimation(keyPath: "position.x")
+        slide.fromValue = 30
+        slide.toValue = 400
+        slide.duration = 7
+        slide.repeatCount = .infinity
+        dot.layer.add(slide, forKey: "slide")
+        XCTAssertThrowsError(try rested(screen, "moving closed", attempts: 5)) {
+            XCTAssertEqual("\($0)", "moving closed: never came to rest")
+        }
     }
 
     /// Auto left on in the app would move the story on during a walk.
@@ -967,7 +959,9 @@ final class DuoAuditTests: XCTestCase {
         let format = UIGraphicsImageRendererFormat()
         format.scale = 1
         let image = UIGraphicsImageRenderer(size: window.bounds.size, format: format).image { _ in
-            window.drawHierarchy(in: window.bounds, afterScreenUpdates: false)
+            // Not the window's last drawing: on iOS 27 that one comes in two versions a shade apart in turn, though
+            // nothing on the screen moves.
+            window.drawHierarchy(in: window.bounds, afterScreenUpdates: true)
         }
         let cgImage = try XCTUnwrap(image.cgImage)
         var data = [UInt8](repeating: 0, count: cgImage.width * cgImage.height * 4)
