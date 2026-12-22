@@ -80,6 +80,7 @@ struct TrainHomeScreen: View {
                         .openingLayer(5)
                     }
                     .padding(.horizontal, HomeStyle.margin)
+                    .padding(.horizontal, homeLayout.sideInset)
                     .padding(.leading, homeLayout.columnLeading)
                     .padding(.top, HomeStyle.sectionSpacing + homeLayout.contentTopGap)
                     .padding(.bottom, 20)
@@ -103,6 +104,7 @@ struct TrainHomeScreen: View {
 
             if isTabRootHeaderCollapsed {
                 tabRootHeader(compact: true)
+                    .padding(.horizontal, homeLayout.sideInset)
                     .padding(.leading, homeLayout.columnLeading)
                     .transition(.blurFade)
                     .zIndex(1)

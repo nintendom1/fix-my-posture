@@ -76,6 +76,15 @@ struct HomeLayout: Equatable {
     var pictureBleed: CGFloat = 0
     /// True when the hero is only as tall as its heading, record and button, with no empty gap between them.
     var hugsHero = false
+    /// Extra room at both sides, to clear a camera cutout against a side edge.
+    var sideInset: CGFloat = 0
+    /// How far her picture ends above the hero's bottom, so Continue Story covers where the art is cut.
+    var spriteRaise: CGFloat = 0
+    /// True when the Day strip keeps its dots beside the day, leaving her side of the hero clear.
+    var compactsRecord = false
+
+    /// The middle of Continue Story, up from the hero's bottom edge.
+    static var behindContinue: CGFloat { HomeHeroActions.bottomPadding + HomeStyle.continueButtonHeight / 2 }
 
     /// The old signature, through `WindowChrome.legacy`.
     static func make(shape: WindowShape = .phone, isAccessibilitySize: Bool, window: HomeWindow = .unknown) -> HomeLayout {
@@ -120,27 +129,39 @@ struct HomeLayout: Equatable {
                               pictureBleed: window.safeLeading, hugsHero: true)
         }
 
+        /// The phone arrangement on a foldable: clear of a side camera, and, where her cut would show, behind the button.
+        func folded(_ layout: HomeLayout, raisesSprite: Bool = false, compactsRecord: Bool = false) -> HomeLayout {
+            var layout = layout
+            layout.sideInset = chrome.columnPadding(margin: HomeStyle.margin).leading
+            layout.spriteRaise = raisesSprite ? behindContinue : 0
+            layout.compactsRecord = compactsRecord
+            return layout
+        }
+
         guard window.size.width > 0, window.size.height > 0 else { return phone() }
         switch shape {
-        case .phone, .tall:
+        case .phone:
             return phone()
+        case .tall:
+            return folded(phone())
         case .short:
-            return phone(hero: min(standard, (shortHeroShare * window.size.height).rounded()))
+            return folded(phone(hero: min(standard, (shortHeroShare * window.size.height).rounded())), raisesSprite: true)
         case .wide(let gutter):
             return sideways(gutter: gutter, share: StoryLayout.widePictureShare)
         case .shortWide:
-            return phone(hero: (tentHeroShare * window.size.height).rounded())
+            return folded(phone(hero: (tentHeroShare * window.size.height).rounded()), compactsRecord: true)
         case .laptop(let fold):
             let keepOutTop = fold.minY - StoryLayout.foldMargin
             let keepOutBottom = fold.maxY + StoryLayout.foldMargin
             let hero = max(200, min(standard * 1.4, keepOutTop - window.safeTop))
             let base = phone(hero: hero)
             let gap = max(0, keepOutBottom - (window.safeTop + hero + HomeStyle.sectionSpacing))
-            return HomeLayout(heroHeight: base.heroHeight, heroLift: base.heroLift, spriteHeight: base.spriteHeight,
-                              spriteWidthShare: base.spriteWidthShare, stackedPictureHeight: base.stackedPictureHeight,
-                              stacksHero: base.stacksHero, tileColumns: base.tileColumns, columnLeading: 0,
-                              pictureWidth: nil, pictureHeight: base.pictureHeight, pinsPicture: false,
-                              contentTopGap: gap, headerClearance: 0)
+            return folded(HomeLayout(heroHeight: base.heroHeight, heroLift: base.heroLift,
+                                     spriteHeight: base.spriteHeight, spriteWidthShare: base.spriteWidthShare,
+                                     stackedPictureHeight: base.stackedPictureHeight, stacksHero: base.stacksHero,
+                                     tileColumns: base.tileColumns, columnLeading: 0, pictureWidth: nil,
+                                     pictureHeight: base.pictureHeight, pinsPicture: false, contentTopGap: gap,
+                                     headerClearance: 0), raisesSprite: true)
         }
     }
 }

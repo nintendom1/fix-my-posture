@@ -453,8 +453,11 @@ final class HomeLayoutValueTests: XCTestCase {
         let shapes: [WindowShape] = [.short, .wide(gutter: nil), .laptop(fold: CGRect(x: 0, y: 455.5, width: 669, height: 40))]
         for large in [false, true] {
             for shape in shapes {
-                XCTAssertEqual(HomeLayout.make(shape: shape, isAccessibilitySize: large),
-                               HomeLayout.make(isAccessibilitySize: large))
+                var layout = HomeLayout.make(shape: shape, isAccessibilitySize: large)
+                // Where the sections would show her cut edge, only her own place moves: behind Continue Story.
+                XCTAssertEqual(layout.spriteRaise, shape == .wide(gutter: nil) ? 0 : HomeLayout.behindContinue)
+                layout.spriteRaise = 0
+                XCTAssertEqual(layout, HomeLayout.make(isAccessibilitySize: large))
             }
         }
     }

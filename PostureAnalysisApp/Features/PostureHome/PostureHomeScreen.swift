@@ -10,6 +10,8 @@ struct PostureHomeScreen: View {
 
     private let palette = ColorTokens.palette(for: .light)
     private let margin = Metrics.Spacing.screenMargin
+    /// Makes the 20 pt "See all" text a 44 pt target; more above, as the first row starts 8 pt below.
+    private static let seeAllOutset = EdgeInsets(top: 18, leading: 0, bottom: 7, trailing: 0)
 
     var body: some View {
         ZStack(alignment: .top) {
@@ -24,8 +26,8 @@ struct PostureHomeScreen: View {
                         )
                         .padding(.top, 14)
                     }
-                    liveCard.padding(.top, 14)
-                    photoAssessmentSection.padding(.top, 18)
+                    liveCard.restsClear(in: "posture.content").padding(.top, 14)
+                    photoAssessmentSection.restsClear(in: "posture.content").padding(.top, 18)
                     assessmentsSection.padding(.top, 18)
                     if let errorMessage = state.errorMessage {
                         Text(errorMessage)
@@ -37,6 +39,7 @@ struct PostureHomeScreen: View {
                     }
                 }
                 .padding(.horizontal, margin)
+                .hardwareColumn(margin: margin)
                 .padding(.top, 4)
                 .padding(.bottom, 20)
                 .coordinateSpace(name: "posture.content")
@@ -56,6 +59,7 @@ struct PostureHomeScreen: View {
 
             if isHeaderCollapsed {
                 tabRootHeader(compact: true)
+                    .hardwareColumn(margin: margin)
                     .transition(.blurFade)
                     .zIndex(1)
             }
@@ -84,9 +88,10 @@ struct PostureHomeScreen: View {
                 Text("Posture")
                     .font(HomeStyle.homeTitle)
                     .foregroundStyle(palette.textPrimary)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .frame(minHeight: 40, alignment: .center)
                     .designAnchor("posture.title", role: .text, reference: Text("Posture").font(HomeStyle.homeTitle))
+                    .frame(minHeight: 40, alignment: .center)
+                    .restsClear(in: "posture.content")
+                    .frame(maxWidth: .infinity, alignment: .leading)
                     .padding(.top, 20)
                     .padding(.bottom, 4)
                     .tabRootTitleFrame(in: "posture.content")
@@ -216,13 +221,17 @@ struct PostureHomeScreen: View {
                     .foregroundStyle(palette.textPrimary)
                     .designAnchor("posture.assessments")
                 Spacer()
-                TapButton("See all") { send(.openHistory) }
-                    .font(HomeStyle.button)
-                    .foregroundStyle(palette.tabPostureActive)
-                    .buttonStyle(.tap(.control))
-                    .accessibilityIdentifier("postureSeeAllButton")
-                    .designAnchor("posture.seeAll", role: .control)
+                TapButton(action: { send(.openHistory) }) {
+                    Text("See all").tapArea(Self.seeAllOutset)
+                }
+                .font(HomeStyle.button)
+                .foregroundStyle(palette.tabPostureActive)
+                .buttonStyle(.tap(.control))
+                .accessibilityIdentifier("postureSeeAllButton")
+                .designAnchor("posture.seeAll", role: .control)
+                .padding(Self.seeAllOutset.negated)
             }
+            .restsClear(in: "posture.content")
 
             if state.assessments.isEmpty {
                 EmptyStateTile(
@@ -240,6 +249,7 @@ struct PostureHomeScreen: View {
                     default: nil
                     }
                     assessmentRow(row, anchor: anchor)
+                        .restsClear(in: "posture.content")
                 }
             }
         }

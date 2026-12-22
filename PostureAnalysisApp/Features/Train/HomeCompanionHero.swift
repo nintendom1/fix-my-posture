@@ -30,8 +30,10 @@ struct HomeCompanionHeroView<Header: View>: View {
                     .padding(.horizontal, HomeStyle.margin)
                     .padding(.top, 4 + layout.headerClearance)
                 Spacer(minLength: 0)
-                HomeHeroActions(story: story, onContinue: onContinue, stacked: false)
+                HomeHeroActions(story: story, onContinue: onContinue, stacked: false,
+                                compactsRecord: layout.compactsRecord)
             }
+            .padding(.horizontal, layout.sideInset)
             // Sideways, the picture stands on the left and these take the column on the right.
             .padding(.leading, layout.columnLeading)
         }
@@ -57,6 +59,7 @@ struct HomeCompanionHeroView<Header: View>: View {
         VStack(alignment: .leading, spacing: HomeStyle.tightSpacing) {
             header
                 .padding(.horizontal, HomeStyle.margin)
+                .padding(.horizontal, layout.sideInset)
                 .padding(.leading, layout.columnLeading)
             HomeHeroPicture(story: story, layout: layout)
                 .frame(width: layout.pictureWidth, height: layout.stackedPictureHeight)
@@ -65,6 +68,7 @@ struct HomeCompanionHeroView<Header: View>: View {
             .allowsHitTesting(false)
             .openingLayer(1)
             HomeHeroActions(story: story, onContinue: onContinue, stacked: true)
+                .padding(.horizontal, layout.sideInset)
                 .padding(.leading, layout.columnLeading)
         }
     }
@@ -110,6 +114,8 @@ struct HomeHeroPicture: View {
                 CompanionSpriteView(art: .full, expression: "smile")
                     .frame(width: width * layout.spriteWidthShare, height: layout.spriteHeight)
                     .designAnchor("train.hero.sprite", role: .art)
+                    // Stacked, the button is under the picture, not over it.
+                    .padding(.bottom, layout.stacksHero ? 0 : layout.spriteRaise)
                     // She never pops: a fade with a small slide, or only the fade with Reduce Motion.
                     .transition(reduceMotion
                         ? .blurFade
@@ -163,6 +169,10 @@ struct HomeHeroActions: View {
     let onContinue: () -> Void
     /// Stacked, they sit in flow; over the picture the button has room above and below it.
     let stacked: Bool
+    var compactsRecord = false
+
+    /// The room under the button when it lies over the picture.
+    static let bottomPadding: CGFloat = 14
 
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
@@ -178,14 +188,14 @@ struct HomeHeroActions: View {
                 continueButton
                     .padding(.horizontal, HomeStyle.margin)
                     .padding(.top, 10)
-                    .padding(.bottom, 14)
+                    .padding(.bottom, Self.bottomPadding)
                     .openingLayer(1)
             }
         }
     }
 
     private var record: some View {
-        HomeCycleRecordView(story: story)
+        HomeCycleRecordView(story: story, isCompact: compactsRecord)
             .padding(.horizontal, HomeStyle.margin)
             .openingLayer(3)
     }

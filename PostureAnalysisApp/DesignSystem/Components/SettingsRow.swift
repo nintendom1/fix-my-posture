@@ -20,24 +20,29 @@ struct SettingsRow: View {
         Group {
             if let toggle {
                 Toggle(isOn: toggle) {
+                    // The rest of the row flips the switch too, so the whole 52 pt row is the target. Silent, as the
+                    // switch is.
                     leadingContent
+                        .padding(.leading, Self.margin)
+                        .frame(minHeight: Self.height)
+                        .contentShape(Rectangle())
+                        .designAuditTapTarget()
+                        .onTapGesture { toggle.wrappedValue.toggle() }
                 }
                 .toggleStyle(.switch)
                 .tint(palette.brand)
-                .designAuditTapTarget()
                 .designAnchor("settings.row.\(title)", role: .control)
+                .padding(.trailing, Self.margin)
             } else if let action, !isDisabled {
                 TapButton(action: action) {
-                    rowContent
+                    paddedContent.contentShape(Rectangle())
                 }
                 .buttonStyle(.tap(.card))
                 .designAnchor("settings.row.\(title)", role: .control)
             } else {
-                rowContent
+                paddedContent
             }
         }
-        .frame(minHeight: 52)
-        .padding(.horizontal, 14)
         .padding(.top, showsSeparator ? 1 : 0)
         .overlay(alignment: .top) {
             if showsSeparator {
@@ -48,6 +53,15 @@ struct SettingsRow: View {
         }
         .opacity(isDisabled ? 0.55 : 1)
         .accessibilityElement(children: .contain)
+    }
+
+    private static let height: CGFloat = 52
+    private static let margin: CGFloat = 14
+
+    private var paddedContent: some View {
+        rowContent
+            .frame(minHeight: Self.height)
+            .padding(.horizontal, Self.margin)
     }
 
     private var rowContent: some View {

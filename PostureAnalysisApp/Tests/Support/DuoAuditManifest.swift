@@ -272,7 +272,7 @@ enum DuoAuditManifest {
         }, required: { context in
             var required = [AuditRequirement(id: "rating.letter", role: .text),
                             AuditRequirement(id: "rating.days", role: .text),
-                            AuditRequirement(id: "rating.dots", role: .art),
+                            AuditRequirement(id: "rating.dots", role: .card),
                             AuditRequirement(id: "rating.row.0", role: .text, composite: true)]
             required += ["kind", "name", "summary"].map { AuditRequirement(id: "rating.row.0.\($0)", role: .text) }
             // Continue stands on a laptop's flat half; elsewhere the card itself is tapped.
@@ -283,6 +283,17 @@ enum DuoAuditManifest {
         })]
     }
 
+    // MARK: Tab bar
+
+    /// The four native buttons of the shell's tab bar, which every tab root draws.
+    static var tabBar: [AuditRequirement] {
+        AppTab.allCases.indices.map { index in
+            var requirement = AuditRequirement(id: "tabBar.tab\(index)", role: .control)
+            requirement.isSystemBar = true
+            return requirement
+        }
+    }
+
     // MARK: Home
 
     static func home() -> [ScreenState] {
@@ -291,7 +302,10 @@ enum DuoAuditManifest {
             var present = TrainHomeFixtures.designWithToday
             present.story = StoryHomeState(cycle: 1, day: 3, filledDays: 2)
             return AnyView(TrainHomeFixtures.tabView(present))
-        }, required: { _ in
+        }, required: { context in
+            // In a tent the hero is low and she is large, so the day strip must not cross her.
+            var dots = AuditRequirement(id: "train.cycleDots", role: .other)
+            dots.clearOfArt = context.fixture.name.hasPrefix("tent")
             // The bare controls are optional: which of them Home draws follows the fixture's session.
             // The Quick Start tiles sit in a lazy grid below the fold, which draws none of them at rest.
             let optional = ["train.hero.cta", "train.hero.primary", "train.hero.alternative", "train.hero.pickAnother",
@@ -303,7 +317,8 @@ enum DuoAuditManifest {
                 + [AuditRequirement(id: "train.container", role: .container),
              AuditRequirement(id: "train.title", role: .text),
              AuditRequirement(id: "train.hero.sprite", role: .art),
-             AuditRequirement(id: "train.cycleDay", role: .text)]
+             AuditRequirement(id: "train.cycleDay", role: .text), dots]
+                + tabBar
         })]
     }
 
@@ -504,7 +519,9 @@ enum DuoAuditManifest {
         return roots.map { screen, controls, make in
             ScreenState(screen: screen, state: "root", variant: "base", sizes: standardOnly, make: { _, _ in make() },
                         required: { _ in
-                [AuditRequirement(id: "\(screen).title", role: .text)]
+                // Settings is presented over the tabs.
+                (screen == "settings" ? [] : tabBar)
+                    + [AuditRequirement(id: "\(screen).title", role: .text)]
                     + controls.map { id in
                         var requirement = AuditRequirement(id: id, role: .control)
                         // A routine card is one button, with its menu and Start drawn on top of it on purpose.

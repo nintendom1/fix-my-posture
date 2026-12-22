@@ -17,6 +17,8 @@ struct AdaptiveInvitationSheet: View {
 
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
+    private static let notNowOutset = EdgeInsets.vertical(2)
+
     var body: some View {
         VStack(alignment: .leading, spacing: 18) {
             VStack(alignment: .leading, spacing: 10) {
@@ -48,13 +50,17 @@ struct AdaptiveInvitationSheet: View {
             .accessibilityIdentifier("adaptiveInvitationFindStartingPoint")
             .designAnchor("adaptive.accept", role: .control)
 
-            TapButton(AdaptiveInvitationCopy.notNow, cue: .menuBack, action: onNotNow)
-                .font(HomeStyle.button)
-                .foregroundStyle(ColorTokens.palette(for: .light).textSecondary)
-                .frame(maxWidth: .infinity, minHeight: 44)
-                .contentShape(Rectangle())
-                .accessibilityIdentifier("adaptiveInvitationNotNow")
-                .designAnchor("adaptive.notNow", role: .control)
+            // The whole row takes taps, and 2 pt more each way: iOS 27 draws the sheet at 0.96, which would leave 42 pt.
+            TapButton(cue: .menuBack, action: onNotNow) {
+                Text(AdaptiveInvitationCopy.notNow)
+                    .frame(maxWidth: .infinity, minHeight: 44)
+                    .tapArea(Self.notNowOutset)
+            }
+            .font(HomeStyle.button)
+            .foregroundStyle(ColorTokens.palette(for: .light).textSecondary)
+            .accessibilityIdentifier("adaptiveInvitationNotNow")
+            .designAnchor("adaptive.notNow", role: .control)
+            .padding(Self.notNowOutset.negated)
         }
         .padding(24)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)

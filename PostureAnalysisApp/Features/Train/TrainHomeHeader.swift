@@ -17,8 +17,9 @@ extension TrainHomeScreen {
                         .foregroundStyle(HomeStyle.ink.opacity(0.7))
                     titleRow
                 }
+                .restsClear(in: "train.content")
             },
-            largeTrailing: { settingsButton(anchor: "train.settings") },
+            largeTrailing: { settingsButton(anchor: "train.settings").restsClear(in: "train.content") },
             compactTrailing: { settingsButton(anchor: "train.compactBar.settings") }
         )
         if compact { header.compactBar } else { header }

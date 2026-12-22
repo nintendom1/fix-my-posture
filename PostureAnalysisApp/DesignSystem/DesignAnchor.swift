@@ -77,6 +77,8 @@ struct DesignTextProbe: Equatable {
     var singleLine: Bool
     /// The text may shrink this far to fit its line (`minimumScaleFactor`).
     var minimumScale: CGFloat = 1
+    /// The height of one line at full size.
+    var idealHeight: CGFloat = 0
 }
 
 /// A scroll view's visible rectangle and its content's, in window points.
@@ -96,6 +98,9 @@ struct DesignAnchorRecord: Equatable {
     var text: DesignTextProbe?
     /// The scroll probe this anchor is inside.
     var scroll: String?
+    /// Drawn width over layout width: under 1 where the system scales what it draws, as iOS 27 does a sheet. The frame
+    /// is as drawn; the text probe is in layout points.
+    var scale: CGFloat = 1
 }
 
 @MainActor
@@ -103,7 +108,13 @@ public final class DesignAnchorRegistry {
     public static let shared = DesignAnchorRegistry()
 
     private var storedFrames: [String: CGRect] = [:]
-    private struct Entry { var frame: CGRect; var role: DesignAnchorRole; var planned: CGRect?; var scroll: String? }
+    private struct Entry {
+        var frame: CGRect
+        var role: DesignAnchorRole
+        var planned: CGRect?
+        var scroll: String?
+        var scale: CGFloat
+    }
     private var entries: [String: [UUID: Entry]] = [:]
     private var textProbes: [String: DesignTextProbe] = [:]
     private var scrollProbes: [String: DesignScrollProbe] = [:]
@@ -123,10 +134,12 @@ public final class DesignAnchorRegistry {
         storedFrames[name] = frame
     }
 
-    func record(_ name: String, token: UUID, frame: CGRect, role: DesignAnchorRole, planned: CGRect?, scroll: String?) {
+    func record(_ name: String, token: UUID, frame: CGRect, role: DesignAnchorRole, planned: CGRect?, scroll: String?,
+                scale: CGFloat) {
         guard frame.origin.x.isFinite, frame.origin.y.isFinite,
               frame.width.isFinite, frame.height.isFinite else { return }
-        entries[name, default: [:]][token] = Entry(frame: frame, role: role, planned: planned, scroll: scroll)
+        entries[name, default: [:]][token] = Entry(frame: frame, role: role, planned: planned, scroll: scroll,
+                                                   scale: scale)
     }
 
     func remove(_ name: String, token: UUID) {
@@ -156,7 +169,7 @@ public final class DesignAnchorRegistry {
             guard let entry = tokens.values.first else { continue }
             result[name] = DesignAnchorRecord(frame: storedFrames[name] ?? entry.frame, role: entry.role,
                                               planned: entry.planned, count: tokens.count, text: textProbes[name],
-                                              scroll: entry.scroll)
+                                              scroll: entry.scroll, scale: entry.scale)
         }
         return result
     }
@@ -205,13 +218,14 @@ private struct DesignAnchorModifier: ViewModifier {
             .background {
                 GeometryReader { geometry in
                     let frame = geometry.frame(in: .global)
+                    let width = geometry.size.width
                     // Record on every evaluation too: a position-only change moves the frame without always firing
                     // `onChange`, and the last pass must win.
-                    let _ = report(frame)
+                    let _ = report(frame, layoutWidth: width)
                     ZStack(alignment: .topLeading) {
                         Color.clear
-                            .onAppear { report(frame) }
-                            .onChange(of: frame) { _, updatedFrame in report(updatedFrame) }
+                            .onAppear { report(frame, layoutWidth: width) }
+                            .onChange(of: frame) { _, updatedFrame in report(updatedFrame, layoutWidth: width) }
                             .onDisappear { forget() }
                         if auditEnabled, let reference {
                             textProbe(reference, width: geometry.size.width)
@@ -232,26 +246,27 @@ private struct DesignAnchorModifier: ViewModifier {
                 .frame(width: max(0, width), alignment: .topLeading)
                 .background(GeometryReader { wrapped in
                     let height = wrapped.size.height
-                    Color.clear.onAppear { reportText(height: height, width: nil) }
-                        .onChange(of: height) { _, value in reportText(height: value, width: nil) }
+                    Color.clear.onAppear { reportText(wrappedHeight: height) }
+                        .onChange(of: height) { _, value in reportText(wrappedHeight: value) }
                 })
             reference.lineLimit(1).fixedSize()
                 .background(GeometryReader { ideal in
-                    let width = ideal.size.width
-                    Color.clear.onAppear { reportText(height: nil, width: width) }
-                        .onChange(of: width) { _, value in reportText(height: nil, width: value) }
+                    let size = ideal.size
+                    Color.clear.onAppear { reportText(line: size) }
+                        .onChange(of: size) { _, value in reportText(line: value) }
                 })
         }
         .hidden()
         .frame(width: 0, height: 0, alignment: .topLeading)
     }
 
-    private func report(_ frame: CGRect) {
+    private func report(_ frame: CGRect, layoutWidth: CGFloat) {
         guard scope == DesignAnchorRegistry.shared.activeScope else { return }
         DesignAnchorRegistry.shared.record(name, frame: frame)
         if let role, !(role == .control && ignoresControls) {
+            let scale = layoutWidth > 0 && frame.width > 0 ? frame.width / layoutWidth : 1
             DesignAnchorRegistry.shared.record(name, token: token, frame: frame, role: role, planned: planned,
-                                               scroll: scroll)
+                                               scroll: scroll, scale: scale)
         }
     }
 
@@ -260,13 +275,16 @@ private struct DesignAnchorModifier: ViewModifier {
         DesignAnchorRegistry.shared.remove(name, token: token)
     }
 
-    private func reportText(height: CGFloat?, width: CGFloat?) {
+    private func reportText(wrappedHeight: CGFloat? = nil, line: CGSize? = nil) {
         guard scope == DesignAnchorRegistry.shared.activeScope else { return }
         let registry = DesignAnchorRegistry.shared
         var probe = registry.text(name) ?? DesignTextProbe(wrappedHeight: 0, idealWidth: 0,
                                                                     singleLine: singleLine)
-        if let height { probe.wrappedHeight = height }
-        if let width { probe.idealWidth = width }
+        if let wrappedHeight { probe.wrappedHeight = wrappedHeight }
+        if let line {
+            probe.idealWidth = line.width
+            probe.idealHeight = line.height
+        }
         probe.singleLine = singleLine
         probe.minimumScale = minimumScale
         registry.recordText(name, probe)

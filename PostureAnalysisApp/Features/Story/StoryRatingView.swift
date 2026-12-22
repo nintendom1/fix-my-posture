@@ -99,7 +99,7 @@ struct StoryRatingView: View {
                                                           safeInsets: EdgeInsets(), shape: windowShape))
             ZStack(alignment: .topLeading) {
                 ScrollView {
-                    content
+                    content(origin: frame.origin)
                         .frame(maxWidth: layout.maxContentWidth)
                         .padding(.horizontal, HomeStyle.margin)
                         .padding(.vertical, HomeStyle.sectionSpacing)
@@ -107,10 +107,13 @@ struct StoryRatingView: View {
                         .frame(maxWidth: .infinity, minHeight: max(0, proxy.size.height - layout.bottomReserve))
                         .contentShape(Rectangle())
                         .onTapGesture { advance() }
+                        .coordinateSpace(name: "rating.content")
+                        .designAuditScrollContent("rating")
                 }
                 .scrollBounceBehavior(.basedOnSize)
                 // Keeps the card on the upright half of a laptop.
                 .frame(height: max(0, proxy.size.height - layout.bottomReserve))
+                .designAuditScrollViewport("rating")
                 continueButton(layout.continueButton)
             }
         }
@@ -147,10 +150,11 @@ struct StoryRatingView: View {
         .accessibilityHidden(true)
     }
 
-    private var content: some View {
+    private func content(origin: CGPoint) -> some View {
         VStack(spacing: HomeStyle.sectionSpacing) {
             VStack(spacing: HomeStyle.tightSpacing) {
-                dots
+                // At the largest text the card starts at the top, where a side camera can sit on the dots.
+                dots.restsClear(in: "rating.content", origin: origin)
                 Text(StoryRatingText.days(rating.score))
                     .font(HomeStyle.sectionHeading)
                     .foregroundStyle(HomeStyle.ink)
@@ -193,7 +197,7 @@ struct StoryRatingView: View {
                     .frame(width: 26, height: 26)
             }
         }
-        .designAnchor("rating.dots", role: .art)
+        .designAnchor("rating.dots", role: .card)
     }
 
     private func row(_ highlight: StoryHighlight, index: Int) -> some View {

@@ -164,6 +164,7 @@ enum SnapshotHost {
         let scrollsAtCapture = DesignAnchorRegistry.shared.scrolls
         let layoutsAtCapture = DesignAnchorRegistry.shared.layouts
         let targetsAtCapture = DesignAnchorRegistry.shared.tapTargets
+        let tabsAtCapture = chrome == nil ? [] : tabBarButtons(in: window)
         let hostSafeAreaInsets = controller.view.safeAreaInsets
         let hostFrameInWindow = controller.view.convert(controller.view.bounds, to: window)
         let format = UIGraphicsImageRendererFormat()
@@ -190,6 +191,10 @@ enum SnapshotHost {
         )
         if chrome != nil {
             result.records = recordsAtCapture
+            for (index, frame) in tabsAtCapture.enumerated() {
+                result.records["tabBar.tab\(index)"] = DesignAnchorRecord(frame: frame, role: .control, planned: nil,
+                                                                        count: 1, text: nil, scroll: nil)
+            }
             result.scrolls = scrollsAtCapture
             result.layouts = layoutsAtCapture
             result.tapTargets = targetsAtCapture
@@ -212,6 +217,28 @@ enum SnapshotHost {
         window.isHidden = true
         previousKeyWindow?.makeKey()
         return result
+    }
+
+    /// The native tab bar's buttons as drawn, left to right, in window points. The system lays them out, so no anchor
+    /// can sit on them: they are read from the hosted view hierarchy.
+    @MainActor
+    static func tabBarButtons(in window: UIWindow) -> [CGRect] {
+        func shown(_ view: UIView) -> [UIView] {
+            guard !view.isHidden, view.alpha > 0.01 else { return [] }
+            return [view] + view.subviews.flatMap(shown)
+        }
+        let frames = shown(window).compactMap { $0 as? UITabBar }
+            .flatMap(shown)
+            .compactMap { $0 as? UIControl }
+            .map { $0.convert($0.bounds, to: window) }
+            .filter { $0.width > 0.5 && $0.height > 0.5 }
+        // iOS 26 draws a second copy of the buttons for the glass selection: one place counts once.
+        var places: [CGRect] = []
+        for frame in frames.sorted(by: { ($0.midX, $0.midY) < ($1.midX, $1.midY) })
+        where !places.contains(where: { abs($0.midX - frame.midX) < $0.width / 2 && abs($0.midY - frame.midY) < 8 }) {
+            places.append(frame)
+        }
+        return places
     }
 
     private static var snapshotDirectory: URL? {

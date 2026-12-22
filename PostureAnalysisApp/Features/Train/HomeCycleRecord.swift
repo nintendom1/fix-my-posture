@@ -10,6 +10,8 @@ struct HomeCycleRecordView: View {
     static let dotSpacing: CGFloat = 9
 
     let story: StoryHomeState
+    /// The dots beside the day instead of at the far end.
+    var isCompact = false
 
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
@@ -23,7 +25,7 @@ struct HomeCycleRecordView: View {
             } else {
                 HStack(spacing: 8) {
                     summary
-                    Spacer(minLength: 4)
+                    if !isCompact { Spacer(minLength: 4) }
                     dots
                 }
             }
@@ -60,6 +62,7 @@ struct HomeCycleRecordView: View {
         }
         // Fixed-size dots: the label above scales, the picture does not.
         .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+        .designAnchor("train.cycleDots", role: .other)
     }
 
     private func dayDot(_ day: Int) -> some View {

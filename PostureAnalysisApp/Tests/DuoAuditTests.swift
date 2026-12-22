@@ -102,23 +102,36 @@ final class DuoAuditTests: XCTestCase {
                                              dynamicTypeSize: size, settleSeconds: state.settleSeconds,
                                              colorScheme: state.colorScheme, chrome: chrome, imageScale: 1)
         let context = AuditContext(fixture: fixture, records: result.records, layouts: result.layouts)
+        let required = state.required(context)
         var violations = DuoAudit.violations(records: result.records, scrolls: result.scrolls,
-                                             required: state.required(context), chrome: chrome,
+                                             required: required, chrome: chrome,
                                              isHandheld: fixture.isHandheld,
                                              isAccessibilitySize: size.isAccessibilitySize,
                                              tapTargets: result.tapTargets)
         var renders = 1
-        if size == .large, let art = state.art, let frame = result.records[art]?.frame,
-           let mask = Self.cutEdgeMask(art: frame, window: chrome.size) {
+        // Where she may not show, on pixels: under her cut edge, and in anything that must not cross her.
+        var masks: [(ViolationID, CGRect)] = []
+        if let art = state.art, let frame = result.records[art]?.frame {
+            if size == .large, let mask = Self.cutEdgeMask(art: frame, window: chrome.size) {
+                masks.append((ViolationID("R5", art, "cutEdge"), mask))
+            }
+            for requirement in required where requirement.clearOfArt {
+                guard let strip = result.records[requirement.id]?.frame else { continue }
+                masks.append((ViolationID("R5", requirement.id, "art"),
+                              strip.intersection(CGRect(origin: .zero, size: chrome.size))))
+            }
+        }
+        if !masks.isEmpty {
             let hidden = try SnapshotHost.render(try state.make(fixture, size), frameId: "duo-audit-\(key)-hidden",
                                                  dynamicTypeSize: size, settleSeconds: state.settleSeconds,
                                                  colorScheme: state.colorScheme, chrome: chrome, hidesArt: true,
                                                  imageScale: 1)
             renders += 1
-            let changed = Self.differingPixels(result.image, hidden.image, in: mask)
-            if changed.count > max(4, changed.total / 500) {
-                violations.append(DuoViolation(id: ViolationID("R5", art, "cutEdge"),
-                                                detail: "\(changed.count) of \(changed.total) pixels show her in \(mask)"))
+            for (id, mask) in masks {
+                let changed = Self.differingPixels(result.image, hidden.image, in: mask)
+                if changed.count > max(4, changed.total / 500) {
+                    violations.append(DuoViolation(id: id, detail: "\(changed.count) of \(changed.total) pixels show her in \(mask)"))
+                }
             }
         }
         if pictures {
@@ -273,9 +286,10 @@ final class DuoAuditTests: XCTestCase {
     /// The pure rules on literal frames: each one fires on a planted defect and stays quiet on a clean frame.
     func testEachRuleFiresOnAPlantedDefect() throws {
         let chrome = try XCTUnwrap(DuoPostureFixtures.named("closed")).chrome
-        func record(_ frame: CGRect, _ role: DesignAnchorRole, count: Int = 1,
-                    text: DesignTextProbe? = nil) -> DesignAnchorRecord {
-            DesignAnchorRecord(frame: frame, role: role, planned: nil, count: count, text: text, scroll: nil)
+        func record(_ frame: CGRect, _ role: DesignAnchorRole, count: Int = 1, text: DesignTextProbe? = nil,
+                    scroll: String? = nil, scale: CGFloat = 1) -> DesignAnchorRecord {
+            DesignAnchorRecord(frame: frame, role: role, planned: nil, count: count, text: text, scroll: scroll,
+                               scale: scale)
         }
         let column = try XCTUnwrap(chrome.dockColumn(count: 1))
         let records: [String: DesignAnchorRecord] = [
@@ -291,7 +305,21 @@ final class DuoAuditTests: XCTestCase {
                                 text: DesignTextProbe(wrappedHeight: 20, idealWidth: 180, singleLine: true)),
             "farSide": record(CGRect(x: 20, y: 250, width: 44, height: 44), .control),
             "covered": record(CGRect(x: 40, y: 480, width: 44, height: 44), .control),
-            "twice": record(CGRect(x: 100, y: 100, width: 10, height: 10), .other, count: 2)
+            "twice": record(CGRect(x: 100, y: 100, width: 10, height: 10), .other, count: 2),
+            // F7: a single line that fits sideways but not upright, even at its smallest scale.
+            "squashed": record(CGRect(x: 20, y: 560, width: 200, height: 5), .text,
+                               text: DesignTextProbe(wrappedHeight: 80, idealWidth: 200, singleLine: true,
+                                                     minimumScale: 0.2, idealHeight: 80)),
+            // Drawn scaled, as iOS 27 draws a sheet: its layout frame holds its text, and the same text too tall fails.
+            "scaled": record(CGRect(x: 20, y: 580, width: 192, height: 32.3), .text,
+                             text: DesignTextProbe(wrappedHeight: 33.6, idealWidth: 200, singleLine: false), scale: 0.96),
+            "scaledShort": record(CGRect(x: 20, y: 620, width: 192, height: 30), .text,
+                                  text: DesignTextProbe(wrappedHeight: 33.6, idealWidth: 200, singleLine: false),
+                                  scale: 0.96),
+            // F1: a system tab button on the clock is judged like any control; scroll content may pass under it.
+            "tabOnClock": record(CGRect(x: 390, y: 100, width: 60, height: 48), .control),
+            "tabOverList": record(CGRect(x: 120, y: 620, width: 60, height: 48), .control),
+            "listRow": record(CGRect(x: 100, y: 630, width: 100, height: 44), .control, scroll: "list")
         ]
         let required = [
             AuditRequirement(id: "clean", role: .control, planned: column, dock: true),
@@ -306,7 +334,14 @@ final class DuoAuditTests: XCTestCase {
             AuditRequirement(id: "farSide", role: .control, dock: true),
             AuditRequirement(id: "covered", role: .control, clearOf: ["short"]),
             AuditRequirement(id: "twice", role: .other),
-            AuditRequirement(id: "absent", role: .text)
+            AuditRequirement(id: "absent", role: .text),
+            AuditRequirement(id: "squashed", role: .text),
+            AuditRequirement(id: "scaled", role: .text),
+            AuditRequirement(id: "scaledShort", role: .text),
+            AuditRequirement(id: "tabOnClock", role: .control, isSystemBar: true),
+            AuditRequirement(id: "tabOverList", role: .control, isSystemBar: true),
+            AuditRequirement(id: "listRow", role: .control),
+            AuditRequirement(id: "tabAbsent", role: .control, isSystemBar: true)
         ]
         let ids = Set(DuoAudit.violations(records: records, scrolls: [:], required: required, chrome: chrome,
                                           isHandheld: true, isAccessibilitySize: false).map(\.id))
@@ -317,7 +352,9 @@ final class DuoAuditTests: XCTestCase {
             ViolationID("R3", "moved", "planned"), ViolationID("R4", "underStrip", "strip"),
             ViolationID("R5", "short", "bottom"), ViolationID("R6", "truncated", "width"),
             ViolationID("R4", "farSide", "strip"), ViolationID("R9", "farSide", "strip"),
-            ViolationID("M", "twice", "duplicate"), ViolationID("M", "absent", "missing")
+            ViolationID("M", "twice", "duplicate"), ViolationID("M", "absent", "missing"),
+            ViolationID("R6", "squashed", "height"), ViolationID("R6", "scaledShort", "height"),
+            ViolationID("R1", "tabOnClock", "clock"), ViolationID("M", "tabAbsent", "missing")
         ]
         XCTAssertEqual(ids, expected)
     }
@@ -354,6 +391,19 @@ final class DuoAuditTests: XCTestCase {
             ViolationID("M", "counter", "probe")
         ]
         XCTAssertEqual(ids, expected)
+    }
+
+    /// The tab bar probe is real: the shell's four buttons are found where the system draws them, along the bottom.
+    func testTheNativeTabBarButtonsAreMeasured() throws {
+        let fixture = try XCTUnwrap(DuoPostureFixtures.named("pro"))
+        let result = try SnapshotHost.render(PostureFixtures.designTabView(), frameId: "duo-proof-tab-bar",
+                                             chrome: fixture.chrome, imageScale: 1)
+        let tabs = result.records.filter { $0.key.hasPrefix("tabBar.") }.sorted { $0.key < $1.key }.map(\.value.frame)
+        XCTAssertEqual(tabs.count, 4, "\(tabs)")
+        for tab in tabs {
+            XCTAssertGreaterThan(tab.midY, fixture.chrome.size.height * 0.8, "\(tabs)")
+        }
+        XCTAssertEqual(tabs.map(\.midX), tabs.map(\.midX).sorted(), "\(tabs)")
     }
 
     /// The probe is real: a drawn `TapButton` without an anchor is found, and an anchored one is not reported.

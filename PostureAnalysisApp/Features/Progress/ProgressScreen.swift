@@ -8,6 +8,8 @@ struct ProgressScreen: View {
     @State private var titleFrame: CGRect = .zero
 
     private let palette = ColorTokens.palette(for: .light)
+    /// Makes the 20 pt "See all" text a 44 pt target; more above, as the first row starts 8 pt below.
+    private static let seeAllOutset = EdgeInsets(top: 18, leading: 0, bottom: 7, trailing: 0)
 
     var body: some View {
         ZStack(alignment: .top) {
@@ -15,13 +17,13 @@ struct ProgressScreen: View {
                 VStack(spacing: 0) {
                     tabRootHeader(compact: false)
                     VStack(spacing: 18) {
-                        weekCard
+                        weekCard.restsClear(in: "progress.content")
                         if viewModel.state.showsChartPlaceholders {
-                            workoutsChartCard
-                            weightChartCard
+                            workoutsChartCard.restsClear(in: "progress.content")
+                            weightChartCard.restsClear(in: "progress.content")
                         }
                         recentSection
-                        postureCard
+                        postureCard.restsClear(in: "progress.content")
                         if !viewModel.state.story.isEmpty {
                             storySection
                         }
@@ -29,6 +31,7 @@ struct ProgressScreen: View {
                     .padding(.top, 14)
                 }
                 .padding(.horizontal, Metrics.Spacing.screenMargin)
+                .hardwareColumn(margin: Metrics.Spacing.screenMargin)
                 .padding(.top, 4)
                 .padding(.bottom, 20)
                 .coordinateSpace(name: "progress.content")
@@ -48,6 +51,7 @@ struct ProgressScreen: View {
 
             if isHeaderCollapsed {
                 tabRootHeader(compact: true)
+                    .hardwareColumn(margin: Metrics.Spacing.screenMargin)
                     .transition(.blurFade)
                     .zIndex(1)
             }
@@ -76,9 +80,10 @@ struct ProgressScreen: View {
                 Text("Progress")
                     .font(HomeStyle.homeTitle)
                     .foregroundStyle(palette.textPrimary)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .frame(minHeight: 40, alignment: .center)
                     .designAnchor("progress.title", role: .text, reference: Text("Progress").font(HomeStyle.homeTitle))
+                    .frame(minHeight: 40, alignment: .center)
+                    .restsClear(in: "progress.content")
+                    .frame(maxWidth: .infinity, alignment: .leading)
                     .padding(.top, 20)
                     .padding(.bottom, 4)
                     .tabRootTitleFrame(in: "progress.content")
@@ -245,12 +250,16 @@ struct ProgressScreen: View {
                     .foregroundStyle(palette.textPrimary)
                     .designAnchor("progress.recent")
                 Spacer()
-                TapButton("See all") { viewModel.send(.openHistory) }
-                    .font(HomeStyle.button)
-                    .foregroundStyle(palette.tabActive)
-                    .buttonStyle(.tap(.control))
-                    .designAnchor("progress.seeAll", role: .control)
+                TapButton(action: { viewModel.send(.openHistory) }) {
+                    Text("See all").tapArea(Self.seeAllOutset)
+                }
+                .font(HomeStyle.button)
+                .foregroundStyle(palette.tabActive)
+                .buttonStyle(.tap(.control))
+                .designAnchor("progress.seeAll", role: .control)
+                .padding(Self.seeAllOutset.negated)
             }
+            .restsClear(in: "progress.content")
             ForEach(Array(viewModel.state.recentWorkouts.enumerated()), id: \.element.id) { index, workout in
                 TapButton(action: { viewModel.send(.openHistory) }) {
                     HStack(spacing: 12) {
@@ -281,6 +290,7 @@ struct ProgressScreen: View {
                 .buttonStyle(.tap(.card))
                 .designAnchor(index == 0 ? "progress.workout.upperBody" : index == 1 ? "progress.workout.quickStrength" : "progress.workout.recent\(index)",
                               role: .control)
+                .restsClear(in: "progress.content")
             }
         }
     }
@@ -372,6 +382,7 @@ struct ProgressScreen: View {
         .buttonStyle(.tap(.card))
         .accessibilityIdentifier(id)
         .designAnchor(id, role: .control)
+        .restsClear(in: "progress.content")
     }
 }
 
