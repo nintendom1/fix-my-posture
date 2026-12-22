@@ -11,6 +11,7 @@ struct WorkoutCameraScreen: View {
     @Environment(\.effectiveReduceMotion) private var reduceMotion
     @Environment(\.designAuditEnabled) private var designAuditEnabled
     @Environment(\.layoutDirection) private var layoutDirection
+    @Environment(\.playCue) private var playCue
     /// Where the parts go. A change of window shape moves them; it never rebuilds the screen.
     let layout: WorkoutHUDLayout
     /// An effort or bonus card is over the screen. The "Too hard?" offer is already in `state`.
@@ -390,21 +391,26 @@ struct WorkoutCameraScreen: View {
                 let button = screen[anchor]
                 let window = CGRect(origin: CGPoint(x: -layout.insets.leading, y: -layout.insets.top),
                                     size: layout.windowSize(for: screen.size))
+                // Its own view, whole from the first frame: inside the growing card it would leave the buttons far from
+                // the card open to a quick tap.
+                WorkoutFanDismissLayer(button: button, window: window) { closeFan(returningFocus: true) }
+                    .transition(.identity)
                 WorkoutFan(choices: fanChoices,
                            button: button,
                            placement: layout.fanPlacement(button: button, pause: anchors[.pause].map { screen[$0] },
                                                           title: anchors[.title].map { screen[$0] },
                                                           in: screen.size),
-                           window: window,
+                           contentDirection: layoutDirection,
                            focus: $fanFocus,
                            onChoose: { choice in
-                               // Only what still applies: the set may have moved on under the finger.
-                               guard offeredNow.contains(choice) else { return }
+                               // Once, and only what still applies: the card can be tapped while it fades out, and
+                               // the set may have moved on under the finger.
+                               guard isFanOpen, offeredNow.contains(choice) else { return }
+                               playCue(.menuSelect)
                                closeFan(returningFocus: true)
                                sendControl(choice)
                            },
                            onClose: { closeFan(returningFocus: true) })
-                    .environment(\.layoutDirection, layoutDirection)
                     // The card grows out of the button's side of itself, in one piece.
                     .transition(reduceMotion ? .opacity
                                 : .scale(scale: 0.3, anchor: UnitPoint(x: button.midX / screen.size.width,

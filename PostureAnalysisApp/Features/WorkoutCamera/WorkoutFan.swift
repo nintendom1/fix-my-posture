@@ -118,6 +118,9 @@ struct NextSetButton: View {
             .accessibilityFocused(focus, equals: .button)
             .anchorPreference(key: WorkoutFanAnchors.self, value: .bounds) { [.button: $0] }
             .designAnchor("camera.tool.nextSet", role: .control)
+            // Its own container: when the guide beside it comes back from hidden, SwiftUI otherwise gives this button the
+            // frame of both, and VoiceOver's outline covers the two.
+            .accessibilityElement(children: .contain)
     }
 }
 
@@ -256,15 +259,14 @@ private struct WorkoutFanRowLayout: Layout {
     }
 }
 
-/// The open choices: one card of rows, the first nearest the skip button, with a pointer at it. A tap anywhere else
-/// closes it and does nothing more.
+/// The open choices: one card of rows, the first nearest the skip button, with a pointer at it. `WorkoutFanDismissLayer`
+/// under it takes the taps elsewhere.
 struct WorkoutFan: View {
     let choices: [WorkoutCameraControl]
-    /// The skip button, which stays tappable through the layer under the card.
     let button: CGRect
     let placement: WorkoutFanPlacement
-    /// The whole window in the screen's space.
-    let window: CGRect
+    /// The reading direction of the rows. Everything around them is placed by the screen's own left and right.
+    let contentDirection: LayoutDirection
     let focus: AccessibilityFocusState<WorkoutFanFocus?>.Binding
     let onChoose: (WorkoutCameraControl) -> Void
     let onClose: () -> Void
@@ -272,22 +274,14 @@ struct WorkoutFan: View {
     private static let space = "workoutFan"
 
     var body: some View {
-        ZStack {
-            Color.clear
-                .contentShape(Outside(hole: button.offsetBy(dx: -window.minX, dy: -window.minY)), eoFill: true)
-                .onTapGesture(perform: onClose)
-                .accessibilityHidden(true)
-                .placed(in: window)
-
-            Slot(placement: placement) { card }
-        }
-        .coordinateSpace(name: Self.space)
-        .onAppear {
-            // After the choices are in the tree, or there is nothing to focus yet.
-            if let first = choices.first {
-                DispatchQueue.main.async { focus.wrappedValue = .choice(first) }
+        Slot(placement: placement) { card }
+            .coordinateSpace(name: Self.space)
+            .onAppear {
+                // After the choices are in the tree, or there is nothing to focus yet.
+                if let first = choices.first {
+                    DispatchQueue.main.async { focus.wrappedValue = .choice(first) }
+                }
             }
-        }
     }
 
     private var card: some View {
@@ -340,11 +334,12 @@ struct WorkoutFan: View {
                 row(choice, rank: choices.firstIndex(of: choice) ?? 0)
             }
         }
+        .environment(\.layoutDirection, contentDirection)
     }
 
     private func row(_ choice: WorkoutCameraControl, rank: Int) -> some View {
         let text = Text(Self.title(choice)).font(.system(.headline, design: .rounded, weight: .heavy))
-        return TapButton(cue: .menuSelect, action: { onChoose(choice) }) {
+        return TapButton(cue: nil, action: { onChoose(choice) }) {
             WorkoutFanRowLayout {
                 Image(systemName: Self.symbol(choice))
                     // Its size is fixed, so the largest text keeps the width for its words.
@@ -395,18 +390,6 @@ struct WorkoutFan: View {
         }
     }
 
-    /// Everywhere but the button, which keeps its own tap.
-    struct Outside: Shape {
-        let hole: CGRect
-
-        func path(in rect: CGRect) -> Path {
-            var path = Path()
-            path.addRect(rect)
-            path.addEllipse(in: hole)
-            return path
-        }
-    }
-
     /// Puts the card against the button's side of the room, ending under the button where it fits above that and lower
     /// down where it needs the height.
     private struct Slot: Layout {
@@ -427,6 +410,35 @@ struct WorkoutFan: View {
             let x = placement.opensLeft ? room.maxX - width : room.minX
             fan.place(at: CGPoint(x: bounds.minX + x, y: bounds.minY + bottom - height), anchor: .topLeading,
                       proposal: proposed)
+        }
+    }
+}
+
+/// Under the open card, over everything else: a tap anywhere but on the skip button closes the card and does nothing
+/// more.
+struct WorkoutFanDismissLayer: View {
+    let button: CGRect
+    /// The whole window in the screen's space.
+    let window: CGRect
+    let onClose: () -> Void
+
+    var body: some View {
+        Color.clear
+            .contentShape(Outside(hole: button.offsetBy(dx: -window.minX, dy: -window.minY)), eoFill: true)
+            .onTapGesture(perform: onClose)
+            .accessibilityHidden(true)
+            .placed(in: window)
+    }
+
+    /// Everywhere but the button, which keeps its own tap.
+    struct Outside: Shape {
+        let hole: CGRect
+
+        func path(in rect: CGRect) -> Path {
+            var path = Path()
+            path.addRect(rect)
+            path.addEllipse(in: hole)
+            return path
         }
     }
 }

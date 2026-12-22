@@ -16,6 +16,7 @@ final class WorkoutFanTests: XCTestCase {
         var alone = false
         var voiceOver = false
         @ObservationIgnored var intents: [WorkoutIntent] = []
+        @ObservationIgnored var cues = 0
     }
 
     private struct Screen: View {
@@ -28,6 +29,7 @@ final class WorkoutFanTests: XCTestCase {
                                              isVoiceOverRunning: { inputs.voiceOver }, alone: inputs.alone,
                                              onIntent: { inputs.intents.append($0) })
                     .environment(\.windowChrome, chrome)
+                    .environment(\.playCue, PlayCueAction { _ in inputs.cues += 1 })
             }
         }
     }
@@ -95,6 +97,22 @@ final class WorkoutFanTests: XCTestCase {
         }
     }
 
+    /// The guide is hidden from VoiceOver while the card is open. When it is back, a fold must not leave the skip button
+    /// with the outline of both.
+    func testTheButtonKeepsItsOwnOutlineAfterTheCardClosesAndTheWindowChanges() throws {
+        try hosting { inputs, root, change in
+            for posture in ["pro", "closed", "tentLeft", "laptop", "book", "pro"] {
+                change { inputs.posture = posture }
+                for _ in 0..<2 {
+                    let button = try self.button(root)
+                    XCTAssertEqual(button.accessibilityFrame.width, 44, accuracy: 0.5, posture)
+                    XCTAssertEqual(button.accessibilityFrame.height, 44, accuracy: 0.5, posture)
+                    change { _ = button.accessibilityActivate() }
+                }
+            }
+        }
+    }
+
     func testAChoiceRunsItAndClosesTheFan() throws {
         try hosting { inputs, root, change in
             let intents: [WorkoutIntent] = [.nextSet, .nextExercise, .changeExercise, .restartSet]
@@ -110,6 +128,78 @@ final class WorkoutFanTests: XCTestCase {
                     inputs.intents = []
                 }
             }
+        }
+    }
+
+    /// The card can still be tapped while it fades out, and what it offered still applies then.
+    func testAChoiceRunsOnceHoweverQuicklyItIsRepeated() throws {
+        try hosting { inputs, root, change in
+            for label in ["Next set", "Skip to Next Exercise"] {
+                let button = try self.button(root)
+                change { _ = button.accessibilityActivate() }
+                let choice = try XCTUnwrap(self.element(label, in: root))
+                inputs.intents = []; inputs.cues = 0
+                change { _ = choice.accessibilityActivate(); _ = choice.accessibilityActivate() }
+                XCTAssertEqual(inputs.intents.count, 1, label)
+                XCTAssertEqual(inputs.cues, 1, "\(label): silent the second time")
+            }
+            // Nor after a tap elsewhere has closed it.
+            let button = try self.button(root)
+            change { _ = button.accessibilityActivate() }
+            let choice = try XCTUnwrap(self.element("Restart set", in: root))
+            inputs.intents = []
+            change { _ = button.accessibilityActivate(); _ = choice.accessibilityActivate() }
+            XCTAssertEqual(inputs.intents, [])
+        }
+    }
+
+    /// A finger on a faded button far from the card, as the card starts to grow.
+    func testATapElsewhereWhileTheCardGrowsOnlyClosesIt() throws {
+        let finger = try FingerTap()
+        try hosting { inputs, root, change in
+            let window = try XCTUnwrap((root as? UIView)?.window)
+            for posture in ["pro", "closed", "tentLeft"] {
+                change { inputs.posture = posture }
+                @MainActor func middle(_ label: String) throws -> CGPoint {
+                    let frame = try XCTUnwrap(self.element(label, in: root), "\(posture) \(label)").accessibilityFrame
+                    return CGPoint(x: frame.midX, y: frame.midY)
+                }
+                let skip = try middle("Next set and more"), voice = try middle("Coach voice on")
+                // The finger reaches that button when nothing is open, so a silent miss cannot pass below.
+                try finger.tap(voice, in: window)
+                self.run(0.6)
+                XCTAssertEqual(inputs.intents.count, 1, "\(posture): the coach voice button")
+                inputs.intents = []
+
+                try finger.tap(skip, in: window)
+                try finger.tap(voice, in: window)
+                self.run(0.6)
+                XCTAssertEqual(inputs.intents, [], posture)
+                XCTAssertEqual(self.offered(root), [], "\(posture): closed")
+            }
+        }
+    }
+
+    /// The buttons' strip stays where the hardware is, so the card does too; only its rows read the other way.
+    func testTheCardStaysBesideItsButtonInARightToLeftLanguage() throws {
+        for posture in ["closed", "tentLeft", "tentRight", "flat", "book"] {
+            let chrome = try XCTUnwrap(DuoPostureFixtures.named(posture)).chrome
+            @MainActor func records(_ direction: LayoutDirection) throws -> [String: DesignAnchorRecord] {
+                try SnapshotHost.render(
+                    WorkoutCameraFixtures.screen(frameID: "camera-active", chrome: chrome, direction: direction,
+                                                 isVoiceOverRunning: { true }, fanStartsOpen: true),
+                    frameId: "fan-direction-\(posture)-\(direction)", dynamicTypeSize: .large, settleSeconds: 0.5,
+                    chrome: chrome).records
+            }
+            let usual = try records(.leftToRight), mirrored = try records(.rightToLeft)
+            for id in ["camera.fan", "camera.fan.pointer", "camera.tool.nextSet"] {
+                let before = try XCTUnwrap(usual[id], posture).frame, after = try XCTUnwrap(mirrored[id], posture).frame
+                XCTAssertEqual(after.midX, before.midX, accuracy: 1, "\(posture) \(id)")
+                XCTAssertEqual(after.midY, before.midY, accuracy: 1, "\(posture) \(id)")
+            }
+            let row = try XCTUnwrap(mirrored["camera.fan.nextSet"], posture).frame
+            let words = try XCTUnwrap(mirrored["camera.fan.nextSet.label"], posture).frame
+            XCTAssertGreaterThan(words.midX, row.midX, "\(posture): the words start at the right")
         }
     }
 
@@ -399,7 +489,7 @@ final class WorkoutFanTests: XCTestCase {
     func testTheLayerOutsideTheFanLeavesOnlyTheButton() {
         let window = CGRect(x: 0, y: 0, width: 400, height: 800)
         let button = CGRect(x: 340, y: 400, width: 44, height: 44)
-        let path = WorkoutFan.Outside(hole: button).path(in: window).cgPath
+        let path = WorkoutFanDismissLayer.Outside(hole: button).path(in: window).cgPath
         XCTAssertFalse(path.contains(CGPoint(x: button.midX, y: button.midY), using: .evenOdd))
         for point in [CGPoint(x: 10, y: 10), CGPoint(x: 340, y: 760), CGPoint(x: 362, y: 360)] {
             XCTAssertTrue(path.contains(point, using: .evenOdd), "\(point)")
