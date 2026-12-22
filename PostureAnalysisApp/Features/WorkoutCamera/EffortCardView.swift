@@ -58,7 +58,7 @@ struct EffortCardView: View {
     private let palette = ColorTokens.palette(for: .light)
 
     var body: some View {
-        card.designAnchor("camera.effortCard")
+        card.designAnchor("camera.effortCard", role: .card)
             .modifier(WorkoutCardPlacement(layout: layout, classicTop: 96, hugsBottom: false))
     }
 

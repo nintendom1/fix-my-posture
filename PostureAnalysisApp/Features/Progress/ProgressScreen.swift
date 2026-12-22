@@ -76,7 +76,7 @@ struct ProgressScreen: View {
                     .foregroundStyle(palette.textPrimary)
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .frame(minHeight: 40, alignment: .center)
-                    .designAnchor("progress.title")
+                    .designAnchor("progress.title", role: .text)
                     .padding(.top, 20)
                     .padding(.bottom, 4)
                     .tabRootTitleFrame(in: "progress.content")

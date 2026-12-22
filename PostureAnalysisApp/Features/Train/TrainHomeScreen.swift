@@ -25,6 +25,7 @@ struct TrainHomeScreen: View {
     /// belongs to the shell. Once the opening has settled no layer carries a transform, blur or opacity modifier.
     var body: some View {
         screen
+        .designAnchor("train.container", role: .container)
         .onPreferenceChange(TabRootScrollOffsetPreferenceKey.self) { tabRootScrollOffset = $0 }
         .onPreferenceChange(TabRootTitleFramePreferenceKey.self) { tabRootTitleFrame = $0 }
         .animation(motionPolicy == .reduced ? nil : .easeInOut(duration: 0.18), value: isTabRootHeaderCollapsed)
@@ -94,9 +95,11 @@ struct TrainHomeScreen: View {
                         )
                     }
                 }
+                .designAuditScrollContent("train")
             }
             .coordinateSpace(name: "train.scroll")
             .scrollIndicators(.hidden)
+            .designAuditScrollViewport("train")
 
             if isTabRootHeaderCollapsed {
                 tabRootHeader(compact: true)

@@ -154,12 +154,12 @@ struct StoryRatingView: View {
                     .foregroundStyle(HomeStyle.ink)
                     .multilineTextAlignment(.center)
                     .fixedSize(horizontal: false, vertical: true)
-                    .designAnchor("rating.days")
+                    .designAnchor("rating.days", role: .text)
                 if let grade = rating.grade {
                     Text(grade)
                         .font(.system(size: letterSize, design: .serif))
                         .foregroundStyle(HomeStyle.ink)
-                        .designAnchor("rating.letter")
+                        .designAnchor("rating.letter", role: .text)
                         .opacity(shown.showsLetter ? 1 : 0)
                         .scaleEffect(shown.showsLetter ? 1 : 1.25)
                 }
@@ -171,7 +171,7 @@ struct StoryRatingView: View {
             if !highlights.isEmpty {
                 VStack(spacing: HomeStyle.tightSpacing) {
                     ForEach(Array(highlights.prefix(3).enumerated()), id: \.offset) { index, highlight in
-                        row(highlight).designAnchor("rating.row.\(index)")
+                        row(highlight).designAnchor("rating.row.\(index)", role: .text)
                     }
                 }
                 .opacity(shown.showsHighlights ? 1 : 0)
@@ -189,7 +189,7 @@ struct StoryRatingView: View {
                     .frame(width: 26, height: 26)
             }
         }
-        .designAnchor("rating.dots")
+        .designAnchor("rating.dots", role: .art)
     }
 
     private func row(_ highlight: StoryHighlight) -> some View {

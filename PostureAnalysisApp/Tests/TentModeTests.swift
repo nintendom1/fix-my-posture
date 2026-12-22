@@ -392,7 +392,7 @@ final class TentModeRenderTests: XCTestCase {
             let view = WorkoutCameraFixtures.screen(frameID: frame, shape: .shortWide, insets: Tent.leftInsets)
             let result = try SnapshotHost.render(view, frameId: "tent-left-\(name)", size: Tent.window)
             save(result.image, "left-\(name)")
-            for (id, rect) in result.snapshotMeasuredAnchors where id.hasPrefix("camera.") {
+            for (id, rect) in result.snapshotMeasuredAnchors where id.hasPrefix("camera.") && id != "camera.container" {
                 if id == "camera.cardRoom" { continue }
                 XCTAssertFalse(rect.intersects(Tent.leftClock), "\(name): \(id) \(rect) is under the clock block")
                 XCTAssertFalse(rect.intersects(Tent.leftCutout), "\(name): \(id) \(rect) is under the cutout")
@@ -412,7 +412,7 @@ final class TentModeRenderTests: XCTestCase {
             let result = try SnapshotHost.render(screen(frame), frameId: "tent-\(name)", size: Tent.window)
             save(result.image, name)
             let anchors = result.snapshotMeasuredAnchors
-            for (id, rect) in anchors where id.hasPrefix("camera.") {
+            for (id, rect) in anchors where id.hasPrefix("camera.") && id != "camera.container" {
                 if id == "camera.statePill" {
                     XCTAssertGreaterThanOrEqual(rect.minX, Tent.stage.minX - 0.5, "\(name): the cue is on the stage")
                     XCTAssertLessThanOrEqual(rect.maxX, Tent.stage.maxX + 0.5, "\(name): the cue ends before the strip")

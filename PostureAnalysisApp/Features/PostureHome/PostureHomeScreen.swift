@@ -84,7 +84,7 @@ struct PostureHomeScreen: View {
                     .foregroundStyle(palette.textPrimary)
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .frame(minHeight: 40, alignment: .center)
-                    .designAnchor("posture.title")
+                    .designAnchor("posture.title", role: .text)
                     .padding(.top, 20)
                     .padding(.bottom, 4)
                     .tabRootTitleFrame(in: "posture.content")

@@ -27,7 +27,7 @@ struct BonusOfferView: View {
     private let palette = ColorTokens.palette(for: .light)
 
     var body: some View {
-        card.designAnchor("camera.bonusCard")
+        card.designAnchor("camera.bonusCard", role: .card)
             .modifier(WorkoutCardPlacement(layout: layout, classicTop: 96, hugsBottom: false))
     }
 

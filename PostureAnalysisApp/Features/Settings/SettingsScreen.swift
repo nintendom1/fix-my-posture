@@ -37,7 +37,7 @@ struct SettingsScreen: View {
                                 .lineLimit(1)
                                 .fixedSize()
                                 .frame(minWidth: 44, minHeight: 20)
-                                .designAnchor("settings.done")
+                                .designAnchor("settings.done", role: .control)
                         }
                         .frame(minWidth: 44, minHeight: 44)
                         .buttonStyle(.tap(.control))
@@ -48,7 +48,7 @@ struct SettingsScreen: View {
                         .font(HomeStyle.homeTitle)
                         .foregroundStyle(ColorTokens.palette(for: .light).textPrimary)
                         .frame(maxWidth: .infinity, alignment: .leading)
-                        .designAnchor("settings.title")
+                        .designAnchor("settings.title", role: .text)
                         .padding(.top, 8)
 
                     if viewModel.homeSections.contains(.adaptiveTraining),

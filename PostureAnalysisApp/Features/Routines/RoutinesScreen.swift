@@ -95,7 +95,7 @@ struct RoutinesScreen: View {
                     .lineLimit(1)
                     .fixedSize(horizontal: true, vertical: false)
                     .frame(minHeight: 40, alignment: .leading)
-                    .designAnchor("routines.title")
+                    .designAnchor("routines.title", role: .text)
                     .tabRootTitleFrame(in: "routines.content")
                     .padding(.top, 20)
             },
