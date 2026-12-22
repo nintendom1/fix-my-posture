@@ -888,12 +888,15 @@ final class DuoAuditTests: XCTestCase {
 
     /// Every screen of the audit, folded and turned while it runs, ends drawn exactly as a window opened in that posture.
     /// Anchors cannot show this: they tell where a view was put, not what the system still draws of it.
-    private func checkTurns(_ states: [ScreenState]) throws {
+    /// - Parameter expecting: what a window opened in that posture shows, for a state that a turn ends; nil for the state.
+    private func checkTurns(_ states: [ScreenState],
+                            expecting: (ScreenState, PostureFixture) -> AnyView? = { _, _ in nil }) throws {
         try withAnimations {
             for (index, state) in states.enumerated() {
                 var expected: [String: [UInt8]] = [:]
                 for name in Set(Self.turns) {
-                    let fresh = try TurningScreen(state, in: XCTUnwrap(DuoPostureFixtures.named(name)))
+                    let fixture = try XCTUnwrap(DuoPostureFixtures.named(name))
+                    let fresh = try TurningScreen(state, in: fixture, content: expecting(state, fixture))
                     expected[name] = try rested(fresh, "\(state.key), new in \(name)")
                     fresh.close()
                 }
@@ -913,7 +916,14 @@ final class DuoAuditTests: XCTestCase {
 
     func testStoryTurnsLikeAFreshWindow() throws { try checkTurns(DuoAuditManifest.story().filter { $0.variant == "base" }) }
     func testWorkoutTurnsLikeAFreshWindow() throws {
-        try checkTurns(DuoAuditManifest.workout().filter { $0.variant == "base" })
+        let states = DuoAuditManifest.workout().filter { $0.variant == "base" }
+        XCTAssertTrue(states.contains { $0.state == "fan" })
+        // A turn closes the skip button's card and leaves the set as it was.
+        try checkTurns(states) { state, fixture in
+            guard state.state == "fan" else { return nil }
+            return AnyView(WorkoutCameraFixtures.screen(frameID: "camera-active", chrome: fixture.chrome,
+                                                        isVoiceOverRunning: { true }))
+        }
     }
     /// Not the sheet: the system places it by the real scene, which a test's window does not turn.
     /// On a simulated Duo that goes for the tab bar too, so this needs an ordinary iPhone, like the matrices.
