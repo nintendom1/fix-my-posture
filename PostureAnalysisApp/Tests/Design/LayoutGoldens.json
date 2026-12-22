@@ -555,39 +555,39 @@
     "story.sprite": [-56.57,124.88,543.13,615.12]
   },
   "story-workout@375x667": {
-    "story.close": [18,304.67,44,44],
-    "story.floor": [0,356.67,375,310.33],
-    "story.history": [313,304.67,44,44],
+    "story.close": [18,272.67,44,44],
+    "story.floor": [0,324.67,375,342.33],
+    "story.history": [313,272.67,44,44],
     "story.sprite": [-6.85,56.78,388.7,440.22],
-    "story.workout": [18,368.67,339,278.33],
+    "story.workout": [18,336.67,339,310.33],
     "story.workout.neverMind": [192.5,587,148.5,44],
     "story.workout.notToday": [34,587,148.5,44],
-    "story.workout.quickStart": [34,531,307,44],
-    "story.workout.routines": [34,477,307,44],
-    "story.workout.today": [34,423,307,44]
+    "story.workout.quickStart": [34,521,307,56],
+    "story.workout.routines": [34,455,307,56],
+    "story.workout.today": [34,389,307,56]
   },
   "story-workout@393x852": {
-    "story.close": [18,467.67,44,44],
-    "story.floor": [0,519.67,393,332.33],
-    "story.history": [331,467.67,44,44],
+    "story.close": [18,435.67,44,44],
+    "story.floor": [0,487.67,393,364.33],
+    "story.history": [331,435.67,44,44],
     "story.sprite": [-48.64,104.74,490.28,555.26],
-    "story.workout": [18,531.67,357,278.33],
+    "story.workout": [18,499.67,357,310.33],
     "story.workout.neverMind": [201.5,750,157.5,44],
     "story.workout.notToday": [34,750,157.5,44],
-    "story.workout.quickStart": [34,694,325,44],
-    "story.workout.routines": [34,640,325,44],
-    "story.workout.today": [34,586,325,44]
+    "story.workout.quickStart": [34,684,325,56],
+    "story.workout.routines": [34,618,325,56],
+    "story.workout.today": [34,552,325,56]
   },
   "story-workout@430x932": {
-    "story.close": [18,547.67,44,44],
-    "story.floor": [0,599.67,430,332.33],
-    "story.history": [368,547.67,44,44],
+    "story.close": [18,515.67,44,44],
+    "story.floor": [0,567.67,430,364.33],
+    "story.history": [368,515.67,44,44],
     "story.sprite": [-56.57,124.88,543.13,615.12],
-    "story.workout": [18,611.67,394,278.33],
+    "story.workout": [18,579.67,394,310.33],
     "story.workout.neverMind": [220,830,176,44],
     "story.workout.notToday": [34,830,176,44],
-    "story.workout.quickStart": [34,774,362,44],
-    "story.workout.routines": [34,720,362,44],
-    "story.workout.today": [34,666,362,44]
+    "story.workout.quickStart": [34,764,362,56],
+    "story.workout.routines": [34,698,362,56],
+    "story.workout.today": [34,632,362,56]
   }
 }
