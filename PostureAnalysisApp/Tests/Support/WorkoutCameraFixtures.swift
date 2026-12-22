@@ -25,13 +25,14 @@ enum WorkoutCameraFixtures {
                        direction: LayoutDirection = .leftToRight,
                        isVoiceOverRunning: @escaping () -> Bool = { false },
                        isSwitchControlRunning: @escaping () -> Bool = { false }, alone: Bool = false,
-                       fanStartsOpen: Bool = false,
+                       skipCardStartsOpen: Bool = false,
                        onIntent: @escaping (WorkoutIntent) -> Void = { _ in }) -> some View {
         WorkoutCameraDesignFixture(frameID: frameID, shape: chrome.shape, insets: chrome.safeInsets,
                                    picture: picture, chrome: chrome, lead: lead, reps: reps, tooHardOfferIsOpen: tooHardOfferIsOpen,
                                    questionCardIsOpen: questionCardIsOpen, direction: direction,
                                    isVoiceOverRunning: isVoiceOverRunning,
-                                   isSwitchControlRunning: isSwitchControlRunning, alone: alone, fanStartsOpen: fanStartsOpen,
+                                   isSwitchControlRunning: isSwitchControlRunning, alone: alone,
+                                   skipCardStartsOpen: skipCardStartsOpen,
                                    onIntent: onIntent)
     }
 
@@ -177,7 +178,7 @@ private struct WorkoutCameraDesignFixture: View {
     var isSwitchControlRunning: () -> Bool = { false }
     /// One exercise and no plan.
     var alone = false
-    var fanStartsOpen = false
+    var skipCardStartsOpen = false
     var onIntent: (WorkoutIntent) -> Void = { _ in }
 
     @State private var hudRects: [CGRect] = []
@@ -255,7 +256,7 @@ private struct WorkoutCameraDesignFixture: View {
                                 isSwitchControlRunning: isSwitchControlRunning,
                                 layout: layout,
                                 questionCardIsOpen: questionCardIsOpen,
-                                fanStartsOpen: fanStartsOpen,
+                                skipCardStartsOpen: skipCardStartsOpen,
                                 onIntent: onIntent)
                 .environment(\.layoutDirection, direction)
         }

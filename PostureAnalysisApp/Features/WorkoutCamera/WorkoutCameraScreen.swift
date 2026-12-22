@@ -16,17 +16,17 @@ struct WorkoutCameraScreen: View {
     let layout: WorkoutHUDLayout
     /// An effort or bonus card is over the screen. The "Too hard?" offer is already in `state`.
     let questionCardIsOpen: Bool
-    /// Cards, sheets and screens that the owner draws over this one, by name: a new one closes the fan.
+    /// Cards, sheets and screens that the owner draws over this one, by name: a new one closes the skip card.
     let openOverlays: Set<String>
     let isVoiceOverRunning: () -> Bool
     let isSwitchControlRunning: () -> Bool
-    @State var isFanOpen: Bool
+    @State var isSkipCardOpen: Bool
     @State var assistiveChanges = 0
-    /// What the fan offers as of the latest update, which a choice made from an older one is held to.
+    /// What the skip card offers as of the latest update, which a choice made from an older one is held to.
     @State var offeredNow: [WorkoutCameraControl] = []
-    @AccessibilityFocusState var fanFocus: WorkoutFanFocus?
-    /// How long the fan stays open untouched, in active time.
-    private static let fanSeconds: Double = 6
+    @AccessibilityFocusState var skipCardFocus: WorkoutSkipCardFocus?
+    /// How long the skip card stays open untouched, in active time.
+    private static let skipCardSeconds: Double = 6
     @State var toolbarVisibility: EdgeToolbarVisibilityController
     @State var confirmingEnd = false
     @State var showingCameraViewPicker = false
@@ -39,7 +39,7 @@ struct WorkoutCameraScreen: View {
          layout: WorkoutHUDLayout = .classic,
          questionCardIsOpen: Bool = false,
          openOverlays: Set<String> = [],
-         fanStartsOpen: Bool = false,
+         skipCardStartsOpen: Bool = false,
          onIntent: @escaping (WorkoutIntent) -> Void) {
         self.state = state
         self.endNotice = endNotice
@@ -48,7 +48,7 @@ struct WorkoutCameraScreen: View {
         self.openOverlays = openOverlays
         self.isVoiceOverRunning = isVoiceOverRunning
         self.isSwitchControlRunning = isSwitchControlRunning
-        _isFanOpen = State(initialValue: fanStartsOpen)
+        _isSkipCardOpen = State(initialValue: skipCardStartsOpen)
         self.onIntent = onIntent
         _toolbarVisibility = State(initialValue: EdgeToolbarVisibilityController(
             scheduler: scheduler,
@@ -120,28 +120,28 @@ struct WorkoutCameraScreen: View {
                 let _ = DesignAudit.publish("camera", layout, enabled: designAuditEnabled)
             }
             .frame(width: geometry.size.width, height: geometry.size.height)
-            .overlayPreferenceValue(WorkoutFanAnchors.self) { anchors in
-                fanLayer(anchors)
+            .overlayPreferenceValue(WorkoutSkipCardAnchors.self) { anchors in
+                skipCardLayer(anchors)
             }
-            .preference(key: WorkoutFanIsOpen.self, value: isFanOpen)
-            // A fold or a turn, a new card or screen, and nothing left to offer each close the fan. A fold can also replace
+            .preference(key: WorkoutSkipCardIsOpen.self, value: isSkipCardOpen)
+            // A fold or a turn, a new card or screen, and nothing left to offer each close the skip card. A fold can also replace
             // the title that the Camera view choices open from, so they close with it.
             .onChange(of: layout) { _, _ in
-                closeFan()
+                closeSkipCard()
                 showingCameraViewPicker = false
             }
-            .onChange(of: geometry.size) { _, _ in closeFan() }
+            .onChange(of: geometry.size) { _, _ in closeSkipCard() }
             .onChange(of: overlaysInFront) { old, new in
-                if !new.isSubset(of: old) { closeFan() }
+                if !new.isSubset(of: old) { closeSkipCard() }
             }
-            .onChange(of: fanChoices, initial: true) { _, choices in
+            .onChange(of: skipCardChoices, initial: true) { _, choices in
                 offeredNow = choices
-                if choices.isEmpty { closeFan() }
+                if choices.isEmpty { closeSkipCard() }
             }
-            .task(id: FanWait(isOpen: isFanOpen, assistiveChanges: assistiveChanges)) {
-                guard isFanOpen, !fanWaitsForAChoice else { return }
-                do { try await ActiveSleep.sleep(seconds: Self.fanSeconds) } catch { return }
-                if !fanWaitsForAChoice { closeFan() }
+            .task(id: SkipCardWait(isOpen: isSkipCardOpen, assistiveChanges: assistiveChanges)) {
+                guard isSkipCardOpen, !skipCardWaitsForAChoice else { return }
+                do { try await ActiveSleep.sleep(seconds: Self.skipCardSeconds) } catch { return }
+                if !skipCardWaitsForAChoice { closeSkipCard() }
             }
             // The view the layout was made for: its regions and slots are relative to this.
             .designAnchor("camera.container", role: .container)
@@ -159,8 +159,10 @@ struct WorkoutCameraScreen: View {
                 .fullWidthSheet(background: RePhaseColors.porcelain, cornerRadius: 32, showsGrabber: false)
             }
             .onAppear { toolbarVisibility.onAppear() }
-            // An open fan holds the side toolbar, whose button it opens from.
-            .onChange(of: hidesToolbar || isFanOpen, initial: true) { _, held in toolbarVisibility.setSuspended(held) }
+            // An open skip card holds the side toolbar, whose button it opens from.
+            .onChange(of: hidesToolbar || isSkipCardOpen, initial: true) { _, held in
+                toolbarVisibility.setSuspended(held)
+            }
             .onDisappear { toolbarVisibility.disappear() }
             .onReceive(NotificationCenter.default.publisher(for: UIAccessibility.voiceOverStatusDidChangeNotification)) { _ in
                 toolbarVisibility.voiceOverStatusChanged()
@@ -229,7 +231,7 @@ struct WorkoutCameraScreen: View {
             if !hidesToolbar || layout.placesElements {
                 EdgeToolbar(isVisible: toolbarVisibility.isVisible || layout.pinsToolbar,
                             nextSet: nextSetButton,
-                            isFanOpen: isFanOpen,
+                            isSkipCardOpen: isSkipCardOpen,
                             onAction: sendControl,
                             onReveal: { toolbarVisibility.interact() })
                     .environment(\.layoutDirection, layoutDirection)

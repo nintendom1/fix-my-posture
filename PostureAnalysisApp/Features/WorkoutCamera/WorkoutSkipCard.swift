@@ -1,13 +1,13 @@
 import SwiftUI
 
-/// Where VoiceOver's focus goes around the skip button's fan.
-enum WorkoutFanFocus: Hashable {
+/// Where VoiceOver's focus goes around the skip button's card.
+enum WorkoutSkipCardFocus: Hashable {
     case button
     case choice(WorkoutCameraControl)
 }
 
 /// Where the card of choices goes, in the screen's space.
-struct WorkoutFanPlacement: Equatable {
+struct WorkoutSkipCardPlacement: Equatable {
     /// The choices stay inside this, and scroll where they are taller.
     var room: CGRect
     /// True where they end at the room's right edge, so they open leftward; else they start at its left.
@@ -19,10 +19,11 @@ struct WorkoutFanPlacement: Equatable {
 }
 
 extension WorkoutHUDLayout {
-    /// The room the fan has: toward the picture, 20 pt from the window's edges, above Pause and below the top bar where
-    /// they would meet, short of an active fold and clear of the hardware.
-    func fanPlacement(button: CGRect, pause: CGRect?, title: CGRect?, in size: CGSize) -> WorkoutFanPlacement {
-        let margin = Self.fanMargin, gap = Self.dockButtonGap
+    /// The room the card has: toward the picture, 20 pt from the window's edges, above Pause and below the top bar
+    /// where they would meet, short of an active fold and clear of the hardware.
+    func skipCardPlacement(button: CGRect, pause: CGRect?, title: CGRect?,
+                           in size: CGSize) -> WorkoutSkipCardPlacement {
+        let margin = Self.skipCardMargin, gap = Self.dockButtonGap
         var minX = margin - insets.leading
         var maxX = size.width + insets.trailing - margin
         // Never above the safe area's top, where an ordinary iPhone has its status bar.
@@ -31,7 +32,7 @@ extension WorkoutHUDLayout {
         // A book's picture is to the left of its strip, and a column by the fold must not open across it.
         let opensLeft = kind == .book || button.midX > windowSize(for: size).width / 2 - insets.leading
         // The nearest row is level with the button, which puts the pointer on the button's centre.
-        var bottom = button.midY + WorkoutFanCard.pointerInset
+        var bottom = button.midY + WorkoutSkipCardOutline.pointerInset
 
         if kind == .split {
             // Above the row, and beside Pause, which stands over the row's end.
@@ -49,7 +50,7 @@ extension WorkoutHUDLayout {
             if let pause, pause.maxX > minX, pause.minX < maxX { maxY = min(maxY, pause.minY - gap) }
         }
 
-        // The exercise's name and the buttons beside it keep their places; a fan too tall for the rest scrolls.
+        // The exercise's name and the buttons beside it keep their places; a card too tall for the rest scrolls.
         if let title, title.maxX > minX, title.minX < maxX, title.maxY <= button.minY {
             minY = max(minY, title.maxY + gap)
         }
@@ -61,7 +62,8 @@ extension WorkoutHUDLayout {
             room = Self.largest(of: room, clearOf: keepOut)
         }
         let pointer: Edge = kind == .split ? .bottom : opensLeft ? .trailing : .leading
-        return WorkoutFanPlacement(room: room, opensLeft: opensLeft, bottom: min(bottom, room.maxY), pointer: pointer)
+        return WorkoutSkipCardPlacement(room: room, opensLeft: opensLeft, bottom: min(bottom, room.maxY),
+                                        pointer: pointer)
     }
 
     /// The largest part of `room` beside `keepOut`: below, above, left or right of it.
@@ -78,11 +80,11 @@ extension WorkoutHUDLayout {
         return parts.max { area($0) < area($1) } ?? room
     }
 
-    static let fanMargin: CGFloat = 20
+    static let skipCardMargin: CGFloat = 20
 }
 
-/// The skip button's frame, Pause's and the title's, which the fan is placed by.
-struct WorkoutFanAnchors: SwiftUI.PreferenceKey {
+/// The skip button's frame, Pause's and the title's, which the card is placed by.
+struct WorkoutSkipCardAnchors: SwiftUI.PreferenceKey {
     enum Part: Hashable { case button, pause, title }
 
     static var defaultValue: [Part: Anchor<CGRect>] = [:]
@@ -92,8 +94,8 @@ struct WorkoutFanAnchors: SwiftUI.PreferenceKey {
     }
 }
 
-/// True while the fan is open, so the screen can stand above a card that shares its half.
-struct WorkoutFanIsOpen: SwiftUI.PreferenceKey {
+/// True while the skip card is open, so the screen can stand above a card that shares its half.
+struct WorkoutSkipCardIsOpen: SwiftUI.PreferenceKey {
     static var defaultValue = false
 
     static func reduce(value: inout Bool, nextValue: () -> Bool) {
@@ -106,7 +108,7 @@ struct NextSetButton: View {
     /// False where nothing applies, and then the button is off.
     let isEnabled: Bool
     let isExpanded: Bool
-    let focus: AccessibilityFocusState<WorkoutFanFocus?>.Binding
+    let focus: AccessibilityFocusState<WorkoutSkipCardFocus?>.Binding
     let onToggle: () -> Void
     let onEscape: () -> Void
 
@@ -116,7 +118,7 @@ struct NextSetButton: View {
             .accessibilityValue(isExpanded ? "Expanded" : "Collapsed")
             .accessibilityAction(.escape, onEscape)
             .accessibilityFocused(focus, equals: .button)
-            .anchorPreference(key: WorkoutFanAnchors.self, value: .bounds) { [.button: $0] }
+            .anchorPreference(key: WorkoutSkipCardAnchors.self, value: .bounds) { [.button: $0] }
             .designAnchor("camera.tool.nextSet", role: .control)
             // Its own container: when the guide beside it comes back from hidden, SwiftUI otherwise gives this button the
             // frame of both, and VoiceOver's outline covers the two.
@@ -125,7 +127,7 @@ struct NextSetButton: View {
 }
 
 /// The card's outline with its pointer, as one shape.
-struct WorkoutFanCard: Shape {
+struct WorkoutSkipCardOutline: Shape {
     static let cornerRadius: CGFloat = 18
     static let pointerHalfBase: CGFloat = 8
     /// With the gap to the button, this puts the card's edge at a strip's edge, so only the pointer reaches into it.
@@ -196,7 +198,7 @@ struct WorkoutFanCard: Shape {
 }
 
 /// The rows of the card, one under another, as wide as the longest needs and no wider than the room.
-private struct WorkoutFanRows: Layout {
+private struct WorkoutSkipCardRows: Layout {
     func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
         let width = width(for: proposal, subviews)
         let height = subviews.reduce(0) { $0 + $1.sizeThatFits(ProposedViewSize(width: width, height: nil)).height }
@@ -220,7 +222,7 @@ private struct WorkoutFanRows: Layout {
 
 /// An icon beside its words, or above them where the longest word would break beside it (an SE at the largest text).
 /// Its subviews are the icon, the words, and the longest word, hidden, to be measured.
-private struct WorkoutFanRowLayout: Layout {
+private struct WorkoutSkipCardRowLayout: Layout {
     private let spacing: CGFloat = 10
     private let stackedSpacing: CGFloat = 4
 
@@ -259,19 +261,19 @@ private struct WorkoutFanRowLayout: Layout {
     }
 }
 
-/// The open choices: one card of rows, the first nearest the skip button, with a pointer at it. `WorkoutFanDismissLayer`
-/// under it takes the taps elsewhere.
-struct WorkoutFan: View {
+/// The open choices: one card of rows, the first nearest the skip button, with a pointer at it.
+/// `WorkoutSkipCardDismissLayer` under it takes the taps elsewhere.
+struct WorkoutSkipCard: View {
     let choices: [WorkoutCameraControl]
     let button: CGRect
-    let placement: WorkoutFanPlacement
+    let placement: WorkoutSkipCardPlacement
     /// The reading direction of the rows. Everything around them is placed by the screen's own left and right.
     let contentDirection: LayoutDirection
-    let focus: AccessibilityFocusState<WorkoutFanFocus?>.Binding
+    let focus: AccessibilityFocusState<WorkoutSkipCardFocus?>.Binding
     let onChoose: (WorkoutCameraControl) -> Void
     let onClose: () -> Void
 
-    private static let space = "workoutFan"
+    private static let space = "workoutSkipCard"
 
     var body: some View {
         Slot(placement: placement) { card }
@@ -287,31 +289,32 @@ struct WorkoutFan: View {
     private var card: some View {
         ViewThatFits(in: .vertical) {
             rows
-            ScrollView { rows.designAuditScrollContent("camera.fan") }
+            ScrollView { rows.designAuditScrollContent("camera.skipCard") }
                 .defaultScrollAnchor(.bottom)
                 .scrollBounceBehavior(.basedOnSize)
-                .designAuditScrollViewport("camera.fan")
+                .designAuditScrollViewport("camera.skipCard")
         }
         .padding(.vertical, 4)
-        .padding(Edge.Set(placement.pointer), WorkoutFanCard.pointerLength)
+        .padding(Edge.Set(placement.pointer), WorkoutSkipCardOutline.pointerLength)
         .background {
             GeometryReader { proxy in
                 let frame = proxy.frame(in: .named(Self.space))
                 let local = CGRect(origin: .zero, size: frame.size)
                 let target = CGPoint(x: button.midX - frame.minX, y: button.midY - frame.minY)
-                let tip = WorkoutFanCard.pointerCorners(in: local, pointer: placement.pointer, target: target).tip
-                let body = WorkoutFanCard.body(of: local, pointer: placement.pointer)
+                let tip = WorkoutSkipCardOutline.pointerCorners(in: local, pointer: placement.pointer,
+                                                                target: target).tip
+                let body = WorkoutSkipCardOutline.body(of: local, pointer: placement.pointer)
                 Color.clear
-                    .cameraCard(in: WorkoutFanCard(pointer: placement.pointer, target: target))
+                    .cameraCard(in: WorkoutSkipCardOutline(pointer: placement.pointer, target: target))
                     // For the audit: the card without its pointer, and where the pointer's tip is.
                     .overlay {
                         Color.clear
                             .frame(width: body.width, height: body.height)
-                            .designAnchor("camera.fan", role: .card)
+                            .designAnchor("camera.skipCard", role: .card)
                             .position(x: body.midX, y: body.midY)
                         Color.clear
                             .frame(width: 1, height: 1)
-                            .designAnchor("camera.fan.pointer", role: .other)
+                            .designAnchor("camera.skipCard.pointer", role: .other)
                             .position(tip)
                     }
             }
@@ -321,7 +324,7 @@ struct WorkoutFan: View {
     }
 
     private var rows: some View {
-        WorkoutFanRows {
+        WorkoutSkipCardRows {
             // Last first, so the first choice is the lowest row, nearest the button.
             ForEach(choices.reversed(), id: \.self) { choice in
                 if choice != choices.last {
@@ -340,7 +343,7 @@ struct WorkoutFan: View {
     private func row(_ choice: WorkoutCameraControl, rank: Int) -> some View {
         let text = Text(Self.title(choice)).font(.system(.headline, design: .rounded, weight: .heavy))
         return TapButton(cue: nil, action: { onChoose(choice) }) {
-            WorkoutFanRowLayout {
+            WorkoutSkipCardRowLayout {
                 Image(systemName: Self.symbol(choice))
                     // Its size is fixed, so the largest text keeps the width for its words.
                     .font(.system(size: 18, weight: .bold, design: .rounded))
@@ -349,7 +352,7 @@ struct WorkoutFan: View {
                 text
                     .multilineTextAlignment(.leading)
                     .fixedSize(horizontal: false, vertical: true)
-                    .designAnchor("camera.fan.\(choice).label", role: .text, reference: text, singleLine: false)
+                    .designAnchor("camera.skipCard.\(choice).label", role: .text, reference: text, singleLine: false)
                 Text(Self.longestWord(Self.title(choice)))
                     .font(.system(.headline, design: .rounded, weight: .heavy))
                     .fixedSize()
@@ -362,10 +365,10 @@ struct WorkoutFan: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.tap(.control))
-        .accessibilityIdentifier("workoutFan.\(choice)")
+        .accessibilityIdentifier("workoutSkipCard.\(choice)")
         .accessibilitySortPriority(Double(choices.count - rank))
         .accessibilityFocused(focus, equals: .choice(choice))
-        .designAnchor("camera.fan.\(choice)", role: .control)
+        .designAnchor("camera.skipCard.\(choice)", role: .control)
     }
 
     private static func longestWord(_ title: String) -> String {
@@ -395,22 +398,22 @@ struct WorkoutFan: View {
     /// Puts the card against the button's side of the room, ending under the button where it fits above that and lower
     /// down where it needs the height.
     private struct Slot: Layout {
-        let placement: WorkoutFanPlacement
+        let placement: WorkoutSkipCardPlacement
 
         func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
             proposal.replacingUnspecifiedDimensions()
         }
 
         func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
-            guard let fan = subviews.first else { return }
+            guard let card = subviews.first else { return }
             let room = placement.room
-            let ideal = fan.sizeThatFits(ProposedViewSize(width: room.width, height: nil))
+            let ideal = card.sizeThatFits(ProposedViewSize(width: room.width, height: nil))
             let height = min(ideal.height, room.height)
             let bottom = max(placement.bottom, room.minY + height)
             let proposed = ProposedViewSize(width: room.width, height: height)
-            let width = fan.sizeThatFits(proposed).width
+            let width = card.sizeThatFits(proposed).width
             let x = placement.opensLeft ? room.maxX - width : room.minX
-            fan.place(at: CGPoint(x: bounds.minX + x, y: bounds.minY + bottom - height), anchor: .topLeading,
+            card.place(at: CGPoint(x: bounds.minX + x, y: bounds.minY + bottom - height), anchor: .topLeading,
                       proposal: proposed)
         }
     }
@@ -418,7 +421,7 @@ struct WorkoutFan: View {
 
 /// Under the open card, over everything else: a tap anywhere but on the skip button closes the card and does nothing
 /// more.
-struct WorkoutFanDismissLayer: View {
+struct WorkoutSkipCardDismissLayer: View {
     let button: CGRect
     /// The whole window in the screen's space.
     let window: CGRect
@@ -447,7 +450,7 @@ struct WorkoutFanDismissLayer: View {
 
 extension View {
     /// The other workout buttons stand back while the skip button's card is open, so none of them reads as its row.
-    func fadedByFan(_ isOpen: Bool) -> some View {
+    func fadedBySkipCard(_ isOpen: Bool) -> some View {
         opacity(isOpen ? 0.35 : 1)
             .accessibilityHidden(isOpen)
             .animation(.easeInOut(duration: 0.18), value: isOpen)

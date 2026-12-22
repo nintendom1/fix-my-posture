@@ -2,13 +2,13 @@ import SwiftUI
 
 /// The skip button and the card of choices it opens.
 extension WorkoutCameraScreen {
-    // MARK: The skip button's fan
+    // MARK: The skip button's card
 
-    var fanChoices: [WorkoutCameraControl] {
-        WorkoutCameraControl.fanChoices(canAdvanceSet: state.presentation.canAdvanceSet,
-                                        isFollowingPlan: state.isFollowingPlan,
-                                        exerciseCount: state.exerciseOptions.count,
-                                        isSetInProgress: state.presentation.isSetInProgress)
+    var skipCardChoices: [WorkoutCameraControl] {
+        WorkoutCameraControl.skipCardChoices(canAdvanceSet: state.presentation.canAdvanceSet,
+                                             isFollowingPlan: state.isFollowingPlan,
+                                             exerciseCount: state.exerciseOptions.count,
+                                             isSetInProgress: state.presentation.isSetInProgress)
     }
 
     var overlaysInFront: Set<String> {
@@ -21,59 +21,61 @@ extension WorkoutCameraScreen {
         return open
     }
 
-    /// What the timer of an open fan starts over for.
-    struct FanWait: Equatable {
+    /// What the timer of an open skip card starts over for.
+    struct SkipCardWait: Equatable {
         let isOpen: Bool
         let assistiveChanges: Int
     }
 
-    /// Moving through the rows with VoiceOver or Switch Control takes longer than the fan's timer allows.
-    var fanWaitsForAChoice: Bool { isVoiceOverRunning() || isSwitchControlRunning() }
+    /// Moving through the rows with VoiceOver or Switch Control takes longer than the card's timer allows.
+    var skipCardWaitsForAChoice: Bool { isVoiceOverRunning() || isSwitchControlRunning() }
 
     var nextSetButton: NextSetButton {
-        NextSetButton(isEnabled: !fanChoices.isEmpty, isExpanded: isFanOpen, focus: $fanFocus, onToggle: {
-            if isFanOpen {
-                closeFan(returningFocus: true)
+        NextSetButton(isEnabled: !skipCardChoices.isEmpty, isExpanded: isSkipCardOpen, focus: $skipCardFocus,
+                      onToggle: {
+            if isSkipCardOpen {
+                closeSkipCard(returningFocus: true)
             } else {
                 toolbarVisibility.interact()
-                isFanOpen = true
+                isSkipCardOpen = true
             }
-        }, onEscape: { closeFan(returningFocus: true) })
+        }, onEscape: { closeSkipCard(returningFocus: true) })
     }
 
-    func closeFan(returningFocus: Bool = false) {
-        guard isFanOpen else { return }
-        isFanOpen = false
-        if returningFocus { fanFocus = .button }
+    func closeSkipCard(returningFocus: Bool = false) {
+        guard isSkipCardOpen else { return }
+        isSkipCardOpen = false
+        if returningFocus { skipCardFocus = .button }
     }
 
-    @ViewBuilder func fanLayer(_ anchors: [WorkoutFanAnchors.Part: Anchor<CGRect>]) -> some View {
+    @ViewBuilder func skipCardLayer(_ anchors: [WorkoutSkipCardAnchors.Part: Anchor<CGRect>]) -> some View {
         GeometryReader { screen in
-            if isFanOpen, !fanChoices.isEmpty, let anchor = anchors[.button] {
+            if isSkipCardOpen, !skipCardChoices.isEmpty, let anchor = anchors[.button] {
                 let button = screen[anchor]
                 let window = CGRect(origin: CGPoint(x: -layout.insets.leading, y: -layout.insets.top),
                                     size: layout.windowSize(for: screen.size))
                 // Its own view, whole from the first frame: inside the growing card it would leave the buttons far from
                 // the card open to a quick tap.
-                WorkoutFanDismissLayer(button: button, window: window) { closeFan(returningFocus: true) }
+                WorkoutSkipCardDismissLayer(button: button, window: window) { closeSkipCard(returningFocus: true) }
                     .transition(.identity)
-                WorkoutFan(choices: fanChoices,
-                           button: button,
-                           placement: layout.fanPlacement(button: button, pause: anchors[.pause].map { screen[$0] },
-                                                          title: anchors[.title].map { screen[$0] },
-                                                          in: screen.size),
-                           contentDirection: layoutDirection,
-                           focus: $fanFocus,
-                           onChoose: { choice in
-                               // Once, and only what still applies: the card can be tapped while it fades out, and
-                               // the set may have moved on under the finger.
-                               guard isFanOpen, offeredNow.contains(choice) else { return }
-                               TapButton<EmptyView>.fire(cue: .menuSelect, play: { playCue($0) }) {
-                                   closeFan(returningFocus: true)
-                                   sendControl(choice)
-                               }
-                           },
-                           onClose: { closeFan(returningFocus: true) })
+                WorkoutSkipCard(choices: skipCardChoices,
+                                button: button,
+                                placement: layout.skipCardPlacement(button: button,
+                                                                    pause: anchors[.pause].map { screen[$0] },
+                                                                    title: anchors[.title].map { screen[$0] },
+                                                                    in: screen.size),
+                                contentDirection: layoutDirection,
+                                focus: $skipCardFocus,
+                                onChoose: { choice in
+                                    // Once, and only what still applies: the card can be tapped while it fades out, and
+                                    // the set may have moved on under the finger.
+                                    guard isSkipCardOpen, offeredNow.contains(choice) else { return }
+                                    TapButton<EmptyView>.fire(cue: .menuSelect, play: { playCue($0) }) {
+                                        closeSkipCard(returningFocus: true)
+                                        sendControl(choice)
+                                    }
+                                },
+                                onClose: { closeSkipCard(returningFocus: true) })
                     // The card grows out of the button's side of itself, in one piece.
                     .transition(reduceMotion ? .opacity
                                 : .scale(scale: 0.3, anchor: UnitPoint(x: button.midX / screen.size.width,
@@ -81,7 +83,7 @@ extension WorkoutCameraScreen {
                                     .combined(with: .opacity))
             }
         }
-        .animation(.easeOut(duration: 0.18), value: isFanOpen)
+        .animation(.easeOut(duration: 0.18), value: isSkipCardOpen)
         // The frames are the screen's own, which `position` and `offset` would mirror right to left.
         .environment(\.layoutDirection, .leftToRight)
     }

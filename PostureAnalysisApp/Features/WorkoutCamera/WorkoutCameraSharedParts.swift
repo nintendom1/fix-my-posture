@@ -74,7 +74,7 @@ extension WorkoutCameraScreen {
             toolbarVisibility.interact()
             confirmingEnd = true
         }
-        .fadedByFan(isFanOpen)
+        .fadedBySkipCard(isSkipCardOpen)
         .designAnchor("camera.close", role: .control)
     }
 
@@ -85,7 +85,7 @@ extension WorkoutCameraScreen {
                       accessibilityIdentifier: "workoutCoachVoiceButton") {
             sendControl(.coachMute)
         }
-        .fadedByFan(isFanOpen)
+        .fadedBySkipCard(isSkipCardOpen)
         .designAnchor("camera.speaker", role: .control)
     }
 
@@ -111,7 +111,7 @@ extension WorkoutCameraScreen {
                 }
             }
         }
-        .fadedByFan(isFanOpen)
+        .fadedBySkipCard(isSkipCardOpen)
         .designAnchor("camera.mic", role: .control)
     }
 
@@ -133,7 +133,7 @@ extension WorkoutCameraScreen {
                 titleLabel
             }
         }
-        .anchorPreference(key: WorkoutFanAnchors.self, value: .bounds) { [.title: $0] }
+        .anchorPreference(key: WorkoutSkipCardAnchors.self, value: .bounds) { [.title: $0] }
         .confirmationDialog("Camera view", isPresented: $showingCameraViewPicker, titleVisibility: .visible) {
             cameraViewChoice("Auto", preference: .auto)
             cameraViewChoice("Front", preference: .locked(.facing))
@@ -336,7 +336,7 @@ extension WorkoutCameraScreen {
         .disabled(state.presentation.primaryAction == nil)
         .accessibilityLabel(state.presentation.primaryActionLabel ?? "Workout complete")
         .accessibilityIdentifier("workoutPrimaryButton")
-        .anchorPreference(key: WorkoutFanAnchors.self, value: .bounds) { [.pause: $0] }
+        .anchorPreference(key: WorkoutSkipCardAnchors.self, value: .bounds) { [.pause: $0] }
         .designAnchor("camera.primary", role: .control)
     }
 

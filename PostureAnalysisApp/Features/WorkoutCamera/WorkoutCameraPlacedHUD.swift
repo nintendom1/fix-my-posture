@@ -113,7 +113,7 @@ extension WorkoutCameraScreen {
         case .speaker: speakerButton
         case .microphone: micButton
         case .exerciseGuide:
-            toolbarButton("menu_book", label: "Exercise guide", control: .exerciseGuide).fadedByFan(isFanOpen)
+            toolbarButton("menu_book", label: "Exercise guide", control: .exerciseGuide).fadedBySkipCard(isSkipCardOpen)
         case .nextSet: nextSetButton
         }
     }
