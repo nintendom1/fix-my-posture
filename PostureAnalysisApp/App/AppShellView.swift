@@ -281,55 +281,87 @@ struct AppShellView: View {
     }
 }
 
-/// The incoming tab's own change: it blurs in over `ShellMotion.tabChangeDuration` and slides `tabChangeOffset` points
-/// from the side of the chosen tab (fade only with Reduce Motion). The stock `TabView` animates nothing, and the tab is
-/// kept (not rebuilt), so scroll positions and open screens survive. The tab takes touches at once, a new selection
-/// restarts the keyframes, and at rest the values are exactly opacity 1, blur 0 and offset 0, so nothing is left behind.
-private struct TabChangeModifier: ViewModifier {
-    struct Values {
-        var opacity = 1.0
-        var blur = 0.0
-        var xOffset = 0.0
-    }
-
+/// The incoming tab's own change (`ShellMotion`). The stock `TabView` animates nothing, and the tab is kept (not
+/// rebuilt), so scroll positions and open screens survive. The motion starts only once the screen has been laid out and
+/// drawn, so a slow first frame delays it instead of using it up. The tab takes touches at once, a new selection starts
+/// again, and at rest the values are exactly opacity 1, blur 0 and offset 0.
+struct TabChangeModifier: ViewModifier {
     let tab: AppTab
     let selected: AppTab
+    /// Tests: called when the motion starts.
+    var onStart: () -> Void = {}
     @Environment(\.motionPolicy) private var motionPolicy
-    @State private var token = 0
-    @State private var startOffset = 0.0
-    @State private var startBlur = 0.0
+    @State private var arrival = TabArrival()
 
     func body(content: Content) -> some View {
-        let start = startOffset
-        let blur = startBlur
+        let now = arrival
         content
-            .keyframeAnimator(initialValue: Values(), trigger: token) { view, values in
-                view.blur(radius: values.blur).opacity(values.opacity).offset(x: values.xOffset)
-            } keyframes: { _ in
-                KeyframeTrack(\.opacity) {
-                    MoveKeyframe(0)
-                    LinearKeyframe(1, duration: ShellMotion.tabChangeDuration)
-                }
-                KeyframeTrack(\.blur) {
-                    MoveKeyframe(blur)
-                    LinearKeyframe(0, duration: ShellMotion.tabChangeDuration)
-                }
-                KeyframeTrack(\.xOffset) {
-                    MoveKeyframe(start)
-                    CubicKeyframe(0, duration: ShellMotion.tabChangeDuration)
-                }
-            }
+            .modifier(TabMotionEffect(progress: now.isShown ? 1 : 0, offset: now.offset, blur: now.blur))
             .onChange(of: selected) { old, new in
+                if old == tab { arrival.leave() }
                 guard new == tab else { return }
                 let order = AppTab.allCases
-                startOffset = ShellMotion.incomingOffset(
-                    from: order.firstIndex(of: old) ?? 0,
-                    to: order.firstIndex(of: new) ?? 0,
-                    reduced: motionPolicy == .reduced
+                arrival.arrive(
+                    offset: ShellMotion.incomingOffset(
+                        from: order.firstIndex(of: old) ?? 0,
+                        to: order.firstIndex(of: new) ?? 0,
+                        reduced: motionPolicy == .reduced
+                    ),
+                    blur: ShellMotion.incomingBlur(reduced: motionPolicy == .reduced)
                 )
-                startBlur = ShellMotion.incomingBlur(reduced: motionPolicy == .reduced)
-                token += 1
             }
+            // Cancelled and run again by a new selection, and run again if the screen comes back.
+            .task(id: arrival.generation) {
+                guard selected == tab, !arrival.isShown else { return }
+                let generation = arrival.generation
+                await DrawnFrame.wait()
+                guard !Task.isCancelled else { return }
+                withAnimation(.linear(duration: ShellMotion.tabChangeDuration)) {
+                    arrival.screenWasDrawn(generation)
+                }
+                onStart()
+            }
+    }
+}
+
+/// Draws `ShellMotion.values` as SwiftUI moves `progress` from 0 to 1.
+private struct TabMotionEffect: ViewModifier, Animatable {
+    var progress: Double
+    let offset: Double
+    let blur: Double
+
+    var animatableData: Double {
+        get { progress }
+        set { progress = newValue }
+    }
+
+    func body(content: Content) -> some View {
+        let values = ShellMotion.values(at: progress, offset: offset, blur: blur)
+        content.blur(radius: values.blur).opacity(values.opacity).offset(x: values.xOffset)
+    }
+}
+
+/// Waits until the screen has been drawn. A display link only fires once the main thread is free, after the layout and
+/// its commit; the second frame leaves room for that first drawing to reach the glass.
+@MainActor
+private final class DrawnFrame: NSObject {
+    private var remaining = 2
+    private var done: CheckedContinuation<Void, Never>?
+
+    static func wait() async {
+        await withCheckedContinuation { continuation in
+            let frame = DrawnFrame()
+            frame.done = continuation
+            // The link keeps `frame` alive until it is invalidated.
+            CADisplayLink(target: frame, selector: #selector(tick)).add(to: .main, forMode: .common)
+        }
+    }
+
+    @objc private func tick(_ link: CADisplayLink) {
+        remaining -= 1
+        guard remaining == 0 else { return }
+        link.invalidate()
+        done?.resume()
     }
 }
 

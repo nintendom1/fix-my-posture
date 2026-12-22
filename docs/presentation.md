@@ -14,7 +14,11 @@ Package 6 of the Re:Phase run (#204). Home, the cold-launch opening and the Cont
 
 ## Tab changes
 
-`ShellMotion.tabChangeDuration` is 0.1 s and `tabChangeOffset` 12 pt. The stock `TabView` animates nothing, so each tab's root runs its own change when it is selected (`TabChangeModifier`, a `keyframeAnimator`): it blurs in (from a 12 pt blur, with opacity) and slides 12 pt from the side of the chosen tab (`ShellMotion.incomingOffset`). With Reduce Motion it only fades. `TabView` stays, so scroll positions and open screens survive. The porcelain ground sits behind it so nothing flashes. The tab takes touches at once, a new selection restarts the change, and at rest the values are exactly opacity 1 and offset 0.
+The stock `TabView` animates nothing, so each tab's root runs its own change when it is selected (`TabChangeModifier`, values in `ShellMotion`). Over `tabChangeDuration` (0.25 s) it fades in, sharpens from a 12 pt blur and slides 12 pt from the side of the chosen tab, all on one ease-out curve (`Motion.tabChangeCurve`). The fade ends at 0.18 s, so text is readable soon. With Reduce Motion it only fades.
+
+The motion starts only after the incoming screen has been laid out and drawn once. A first visit can block the main thread for hundreds of milliseconds; a clock started at the tap would run out before anything was drawn. Until then the screen waits at opacity 0.01, not 0, so it and its blur really are drawn.
+
+`TabView` stays, so scroll positions and open screens survive. The porcelain ground sits behind it so nothing flashes. The tab takes touches at once, a new selection starts the change again, and at rest the values are exactly opacity 1, blur 0 and offset 0.
 
 ## Home layout
 

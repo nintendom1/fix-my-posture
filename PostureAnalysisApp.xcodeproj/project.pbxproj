@@ -694,6 +694,7 @@
 		A10000012B00000000013110 /* StoryPane.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000012B00000000013110 /* StoryPane.swift */; };
 		A10000012B00000000013111 /* StoryHistoryView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000012B00000000013111 /* StoryHistoryView.swift */; };
 		A10000012B00000000013112 /* SettingsTabTests.swift in TestSources */ = {isa = PBXBuildFile; fileRef = B10000012B00000000013112 /* SettingsTabTests.swift */; };
+		A10000012B00000000013113 /* TabMotionTests.swift in TestSources */ = {isa = PBXBuildFile; fileRef = B10000012B00000000013113 /* TabMotionTests.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -1396,6 +1397,7 @@
 		B10000012B00000000013110 /* StoryPane.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StoryPane.swift; sourceTree = "<group>"; };
 		B10000012B00000000013111 /* StoryHistoryView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StoryHistoryView.swift; sourceTree = "<group>"; };
 		B10000012B00000000013112 /* SettingsTabTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsTabTests.swift; sourceTree = "<group>"; };
+		B10000012B00000000013113 /* TabMotionTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TabMotionTests.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -1781,6 +1783,7 @@
 				B10000012B00000000013097 /* StoryChooserBackTests.swift */,
 				B10000012B00000000013100 /* WorkoutSkipCardTests.swift */,
 				B10000012B00000000013112 /* SettingsTabTests.swift */,
+				B10000012B00000000013113 /* TabMotionTests.swift */,
 			);
 			path = Tests;
 			sourceTree = "<group>";
@@ -3524,6 +3527,7 @@
 				A10000012B00000000013098 /* FingerTap.swift in TestSources */,
 				A10000012B00000000013100 /* WorkoutSkipCardTests.swift in TestSources */,
 				A10000012B00000000013112 /* SettingsTabTests.swift in TestSources */,
+				A10000012B00000000013113 /* TabMotionTests.swift in TestSources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
