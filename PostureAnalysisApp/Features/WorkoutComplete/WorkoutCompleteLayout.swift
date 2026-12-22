@@ -2,9 +2,8 @@ import SwiftUI
 
 /// Where "Workout complete" puts its results and its actions. Every rectangle is in the view's own coordinates.
 /// A phone, a short or tall window and a flat sideways one keep today's single page (`isSplit` false); a half-open
-/// fold gives the results one side and the big buttons the other, with nothing within `foldMargin` of the fold.
+/// fold gives the results one side and the big buttons the other, with nothing within `WindowChrome.foldMargin` of the fold.
 struct WorkoutCompleteLayout: Equatable {
-    static let foldMargin: CGFloat = 20
     /// The gap a tent's buttons keep from its stage.
     static let tentGap: CGFloat = 8
     /// The share of a tent's width the buttons take, on the left.
@@ -47,10 +46,10 @@ struct WorkoutCompleteLayout: Equatable {
         case .phone, .short, .tall, .wide(gutter: nil):
             return inline
         case .laptop(let fold):
-            let height = max(0, fold.minY - foldMargin - frame.minY)
+            let height = max(0, fold.minY - WindowChrome.foldMargin - frame.minY)
             let width = min(frame.width - 2 * margin, resultsMaxWidth)
             let results = CGRect(x: (frame.width - width) / 2, y: 0, width: width, height: height)
-            let top = max(0, fold.maxY + foldMargin - frame.minY)
+            let top = max(0, fold.maxY + WindowChrome.foldMargin - frame.minY)
             let actions = CGRect(x: margin, y: top, width: max(0, frame.width - 2 * margin),
                                  height: max(0, frame.height - top - bottomPad))
             let close = CGRect(x: actions.maxX - closeSize, y: actions.minY, width: closeSize, height: closeSize)
@@ -73,7 +72,7 @@ struct WorkoutCompleteLayout: Equatable {
                                          history: flip(layout.history), close: flip(layout.close),
                                          checkSize: layout.checkSize)
         case .wide(.some(let gutter)):
-            return book(frame: frame, gutter: gutter, gap: foldMargin, rowCount: rowCount, offersHistory: offersHistory)
+            return book(frame: frame, gutter: gutter, gap: WindowChrome.foldMargin, rowCount: rowCount, offersHistory: offersHistory)
         }
     }
 

@@ -193,7 +193,7 @@ final class DuoScreenLayoutTests: XCTestCase {
                 // The margin on each side of the fold.
                 let nearest = min(abs(rect.maxY - band.minY), abs(rect.minY - band.maxY))
                 if rect.maxY <= band.minY || rect.minY >= band.maxY {
-                    XCTAssertGreaterThanOrEqual(nearest, StoryLayout.foldMargin - 0.01, "\(name) at \(scaled)")
+                    XCTAssertGreaterThanOrEqual(nearest, WindowChrome.foldMargin - 0.01, "\(name) at \(scaled)")
                 }
             }
             XCTAssertLessThanOrEqual(layout.panel.maxY, band.minY + 0.01)
@@ -225,7 +225,7 @@ final class DuoScreenLayoutTests: XCTestCase {
         XCTAssertGreaterThanOrEqual(laptop.continueButton.height, 44)
         let global = laptop.continueButton.offsetBy(dx: 0, dy: frame.minY)
         XCTAssertFalse(global.intersects(fold))
-        XCTAssertGreaterThanOrEqual(global.minY, fold.maxY + StoryLayout.foldMargin - 0.01)
+        XCTAssertGreaterThanOrEqual(global.minY, fold.maxY + WindowChrome.foldMargin - 0.01)
 
         let wide = StoryRatingLayout.make(frame: CGRect(origin: .zero, size: wideSize), shape: .wide(gutter: nil))
         XCTAssertEqual(wide.maxContentWidth, 560)
@@ -280,7 +280,7 @@ final class DuoScreenLayoutTests: XCTestCase {
         XCTAssertEqual(layout.heroHeight, 353.5)
         XCTAssertEqual(layout.spriteHeight, 316)
         let heroBottom = 82 + layout.heroHeight
-        XCTAssertLessThanOrEqual(heroBottom, fold.minY - StoryLayout.foldMargin + 0.01)
+        XCTAssertLessThanOrEqual(heroBottom, fold.minY - WindowChrome.foldMargin + 0.01)
         let sectionsTop = heroBottom + HomeStyle.sectionSpacing + layout.contentTopGap
         XCTAssertEqual(sectionsTop, 515.5, accuracy: 0.01)
         XCTAssertEqual(layout.contentTopGap, 80 - HomeStyle.sectionSpacing, accuracy: 0.01)

@@ -84,7 +84,7 @@ struct ExerciseGuideView: View {
             .background {
                 palette.backgroundPrimary
                     .ignoresSafeArea()
-                    .reachesSheetEdges([.horizontal, .bottom])
+                    .reachesSheetEdges(.horizontal)
             }
         }
         .rePhaseMenuScreen()

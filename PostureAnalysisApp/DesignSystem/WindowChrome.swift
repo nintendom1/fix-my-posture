@@ -57,6 +57,8 @@ struct WindowChrome: Equatable, Sendable {
     static let stripMinimum: CGFloat = 52
     /// Nothing readable or tappable comes nearer an occlusion than this (rule R1).
     static let clearance: CGFloat = 8
+    /// Room kept clear on each side of a fold: nothing readable or tappable comes nearer.
+    static let foldMargin: CGFloat = 20
 
     var size: CGSize
     var safeInsets: EdgeInsets
@@ -376,7 +378,7 @@ enum DuoPostures {
 
     /// The entry for a window of this shape with its strip on this side; among several, the one whose division
     /// matches `hasDivision`. Nil for every ordinary iPhone (`.phone` has no entry).
-    /// A `.phone` window with a strip is the closed screen under another name (a test's injected shape); without one
+    /// A `.phone` window with a strip is the closed screen under another name (a window too narrow for the closed layout, beside a strip); without one
     /// it is an ordinary iPhone and has no entry.
     static func entry(shape: WindowShape, stripSide: WindowChrome.Strip.Side?, hasDivision: Bool) -> Entry? {
         let wanted = family(shape) == .phone && stripSide != nil ? .short : family(shape)
@@ -389,7 +391,7 @@ enum DuoPostures {
     }
 
     /// The shape's rows. Where they come both with and without a strip (the short windows), a window never gets the
-    /// other sort; where every row has a strip, an injected shape without one still finds its hardware.
+    /// other sort; where every row has a strip, a view measured without one still finds its hardware.
     private static func rows(shape: WindowShape, hasStrip: Bool) -> [Entry] {
         let rows = all.filter { family($0.shape) == family(shape) }
         let matching = rows.filter { ($0.stripSide != nil) == hasStrip }

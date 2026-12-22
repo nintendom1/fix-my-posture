@@ -11,25 +11,6 @@ extension WorkoutCameraScreen {
                                              isSetInProgress: state.presentation.isSetInProgress)
     }
 
-    var overlaysInFront: Set<String> {
-        var open = openOverlays
-        if questionCardIsOpen { open.insert("question") }
-        if state.tooHardOfferIsOpen { open.insert("tooHard") }
-        if state.visual.showsExerciseChooser { open.insert("chooser") }
-        if confirmingEnd { open.insert("end") }
-        if showingCameraViewPicker { open.insert("cameraView") }
-        return open
-    }
-
-    /// What the timer of an open skip card starts over for.
-    struct SkipCardWait: Equatable {
-        let isOpen: Bool
-        let assistiveChanges: Int
-    }
-
-    /// Moving through the rows with VoiceOver or Switch Control takes longer than the card's timer allows.
-    var skipCardWaitsForAChoice: Bool { isVoiceOverRunning() || isSwitchControlRunning() }
-
     var nextSetButton: NextSetButton {
         NextSetButton(isEnabled: !skipCardChoices.isEmpty, isExpanded: isSkipCardOpen, focus: $skipCardFocus,
                       onToggle: {
