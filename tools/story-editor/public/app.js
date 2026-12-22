@@ -485,7 +485,7 @@ async function useFace(name) {
   let edit;
   try {
     edit = await checkedFaceEdit(shown, cursor, name,
-      (text) => api("/api/parse", "POST", { text }).then((result) => result.nodeLines));
+      (text) => api("/api/parse", "POST", { text }).then((result) => result.scene));
   } catch (error) { return report(error); }
   if (id !== current || source.value !== shown) return report(new Error("The face was not set: the text changed meanwhile."));
   // The cursor stays on the same character, or at the end of the new face if it was inside what changed.

@@ -111,15 +111,16 @@ export function createServer({ root = REPOSITORY_ROOT, tool }) {
     }));
   }
 
-  /** The first `order` no scene of this kind has. Two scenes of one kind with the same order are an error in the app. */
+  /**
+   * The first `order` no scene of this kind has, as the parser reads them. Two scenes of one kind with the same order are
+   * an error, and the app plays no story while there is one.
+   */
   async function freeOrder(kind) {
-    const taken = new Set();
-    for (const entry of await fs.readdir(scenesDirectory, { withFileTypes: true })) {
-      if (!entry.isFile() || !entry.name.endsWith(".scene")) continue;
-      const text = await fs.readFile(path.join(scenesDirectory, entry.name), "utf8");
-      if (/^scene\s+\S+\s+\((\w+)\)/m.exec(text)?.[1] !== kind) continue;
-      taken.add(Number(/^order\s+(-?\d+)\s*$/m.exec(text)?.[1] ?? 0));
-    }
+    const names = await fs.readdir(scenesDirectory, { withFileTypes: true });
+    const files = names.filter((entry) => entry.isFile() && entry.name.endsWith(".scene"));
+    const parsed = await Promise.all(files.map(async ({ name }) =>
+      parseScene(await fs.readFile(path.join(scenesDirectory, name), "utf8"))));
+    const taken = new Set(parsed.filter(({ scene }) => scene?.kind === kind).map(({ scene }) => scene.order ?? 0));
     let order = 0;
     while (taken.has(order)) order += 1;
     return order;

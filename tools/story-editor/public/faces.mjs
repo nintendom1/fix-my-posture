@@ -4,7 +4,7 @@
 const HEADER = /^(scene\s|order\s+-?\d+$|note:|when\s)/;
 const NOT_A_LINE = /^($|\/\/|\[|== |-> |(if|elif)\s.*:$|else:?$)/;
 const SPEECH = /^(Her|Me)( \([A-Za-z0-9_]+\))?:(?= |$)/;
-const RANDOM = /^(random(?: Her| Me)?)( \([A-Za-z0-9_]+\))?:$/;
+const RANDOM = /^(random(?: +(?:Her|Me)(?=[ :]))?)(?: +\([^()]+\))? *:$/;
 const NARRATION = /^\([A-Za-z0-9_]+\) +(?=\S)/;
 /** The line without its indentation, a typed `#id` and trailing spaces. */
 const codeOf = (line) => line.trim().replace(/\s{2,}#\S+$/, "");
@@ -28,12 +28,13 @@ function randomAbove(lines, at) {
 export function faceEdit(source, cursor, name) {
   const lines = source.split("\n");
   let at = source.slice(0, cursor).split("\n").length - 1;
+  // Not a text, wherever it stands: a comment among a random block's texts must not change the block.
+  if (/^($|\/\/)/.test(codeOf(lines[at]))) return null;
   const block = randomAbove(lines, at);
   if (block >= 0) at = block;
   const indent = indentOf(lines[at]);
   const code = codeOf(lines[at]);
-  // A leading backslash keeps everything after it as text, so there is nowhere to write a face.
-  if (NOT_A_LINE.test(code) || HEADER.test(code) || code.startsWith("\\")) return null;
+  if (NOT_A_LINE.test(code) || HEADER.test(code)) return null;
 
   const face = name === null ? "" : ` (${name})`;
   const random = RANDOM.exec(code);
@@ -42,19 +43,45 @@ export function faceEdit(source, cursor, name) {
   let text;
   if (random) [old, text] = [random[0], `${random[1]}${face}:`];
   else if (speech) [old, text] = [speech[0], `${speech[1]}${face}:`];
+  // After a face everything is text, as it is after the backslash the face replaces.
+  else if (code.startsWith("\\")) [old, text] = name === null ? ["", ""] : ["\\", `(${name}) `];
   else [old, text] = [NARRATION.exec(code)?.[0] ?? "", name === null ? "" : `(${name}) `];
   const start = lines.slice(0, at).reduce((sum, line) => sum + line.length + 1, 0) + indent.length;
   return { start, end: start + old.length, text, line: at + 1 };
 }
 
-/** `faceEdit`, refused unless the parser still reads the changed line as a node line. */
-export async function checkedFaceEdit(source, cursor, name, nodeLinesOf) {
+const without = (node) => JSON.stringify({ ...node, expression: undefined });
+
+/** The one node whose face differs, `null` when nothing differs, `undefined` when anything else changed. */
+function onlyFaceChanged(before, after) {
+  if (before.nodes.length !== after.nodes.length) return undefined;
+  const changed = after.nodes.filter((node, i) => JSON.stringify(node) !== JSON.stringify(before.nodes[i]));
+  if (changed.length === 0) return null;
+  const at = after.nodes.indexOf(changed[0]);
+  return changed.length === 1 && without(changed[0]) === without(before.nodes[at]) ? changed[0] : undefined;
+}
+
+/**
+ * `faceEdit`, refused unless the parser reads the same scene with only that line's face changed. `sceneOf(text)` is the
+ * parsed scene, or null. A face on the player's line is refused too: the app plays no story with one.
+ */
+export async function checkedFaceEdit(source, cursor, name, sceneOf) {
   const edit = faceEdit(source, cursor, name);
-  const refusal = "Put the cursor on a spoken or narration line.";
-  if (!edit) throw new Error(refusal);
-  const result = source.slice(0, edit.start) + edit.text + source.slice(edit.end);
-  if (!(await nodeLinesOf(result))?.includes(edit.line)) throw new Error(refusal);
-  return edit;
+  if (!edit) throw new Error("Put the cursor on a spoken or narration line.");
+  if (edit.text === source.slice(edit.start, edit.end)) return edit;
+  const before = await sceneOf(source);
+  if (!before) throw new Error("Fix the scene's first line before setting a face.");
+  // Without its face, narration such as `(sad) [end]` would be read as a direction; a backslash keeps it as text.
+  for (const text of name === null && edit.text === "" ? ["", "\\"] : [edit.text]) {
+    const after = await sceneOf(source.slice(0, edit.start) + text + source.slice(edit.end));
+    const node = after && onlyFaceChanged(before, after);
+    if (!node || (node.expression ?? null) !== name) continue;
+    if (node.speaker === "me" && name !== null) {
+      throw new Error(`The player has no face. To change hers here, put [her ${name}] on a line above.`);
+    }
+    return { ...edit, text };
+  }
+  throw new Error("The face was not set: it would change more than this line's face.");
 }
 
 /** Draws each face as the sprite cropped around `anchor`. `use(name)` is called with null for "no face". */

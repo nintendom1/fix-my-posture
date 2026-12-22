@@ -14,7 +14,6 @@ function use(marked, name = "smug") {
 test("a spoken line gets, changes and loses its face", () => {
   assert.equal(use('Her: "Oo|f"'), 'Her (smug): "Oof"');
   assert.equal(use('  Her (sad): "So|rry."  #fr-001'), '  Her (smug): "Sorry."  #fr-001');
-  assert.equal(use("Me: Wait| huh?"), "Me (smug): Wait huh?");
   assert.equal(use('Her (sad): "So|rry."', null), 'Her: "Sorry."');
 });
 
@@ -31,19 +30,34 @@ test("a random line, and a text inside it, put the face on the random line", () 
   assert.equal(use(`|${block}`), faced);
   assert.equal(use(block.replace("back", "ba|ck")), faced);
   assert.equal(use("random (sad):|\n  One."), "random (smug):\n  One.");
+  assert.equal(use("random Her   (sad) :|\n  One."), "random Her (smug):\n  One.");
 });
 
 test("lines that are not spoken or narration are left alone", () => {
   for (const line of ['scene daily (repeatable) "Daily"', "order 2", "note: draft", "// com|ment", "[music meeting]",
-    "if rough:", "else:", "== top", "-> top", "\\Her: not a speaker", ""]) {
+    "if rough:", "else:", "== top", "-> top", ""]) {
     assert.equal(use(`${line.replace("|", "")}|`), null, line);
   }
 });
 
-test("an edit the parser would not read as a line is refused", async () => {
-  await assert.rejects(checkedFaceEdit("A.", 0, "smug", () => Promise.resolve([])), /spoken or narration line/);
-  const edit = await checkedFaceEdit("A.", 0, "smug", () => Promise.resolve([1]));
+test("a comment or an empty line among random texts does not change the block", () => {
+  assert.equal(use("random Her:\n  One.\n  // no|te\n  Two."), null);
+  assert.equal(use("random Her:\n  One.\n  |\n  Two."), null);
+});
+
+test("text after a backslash gets a face in its place", () => {
+  assert.equal(use("\\[not a di|rection]"), "(smug) [not a direction]");
+  assert.equal(use("\\[not a di|rection]", null), "\\[not a direction]");
+});
+
+test("an edit that changes more than the face is refused", async () => {
+  const line = (expression, more) => ({ type: "line", id: "auto-1", text: "A.", expression, ...more });
+  const parses = (...nodes) => { const left = nodes.map((list) => list && { nodes: list }); return async () => left.shift(); };
+  const edit = await checkedFaceEdit("A.", 0, "smug", parses([line()], [line("smug")]));
   assert.equal(edit.text, "(smug) ");
+  await assert.rejects(checkedFaceEdit("A.", 0, "smug", parses([line()], [line("smug", { text: "B." })])), /more than/);
+  await assert.rejects(checkedFaceEdit("A.", 0, "smug", parses([line()], [line("smug"), line()])), /more than/);
+  await assert.rejects(checkedFaceEdit("A.", 0, "smug", parses(null)), /first line/);
 });
 
 test("a short line keeps its id when it gets a face", () => {
