@@ -19,7 +19,7 @@ struct WorkoutCompleteLayout: Equatable {
     /// The gap a book's buttons keep below the sideways cutout.
     static let closeRowCutoutGap: CGFloat = 14
     /// The flat cutout's bottom (62) and the gap: 76. P4 may read the posture's own cutout.
-    static var bookCloseRow: CGFloat { DuoPostures.flat.cutout.maxY + closeRowCutoutGap }
+    static var bookCloseRow: CGFloat { DuoPostures.flatCutout.maxY + closeRowCutoutGap }
     static let bottomPad: CGFloat = 12
     static let fullCheckSize: CGFloat = 120
     static let smallestCheckSize: CGFloat = 48

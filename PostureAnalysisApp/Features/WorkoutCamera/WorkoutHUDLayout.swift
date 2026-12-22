@@ -65,7 +65,7 @@ struct WorkoutHUDLayout: Equatable {
     static func tentStageWidth(usable: CGFloat) -> CGFloat { (usable * tentStageShare).rounded() }
     /// The upright inner screen's clock block, which every non-classic top bar clears whatever the posture. P4 replaces
     /// it with the posture's own clearance; change the `DuoPostures.laptop` row and this follows.
-    static var topBarClockReference: CGRect { DuoPostures.laptop.clock }
+    static var topBarClockReference: CGRect { DuoPostures.laptopClock }
     /// Room the bottom controls (Start, Done, rest) need, which cards and the Too hard button keep clear of.
     static let bottomControlsClearance: CGFloat = 196
     /// Height of the slim bar, padding included, and of the bar while it also shows the set and next lines.
