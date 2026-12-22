@@ -6,6 +6,22 @@ The local, read-only design bundle records the current app screens. `make design
 
 Position tests were retired by issue 204: tests and the `design-diff`/`design-check` make targets no longer compare element positions with `Design/Metrics/design-metrics.json` or the reference images. `make design-snapshots` remains and runs the snapshot harness with a fixed 393×852 window (iPhone 15 Pro points; safe-area insets top 59, bottom 34), writing images to `build/design/actual/`. Run `make design-reference` to regenerate the committed metrics and local references.
 
+## Layout goldens
+
+`LayoutGoldenTests` pins today's positions on ordinary iPhones, so layouts for other window shapes can't move them. It compares the design anchors of Home, Story, Continue Story and the workout camera with `PostureAnalysisApp/Tests/Design/LayoutGoldens.json` at 393×852, 375×667 and 430×932 (0.5 pt for boxes, 2 pt for text). These are the app's own measured positions, not design-bundle values.
+
+The shared scheme runs tests in US English. A simulator's other languages change the system font's line height, so without that the same screen measures a few points differently from one simulator to the next.
+
+After an intended layout change, record again and review the JSON diff:
+
+```bash
+TEST_RUNNER_FMP_RECORD_LAYOUT=1 scripts/orchestrate/test.sh --sim <iPhone 15 Pro id> LayoutGoldenTests
+```
+
+Recording is refused on CI: `scripts/validate.sh` fails if the flag is set there, and sets `TEST_RUNNER_FMP_CI=1` so the test also fails before writing anything. Xcode forwards only `TEST_RUNNER_` variables to XCTest.
+
+Pass `pinsSafeArea: true` to `SnapshotHost.render` when positions matter: otherwise the simulator's own status bar can push the content down.
+
 ## Screen, frame, and feature map
 
 | Screen | Design frame IDs | Feature folder |

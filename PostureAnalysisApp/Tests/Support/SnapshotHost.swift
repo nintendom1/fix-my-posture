@@ -61,6 +61,8 @@ struct SnapshotResult {
 }
 
 enum SnapshotHost {
+    @MainActor private static var lastScope = 0
+
     @MainActor
     static func render<Content: View>(
         _ content: Content,
@@ -71,10 +73,16 @@ enum SnapshotHost {
         dynamicTypeSize: DynamicTypeSize = .large,
         motionPolicy: MotionPolicy = .reduced,
         settleSeconds: TimeInterval = 0,
-        colorScheme: ColorScheme = .dark
+        colorScheme: ColorScheme = .dark,
+        pinsSafeArea: Bool = false
     ) throws -> SnapshotResult {
         UIView.setAnimationsEnabled(false)
         CATransaction.setDisableActions(true)
+        // Frames from the app's own window, or an earlier render, must not land in this one.
+        lastScope += 1
+        let scope = lastScope
+        DesignAnchorRegistry.shared.activeScope = scope
+        defer { DesignAnchorRegistry.shared.activeScope = 0 }
         DesignAnchorRegistry.shared.reset()
 
         let hostedContent = content
@@ -82,6 +90,7 @@ enum SnapshotHost {
             .environment(\.dynamicTypeSize, dynamicTypeSize)
             .environment(\.motionPolicy, motionPolicy)
             .environment(\.designAnchorMarkerName, markerAnchor)
+            .environment(\.designAnchorScope, scope)
             .preferredColorScheme(colorScheme)
         let controller = UIHostingController(rootView: hostedContent)
         let window = DesignWindow(size: size)
@@ -98,6 +107,16 @@ enum SnapshotHost {
             controller.view.setNeedsLayout()
             controller.view.layoutIfNeeded()
             _ = RunLoop.main.run(mode: .default, before: Date(timeIntervalSinceNow: 0.002))
+        }
+        if pinsSafeArea {
+            // The simulator's own status bar can push the content below the window's insets. Cancel the difference,
+            // so positions don't depend on which simulator runs the test.
+            let wanted = window.safeAreaInsets
+            let actual = controller.view.safeAreaInsets
+            controller.additionalSafeAreaInsets = UIEdgeInsets(
+                top: wanted.top - actual.top, left: wanted.left - actual.left,
+                bottom: wanted.bottom - actual.bottom, right: wanted.right - actual.right
+            )
         }
         // Layouts that depend on a measurement (a safe-area inset, a preference) settle over several passes. Keep
         // going until the measured frames stop changing for three passes, so a capture is never mid-settle.

@@ -208,6 +208,7 @@ struct WorkoutCameraScreen: View {
                 toolbarVisibility.interact()
                 confirmingEnd = true
             }
+            .designAnchor("camera.close")
 
             titleArea
 
@@ -329,6 +330,7 @@ struct WorkoutCameraScreen: View {
         .accessibilityLabel("Too hard?")
         .accessibilityHint("Tells the coach this is too hard. The set keeps going unless you choose an option.")
         .accessibilityIdentifier("tooHardButton")
+        .designAnchor("camera.tooHard")
         .background(GeometryReader { proxy in
             Color.clear.preference(key: WorkoutHUDRects.self,
                                    value: [proxy.frame(in: .named(WorkoutCoachView.coordinateSpace))])
