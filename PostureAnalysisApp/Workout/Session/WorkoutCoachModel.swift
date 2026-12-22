@@ -66,11 +66,10 @@ final class WorkoutCoachModel: WorkoutCoachViewModeling {
             hasPose: hasPoseFrame
         )
         let visual = WorkoutVisualState.derive(visualInputs)
-        let presentation = WorkoutHUDPresenter.derive(WorkoutHUDInputs(
-            session: session,
-            visual: visualInputs,
-            voiceCommandsAvailable: micStatus.isUsable
-        ))
+        var hudInputs = WorkoutHUDInputs(session: session, visual: visualInputs,
+                                         voiceCommandsAvailable: micStatus.isUsable)
+        hudInputs.tiltInstruction = PhoneTiltPolicy.message(for: windowShape)
+        let presentation = WorkoutHUDPresenter.derive(hudInputs)
         return WorkoutHUDViewState(
             presentation: presentation,
             visual: visual,
@@ -105,6 +104,8 @@ final class WorkoutCoachModel: WorkoutCoachViewModeling {
     @ObservationIgnored private let tiltMonitor: PhoneTiltMonitoring?
     /// True while a foldable is half open. The phone leans on purpose then, so the tilt warning has no pitch to judge.
     @ObservationIgnored var isHalfFolded = false
+    /// The window's shape, which sets the tilt limits and wording (tent mode leans on purpose).
+    @ObservationIgnored var windowShape: WindowShape = .phone
     @ObservationIgnored private let voice: VoiceControlling?
     @ObservationIgnored private let preferences: any AppPreferencesStoring
     @ObservationIgnored private let clock: Clock
@@ -1235,7 +1236,7 @@ final class WorkoutCoachModel: WorkoutCoachViewModeling {
             endRecording(.timeLimit)
         }
         if preferences.tiltWarningsEnabled {
-            if let event = framePipeline.processTiltSample(pitchDegrees: reportedPitch, at: now) {
+            if let event = framePipeline.processTiltSample(pitchDegrees: reportedPitch, at: now, shape: windowShape) {
                 if case .phoneTiltChanged(let tilted) = event { isPhoneTilted = tilted }
                 dispatch(event, at: now)
             }

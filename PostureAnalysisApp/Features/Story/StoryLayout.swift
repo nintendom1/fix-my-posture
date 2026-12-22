@@ -18,6 +18,10 @@ struct StoryLayout: Equatable {
     static let laptopDialogueHeight: CGFloat = 110
     /// The smallest text box a short window gives: a label and three lines of the standard text.
     static let minimumShortDialogue: CGFloat = 118
+    /// The share of the width her picture takes beside the column: half when flat sideways, a third and a bit in tent
+    /// mode, where the column needs the room.
+    static let widePictureShare: CGFloat = 0.5
+    static let tentPictureShare: CGFloat = 0.35
     /// Nothing readable or tappable comes nearer the fold than this.
     static let foldMargin: CGFloat = 20
     /// The gap between the tap pad and the controls under it.
@@ -81,7 +85,10 @@ struct StoryLayout: Equatable {
                          scaledDialogueHeight: min(scaledDialogueHeight, max(minimumShortDialogue, room)))
         case .wide(let gutter):
             return wide(container: container, safeInsets: safeInsets, scaledDialogueHeight: scaledDialogueHeight,
-                        gutter: gutter)
+                        gutter: gutter, pictureShare: widePictureShare)
+        case .shortWide:
+            return wide(container: container, safeInsets: safeInsets, scaledDialogueHeight: scaledDialogueHeight,
+                        gutter: nil, pictureShare: tentPictureShare)
         case .laptop(let fold):
             return laptop(container: container, safeInsets: safeInsets, scaledDialogueHeight: scaledDialogueHeight,
                           fold: fold)
@@ -123,9 +130,9 @@ struct StoryLayout: Equatable {
     /// Sideways: her on the left, the text and controls in a column on the right. With a gutter, the left edge of the
     /// column is the gutter's far side, so nothing readable crosses it.
     private static func wide(container: CGSize, safeInsets: EdgeInsets, scaledDialogueHeight: CGFloat,
-                             gutter: CGRect?) -> StoryLayout {
-        let stageWidth = gutter?.minX ?? container.width / 2
-        let columnX = gutter?.maxX ?? container.width / 2
+                             gutter: CGRect?, pictureShare: CGFloat) -> StoryLayout {
+        let stageWidth = gutter?.minX ?? container.width * pictureShare
+        let columnX = gutter?.maxX ?? container.width * pictureShare
         return beside(container: container, safeInsets: safeInsets, scaledDialogueHeight: scaledDialogueHeight,
                       splitAt: (stageWidth, columnX))
     }
@@ -196,7 +203,7 @@ struct StoryRatingLayout: Equatable {
     /// - Parameter frame: the view's rectangle in the window.
     static func make(frame: CGRect, shape: WindowShape) -> StoryRatingLayout {
         switch shape {
-        case .phone, .tall, .short:
+        case .phone, .tall, .short, .shortWide:
             return StoryRatingLayout(maxContentWidth: nil, leadingReserve: 0, bottomReserve: 0, continueButton: .zero)
         case .wide(let gutter):
             // Centred in what is left of the gutter, if there is one.

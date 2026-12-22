@@ -12,6 +12,7 @@ struct ExerciseGuideView: View {
     let onDone: () -> Void
 
     @Environment(\.effectiveReduceMotion) private var reduceMotion
+    @Environment(\.windowShape) private var windowShape
     @ScaledMetric(relativeTo: .headline) private var badgeSize: CGFloat = 28
 
     private var guide: ExerciseGuide { exercise.guide }
@@ -59,7 +60,7 @@ struct ExerciseGuideView: View {
             }
             .scrollIndicators(.hidden)
 
-            VStack(spacing: 10) {
+            actionButtons {
                 PrimaryButton(title: hasStarted ? "Back to Workout" : "Start Workout",
                               icon: hasStarted ? "arrow.uturn.backward" : "play.fill",
                               variant: .rePhase,
@@ -81,6 +82,16 @@ struct ExerciseGuideView: View {
         }
         .rePhaseMenuScreen()
         .presentationBackground(palette.backgroundPrimary)
+    }
+
+    /// Side by side in a tent (so the figure keeps its room), one above the other everywhere else.
+    @ViewBuilder
+    private func actionButtons<Content: View>(@ViewBuilder _ content: () -> Content) -> some View {
+        if windowShape == .shortWide {
+            HStack(spacing: 10) { content() }
+        } else {
+            VStack(spacing: 10) { content() }
+        }
     }
 
     private func animatedDemonstration(_ sample: ArmMotionSample) -> some View {

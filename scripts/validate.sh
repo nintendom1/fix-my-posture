@@ -33,8 +33,11 @@ for runtime, devices in inventory.items():
     if version < (17,):
         continue
     for device in devices:
+        # The layout references are for ordinary iPhones; a foldable keeps a strip of its screen for the clock.
+        if "Duo" in device["name"]:
+            continue
         if device.get("isAvailable") and device["name"].startswith("iPhone"):
-            candidates.append((version, device["name"] == "iPhone 15 Pro", device["name"], device["udid"]))
+            candidates.append((device["name"] == "iPhone 15 Pro", version, device["name"], device["udid"]))
 if not candidates:
     sys.exit("No available iPhone simulator with iOS 17+. Install an iOS runtime in Xcode Settings > Components and create an iPhone simulator in Devices and Simulators.")
 print(max(candidates)[-1])

@@ -1,15 +1,19 @@
-import CoreGraphics
+import SwiftUI
 
 /// Where "Workout complete" puts its results and its actions. Every rectangle is in the view's own coordinates.
 /// A phone, a short or tall window and a flat sideways one keep today's single page (`isSplit` false); a half-open
 /// fold gives the results one side and the big buttons the other, with nothing within `foldMargin` of the fold.
 struct WorkoutCompleteLayout: Equatable {
     static let foldMargin: CGFloat = 20
+    /// The gap a tent's buttons keep from its stage.
+    static let tentGap: CGFloat = 8
+    /// The share of a tent's width the buttons take, on the left.
+    static let tentButtonsShare: CGFloat = 0.38
     static let margin: CGFloat = 20
     /// The results never grow wider, so the stats and rows stay readable and clear of the camera cutout.
     static let resultsMaxWidth: CGFloat = 520
     static let buttonGap: CGFloat = 14
-    static let closeSize: CGFloat = 40
+    static let closeSize: CGFloat = 44
     /// Room above the buttons for Close: laptop, one row; book, also past the camera cutout (bottom at 62).
     static let laptopCloseRow: CGFloat = 48
     static let bookCloseRow: CGFloat = 76
@@ -45,17 +49,38 @@ struct WorkoutCompleteLayout: Equatable {
             let close = CGRect(x: actions.maxX - closeSize, y: actions.minY, width: closeSize, height: closeSize)
             return split(results: results, actions: actions, closeRow: laptopCloseRow, close: close,
                          rowCount: rowCount, offersHistory: offersHistory)
+        case .shortWide:
+            // Tent mode: the book page. No camera shows here, so the line sits where the results need the room (they
+            // hold long exercise names), not where the workout's stage begins.
+            let stageLeft = frame.minX + frame.width * tentButtonsShare
+            let divider = CGRect(x: stageLeft, y: frame.minY, width: 0, height: frame.height)
+            let layout = book(frame: frame, gutter: divider, gap: tentGap, rowCount: rowCount, offersHistory: offersHistory)
+            // A strip on the left (the frame starts after it) puts the results on its side and the buttons on the
+            // other: the same page, flipped across the frame.
+            guard frame.minX >= WorkoutHUDLayout.dockMinimumInset else { return layout }
+            func flip(_ rect: CGRect) -> CGRect {
+                rect == .zero ? rect : CGRect(x: frame.width - rect.minX - rect.width, y: rect.minY,
+                                              width: rect.width, height: rect.height)
+            }
+            return WorkoutCompleteLayout(isSplit: true, results: flip(layout.results), done: flip(layout.done),
+                                         history: flip(layout.history), close: flip(layout.close),
+                                         checkSize: layout.checkSize)
         case .wide(.some(let gutter)):
-            let rightX = gutter.maxX + foldMargin - frame.minX
-            let width = min(max(0, frame.width - rightX - margin), resultsMaxWidth)
-            let results = CGRect(x: rightX + (frame.width - rightX - margin - width) / 2, y: 0, width: width,
-                                 height: frame.height)
-            let actionsWidth = max(0, gutter.minX - foldMargin - frame.minX - margin)
-            let actions = CGRect(x: margin, y: 0, width: actionsWidth, height: max(0, frame.height - bottomPad))
-            let close = CGRect(x: actions.minX, y: 0, width: closeSize, height: closeSize)
-            return split(results: results, actions: actions, closeRow: bookCloseRow, close: close,
-                         rowCount: rowCount, offersHistory: offersHistory)
+            return book(frame: frame, gutter: gutter, gap: foldMargin, rowCount: rowCount, offersHistory: offersHistory)
         }
+    }
+
+    private static func book(frame: CGRect, gutter: CGRect, gap: CGFloat, rowCount: Int, offersHistory: Bool)
+        -> WorkoutCompleteLayout {
+        let rightX = gutter.maxX + gap - frame.minX
+        let width = min(max(0, frame.width - rightX - margin), resultsMaxWidth)
+        let results = CGRect(x: rightX + (frame.width - rightX - margin - width) / 2, y: 0, width: width,
+                             height: frame.height)
+        let actionsWidth = max(0, gutter.minX - gap - frame.minX - margin)
+        let actions = CGRect(x: margin, y: 0, width: actionsWidth, height: max(0, frame.height - bottomPad))
+        let close = CGRect(x: actions.minX, y: 0, width: closeSize, height: closeSize)
+        return split(results: results, actions: actions, closeRow: bookCloseRow, close: close,
+                     rowCount: rowCount, offersHistory: offersHistory)
     }
 
     /// The check mark gives way first: it shrinks until the rest fits, then the page scrolls.

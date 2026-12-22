@@ -109,10 +109,10 @@ struct BonusOfferView: View {
                     .multilineTextAlignment(.center)
             }
         }
-        .padding(20)
+        .padding(layout.isTent ? 16 : 20)
         .frame(maxWidth: 360)
         .cameraCard(in: RoundedRectangle(cornerRadius: 28, style: .continuous))
-        .padding(.horizontal, 24)
+        .padding(.horizontal, layout.isTent ? 0 : 24)
         .environment(\.colorScheme, .light)
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("bonusOfferCard")
@@ -122,10 +122,11 @@ struct BonusOfferView: View {
                               identifier: String) -> some View {
         TapButton(action: action) {
             Text(title)
-                .font(.system(size: 17, weight: .black, design: .rounded))
+                .font(.system(size: layout.isTent ? 14 : 17, weight: .black, design: .rounded))
                 .foregroundStyle(palette.textPrimary)
                 .lineLimit(1)
-                .minimumScaleFactor(0.8)
+                .minimumScaleFactor(layout.isTent ? 0.6 : 0.8)
+                .padding(.horizontal, layout.isTent ? 8 : 0)
                 .frame(maxWidth: .infinity, minHeight: 68)
                 .background(tint.opacity(CameraGlass.choiceFillOpacity), in: RoundedRectangle(cornerRadius: 20, style: .continuous))
                 .overlay(RoundedRectangle(cornerRadius: 20, style: .continuous).strokeBorder(tint, lineWidth: 2))

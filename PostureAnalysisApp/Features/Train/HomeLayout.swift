@@ -5,6 +5,9 @@ import SwiftUI
 struct HomeWindow: Equatable {
     var size: CGSize
     var safeTop: CGFloat
+    /// The safe area on the left: a tent's strip when it is on that side, else 0. The window's own edge is this far
+    /// left of where the scroll content starts.
+    var safeLeading: CGFloat = 0
 
     static let unknown = HomeWindow(size: .zero, safeTop: 0)
 }
@@ -52,6 +55,8 @@ struct HomeLayout: Equatable {
     let contentTopGap: CGFloat
     /// Space above the heading, to clear a camera cutout that sits in the content.
     let headerClearance: CGFloat
+    /// How far the picture reaches left of the content's edge, to start at the window's edge under a left strip.
+    var pictureBleed: CGFloat = 0
 
     static func make(shape: WindowShape = .phone, isAccessibilitySize: Bool, window: HomeWindow = .unknown) -> HomeLayout {
         let standard = standardHeroHeight
@@ -63,15 +68,11 @@ struct HomeLayout: Equatable {
                               columnLeading: 0, pictureWidth: nil, pictureHeight: hero + 100, pinsPicture: false,
                               contentTopGap: 0, headerClearance: 0)
         }
-        guard window.size.width > 0, window.size.height > 0 else { return phone() }
-        switch shape {
-        case .phone, .tall:
-            return phone()
-        case .short:
-            return phone(hero: min(standard, (shortHeroShare * window.size.height).rounded()))
-        case .wide(let gutter):
-            let leftWidth = gutter?.minX ?? window.size.width / 2
-            let columnX = gutter?.maxX ?? window.size.width / 2
+        /// The picture pinned on the left, `share` of the width unless a gutter says otherwise, and the sections
+        /// scrolling in a column on the right.
+        func sideways(gutter: CGRect?, share: CGFloat) -> HomeLayout {
+            let leftWidth = gutter?.minX ?? window.size.width * share
+            let columnX = gutter?.maxX ?? window.size.width * share
             // The Dynamic Island sits in the content here, as the top inset is 0: the heading starts below it.
             let clearance = max(0, cutoutClearance - window.safeTop)
             let base = phone(hero: standard + clearance)
@@ -79,9 +80,22 @@ struct HomeLayout: Equatable {
             return HomeLayout(heroHeight: base.heroHeight, heroLift: base.heroLift,
                               spriteHeight: (0.6 * window.size.height).rounded(), spriteWidthShare: 0.9,
                               stackedPictureHeight: base.stackedPictureHeight, stacksHero: isAccessibilitySize,
-                              tileColumns: isAccessibilitySize ? 1 : 2, columnLeading: columnX,
+                              tileColumns: isAccessibilitySize ? 1 : 2, columnLeading: columnX - window.safeLeading,
                               pictureWidth: leftWidth, pictureHeight: window.size.height,
-                              pinsPicture: true, contentTopGap: 0, headerClearance: clearance)
+                              pinsPicture: true, contentTopGap: 0, headerClearance: clearance,
+                              pictureBleed: window.safeLeading)
+        }
+
+        guard window.size.width > 0, window.size.height > 0 else { return phone() }
+        switch shape {
+        case .phone, .tall:
+            return phone()
+        case .short:
+            return phone(hero: min(standard, (shortHeroShare * window.size.height).rounded()))
+        case .wide(let gutter):
+            return sideways(gutter: gutter, share: StoryLayout.widePictureShare)
+        case .shortWide:
+            return sideways(gutter: nil, share: StoryLayout.tentPictureShare)
         case .laptop(let fold):
             let keepOutTop = fold.minY - StoryLayout.foldMargin
             let keepOutBottom = fold.maxY + StoryLayout.foldMargin

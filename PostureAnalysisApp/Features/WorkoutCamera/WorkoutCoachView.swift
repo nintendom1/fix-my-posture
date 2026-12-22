@@ -134,6 +134,7 @@ struct WorkoutCoachView: View {
             }
         }
         .onChange(of: isHalfFolded, initial: true) { _, folded in model.isHalfFolded = folded }
+        .onChange(of: windowShape, initial: true) { _, shape in model.windowShape = shape }
         .onAppear {
             if !startStamped {
                 startStamped = true

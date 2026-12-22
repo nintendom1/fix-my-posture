@@ -48,7 +48,7 @@ struct WorkoutCompleteScreen: View {
                             .frame(width: layout.history.width, height: layout.history.height)
                             .offset(x: layout.history.minX, y: layout.history.minY)
                     }
-                    closeButton
+                    closeButton(size: WorkoutCompleteLayout.closeSize)
                         .frame(width: layout.close.width, height: layout.close.height)
                         .offset(x: layout.close.minX, y: layout.close.minY)
                 }
@@ -61,17 +61,18 @@ struct WorkoutCompleteScreen: View {
     private var header: some View {
         HStack {
             Spacer(minLength: 0)
-            closeButton
+            closeButton(size: 40)
         }
         .frame(height: 44)
     }
 
-    private var closeButton: some View {
+    /// 40 pt in the ordinary page's 44 pt row; a split page's stands alone, so it is a full 44 pt target.
+    private func closeButton(size: CGFloat) -> some View {
         TapButton(cue: .menuBack, action: { finish() }) {
             Image(material: "close")
                 .font(.system(size: 22, weight: .bold, design: .rounded))
                 .foregroundStyle(palette.textPrimary)
-                .frame(width: 40, height: 40)
+                .frame(width: size, height: size)
                 .background(RePhaseColors.controlFill, in: Circle())
                 .contentShape(Circle())
         }

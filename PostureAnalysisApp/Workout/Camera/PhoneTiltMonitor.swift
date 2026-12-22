@@ -28,6 +28,19 @@ enum PhoneTiltPolicy {
     static let tiltedPitch: Double = 15
     /// Lower than `tiltedPitch` so the warning doesn't flicker near the boundary.
     static let uprightPitch: Double = 10
+    /// Tent mode stands the phone in a V, so it leans on purpose: it warns only past this lean, and clears below
+    /// `tentUprightPitch`.
+    static let tentTiltedPitch: Double = 30
+    static let tentUprightPitch: Double = 25
+    static let message = "The phone is tilted. Stand it upright."
+    static let tentMessage = "Fold the phone a little more"
+
+    /// The limits for a window shape; every shape but tent mode keeps 15 and 10.
+    static func limits(for shape: WindowShape) -> (tilted: Double, upright: Double) {
+        shape == .shortWide ? (tentTiltedPitch, tentUprightPitch) : (tiltedPitch, uprightPitch)
+    }
+
+    static func message(for shape: WindowShape) -> String { shape == .shortWide ? tentMessage : message }
     /// The phone must stay tilted this long before the warning appears.
     static let settleTime: TimeInterval = 1.0
 }
@@ -39,8 +52,9 @@ struct PhoneTiltDetector {
     private var tiltedSince: TimeInterval?
 
     /// Nil pitch (no motion data) never reports a tilt.
-    mutating func update(pitchDegrees: Double?, at now: TimeInterval) -> Bool {
-        let limit = isTilted ? PhoneTiltPolicy.uprightPitch : PhoneTiltPolicy.tiltedPitch
+    mutating func update(pitchDegrees: Double?, at now: TimeInterval, shape: WindowShape = .phone) -> Bool {
+        let limits = PhoneTiltPolicy.limits(for: shape)
+        let limit = isTilted ? limits.upright : limits.tilted
         guard let pitch = pitchDegrees.map({ abs($0) }), pitch > limit else {
             reset()
             return isTilted

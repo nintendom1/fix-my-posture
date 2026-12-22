@@ -163,10 +163,11 @@ struct EffortCardView: View {
             .accessibilityHint("Closes this question without rating what you just did.")
             .accessibilityIdentifier("effortSkipButton")
         }
-        .padding(20)
+        .padding(layout.isTent ? 16 : 20)
         .frame(maxWidth: 360)
         .cameraCard(in: RoundedRectangle(cornerRadius: 28, style: .continuous))
-        .padding(.horizontal, 24)
+        // A tent's room already keeps 12 pt from the edge and 8 pt from the buttons.
+        .padding(.horizontal, layout.isTent ? 0 : 24)
         .environment(\.colorScheme, .light)
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier(state.isBonus ? "bonusRatingCard" : "effortCard")
@@ -189,7 +190,7 @@ struct EffortCardView: View {
                         .foregroundStyle(palette.textMuted)
                 }
             }
-            .frame(minWidth: 110)
+            .frame(minWidth: layout.isTent ? 76 : 110)
             .accessibilityElement(children: .combine)
             .accessibilityLabel("Amount: \(state.amountLabel)\(state.setCount > 1 ? " each set" : "")")
             adjustButton(systemImage: "plus", label: "Increase amount", steps: 1, identifier: "effortIncreaseButton")
@@ -202,7 +203,7 @@ struct EffortCardView: View {
             Image(systemName: systemImage)
                 .font(.system(size: 20, weight: .black, design: .rounded))
                 .foregroundStyle(palette.textPrimary)
-                .frame(width: 52, height: 52)
+                .frame(width: layout.isTent ? 44 : 52, height: layout.isTent ? 44 : 52)
                 .background(CameraGlass.rowFill, in: Circle())
                 .contentShape(Circle())
         }
@@ -217,10 +218,12 @@ struct EffortCardView: View {
         let isPreselected = state.preselected == effort
         return TapButton(action: { onRate(effort) }) {
             Text(title)
-                .font(.system(size: 17, weight: .black, design: .rounded))
+                .font(.system(size: layout.isTent ? 14 : 17, weight: .black, design: .rounded))
                 .foregroundStyle(palette.textPrimary)
                 .lineLimit(1)
-                .minimumScaleFactor(0.8)
+                .minimumScaleFactor(layout.isTent ? 0.6 : 0.8)
+                // Text stays 8 pt clear of the border in a tent's narrow card.
+                .padding(.horizontal, layout.isTent ? 8 : 0)
                 .frame(maxWidth: .infinity, minHeight: 68)
                 .background(tint.opacity(isPreselected ? CameraGlass.selectedChoiceFillOpacity
                                                        : CameraGlass.choiceFillOpacity),
