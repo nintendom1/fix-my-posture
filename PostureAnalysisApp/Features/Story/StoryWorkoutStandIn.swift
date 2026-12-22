@@ -75,6 +75,7 @@ struct StoryWorkoutChooser: View {
         .padding(16)
         .modifier(ChooserBox())
         .rePhasePanel()
+        .preference(key: ChooserKey.self, value: ChooserKey.Value(page: page))
         .designAnchor("story.workout")
         .accessibilityElement(children: .contain)
         .accessibilityLabel(title)
@@ -225,6 +226,20 @@ private struct ChoiceRows: Layout {
             subview.place(at: CGPoint(x: bounds.minX + frame.minX, y: bounds.minY + frame.minY),
                           proposal: ProposedViewSize(frame.size))
         }
+    }
+}
+
+/// The chooser's page, which it says itself, and its box's height as drawn, which the player measures; 0 while reading.
+struct ChooserKey: SwiftUI.PreferenceKey {
+    struct Value: Equatable {
+        var page: StoryWorkoutChooser.Page?
+        var height: CGFloat = 0
+    }
+
+    static let defaultValue = Value()
+    static func reduce(value: inout Value, nextValue: () -> Value) {
+        let next = nextValue()
+        value = Value(page: value.page ?? next.page, height: max(value.height, next.height))
     }
 }
 

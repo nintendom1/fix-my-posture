@@ -238,9 +238,11 @@ struct StoryPlayerView<WorkoutStep: View>: View {
             ZStack(alignment: .topLeading) {
                 let layout = layout(in: proxy.size)
                 // Behind the pane, and laid out after it: she rises with the height the chooser turns out to have.
-                pane(layout).backgroundPreferenceValue(ChooserHeightKey.self, alignment: .topLeading) { height in
-                    let choices = ChoicesHeight(layout: layout, height: height)
+                pane(layout).backgroundPreferenceValue(ChooserKey.self, alignment: .topLeading) { chooser in
+                    let height = chooser.height
+                    let choices = ChoicesHeight(layout: layout, page: chooser.page, height: height)
                     // Her size is chosen for the tallest page so far, so going between pages never makes her pump.
+                    let _ = tallestChoices.show(choices)
                     let tallest = tallestChoices.height(atLeast: choices)
                     ZStack(alignment: .topLeading) {
                         flatHalf(layout)
@@ -450,7 +452,7 @@ struct StoryPlayerView<WorkoutStep: View>: View {
                 menu
                     .designAnchor("story.choices", role: .panel)
                     .background(GeometryReader { proxy in
-                        Color.clear.preference(key: ChooserHeightKey.self, value: proxy.size.height)
+                        Color.clear.preference(key: ChooserKey.self, value: ChooserKey.Value(height: proxy.size.height))
                     })
                     .offset(y: entrance.dialogueYOffset)
                     .opacity(entrance.dialogueOpacity)
@@ -667,12 +669,13 @@ struct StoryPlayerView<WorkoutStep: View>: View {
         voiceOver.announce(line.spokenText)
     }
 
-    /// Only a height the chooser rests at counts, not one it passes through while its rows are measured.
+    /// Only a height the chooser rests at counts, not one it passes through while its rows are measured: that one is
+    /// replaced, and this task cancelled, before it gets to run.
     private func remember(_ choices: ChoicesHeight) async {
         guard isAtMenu, choices.height > 0 else { return }
-        try? await ActiveSleep.sleep(seconds: StoryLayout.growSeconds)
+        if !reduceMotion { try? await ActiveSleep.sleep(seconds: StoryLayout.growSeconds) }
         guard !Task.isCancelled, isAtMenu else { return }
-        tallestChoices.settled = ChoicesHeight(layout: choices.layout, height: tallestChoices.height(atLeast: choices))
+        tallestChoices.remember(choices)
     }
 
     private func playStages() async {
@@ -859,7 +862,7 @@ struct LineCut: Layout {
     ///
     /// Text that fits has all its room. Longer text ends between half and two thirds of the way down a line, where the
     /// letters show but are plainly cut, using `spill` if that shows more. Where only the first line would be left to
-    /// cut, it stays whole and the end fades instead.
+    /// cut, it stays whole and the end fades instead: the end of that line, if only empty rows show under it.
     static func end(of lines: [ClosedRange<CGFloat>], room: CGFloat, spill: CGFloat) -> (height: CGFloat, fade: CGFloat) {
         guard let first = lines.first, let last = lines.last, last.upperBound > room + 0.5 else { return (room, 0) }
         func depth(_ line: ClosedRange<CGFloat>, _ share: CGFloat) -> CGFloat {
@@ -869,7 +872,10 @@ struct LineCut: Layout {
         if let line = lines.dropFirst().last(where: { depth($0, 0.5) <= most }) {
             return (min(most, depth(line, 0.65)), 0)
         }
-        return (most, min(most, 0.35 * (first.upperBound - first.lowerBound)))
+        let fade = 0.35 * (first.upperBound - first.lowerBound)
+        let isEmptyBelow = lines.count > 1 && lines[1].lowerBound - first.upperBound > fade
+        let height = isEmptyBelow ? min(most, first.upperBound) : most
+        return (height, min(height, fade))
     }
 }
 
@@ -895,25 +901,31 @@ private struct BesideSheetClip: Shape {
     }
 }
 
-/// The chooser's height in one window: a height measured before a fold says nothing after it.
-private struct ChoicesHeight: Equatable { var layout: StoryLayout; var height: CGFloat }
+/// The height of one of the chooser's pages in one window: a height measured before a fold says nothing after it.
+private struct ChoicesHeight: Equatable { var layout: StoryLayout; var page: StoryWorkoutChooser.Page?; var height: CGFloat }
 
 /// The tallest the chooser has settled at since it opened. Not observed: it only ever repeats a height already drawn, so
 /// remembering one needs no new drawing.
 @MainActor
 private final class TallestChoices {
     var settled: ChoicesHeight?
+    private var shown: ChoicesHeight?
+
+    /// The last height a page had is its final one, so leaving it, for another page or for good, remembers that however
+    /// short the visit was.
+    func show(_ now: ChoicesHeight) {
+        if let shown, shown.height > 0, shown.page != now.page || now.height == 0 { remember(shown) }
+        shown = now
+    }
+
+    func remember(_ choices: ChoicesHeight) {
+        settled = ChoicesHeight(layout: choices.layout, page: choices.page, height: height(atLeast: choices))
+    }
 
     func height(atLeast now: ChoicesHeight) -> CGFloat {
         guard let settled, settled.layout == now.layout else { return now.height }
         return max(settled.height, now.height)
     }
-}
-
-/// The height of the chooser's box as drawn; 0 while reading.
-private struct ChooserHeightKey: SwiftUI.PreferenceKey {
-    static let defaultValue: CGFloat = 0
-    static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) { value = max(value, nextValue()) }
 }
 
 /// Places the player's parts at the rectangles `StoryLayout` plans, in the container's own coordinates. Only the

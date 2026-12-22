@@ -444,7 +444,7 @@ final class StoryPlayerViewTests: XCTestCase {
                                "tentLeft failed false"], "only where one whole line fits")
     }
 
-    /// A row left empty by two line separators is no place to end: the line above it stays whole and fades instead.
+    /// A row left empty by two line separators is no place to end: the text ends at the line above it, which fades.
     func testAnEmptyRowIsNeverTheCut() throws {
         let text = "First\u{2028}\u{2028}Third\u{2028}Fourth", font = Font.system(size: 40)
         func render(_ height: CGFloat) throws -> SnapshotResult {
@@ -459,7 +459,11 @@ final class StoryPlayerViewTests: XCTestCase {
         let whole = try XCTUnwrap(render(400).scrolls["peek"]).content.height
         let row = whole / 4
         let atEmptyRow = try render(1.9 * row)
-        XCTAssertNotNil(atEmptyRow.records["peek.fade"], "it would have ended in the empty row")
+        let fade = try XCTUnwrap(atEmptyRow.records["peek.fade"], "it would have ended in the empty row").frame
+        let viewport = try XCTUnwrap(atEmptyRow.scrolls["peek"]).viewport
+        XCTAssertEqual(viewport.height, row, accuracy: 1, "nothing of the empty row shows")
+        XCTAssertEqual(fade.maxY - viewport.minY, row, accuracy: 1, "the fade ends with the first line")
+        XCTAssertEqual(fade.minY - viewport.minY, 0.65 * row, accuracy: 1, "and is over its letters")
         let atThirdRow = try render(2.8 * row)
         XCTAssertNil(atThirdRow.records["peek.fade"])
         XCTAssertEqual(try XCTUnwrap(atThirdRow.scrolls["peek"]).viewport.height, 2.65 * row, accuracy: 1)

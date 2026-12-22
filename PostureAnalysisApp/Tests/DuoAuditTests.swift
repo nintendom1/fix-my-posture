@@ -876,6 +876,68 @@ final class DuoAuditTests: XCTestCase {
         } }
     }
 
+    /// A look at a taller page shorter than the sheet's growth: she takes that page's size and keeps it on the way back,
+    /// and a chooser closed as quickly does not send her back to the close-up. With Reduce Motion on and off.
+    func testAQuickLookAtAPageDoesNotPumpHer() throws {
+        let scene = try XCTUnwrap(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
+        try withAnimations { try withAutomation {
+            for (posture, reduceMotion) in [("closed", false), ("closed", true), ("splitFlat", false), ("splitFlat", true)] {
+                let label = "\(posture), Reduce Motion \(reduceMotion)"
+                @MainActor func open() throws -> (UIWindow, StoryPlayerModel) {
+                    let model = try firstRun()
+                    let box = ChromeBox(chrome: try XCTUnwrap(DuoPostureFixtures.named(posture)).chrome)
+                    box.page = .root
+                    let window = UIWindow(windowScene: scene)
+                    window.frame = CGRect(x: 0, y: 0, width: 951, height: 951)
+                    window.windowLevel = .alert
+                    window.rootViewController = UIHostingController(
+                        rootView: ChromeStoryHost(box: box, model: model, reduceMotion: reduceMotion))
+                    window.makeKeyAndVisible()
+                    return (window, model)
+                }
+                @MainActor func sizes(_ window: UIWindow, for seconds: Double) -> [CGFloat] {
+                    let end = Date(timeIntervalSinceNow: seconds)
+                    var sizes: [CGFloat] = []
+                    while Date() < end {
+                        RunLoop.main.run(until: Date(timeIntervalSinceNow: 0.015))
+                        sizes.append(drawnHeight(window.layer))
+                    }
+                    return sizes
+                }
+                @MainActor func press(_ name: String, in window: UIWindow) throws {
+                    let root = try XCTUnwrap(window.rootViewController?.view)
+                    XCTAssertTrue(try XCTUnwrap(element(name, in: root), name).accessibilityActivate())
+                }
+                @MainActor func neverGrows(_ sizes: [CGFloat], _ step: String) {
+                    let most = zip(sizes, sizes.dropFirst()).map { $1 - $0 }.max() ?? 0
+                    XCTAssertLessThanOrEqual(most, 0.5, "\(label), \(step): she never grows")
+                }
+                let (window, model) = try open()
+                defer { window.isHidden = true }
+                _ = sizes(window, for: 0.8)
+                _ = model.tap()
+                let first = try XCTUnwrap(sizes(window, for: 1).last)
+                try press("Quick Start", in: window)
+                let look = sizes(window, for: 0.1)
+                try press("Back", in: window)
+                let back = sizes(window, for: 1)
+                neverGrows(look + back, "a quick look")
+                try press("Quick Start", in: window)
+                let list = try XCTUnwrap(sizes(window, for: 1).last)
+                XCTAssertLessThan(list, first - 1, "\(label): the list needs her smaller")
+                XCTAssertEqual(try XCTUnwrap(back.last), list, accuracy: 0.5, "\(label): the size of the page she saw")
+
+                let (second, secondModel) = try open()
+                defer { second.isHidden = true }
+                _ = sizes(second, for: 0.8)
+                _ = secondModel.tap()
+                let opening = sizes(second, for: 0.1)
+                secondModel.completeWorkout(.rough)
+                neverGrows(opening + sizes(second, for: 1), "a quick close")
+            }
+        } }
+    }
+
     /// With Reduce Motion off, the phone is folded part way through the sheet's 0.35 s growth: as the chooser opens, and
     /// as Quick Start does. Everything ends at the new posture's planned rectangles, and the picture is the one a phone
     /// that was never folded shows.

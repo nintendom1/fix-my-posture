@@ -304,10 +304,12 @@ final class StoryLayoutTests: XCTestCase {
             XCTAssertEqual(end.fade, fade, accuracy: 0.01, "\(room) + \(spill)")
         }
         XCTAssertEqual(LineCut.end(of: [], room: 90, spill: 12).height, 90, "nothing to read")
-        // An empty second row is no line: the first stays whole and fades, or the third is cut.
+        // An empty second row is no line: the end is the first line's, faded, or the third is cut.
         let gap = [lines[0], lines[2], lines[3]]
-        XCTAssertEqual(LineCut.end(of: gap, room: 120, spill: 12).height, 132)
-        XCTAssertEqual(LineCut.end(of: gap, room: 120, spill: 12).fade, 21, accuracy: 0.01)
+        for (room, height) in [(CGFloat(120), CGFloat(60)), (100, 60), (52, 60), (40, 52)] {
+            XCTAssertEqual(LineCut.end(of: gap, room: room, spill: 12).height, height, accuracy: 0.01, "\(room)")
+            XCTAssertEqual(LineCut.end(of: gap, room: room, spill: 12).fade, 21, accuracy: 0.01, "\(room)")
+        }
         XCTAssertEqual(LineCut.end(of: gap, room: 160, spill: 0).height, 159, accuracy: 0.01)
     }
 
