@@ -85,7 +85,8 @@ final class StoryLayoutTests: XCTestCase {
         XCTAssertEqual(story(DuoPostures.flat, 170), story(DuoPostures.book, 170), "flat and half open look the same")
     }
 
-    /// The chooser is the same sheet grown upward: same x, width and bottom edge, never past 55% of its region or under
+    /// The chooser is the same sheet grown upward: same x, width and bottom edge, never past 55% of its region (but as
+    /// tall as it needs beside her) or under
     /// what the system puts at the top, never in the strip, and never on a button.
     func testTheChooserIsTheSameSheetGrownUpward() {
         for entry in DuoPostures.all {
@@ -99,7 +100,9 @@ final class StoryLayoutTests: XCTestCase {
                         XCTAssertEqual(sheet.width, layout.panel.width, label)
                         XCTAssertEqual(sheet.maxY, entry.size.height, accuracy: 0.01, label)
                         XCTAssertLessThanOrEqual(sheet.minY, layout.panel.minY + 0.01, "\(label): it only grows")
-                        XCTAssertLessThanOrEqual(sheet.height, 0.55 * entry.size.height + 0.01, label)
+                        if !layout.choicesFillRegion {
+                            XCTAssertLessThanOrEqual(sheet.height, 0.55 * entry.size.height + 0.01, label)
+                        }
                         XCTAssertGreaterThanOrEqual(sheet.minY, chrome.topClearance(over: sheet.minX...sheet.maxX), label)
                         XCTAssertEqual(box.minY, sheet.minY + 12, accuracy: 0.01, label)
                         XCTAssertEqual(box.minX, layout.text.minX, accuracy: 0.01, label)
@@ -122,6 +125,35 @@ final class StoryLayoutTests: XCTestCase {
                     }
                 }
             }
+        }
+    }
+
+    /// Beside her the chooser grows up to 8 pt under the camera, or to the safe area where that is lower.
+    func testBesideHerTheChooserGrowsUpToTheCamera() {
+        for entry in [DuoPostures.flat, DuoPostures.book] {
+            let layout = story(entry, 170)
+            XCTAssertTrue(layout.choicesFillRegion)
+            assertEqual(layout.panel(choicesHeight: 5000), CGRect(x: 513.5, y: 70, width: 353.5, height: 599), entry.name)
+            assertEqual(layout.choices(height: 5000), CGRect(x: 531.5, y: 82, width: 317.5, height: 545), entry.name)
+            assertEqual(layout.choices(height: 240), CGRect(x: 531.5, y: 387, width: 317.5, height: 240), "\(entry.name) short")
+            var insets = entry.safeInsets
+            insets.top = 90
+            let lower = StoryLayout.make(container: entry.size, safeInsets: insets, scaledDialogueHeight: 170, chrome: entry.chrome)
+            XCTAssertEqual(lower.panel(choicesHeight: 5000).minY, 90, accuracy: 0.01, "\(entry.name): the safe area is lower")
+        }
+        let others = DuoPostures.all.filter { story($0, 170).choicesFillRegion }.map(\.name)
+        XCTAssertEqual(others, ["flat", "book", "laptop"], "every other posture keeps its cap")
+    }
+
+    /// The strip's Back has Auto's place, and exists only where there is a strip.
+    func testTheStripsBackStandsUnderClose() throws {
+        for entry in DuoPostures.all {
+            let layout = story(entry, 170)
+            guard entry.chrome.strip != nil else { XCTAssertNil(layout.stripBack, entry.name); continue }
+            let back = try XCTUnwrap(layout.stripBack, entry.name)
+            XCTAssertEqual(back, layout.place(.auto, over: layout.panel, atMenu: false), entry.name)
+            XCTAssertEqual(back.minY, layout.place(.close, over: layout.panel, atMenu: true).maxY + layout.columnGap,
+                           accuracy: 0.01, entry.name)
         }
     }
 

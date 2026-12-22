@@ -173,6 +173,7 @@ enum StoryStagingMath {
 enum StoryAccessibility {
     static let close = HomeAccessibility.closeStory
     static let history = "History"
+    static let back = "Back"
     static let skip = "Skip"
     static let continueHint = "Double tap to continue"
     /// On a laptop's flat half. VoiceOver skips it: the dialogue panel is the one way to advance.
@@ -231,6 +232,8 @@ struct StoryPlayerView<WorkoutStep: View>: View {
     /// True from the chooser's opening until the scene's next stage after it, so she goes straight from the size she has
     /// there to the scene's next, and not by way of the close-up.
     @State private var holdsZoom = false
+    /// The chooser's page while there is one, for the Back in the dock strip.
+    @State private var chooserPages: StoryChooserPages?
     @ScaledMetric(relativeTo: .title3) private var scaledDialogueHeight = StoryStagingMath.dialogueBaseHeight
 
     var body: some View {
@@ -448,12 +451,12 @@ struct StoryPlayerView<WorkoutStep: View>: View {
     /// the chooser's page stay.
     private func pane(_ layout: StoryLayout) -> some View {
         StoryPane(layout: layout, isAtMenu: isAtMenu) {
-            controls
+            controls(layout)
             sheet(layout).layoutValue(key: StoryPane.PartKey.self, value: .sheet)
             text(layout).layoutValue(key: StoryPane.PartKey.self, value: .text)
             if isAtMenu {
                 menu
-                    .environment(\.storyChoicesFillTheirRegion, layout.keepsTextAtMenu)
+                    .environment(\.storyChoicesFillTheirRegion, layout.choicesFillRegion)
                     .designAnchor("story.choices", role: .panel)
                     .background(GeometryReader { proxy in
                         Color.clear.preference(key: ChooserKey.self, value: ChooserKey.Value(height: proxy.size.height))
@@ -467,6 +470,7 @@ struct StoryPlayerView<WorkoutStep: View>: View {
         }
         // With Reduce Motion nothing slides: the sheet is at its new height at once and its contents cross-fade.
         .animation(reduceMotion ? nil : fade, value: isAtMenu)
+        .onPreferenceChange(ChooserPagesKey.self) { chooserPages = $0 }
     }
 
     /// The change between the text and what takes its place.
@@ -518,9 +522,10 @@ struct StoryPlayerView<WorkoutStep: View>: View {
         if case .failed(let message) = model.phase { problemPanel(message) } else { workoutStep() }
     }
 
-    /// Close, then the reading controls. At the workout step and on a broken scene only Close and History apply.
+    /// Close, then the reading controls. At the workout step and on a broken scene only Close and History apply, and in a
+    /// dock strip a Back on the chooser's list pages.
     @ViewBuilder
-    private var controls: some View {
+    private func controls(_ layout: StoryLayout) -> some View {
         controlButton(.close, "xmark", label: StoryAccessibility.close, id: "story.close",
                       cue: .menuBack) { asksToClose = true }
         if !isAtMenu {
@@ -530,6 +535,12 @@ struct StoryPlayerView<WorkoutStep: View>: View {
             }
             controlButton(.speed, "gauge.with.dots.needle.50percent", label: StoryAccessibility.speed(model.textSpeed),
                           id: "story.speed") { model.textSpeed = model.textSpeed.next }
+        } else if layout.stripBack != nil, let pages = chooserPages, pages.page != .root {
+            // Auto's place. VoiceOver has the Back beside the title, which every posture has, right before the page's name.
+            controlButton(.auto, "chevron.left", label: StoryAccessibility.back, id: "story.back", cue: nil) {
+                pages.back(animation: reduceMotion ? nil : fade, play: playCue)
+            }
+            .accessibilityHidden(true)
         }
         controlButton(.history, "text.bubble", label: StoryAccessibility.history, id: "story.history") {
             showsHistory = true
@@ -541,7 +552,7 @@ struct StoryPlayerView<WorkoutStep: View>: View {
     }
 
     private func controlButton(_ control: StoryControl, _ symbol: String, label: String, id: String,
-                               cue: SynthCue = .menuSelect, action: @escaping () -> Void) -> some View {
+                               cue: SynthCue? = .menuSelect, action: @escaping () -> Void) -> some View {
         TapButton(cue: cue, action: action) {
             Image(systemName: symbol)
                 .font(.system(size: 17, weight: .medium))

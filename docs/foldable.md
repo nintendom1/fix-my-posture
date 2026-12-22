@@ -77,7 +77,8 @@ Both use the upper half, with her head above the middle (`StoryLayout`, `HomeLay
 
   - The column is `WindowChrome.dockColumn`: 44 pt targets, 12 pt gaps (down to 8 where the strip is short), clear of the clock and every lens. The closed Duo's clock block is 174 pt tall, a tent's is at the bottom of a right strip and the top of a left one.
   - On short windows (closed, tent, splits) the reading sheet takes about 30% of the height, and never less than a 118 pt text box.
-  - Flat and book: `StoryStagingMath.spriteFrame` takes an eye-line share (0.38, default 0.5), a height share (1.1) and a head margin (5% of the height), so she is 668 pt of 669 with her eyes at about 48%.
+  - Flat and book: the chooser is as tall as its content, up to 8 pt under the camera, because it covers nothing of her.
+  - Her size there: `StoryStagingMath.spriteFrame` takes an eye-line share (0.38, default 0.5), a height share (1.1) and a head margin (5% of the height), so she is 668 pt of 669 with her eyes at about 48%.
   - Laptop: everything tapped is on the flat half, because a tap on the upright half rocks the phone. It is the same porcelain, with a large "Tap to continue" pad under the buttons while reading. Every page of the chooser hangs from the buttons, so a short one leaves its spare room below. The last line stays up beside the chooser; a scene that fails before its first line shows no sheet on the upright half.
   - Closed and in the splits the chooser's first page would cover her chin, so she rises with it ([Story player](story-player.md)).
   - The sheet, the text and the chooser keep one view identity, so folding keeps the scroll position and the chooser's page.

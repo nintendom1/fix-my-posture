@@ -245,6 +245,12 @@ enum DuoAuditManifest {
                                              : ["entry0", "entry1", "entry2"]
         if state != "chooserRoot" {
             required.append(AuditRequirement(id: "story.workout.back", role: .control))
+            // The second Back, in the strip right under Close.
+            if chrome.strip != nil {
+                let slot = storyControlSlots(layout, sheet: sheet, fold: fold, ids: ["story.auto"])["story.auto"]
+                required.append(AuditRequirement(id: "story.back", role: .control, planned: slot.map(window), dock: true,
+                                                 clearOf: ["story.panel", "story.choices", "story.close", "story.history"]))
+            }
         }
         for button in buttons {
             required.append(AuditRequirement(id: "story.workout.\(button)", role: .control))

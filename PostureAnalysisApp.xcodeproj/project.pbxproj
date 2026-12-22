@@ -678,6 +678,8 @@
 		A10000012B00000000013094 /* HardwareClearanceTests.swift in TestSources */ = {isa = PBXBuildFile; fileRef = B10000012B00000000013094 /* HardwareClearanceTests.swift */; };
 		A10000012B00000000013095 /* SettingsRowTapTests.swift in TestSources */ = {isa = PBXBuildFile; fileRef = B10000012B00000000013095 /* SettingsRowTapTests.swift */; };
 		A10000012B00000000013096 /* WorkoutButtonsTests.swift in TestSources */ = {isa = PBXBuildFile; fileRef = B10000012B00000000013096 /* WorkoutButtonsTests.swift */; };
+		A10000012B00000000013097 /* StoryChooserBackTests.swift in TestSources */ = {isa = PBXBuildFile; fileRef = B10000012B00000000013097 /* StoryChooserBackTests.swift */; };
+		A10000012B00000000013098 /* FingerTap.swift in TestSources */ = {isa = PBXBuildFile; fileRef = B10000012B00000000013098 /* FingerTap.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -1364,6 +1366,8 @@
 		B10000012B00000000013094 /* HardwareClearanceTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HardwareClearanceTests.swift; sourceTree = "<group>"; };
 		B10000012B00000000013095 /* SettingsRowTapTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsRowTapTests.swift; sourceTree = "<group>"; };
 		B10000012B00000000013096 /* WorkoutButtonsTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WorkoutButtonsTests.swift; sourceTree = "<group>"; };
+		B10000012B00000000013097 /* StoryChooserBackTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StoryChooserBackTests.swift; sourceTree = "<group>"; };
+		B10000012B00000000013098 /* FingerTap.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FingerTap.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -1746,6 +1750,7 @@
 				B10000012B00000000013094 /* HardwareClearanceTests.swift */,
 				B10000012B00000000013095 /* SettingsRowTapTests.swift */,
 				B10000012B00000000013096 /* WorkoutButtonsTests.swift */,
+				B10000012B00000000013097 /* StoryChooserBackTests.swift */,
 			);
 			path = Tests;
 			sourceTree = "<group>";
@@ -2029,6 +2034,7 @@
 				B10000012B00000000013089 /* DuoAuditKnownFailures.swift */,
 				B10000012B00000000013090 /* DuoAuditPhoneBaseline.swift */,
 				B10000012B00000000013091 /* DuoHardwareOverlay.swift */,
+				B10000012B00000000013098 /* FingerTap.swift */,
 			);
 			path = Support;
 			sourceTree = "<group>";
@@ -3460,6 +3466,8 @@
 				A10000012B00000000013094 /* HardwareClearanceTests.swift in TestSources */,
 				A10000012B00000000013095 /* SettingsRowTapTests.swift in TestSources */,
 				A10000012B00000000013096 /* WorkoutButtonsTests.swift in TestSources */,
+				A10000012B00000000013097 /* StoryChooserBackTests.swift in TestSources */,
+				A10000012B00000000013098 /* FingerTap.swift in TestSources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

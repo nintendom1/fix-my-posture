@@ -714,6 +714,8 @@ final class DuoAuditTests: XCTestCase {
         func checkPage(_ label: String) {
             XCTAssertNotNil(registry.records["story.workout.entry11"], "\(label): still Quick Start's twelve")
             XCTAssertNil(registry.records["story.workout.today"], "\(label): not the first page")
+            let layout = registry.layouts["story"] as? StoryLayout
+            XCTAssertEqual(registry.records["story.back"]?.frame, layout?.stripBack, "\(label): the strip's Back")
         }
 
         let scroll = try chooserScroll("start")
@@ -762,17 +764,70 @@ final class DuoAuditTests: XCTestCase {
 
     // MARK: Turned like fresh
 
-    /// The screen once it is at rest: drawn, and the same a tenth of a second later.
-    private func rested(_ screen: TurningScreen) throws -> [UInt8] {
+    private struct NeverRested: Error, CustomStringConvertible { let description: String }
+
+    /// The screen once it is at rest: drawn, and the same a tenth of a second later. Throws where that never comes; every
+    /// audited screen does rest, since Reduce Motion stops the workout's ghost.
+    private func rested(_ screen: TurningScreen, _ label: String, attempts: Int = 40) throws -> [UInt8] {
+        var isDrawn = false
         var last = try picture(screen.window)
-        for _ in 0..<40 {
+        for _ in 0..<attempts {
             screen.settle(for: 0.1)
             let now = try picture(screen.window)
-            let isDrawn = stride(from: 0, to: now.count, by: 404).contains { now[$0] != now[0] }
+            isDrawn = stride(from: 0, to: now.count, by: 404).contains { now[$0] != now[0] }
             if isDrawn, now == last { return now }
             last = now
         }
-        return last
+        throw NeverRested(description: "\(label): \(isDrawn ? "never came to rest" : "was never drawn")")
+    }
+
+    func testXRest() throws {
+        try withAnimations {
+            for state in DuoAuditManifest.complete().filter({ $0.variant == "base" }) {
+                for name in ["tentLeft", "tentRight", "closed"] {
+                    let screen = try TurningScreen(state, in: XCTUnwrap(DuoPostureFixtures.named(name)))
+                    var last = try picture(screen.window)
+                    let started = Date()
+                    for i in 0..<50 {
+                        screen.settle(for: 0.1)
+                        let now = try picture(screen.window)
+                        var n = 0, x0 = Int.max, x1 = 0, y0 = Int.max, y1 = 0, most = 0
+                        let w = Int(screen.window.bounds.width.rounded())
+                        for b in stride(from: 0, to: now.count, by: 4) where now[b] != last[b] || now[b+1] != last[b+1] || now[b+2] != last[b+2] {
+                            let px = b / 4
+                            n += 1; x0 = min(x0, px % w); x1 = max(x1, px % w); y0 = min(y0, px / w); y1 = max(y1, px / w)
+                            most = max(most, abs(Int(now[b]) - Int(last[b])))
+                        }
+                        if n > 0 { print("XREST", state.key, name, i, String(format: "%.1f", Date().timeIntervalSince(started)), "n", n, "x", x0, x1, "y", y0, y1, "most", most, "w", w, "bytes", now.count) }
+                        last = now
+                    }
+                    print("XREST end", state.key, name)
+                    screen.close()
+                }
+            }
+        }
+    }
+
+    /// Two blank windows are alike, so a blank one must fail and not count as a match.
+    func testABlankScreenIsNotAtRest() throws {
+        let state = try XCTUnwrap(DuoAuditManifest.story().first)
+        let blank = try TurningScreen(state, in: XCTUnwrap(DuoPostureFixtures.named("closed")), content: AnyView(Color.white.ignoresSafeArea()))
+        defer { blank.close() }
+        XCTAssertThrowsError(try rested(blank, "blank closed", attempts: 5)) { XCTAssertEqual("\($0)", "blank closed: was never drawn") }
+    }
+
+    /// Auto left on in the app would move the story on during a walk.
+    func testTheTurningScreensIgnoreTheSavedAuto() throws {
+        let saved = UserDefaults.standard.object(forKey: "story.autoAdvance")
+        UserDefaults.standard.set(true, forKey: "story.autoAdvance")
+        defer { UserDefaults.standard.set(saved, forKey: "story.autoAdvance") }
+        let state = try XCTUnwrap(DuoAuditManifest.story().first), model = try DuoAuditManifest.storyModel(state: "line", long: false)
+        let screen = try TurningScreen(state, in: XCTUnwrap(DuoPostureFixtures.named("closed")), content: DuoAuditManifest.storyScreen(model))
+        XCTAssertFalse(model.isAutoOn)
+        screen.close()
+        let window = host(ChromeStoryHost(box: ChromeBox(chrome: DuoPostureFixtures.duo[0].chrome), model: model))
+        XCTAssertFalse(model.isAutoOn)
+        window.isHidden = true
     }
 
     /// One audit screen in a running window that is folded and turned as the phone does it: the window's size, its safe
@@ -847,7 +902,7 @@ final class DuoAuditTests: XCTestCase {
                 var expected: [String: [UInt8]] = [:]
                 for name in Set(Self.turns) {
                     let fresh = try TurningScreen(state, in: XCTUnwrap(DuoPostureFixtures.named(name)))
-                    expected[name] = try rested(fresh)
+                    expected[name] = try rested(fresh, "\(state.key), new in \(name)")
                     fresh.close()
                 }
                 let screen = try TurningScreen(state, in: XCTUnwrap(DuoPostureFixtures.named("closed")))
@@ -855,7 +910,7 @@ final class DuoAuditTests: XCTestCase {
                 var from = "closed", bad: [String] = []
                 for (turn, name) in Self.turns.enumerated() {
                     try screen.turn(to: XCTUnwrap(DuoPostureFixtures.named(name)), order: turn + index)
-                    let off = difference(try XCTUnwrap(expected[name]), try rested(screen))
+                    let off = difference(try XCTUnwrap(expected[name]), try rested(screen, "\(state.key), \(from) to \(name)"))
                     if off > 20 { bad.append("\(from) to \(name): \(off) pixels") }
                     from = name
                 }
@@ -887,7 +942,7 @@ final class DuoAuditTests: XCTestCase {
             XCTAssertTrue(model.tap())
             model.revealAll()
             XCTAssertEqual(model.line?.text, "The gym is quiet this early.")
-            return try rested(screen)
+            return try rested(screen, "the next line")
         }
         try withAnimations {
             let (fresh, freshModel) = try open()
@@ -926,6 +981,8 @@ final class DuoAuditTests: XCTestCase {
     /// How many pixels differ by more than a shade.
     private func difference(_ first: [UInt8], _ second: [UInt8]) -> Int {
         guard first.count == second.count else { return .max }
+        // Nearly always alike, and counting is slow in a debug build.
+        if first == second { return 0 }
         return stride(from: 0, to: first.count, by: 4).reduce(0) { sum, index in
             sum + ((0..<3).contains { abs(Int(first[index + $0]) - Int(second[index + $0])) > 6 } ? 1 : 0)
         }
@@ -947,7 +1004,7 @@ final class DuoAuditTests: XCTestCase {
 
     /// SwiftUI builds its accessibility tree only for an assistive technology or automation, and offers no public way to
     /// turn it on. Skips the test, saying so, where the private calls are gone.
-    private func withAutomation(_ body: @MainActor () throws -> Void) throws {
+    static func withAutomation(_ body: @MainActor () throws -> Void) throws {
         typealias Get = @convention(c) () -> Int32
         typealias Set = @convention(c) (Int32) -> Void
         guard let library = dlopen("/usr/lib/libAccessibility.dylib", RTLD_LAZY),
@@ -993,7 +1050,7 @@ final class DuoAuditTests: XCTestCase {
     func testHerCloseUpNeverPumps() throws {
         let scene = try XCTUnwrap(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
         let frames: [String: CGFloat] = ["closed": 447.5, "splitFlat": 441.5]
-        try withAnimations { try withAutomation {
+        try withAnimations { try Self.withAutomation {
             for posture in ["closed", "splitFlat"] {
                 let model = try firstRun()
                 let box = ChromeBox(chrome: try XCTUnwrap(DuoPostureFixtures.named(posture)).chrome)
@@ -1047,7 +1104,7 @@ final class DuoAuditTests: XCTestCase {
     /// and a chooser closed as quickly does not send her back to the close-up. With Reduce Motion on and off.
     func testAQuickLookAtAPageDoesNotPumpHer() throws {
         let scene = try XCTUnwrap(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
-        try withAnimations { try withAutomation {
+        try withAnimations { try Self.withAutomation {
             for (posture, reduceMotion) in [("closed", false), ("closed", true), ("splitFlat", false), ("splitFlat", true)] {
                 let label = "\(posture), Reduce Motion \(reduceMotion)"
                 @MainActor func open() throws -> (UIWindow, StoryPlayerModel) {
@@ -1109,7 +1166,7 @@ final class DuoAuditTests: XCTestCase {
     /// as Quick Start does. Everything ends at the new posture's planned rectangles, and the picture is the one a phone
     /// that was never folded shows.
     func testAFoldDuringTheSheetsGrowthSettlesOnTheNewPosture() throws {
-        try withAnimations { try withAutomation(foldDuringTheSheetsGrowth) }
+        try withAnimations { try Self.withAutomation(foldDuringTheSheetsGrowth) }
     }
 
     private func foldDuringTheSheetsGrowth() throws {
@@ -1297,6 +1354,7 @@ private struct TurnHost: View {
             .environment(\.reduceMotionRequest, true)
             .preferredColorScheme(colorScheme)
             .windowChrome(box.chrome)
+            .defaultAppStorage(.untouched)
     }
 }
 
@@ -1325,8 +1383,19 @@ private struct ChromeStoryHost: View {
         .frame(width: chrome.size.width, height: chrome.size.height)
         .windowChrome(chrome)
         .environment(\.reduceMotionRequest, reduceMotion)
+        .defaultAppStorage(.untouched)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .ignoresSafeArea()
+    }
+}
+
+private extension UserDefaults {
+    /// An empty store of its own, so what the app has saved, such as Auto, never moves a running screen on.
+    static var untouched: UserDefaults {
+        let name = "duo.audit.tests"
+        let store = UserDefaults(suiteName: name) ?? .standard
+        store.removePersistentDomain(forName: name)
+        return store
     }
 }
 
