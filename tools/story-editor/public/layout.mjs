@@ -1,4 +1,4 @@
-// `StoryStagingMath` (StoryPlayerView.swift) for the preview. Every number comes from presentation.json (`p`).
+// `StoryStagingMath` (StoryStagingMath.swift) for the preview. Every number comes from presentation.json (`p`).
 
 export const initialStage = {
   backdrop: { visible: true, focus: 0, blur: 0, scale: 1 },
