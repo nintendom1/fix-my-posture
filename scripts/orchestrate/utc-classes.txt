@@ -28,8 +28,10 @@ CalibrationScreenTests
 CalibrationViewModelTests
 CharacterReminderCoordinatorTests
 DesignMetricsTests
+DuoAuditTests
 DuoScreenRenderTests
 EveryScreenOpensTests
+FullWidthSheetTests
 HistoryWeekGroupingTests
 HomeLargestTextTests
 HomeLayoutTests
@@ -73,7 +75,9 @@ RoutineRotationTests
 RoutinesViewModelTests
 SchemaMigrationTests
 SettingsResultsSnapshotTests
+SettingsRowTapTests
 SettingsViewModelTests
+StoryChooserBackTests
 StoryExtraLinesTests
 StoryHostTests
 StoryModeTests
@@ -90,6 +94,7 @@ TrainHomeViewModelTests
 TrainTodayHeroTests
 WeeklyHighlightsTests
 WeeklyStatsTests
+WindowChromeTests
 WorkoutCoachModelRecordingTests
 WorkoutCompleteLayoutTests
 WorkoutCompleteViewModelTests
@@ -108,3 +113,4 @@ WorkoutRemindersTests
 WorkoutSelfReportedTests
 WorkoutSessionRecorderTests
 WorkoutSessionReplayTests
+WorkoutSkipCardTests
