@@ -255,11 +255,11 @@ final class WindowChromeTests: XCTestCase {
 
     // MARK: Layouts
 
-    /// The workout's kind is chosen by shape first; the strip matters only for the flat shapes.
+    /// The workout's kind is chosen by shape first; the strip matters only for the flat shapes and tents.
     func testTheWorkoutKindForEveryPosture() {
         let expected: [String: WorkoutHUDLayout.Kind] = [
-            "closed": .dock, "flat": .dock, "splitFlat": .dock, "splitBook": .dock, "book": .book, "tentRight": .book,
-            "tentLeft": .book, "laptop": .split, "tall": .classic, "splitLeft": .classic, "splitLeftBook": .classic,
+            "closed": .dock, "flat": .dock, "splitFlat": .dock, "splitBook": .dock, "book": .book, "tentRight": .dock,
+            "tentLeft": .dock, "laptop": .split, "tall": .classic, "splitLeft": .classic, "splitLeftBook": .classic,
         ]
         for entry in DuoPostures.all {
             let layout = WorkoutHUDLayout.make(chrome: entry.chrome)

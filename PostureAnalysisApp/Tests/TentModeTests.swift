@@ -18,9 +18,11 @@ private enum Tent {
     static let leftClock = CGRect(x: 0, y: 0, width: 84, height: 82)
     static let leftCutout = CGRect(x: 29, y: 29, width: 37, height: 37)
     static let leftLayout = WorkoutHUDLayout.make(size: window, safeInsets: leftInsets, shape: .shortWide)
-    /// The stage: 52% of the 594 pt the strip leaves (309 pt), full height, ending where the strip begins.
-    static let stage = CGRect(x: 285, y: 0, width: 309, height: 466)
+    /// Everything beside the strip: 594 pt wide and the window's full height.
+    static let stage = CGRect(x: 0, y: 0, width: 594, height: 466)
     static let layout = WorkoutHUDLayout.make(size: window, safeInsets: insets, shape: .shortWide)
+    /// Eight 44 pt buttons in 376 pt of strip leave nine gaps of 24 / 9.
+    static let gap: CGFloat = 24.0 / 9
 }
 
 final class TentModeTests: XCTestCase {
@@ -40,8 +42,8 @@ final class TentModeTests: XCTestCase {
         XCTAssertEqual(WindowShape.resolve(size: .zero, fold: nil), .phone)
     }
 
-    func testShortWideWantsTheTallPicture() {
-        XCTAssertEqual(WindowShape.shortWide.cameraPicture, .tall)
+    func testShortWideWantsTheWidePicture() {
+        XCTAssertEqual(WindowShape.shortWide.cameraPicture, .wide)
     }
 
     // MARK: Turning
@@ -107,77 +109,84 @@ final class TentModeTests: XCTestCase {
 
     // MARK: Workout layout
 
-    func testTheStageIsFiftyTwoPercentOfWhatTheStripLeavesAndNeverUnderTheStrip() {
+    func testATentDocksLikeAFlatScreenWithTheCameraAcrossEverythingBesideTheStrip() {
         let layout = Tent.layout
-        XCTAssertEqual(layout.kind, .book)
+        XCTAssertEqual(layout.kind, .dock)
         XCTAssertTrue(layout.isTent)
-        XCTAssertFalse(layout.slimBar)
-        XCTAssertEqual(layout.gutter, CGRect(x: 285, y: 0, width: 0, height: 466))
+        XCTAssertFalse(layout.isMirrored)
+        XCTAssertTrue(layout.slimBar)
+        XCTAssertNil(layout.slots(in: Tent.local), "the controls float over the picture")
         let regions = layout.regions(in: Tent.local)
         XCTAssertEqual(regions.stage, Tent.stage)
         XCTAssertEqual(regions.stage.maxX, Tent.clock.minX, "the stage ends where the strip begins")
-        XCTAssertFalse(regions.stage.intersects(Tent.clock))
-        XCTAssertFalse(regions.stage.intersects(Tent.cutout))
-        XCTAssertEqual(regions.stage.width / 594, 0.52, accuracy: 0.001)
-        XCTAssertEqual(regions.controls, CGRect(x: 0, y: 0, width: 277, height: 432), "an 8 pt gap before the stage")
-        XCTAssertEqual(layout.primarySize, 96)
-        XCTAssertEqual(layout.countFontSize(showsMeasurements: true), 72)
-        XCTAssertEqual(layout.countFontSize(showsMeasurements: false), 110)
+        XCTAssertEqual(regions.controls, CGRect(origin: .zero, size: Tent.local))
+        // Above the clock block and the cutout at the strip's bottom, by the clearance.
+        XCTAssertEqual(regions.dock, CGRect(x: 594, y: 0, width: 84, height: 376))
+        XCTAssertEqual(layout.primarySize, 56)
+        XCTAssertEqual(layout.topInset, 12, "no upright clock block to drop below")
+        XCTAssertEqual(layout.cardTopClearance, 0)
     }
 
-    func testThePanelHoldsEveryElementInItsOwnPlace() throws {
-        let slots = try XCTUnwrap(Tent.layout.slots(in: Tent.local))
-        XCTAssertEqual(slots.buttonsAxis, .vertical)
-        XCTAssertEqual(slots.buttons, CGRect(x: 233, y: 12, width: 44, height: 408), "eight 44 pt buttons, 8 pt apart")
-        XCTAssertEqual(slots.pause, CGRect(x: 20, y: 324, width: 96, height: 96), "lower left")
-        XCTAssertEqual(slots.progress, CGRect(x: 124, y: 410, width: 101, height: 10))
-        XCTAssertEqual(slots.tooHard, CGRect(x: 124, y: 360, width: 101, height: 44), "beside Pause, above the bar")
-        XCTAssertEqual(slots.setLine, CGRect(x: 20, y: 286, width: 205, height: 34), "full width above Pause")
-        XCTAssertEqual(slots.title, CGRect(x: 20, y: 12, width: 202, height: 44))
-        XCTAssertEqual(slots.chips, CGRect(x: 20, y: 64, width: 205, height: 64))
-        XCTAssertEqual(slots.measurements, CGRect(x: 20, y: 242, width: 205, height: 40))
-        XCTAssertEqual(slots.count, CGRect(x: 20, y: 132, width: 205, height: 106), "fills what is free")
-        XCTAssertEqual(slots.cardRoom, CGRect(x: 12, y: 12, width: 213, height: 304), "12 pt from the edge, 8 from the buttons")
-        let bare = try XCTUnwrap(Tent.layout.slots(in: Tent.local, showsMeasurements: false))
-        XCTAssertEqual(bare.measurements.height, 0, "no room reserved while the row is hidden")
-        XCTAssertEqual(bare.count, CGRect(x: 20, y: 132, width: 205, height: 146))
-
-        let panel: [(String, CGRect)] = [("title", slots.title), ("chips", slots.chips), ("count", slots.count),
-                                         ("measurements", slots.measurements), ("pause", slots.pause),
-                                         ("setLine", slots.setLine), ("tooHard", slots.tooHard),
-                                         ("progress", slots.progress), ("buttons", slots.buttons)]
-        for (index, first) in panel.enumerated() {
-            XCTAssertLessThanOrEqual(first.1.maxX, 277, "\(first.0) is left of the stage")
-            XCTAssertLessThanOrEqual(first.1.maxY, 432, "\(first.0) is inside the safe area")
-            for second in panel[(index + 1)...] {
-                XCTAssertFalse(first.1.intersects(second.1), "\(first.0) \(first.1) overlaps \(second.0) \(second.1)")
+    func testEightButtonsFitAShortStripClearOfTheClockAtEitherEnd() throws {
+        for (layout, clock, insets) in [(Tent.layout, Tent.clock, Tent.insets),
+                                        (Tent.leftLayout, Tent.leftClock, Tent.leftInsets)] {
+            XCTAssertEqual(layout.dockGap(in: Tent.local), Tent.gap, accuracy: 0.001)
+            func button(_ center: CGPoint) -> CGRect {
+                CGRect(x: center.x - 22 + insets.leading, y: center.y - 22, width: 44, height: 44)
+            }
+            let top = try WorkoutHUDLayout.TopBarControl.allCases.map {
+                button(try XCTUnwrap(layout.dockedControlCenter($0, in: Tent.local)))
+            }
+            let toolbar = layout.toolbarCenter(in: Tent.local, isVisible: true)
+            let pitch = 44 + Tent.gap
+            let tools = (-2...2).map { button(CGPoint(x: toolbar.x, y: toolbar.y + CGFloat($0) * pitch)) }
+            let column = top + tools
+            for (first, second) in zip(column, column.dropFirst()) {
+                XCTAssertEqual(second.minY - first.maxY, Tent.gap, accuracy: 0.001)
+            }
+            for rect in column {
+                XCTAssertGreaterThanOrEqual(rect.minY, 0)
+                XCTAssertLessThanOrEqual(rect.maxY, 466)
+                XCTAssertFalse(rect.intersects(clock.insetBy(dx: -8, dy: -7.99)), "\(rect) by \(clock)")
             }
         }
-        for target in [slots.tooHard, slots.pause, slots.title] {
-            XCTAssertGreaterThanOrEqual(target.height, 44)
-        }
-        // The cue stays on the stage, clear of the clock block.
-        XCTAssertFalse(slots.cue.intersects(Tent.clock))
-        XCTAssertGreaterThanOrEqual(slots.cue.minX, Tent.stage.minX)
-        XCTAssertLessThanOrEqual(slots.cue.maxX, Tent.stage.maxX, "on the visible stage")
-        XCTAssertEqual(Tent.layout.overlayRoom(in: Tent.local), CGRect(x: 0, y: 0, width: 225, height: 432),
-                       "large overlays never cover the buttons or the stage")
     }
 
-    func testTheCountAndTheRestClockFitUntruncated() throws {
-        let slots = try XCTUnwrap(Tent.layout.slots(in: Tent.local))
-        let size = Tent.layout.countFontSize
-        let digits = UIFont.systemFont(ofSize: size, weight: .heavy).rounded
-        let target = UIFont.systemFont(ofSize: size * 0.3, weight: .bold).rounded
-        for (number, suffix) in [("15", " /15"), ("0:58", ""), ("10", " /15"), ("15", " /15")] {
-            let width = (number as NSString).size(withAttributes: [.font: digits]).width
-                + (suffix as NSString).size(withAttributes: [.font: target]).width
-            // "0:58" and "15/15" shrink a little to fit, never below 80% of 110 pt (the panel is 205 pt wide).
-            XCTAssertLessThanOrEqual(width * 0.8, slots.count.width, "\(number)\(suffix) at \(size) pt")
-        }
+    func testWithTheStripOnTheLeftTheColumnAndPauseMirror() {
+        let layout = Tent.leftLayout
+        XCTAssertEqual(layout.kind, .dock)
+        XCTAssertTrue(layout.isMirrored)
+        // The screen's space starts after the strip, so the strip is left of it, below the block (82) and clearance.
+        XCTAssertEqual(layout.regions(in: Tent.local).dock, CGRect(x: -84, y: 90, width: 84, height: 376))
+        XCTAssertEqual(layout.regions(in: Tent.local).stage, Tent.stage)
+        XCTAssertEqual(layout.cardTopClearance, 91, "cards start a point below the block and its clearance")
+        let place = layout.tooHardPlacement(in: Tent.local)
+        XCTAssertEqual(place.alignment, .leading)
+        XCTAssertEqual(place.padding.leading, 16)
+        XCTAssertEqual(Tent.layout.tooHardPlacement(in: Tent.local).alignment, .trailing)
     }
 
-    func testOrdinaryAndBookLayoutsAreUnchanged() {
+    func testAStripTooShortForTheButtonsKeepsThemOffIt() {
+        let tall = WindowChrome.Occlusion(kind: .clock,
+                                          region: .init(frame: CGRect(x: 594, y: 0, width: 84, height: 220)),
+                                          isFallback: false)
+        let chrome = WindowChrome.resolved(size: Tent.window, safeInsets: Tent.insets, divisions: [],
+                                           occlusions: [tall], shape: .shortWide)
+        let layout = WorkoutHUDLayout.make(chrome: chrome)
+        XCTAssertEqual(layout.kind, .classic, "under 352 pt is left between the block and the cutout")
+        XCTAssertNil(layout.dockedControlCenter(.close, in: Tent.local))
+    }
+
+    /// The stage is landscape, so it takes the 4:3 picture: a standing body keeps its whole height, where the 3:4 one
+    /// would be cropped to little more than half.
+    func testTheTentPictureKeepsItsWholeHeight() {
+        let size = WorkoutStageFill.contentSize(picture: WindowShape.shortWide.cameraPicture, aspect: 4.0 / 3.0,
+                                                stage: Tent.stage.size, window: .shortWide)
+        XCTAssertEqual(size.height, 466, accuracy: 0.001)
+        XCTAssertEqual(size.width, 466 * 4.0 / 3.0, accuracy: 0.001)
+    }
+
+    func testOrdinaryAndBookLayoutsAreNotTents() {
         XCTAssertFalse(Posture.book.isTent)
         XCTAssertEqual(Posture.book.regions(in: CGSize(width: 867, height: 635)).controls.width, 435.5, "20 pt fold margin")
         XCTAssertEqual(Posture.book.primarySize, 110)
@@ -186,53 +195,6 @@ final class TentModeTests: XCTestCase {
     }
 
     // MARK: Complete
-
-    func testWithTheStripOnTheLeftTheWholePanelMirrorsAndTheStageGoesLeft() throws {
-        let layout = Tent.leftLayout
-        XCTAssertTrue(layout.isTent)
-        XCTAssertTrue(layout.isMirrored)
-        XCTAssertFalse(Tent.layout.isMirrored)
-        // Local space starts at window x 84: the stage is window 84...393, which is local 0...309.
-        let regions = layout.regions(in: Tent.local)
-        XCTAssertEqual(regions.stage, CGRect(x: 0, y: 0, width: 309, height: 466), "right of the strip")
-        XCTAssertEqual(regions.controls, CGRect(x: 317, y: 0, width: 277, height: 432), "an 8 pt gap after the stage")
-        let slots = try XCTUnwrap(layout.slots(in: Tent.local, showsMeasurements: false))
-        XCTAssertEqual(slots.buttons, CGRect(x: 317, y: 12, width: 44, height: 408), "beside the stage")
-        XCTAssertEqual(slots.pause, CGRect(x: 478, y: 324, width: 96, height: 96), "outer lower right")
-        XCTAssertEqual(slots.tooHard, CGRect(x: 369, y: 360, width: 101, height: 44))
-        XCTAssertEqual(slots.progress, CGRect(x: 369, y: 410, width: 101, height: 10))
-        XCTAssertEqual(slots.title, CGRect(x: 372, y: 12, width: 202, height: 44))
-        XCTAssertEqual(slots.chips, CGRect(x: 369, y: 64, width: 205, height: 64))
-        XCTAssertEqual(slots.count, CGRect(x: 369, y: 132, width: 205, height: 146))
-        XCTAssertEqual(slots.cardRoom, CGRect(x: 369, y: 12, width: 213, height: 304))
-        // The same panel, mirrored: every slot's width and height match the strip-on-the-right panel.
-        let right = try XCTUnwrap(Tent.layout.slots(in: Tent.local, showsMeasurements: false))
-        for (a, b) in [(right.buttons, slots.buttons), (right.pause, slots.pause), (right.count, slots.count),
-                       (right.title, slots.title), (right.tooHard, slots.tooHard), (right.cardRoom, slots.cardRoom)] {
-            XCTAssertEqual(a.size, b.size)
-            XCTAssertEqual(a.minX + b.maxX, 594, accuracy: 0.001, "a mirror image across the local width")
-        }
-        // Window space: nothing readable or tappable under the clock block or the cutout.
-        func window(_ rect: CGRect) -> CGRect { rect.offsetBy(dx: 84, dy: 0) }
-        for (name, rect) in [("buttons", slots.buttons), ("pause", slots.pause), ("title", slots.title),
-                             ("chips", slots.chips), ("count", slots.count), ("tooHard", slots.tooHard),
-                             ("cue", slots.cue)] {
-            XCTAssertFalse(window(rect).intersects(Tent.leftClock), "\(name) \(window(rect))")
-            XCTAssertFalse(window(rect).intersects(Tent.leftCutout), name)
-            XCTAssertGreaterThanOrEqual(window(rect).minX, name == "cue" ? 84 : 84 + 309 + 8 - 0.001, name)
-        }
-        // The cue is on the stage and below the block (82), with a gap.
-        XCTAssertEqual(window(slots.cue), CGRect(x: 96, y: 90, width: 285, height: WorkoutHUDLayout.cueHeight))
-        // Turned left: the cue is at the stage's top and clear of the block and the cutout at the bottom right.
-        let rightCue = try XCTUnwrap(Tent.layout.slots(in: Tent.local)).cue
-        XCTAssertEqual(rightCue.minY, 12)
-        XCTAssertFalse(rightCue.intersects(Tent.clock))
-        XCTAssertFalse(rightCue.intersects(Tent.cutout))
-        XCTAssertEqual(layout.topScrimHeight, 82 + 24)
-        XCTAssertEqual(layout.bottomScrimHeight, 0)
-        XCTAssertEqual(Tent.layout.topScrimHeight, 0)
-        XCTAssertEqual(Tent.layout.bottomScrimHeight, 82 + 24)
-    }
 
     func testCompleteMirrorsWithTheStripOnTheLeft() {
         // Turned right the frame starts after the strip: the results beside it, the buttons on the other side.
@@ -342,13 +304,6 @@ final class TentModeTests: XCTestCase {
     }
 }
 
-private extension UIFont {
-    var rounded: UIFont {
-        guard let descriptor = fontDescriptor.withDesign(.rounded) else { return self }
-        return UIFont(descriptor: descriptor, size: pointSize)
-    }
-}
-
 // MARK: Pictures and measured anchors
 
 @MainActor
@@ -373,70 +328,41 @@ final class TentModeRenderTests: XCTestCase {
             .ignoresSafeArea()
     }
 
-    /// Turned right: the strip and the clock block are on the left, so the stage goes left and the panel right.
-    func testTurnedRightThePanelStandsOnTheRightAndNothingIsUnderTheClock() throws {
-        for (name, frame) in [("active", "camera-active"), ("rest", "camera-rest-coach-muted"),
-                              ("effort", "camera-effort"), ("tilt", "camera-tilt")] {
-            let view = WorkoutCameraFixtures.screen(frameID: frame, shape: .shortWide, insets: Tent.leftInsets)
-            let result = try SnapshotHost.render(view, frameId: "tent-left-\(name)", size: Tent.window)
-            save(result.image, "left-\(name)")
-            for (id, rect) in result.snapshotMeasuredAnchors where id.hasPrefix("camera.") && id != "camera.container" {
-                if id == "camera.cardRoom" { continue }
-                XCTAssertFalse(rect.intersects(Tent.leftClock), "\(name): \(id) \(rect) is under the clock block")
-                XCTAssertFalse(rect.intersects(Tent.leftCutout), "\(name): \(id) \(rect) is under the cutout")
-                if id != "camera.statePill" {
-                    XCTAssertGreaterThanOrEqual(rect.minX, 84 + 309 + 8 - 0.5, "\(name): \(id) \(rect) is on the stage")
+    /// The strip's buttons stand in the strip and clear of the clock and cutout; everything else stays beside it.
+    func testEveryStatePutsTheButtonsInTheStripAndTheRestBesideIt() throws {
+        let buttons = ["camera.close", "camera.speaker", "camera.mic", "camera.tool.exerciseGuide",
+                       "camera.tool.restartSet", "camera.tool.nextSet", "camera.tool.changeExercise",
+                       "camera.tool.showMeasurements"]
+        let turns: [(String, EdgeInsets, CGRect, CGRect, CGRect)] = [
+            ("tent", Tent.insets, CGRect(x: 594, y: 0, width: 84, height: 466), Tent.clock, Tent.cutout),
+            ("tent-left", Tent.leftInsets, CGRect(x: 0, y: 0, width: 84, height: 466), Tent.leftClock, Tent.leftCutout)]
+        for (turn, insets, strip, clock, cutout) in turns {
+            for (name, frame) in [("active", "camera-active"), ("ready", "camera-ready"),
+                                  ("rest", "camera-rest-coach-muted"), ("paused", "camera-paused"),
+                                  ("tilt", "camera-tilt"), ("tip", "camera-tip")] {
+                let view = WorkoutCameraFixtures.screen(frameID: frame, shape: .shortWide, insets: insets,
+                                                        picture: .wide)
+                let result = try SnapshotHost.render(view, frameId: "\(turn)-\(name)", size: Tent.window)
+                save(result.image, turn == "tent" ? name : "left-\(name)")
+                let anchors = result.snapshotMeasuredAnchors
+                for id in buttons + ["camera.primary"] {
+                    let rect = try XCTUnwrap(anchors[id], "\(turn) \(name): \(id)")
+                    XCTAssertGreaterThanOrEqual(rect.width, 43.99, "\(turn) \(name): \(id)")
+                    XCTAssertGreaterThanOrEqual(rect.height, 43.99, "\(turn) \(name): \(id)")
+                    XCTAssertEqual(strip.insetBy(dx: -0.5, dy: -0.5).contains(rect), id != "camera.primary",
+                                   "\(turn) \(name): \(id) \(rect)")
                 }
-            }
-            if let pause = result.snapshotMeasuredAnchors["camera.primary"] {
-                XCTAssertEqual(pause.maxX, 658, accuracy: 1, "\(name): Pause is at the outer lower right")
-            }
-        }
-    }
-
-    func testEveryStateKeepsThePanelApartFromTheStageAndTheClock() throws {
-        for (name, frame) in [("active", "camera-active"), ("ready", "camera-ready"), ("rest", "camera-rest-coach-muted"),
-                              ("paused", "camera-paused"), ("tilt", "camera-tilt"), ("tip", "camera-tip")] {
-            let result = try SnapshotHost.render(screen(frame), frameId: "tent-\(name)", size: Tent.window)
-            save(result.image, name)
-            let anchors = result.snapshotMeasuredAnchors
-            for (id, rect) in anchors where id.hasPrefix("camera.") && id != "camera.container" {
-                if id == "camera.statePill" {
-                    XCTAssertGreaterThanOrEqual(rect.minX, Tent.stage.minX - 0.5, "\(name): the cue is on the stage")
-                    XCTAssertLessThanOrEqual(rect.maxX, Tent.stage.maxX + 0.5, "\(name): the cue ends before the strip")
+                for (id, rect) in anchors where id.hasPrefix("camera.") && id != "camera.container" {
+                    XCTAssertFalse(rect.intersects(clock), "\(turn) \(name): \(id) \(rect) is under the clock block")
+                    XCTAssertFalse(rect.intersects(cutout), "\(turn) \(name): \(id) \(rect) is under the cutout")
                 }
-                if id == "camera.cardRoom" { continue }
-                XCTAssertFalse(rect.intersects(Tent.clock), "\(name): \(id) \(rect) is under the clock block")
-                if id != "camera.statePill" {
-                    XCTAssertLessThanOrEqual(rect.maxX, 277 + 0.5, "\(name): \(id) \(rect) is left of the stage")
+                if let pill = anchors["camera.statePill"] {
+                    XCTAssertFalse(pill.intersects(strip), "\(turn) \(name): the cue \(pill) is in the strip")
                 }
+                let pause = try XCTUnwrap(anchors["camera.primary"])
+                XCTAssertEqual(pause.midX < Tent.window.width / 2, turn == "tent-left",
+                               "\(turn) \(name): Pause is on the strip's side \(pause)")
             }
-            let panel = ["camera.title", "camera.micChip", "camera.repCount", "camera.tooHard", "camera.primary",
-                         "camera.progressBar", "camera.setLine", "camera.controlStrip"]
-            let present = panel.compactMap { id in anchors[id].map { (id, $0) } }
-            XCTAssertGreaterThanOrEqual(present.count, 6, name)
-            for (index, first) in present.enumerated() {
-                for second in present[(index + 1)...] {
-                    XCTAssertFalse(first.1.insetBy(dx: 0.5, dy: 0.5).intersects(second.1),
-                                   "\(name): \(first.0) \(first.1) overlaps \(second.0) \(second.1)")
-                }
-            }
-            let strip = try XCTUnwrap(anchors["camera.controlStrip"], name)
-            XCTAssertGreaterThanOrEqual(strip.height, 8 * 44, "\(name): eight 44 pt buttons in one column")
-            for id in ["camera.close", "camera.speaker", "camera.mic", "camera.primary"] {
-                let target = try XCTUnwrap(anchors[id], "\(name): \(id)")
-                XCTAssertGreaterThanOrEqual(target.width, 43.99, "\(name): \(id)")
-                XCTAssertGreaterThanOrEqual(target.height, 43.99, "\(name): \(id)")
-            }
-            if let hard = anchors["camera.tooHard"] {
-                XCTAssertGreaterThanOrEqual(hard.height, 43.99, name)
-                XCTAssertLessThanOrEqual(hard.height, 46, "\(name): \"Too hard?\" is on one line")
-                XCTAssertLessThanOrEqual(hard.width, 101 + 0.5, name)
-            }
-            let count = try XCTUnwrap(anchors["camera.repCount"], name)
-            let slots = try XCTUnwrap(Tent.layout.slots(in: Tent.local, showsMeasurements: false))
-            XCTAssertTrue(slots.count.insetBy(dx: -1, dy: -1).contains(count), "\(name): \(count) leaves \(slots.count)")
-            XCTAssertGreaterThanOrEqual(count.height, 110 * 0.8, "\(name): the digits are big enough for 2-3 m")
         }
     }
 
@@ -447,7 +373,7 @@ final class TentModeRenderTests: XCTestCase {
         XCTAssertEqual(phone.presentation.instructionText, "The phone is tilted. Stand it upright.")
     }
 
-    func testCardsOpenOverThePanelAndNeverTheStage() throws {
+    func testCardsOpenClearOfTheStripAndTheBar() throws {
         let layout = Tent.layout
         let exercises = [ShoulderPressExercise.definition(), HammerCurlExercise.definition()]
         var session = WorkoutSession(exercises: exercises, initialExercise: nil,
@@ -478,11 +404,17 @@ final class TentModeRenderTests: XCTestCase {
             }
             let result = try SnapshotHost.render(combined, frameId: "tent-\(name)", size: Tent.window)
             save(result.image, name)
-            if name == "chooser" || name == "complete" { continue }
-            if let room = result.snapshotMeasuredAnchors["camera.cardRoom"] {
-                XCTAssertGreaterThanOrEqual(room.minX, 12 - 0.5, "\(name): 12 pt from the edge")
-                XCTAssertLessThanOrEqual(room.maxX, 225 + 0.5, "\(name): 8 pt from the buttons")
+            if name == "complete" {
+                let drawn = try XCTUnwrap(result.snapshotMeasuredAnchors["camera.complete"])
+                XCTAssertGreaterThanOrEqual(drawn.minY, -0.5, "it scrolls rather than run off the top \(drawn)")
             }
+            let anchor = ["effort": "camera.effortCard", "bonus": "camera.bonusCard",
+                          "tooHard": "camera.tooHardCard"][name]
+            guard let anchor else { continue }
+            let drawn = try XCTUnwrap(result.snapshotMeasuredAnchors[anchor], name)
+            XCTAssertGreaterThanOrEqual(drawn.minY, -0.5, "\(name): \(drawn)")
+            XCTAssertLessThanOrEqual(drawn.maxY, 432 - 110 + 0.5, "\(name): clear of the slim bar \(drawn)")
+            XCTAssertLessThanOrEqual(drawn.maxX, 594 + 0.5, "\(name): beside the strip \(drawn)")
         }
     }
 

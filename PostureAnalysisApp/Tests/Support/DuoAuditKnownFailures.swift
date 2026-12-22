@@ -121,17 +121,6 @@ enum DuoAuditKnownFailures {
         KnownFailure(screen: "sheet", states: ["adaptiveInvitation"], postures: ["tentLeft"], id: .r("R1", "adaptive.title", "clock"), note: "Within 8 pt of the clock"),
         KnownFailure(screen: "sheet", states: ["adaptiveInvitation"], postures: ["book"], id: .r("R1", "adaptive.title", "division"), maximumOS: 26, note: "Crosses the active fold or split division (iOS 27's smaller sheet clears it)"),
         KnownFailure(screen: "sheet", states: ["adaptiveInvitation"], postures: ["tentLeft"], id: .r("R4", "adaptive.title", "strip"), note: "Under the dock strip"),
-        KnownFailure(screen: "workout", states: ["tilt"], postures: ["book"], id: .r("R4", "component.hudPill.message", "strip"), note: "The cue's text is under the dock strip (the pill is already listed)"),
-        KnownFailure(screen: "workout", states: ["bonus"], postures: ["closed"], id: .r("R1", "camera.bonusCard", "clock"), note: "Within 8 pt of the clock"),
-        KnownFailure(screen: "workout", states: ["bonus"], postures: ["splitBook"], id: .r("R1", "camera.bonusCard", "division"), note: "Crosses the active fold or split division"),
-        KnownFailure(screen: "workout", states: ["effort"], postures: ["closed", "splitFlat", "splitBook"], id: .r("R1", "camera.effortCard", "clock"), note: "Within 8 pt of the clock"),
-        KnownFailure(screen: "workout", states: ["effort"], postures: ["splitBook"], id: .r("R1", "camera.effortCard", "division"), note: "Crosses the active fold or split division"),
-        KnownFailure(screen: "workout", states: ["tooHard"], postures: ["splitBook"], id: .r("R1", "camera.tooHardCard", "division"), note: "Crosses the active fold or split division"),
-        KnownFailure(screen: "workout", states: ["active", "bonus", "effort", "paused", "ready", "rest", "tilt", "tooHard"], postures: ["closed", "splitFlat", "splitBook"], id: .r("R3", "camera.toolbar", "planned"), note: "Drawn off its planned rectangle"),
-        KnownFailure(screen: "workout", states: ["active", "bonus", "effort", "paused", "ready", "rest", "tilt", "tooHard"], postures: ["tentRight", "tentLeft", "book"], id: .r("R4", "camera.close", "strip"), note: "Book/tent HUD keeps Close in its panel, not the strip (P4: tent as dock)"),
-        KnownFailure(screen: "workout", states: ["ready", "tilt"], postures: ["book"], id: .r("R4", "camera.statePill", "strip"), note: "Under the dock strip"),
-        KnownFailure(screen: "workout", states: ["active"], variant: "longName", postures: ["closed", "tentRight", "tentLeft", "flat", "book", "splitFlat", "splitBook", "laptop", "tall", "splitLeft", "splitLeftBook"], id: .r("R6", "camera.title", "width"), note: "Single line truncates (needs more than its frame at its minimum scale)"),
-        KnownFailure(screen: "workout", states: ["active", "bonus", "effort", "paused", "ready", "rest", "tilt", "tooHard"], postures: ["tentLeft", "book"], id: .r("R9", "camera.close", "strip"), note: "Close stands on the far side from the strip"),
     ]
 
     /// What the fuzz finds today, as "<posture>: <layout> <element> <check>": windows and occlusions no phone has

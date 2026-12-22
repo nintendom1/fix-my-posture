@@ -8,13 +8,15 @@ struct EdgeToolbar: View {
     let canSkipExercise: Bool
     let canChangeExercise: Bool
     let showsMeasurements: Bool
+    /// Closed up where a tent's short dock strip holds the column.
+    var spacing: CGFloat = 10
     let onAction: (WorkoutCameraControl) -> Void
     let onReveal: () -> Void
 
     var body: some View {
         Group {
             if isVisible {
-                VStack(spacing: 10) {
+                VStack(spacing: spacing) {
                     item("menu_book", label: "Exercise guide", control: .exerciseGuide)
                     item("restart_alt", label: "Restart set", control: .restartSet, enabled: canRestartSet)
                     nextSetItem

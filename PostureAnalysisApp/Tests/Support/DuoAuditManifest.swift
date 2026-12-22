@@ -354,7 +354,8 @@ enum DuoAuditManifest {
                         let lead = variant == "longName" ? longestExercise : nil
                         let screen = WorkoutCameraFixtures.screen(frameID: frame, chrome: chrome, lead: lead,
                                                                   reps: variant == "count100" ? 100 : 6,
-                                                                  tooHardOfferIsOpen: state == "tooHard")
+                                                                  tooHardOfferIsOpen: state == "tooHard",
+                                                                  questionCardIsOpen: ["effort", "bonus"].contains(state))
                         let layout = WorkoutHUDLayout.make(chrome: chrome.fitted(size: chrome.size,
                                                                                  safeInsets: chrome.safeInsets,
                                                                                  shape: chrome.shape))
@@ -377,7 +378,9 @@ enum DuoAuditManifest {
         func centred(_ point: CGPoint?, _ side: CGFloat = 44) -> CGRect? {
             point.map { window(CGRect(x: $0.x - side / 2, y: $0.y - side / 2, width: side, height: side)) }
         }
-        let slots = layout.slots(in: size, showsMeasurements: false)
+        let slots = layout.slots(in: size)
+        // A question card takes the side toolbar away; a split's and a book's row of buttons stays.
+        let showsToolbar = slots == nil && !["effort", "bonus", "tooHard"].contains(state)
         required += [AuditRequirement(id: "camera.title", role: .text),
                      AuditRequirement(id: "camera.repCount", role: .text),
                      AuditRequirement(id: "camera.statePill", role: .text, optional: true, composite: true),
@@ -397,13 +400,14 @@ enum DuoAuditManifest {
                                       centreOnly: true),
                      AuditRequirement(id: "camera.primary", role: .control,
                                       planned: slots.map { window($0.pause) }, centreOnly: true)]
-        if slots == nil {
+        if showsToolbar {
             let centre = layout.kind == .dock ? layout.toolbarCenter(in: size, isVisible: true) : nil
             required.append(AuditRequirement(id: "camera.toolbar", role: .other, planned: centred(centre),
                                              dock: true, centreOnly: true))
         }
         // The column's buttons in the flow, or the eight along their slot (close, speaker and mic are listed above).
-        for tool in ["exerciseGuide", "restartSet", "nextSet", "changeExercise", "showMeasurements"] {
+        for tool in ["exerciseGuide", "restartSet", "nextSet", "changeExercise", "showMeasurements"]
+        where showsToolbar || slots != nil {
             required.append(AuditRequirement(id: "camera.tool.\(tool)", role: .control))
         }
         func buttons(_ names: [String]) -> [AuditRequirement] {

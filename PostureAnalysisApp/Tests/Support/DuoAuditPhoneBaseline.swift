@@ -36,15 +36,5 @@ enum DuoAuditPhoneBaseline {
         KnownFailure(screen: "settings", states: ["root"], postures: ["se", "pro", "proMax"], id: .r("R2", "settings.slider.settingsMusicVolume", "size"), note: "The system slider is 31 pt tall or less"),
         KnownFailure(screen: "settings", states: ["root"], postures: ["se", "pro", "proMax"], id: .r("R2", "settings.done", "size"), note: "Done is 20 pt tall"),
         KnownFailure(screen: "sheet", states: ["adaptiveInvitation"], postures: ["se", "pro", "proMax"], id: .r("R2", "adaptive.notNow", "size"), note: "The tap target is the 20 pt text: the 44 pt frame around it does not take taps"),
-        KnownFailure(screen: "workout", states: ["bonus"], postures: ["se", "pro"], id: .r("R2", "camera.bonusDeclineButton", "camera.tool.exerciseGuide"), note: "The question card is drawn over the side toolbar's buttons while the toolbar is showing"),
-        KnownFailure(screen: "workout", states: ["bonus"], postures: ["se", "pro"], id: .r("R2", "camera.bonusDeclineButton", "camera.tool.restartSet"), note: "The question card is drawn over the side toolbar's buttons while the toolbar is showing"),
-        KnownFailure(screen: "workout", states: ["effort"], postures: ["se", "pro"], id: .r("R2", "camera.effortEasyButton", "camera.tool.exerciseGuide"), note: "The question card is drawn over the side toolbar's buttons while the toolbar is showing"),
-        KnownFailure(screen: "workout", states: ["effort"], postures: ["se", "pro"], id: .r("R2", "camera.effortEasyButton", "camera.tool.restartSet"), note: "The question card is drawn over the side toolbar's buttons while the toolbar is showing"),
-        KnownFailure(screen: "workout", states: ["tooHard"], postures: ["pro"], id: .r("R2", "camera.tooHardDismissButton", "camera.tool.changeExercise"), note: "The question card is drawn over the side toolbar's buttons while the toolbar is showing"),
-        KnownFailure(screen: "workout", states: ["tooHard"], postures: ["se"], id: .r("R2", "camera.tooHardDismissButton", "camera.tool.nextSet"), note: "The question card is drawn over the side toolbar's buttons while the toolbar is showing"),
-        KnownFailure(screen: "workout", states: ["tooHard"], postures: ["proMax"], id: .r("R2", "camera.tooHardDismissButton", "camera.tool.showMeasurements"), note: "The question card is drawn over the side toolbar's buttons while the toolbar is showing"),
-        KnownFailure(screen: "workout", states: ["tooHard"], postures: ["se"], id: .r("R2", "camera.tooHardEasierButton", "camera.tool.changeExercise"), note: "The question card is drawn over the side toolbar's buttons while the toolbar is showing"),
-        KnownFailure(screen: "workout", states: ["tooHard"], postures: ["se", "pro"], id: .r("R2", "camera.tooHardEasierButton", "camera.tool.showMeasurements"), note: "The question card is drawn over the side toolbar's buttons while the toolbar is showing"),
-        KnownFailure(screen: "workout", states: ["active"], variant: "longName", postures: ["se", "pro", "proMax"], id: .r("R6", "camera.title", "width"), note: "Single line truncates (needs more than its frame at its minimum scale)"),
     ]
 }

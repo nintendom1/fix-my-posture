@@ -63,14 +63,14 @@ struct EffortCardView: View {
     }
 
     @ViewBuilder private var card: some View {
-        if layout.kind == .split {
+        if layout.kind == .split || layout.isTent {
             wideCard
         } else {
             tallCard
         }
     }
 
-    /// For a split's flat half: 669 pt wide and about 200 pt tall, so the title and stepper share a row and Skip sits
+    /// For a split's flat half (669 pt wide, about 200 pt tall) and a tent's short window: the title and stepper share a row and Skip sits
     /// with the ratings. It fits the room without scrolling.
     private var wideCard: some View {
         VStack(spacing: 12) {
@@ -93,7 +93,7 @@ struct EffortCardView: View {
                 Spacer(minLength: 0)
                 amountRow
             }
-            HStack(spacing: layout.isTent ? 6 : 10) {
+            HStack(spacing: 10) {
                 ratingButton("Too Hard", effort: .tooHard, tint: palette.warning,
                              hint: "Rate what you just did as too hard.", identifier: "effortTooHardButton")
                 ratingButton("Okay", effort: .okay, tint: palette.tabActive,
@@ -136,7 +136,7 @@ struct EffortCardView: View {
 
             amountRow
 
-            HStack(spacing: layout.isTent ? 6 : 10) {
+            HStack(spacing: 10) {
                 ratingButton("Too Hard", effort: .tooHard, tint: palette.warning,
                              hint: "Rate what you just did as too hard.", identifier: "effortTooHardButton")
                 ratingButton("Okay", effort: .okay, tint: palette.tabActive,
@@ -165,11 +165,10 @@ struct EffortCardView: View {
             .accessibilityIdentifier("effortSkipButton")
             .designAnchor("camera.effortSkipButton", role: .control)
         }
-        .padding(layout.isTent ? 12 : 20)
+        .padding(20)
         .frame(maxWidth: 360)
         .cameraCard(in: RoundedRectangle(cornerRadius: 28, style: .continuous))
-        // A tent's room already keeps 12 pt from the edge and 8 pt from the buttons.
-        .padding(.horizontal, layout.isTent ? 0 : 24)
+        .padding(.horizontal, 24)
         .environment(\.colorScheme, .light)
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier(state.isBonus ? "bonusRatingCard" : "effortCard")
@@ -192,7 +191,7 @@ struct EffortCardView: View {
                         .foregroundStyle(palette.textMuted)
                 }
             }
-            .frame(minWidth: layout.isTent ? 76 : 110)
+            .frame(minWidth: 110)
             .accessibilityElement(children: .combine)
             .accessibilityLabel("Amount: \(state.amountLabel)\(state.setCount > 1 ? " each set" : "")")
             adjustButton(systemImage: "plus", label: "Increase amount", steps: 1, identifier: "effortIncreaseButton")
@@ -205,7 +204,7 @@ struct EffortCardView: View {
             Image(systemName: systemImage)
                 .font(.system(size: 20, weight: .black, design: .rounded))
                 .foregroundStyle(palette.textPrimary)
-                .frame(width: layout.isTent ? 44 : 52, height: layout.isTent ? 44 : 52)
+                .frame(width: 52, height: 52)
                 .background(CameraGlass.rowFill, in: Circle())
                 .contentShape(Circle())
         }
@@ -221,12 +220,10 @@ struct EffortCardView: View {
         let isPreselected = state.preselected == effort
         return TapButton(action: { onRate(effort) }) {
             Text(title)
-                .font(.system(size: layout.isTent ? 14 : 17, weight: .black, design: .rounded))
+                .font(.system(size: 17, weight: .black, design: .rounded))
                 .foregroundStyle(palette.textPrimary)
                 .lineLimit(1)
-                .minimumScaleFactor(layout.isTent ? 0.6 : 0.8)
-                // A tent's card is 213 pt wide: each button is about 59 pt, so "Too Hard" keeps only 4 pt of margin.
-                .padding(.horizontal, layout.isTent ? 4 : 0)
+                .minimumScaleFactor(0.8)
                 .frame(maxWidth: .infinity, minHeight: 68)
                 .background(tint.opacity(isPreselected ? CameraGlass.selectedChoiceFillOpacity
                                                        : CameraGlass.choiceFillOpacity),

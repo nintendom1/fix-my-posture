@@ -24,12 +24,14 @@ enum WorkoutCameraFixtures {
 
     /// The screen in a posture's window, laid out from its chrome as `WorkoutCoachView` does. `lead` replaces the
     /// first exercise and `reps` the six reference reps (the audit's long-name and three-digit variants).
-    /// `tooHardOfferIsOpen` is set where the audit draws that offer, whose card replaces the button.
+    /// `tooHardOfferIsOpen` is set where the audit draws that offer, whose card replaces the button, and
+    /// `questionCardIsOpen` where it draws the effort or bonus card.
     @MainActor
     static func screen(frameID: String, chrome: WindowChrome, lead: ExerciseDefinition? = nil,
-                       reps: Int = 6, tooHardOfferIsOpen: Bool = false) -> some View {
+                       reps: Int = 6, tooHardOfferIsOpen: Bool = false, questionCardIsOpen: Bool = false) -> some View {
         WorkoutCameraDesignFixture(frameID: frameID, shape: chrome.shape, insets: chrome.safeInsets, chrome: chrome,
-                                   lead: lead, reps: reps, tooHardOfferIsOpen: tooHardOfferIsOpen)
+                                   lead: lead, reps: reps, tooHardOfferIsOpen: tooHardOfferIsOpen,
+                                   questionCardIsOpen: questionCardIsOpen)
     }
 
     static func viewState(frameID: String, shape: WindowShape = .phone, lead: ExerciseDefinition? = nil,
@@ -167,6 +169,7 @@ private struct WorkoutCameraDesignFixture: View {
     var lead: ExerciseDefinition?
     var reps = 6
     var tooHardOfferIsOpen = false
+    var questionCardIsOpen = false
 
     @State private var hudRects: [CGRect] = []
 
@@ -240,6 +243,7 @@ private struct WorkoutCameraDesignFixture: View {
                                 scheduler: ManualScheduler(clock: ManualClock()),
                                 isVoiceOverRunning: { false },
                                 layout: layout,
+                                questionCardIsOpen: questionCardIsOpen,
                                 onIntent: { _ in })
         }
         .coordinateSpace(name: WorkoutCoachView.coordinateSpace)
