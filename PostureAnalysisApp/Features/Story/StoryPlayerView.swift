@@ -791,7 +791,10 @@ struct LineCut: Layout {
             let pitch = subviews[index + 2].sizeThatFits(.unspecified).height - one
             guard pitch > 0 else { continue }
             let count = max(1, Int(((height - one) / pitch).rounded()) + 1)
-            lines += (0..<count).map { top + CGFloat($0) * pitch...top + CGFloat($0) * pitch + one }
+            for row in 0..<count {
+                let start: CGFloat = top + CGFloat(row) * pitch
+                lines.append(start...(start + one))
+            }
             top += height + spacing
         }
         return lines
