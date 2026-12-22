@@ -29,7 +29,7 @@ struct TooHardOfferView: View {
     private let palette = ColorTokens.palette(for: .light)
 
     var body: some View {
-        card.designAnchor("camera.tooHardCard")
+        card.designAnchor("camera.tooHardCard", role: .card)
             .modifier(WorkoutCardPlacement(layout: layout, classicTop: 0, hugsBottom: true))
     }
 

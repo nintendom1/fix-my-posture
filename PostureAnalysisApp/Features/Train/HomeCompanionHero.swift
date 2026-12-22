@@ -109,7 +109,7 @@ struct HomeHeroPicture: View {
                 // Her face sits in the right half, clear of the heading on the left.
                 CompanionSpriteView(art: .full, expression: "smile")
                     .frame(width: width * layout.spriteWidthShare, height: layout.spriteHeight)
-                    .designAnchor("train.hero.sprite")
+                    .designAnchor("train.hero.sprite", role: .art)
                     // She never pops: a fade with a small slide, or only the fade with Reduce Motion.
                     .transition(reduceMotion
                         ? .blurFade
@@ -208,6 +208,6 @@ struct HomeHeroActions: View {
         .buttonStyle(.rePhasePrimary)
         .accessibilityIdentifier("home.continueStory")
         .accessibilityLabel(HomeAccessibility.continueStory(isTodayDone: story.isTodayDone))
-        .designAnchor("train.hero.continue")
+        .designAnchor("train.hero.continue", role: .control)
     }
 }

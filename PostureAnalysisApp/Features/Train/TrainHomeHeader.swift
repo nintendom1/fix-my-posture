@@ -30,7 +30,7 @@ extension TrainHomeScreen {
             .font(HomeStyle.homeTitle)
             .foregroundStyle(HomeStyle.ink)
             .accessibilityAddTraits(.isHeader)
-            .designAnchor("train.title")
+            .designAnchor("train.title", role: .text)
             .tabRootTitleFrame(in: "train.content")
     }
 
@@ -43,7 +43,7 @@ extension TrainHomeScreen {
                 .background(Color.white.opacity(0.7), in: Circle())
                 .overlay(Circle().strokeBorder(Color.white, lineWidth: 1))
                 .contentShape(Circle())
-                .designAnchor(anchor)
+                .designAnchor(anchor, role: .control)
         }
         .buttonStyle(.tap(.icon))
         .accessibilityLabel(HomeAccessibility.settings)

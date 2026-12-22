@@ -24,6 +24,7 @@ struct AdaptiveInvitationSheet: View {
                     .font(HomeStyle.storyHeading)
                     .foregroundStyle(ColorTokens.palette(for: .light).textPrimary)
                     .accessibilityIdentifier("adaptiveInvitationTitle")
+                    .designAnchor("adaptive.title", role: .text)
 
                 Text(AdaptiveInvitationCopy.body)
                     .font(HomeStyle.sans(.callout))
@@ -44,6 +45,7 @@ struct AdaptiveInvitationSheet: View {
             )
             .frame(maxWidth: .infinity)
             .accessibilityIdentifier("adaptiveInvitationFindStartingPoint")
+            .designAnchor("adaptive.accept", role: .control)
 
             TapButton(AdaptiveInvitationCopy.notNow, cue: .menuBack, action: onNotNow)
                 .font(HomeStyle.button)
@@ -51,11 +53,13 @@ struct AdaptiveInvitationSheet: View {
                 .frame(maxWidth: .infinity, minHeight: 44)
                 .contentShape(Rectangle())
                 .accessibilityIdentifier("adaptiveInvitationNotNow")
+                .designAnchor("adaptive.notNow", role: .control)
         }
         .padding(24)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .rePhaseMenuScreen()
         .accessibilityIdentifier("adaptiveInvitationSheet")
+        .designAnchor("adaptive.sheet", role: .panel)
         // The text scales, so larger sizes need the whole screen.
         .presentationDetents(dynamicTypeSize > .large ? [.large] : [.height(330)])
         .fullWidthSheet(background: RePhaseColors.ambientGradient, cornerRadius: 28, showsGrabber: true)

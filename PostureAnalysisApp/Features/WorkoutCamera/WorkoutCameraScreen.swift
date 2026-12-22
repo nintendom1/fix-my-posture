@@ -9,6 +9,7 @@ struct WorkoutCameraScreen: View {
     let onIntent: (WorkoutIntent) -> Void
 
     @Environment(\.effectiveReduceMotion) private var reduceMotion
+    @Environment(\.designAuditEnabled) private var designAuditEnabled
     /// Where the parts go. A change of window shape moves them; it never rebuilds the screen.
     let layout: WorkoutHUDLayout
     @State private var toolbarVisibility: EdgeToolbarVisibilityController
@@ -99,7 +100,7 @@ struct WorkoutCameraScreen: View {
                                 showsMeasurements: state.showsMeasurements,
                                 onAction: sendControl,
                                 onReveal: { toolbarVisibility.interact() })
-                        .designAnchor("camera.toolbar")
+                        .designAnchor("camera.toolbar", role: .control)
                         .position(layout.toolbarCenter(in: geometry.size,
                                                         isVisible: toolbarVisibility.isVisible || layout.pinsToolbar))
                         .animation(reduceMotion ? nil : .easeInOut(duration: 0.18), value: toolbarVisibility.isVisible)
@@ -124,8 +125,11 @@ struct WorkoutCameraScreen: View {
                 }
 
                 edgeGlow(stage: stage)
+                let _ = DesignAudit.publish("camera", layout, enabled: designAuditEnabled)
             }
             .frame(width: geometry.size.width, height: geometry.size.height)
+            // The view the layout was made for: its regions and slots are relative to this.
+            .designAnchor("camera.container", role: .container)
             .environment(\.colorScheme, .light)
             .sheet(isPresented: $confirmingEnd) {
                 EndWorkoutConfirmationSheet(
@@ -250,7 +254,7 @@ struct WorkoutCameraScreen: View {
                     tint: CameraGlass.tint(for: state.visual.primary),
                     isTall: state.visual.primary == .ready,
                     horizontalPadding: [.lost, .tilt].contains(state.visual.primary) ? 18.1 : 17.4)
-                .designAnchor("camera.statePill")
+                .designAnchor("camera.statePill", role: .text)
                 .accessibilityLabel("\(state.presentation.pillLabel). \(instruction)")
                 .fixedSize(horizontal: state.visual.primary != .ready, vertical: true)
         }
@@ -283,7 +287,7 @@ struct WorkoutCameraScreen: View {
             toolbarVisibility.interact()
             confirmingEnd = true
         }
-        .designAnchor("camera.close")
+        .designAnchor("camera.close", role: .control)
     }
 
     private var speakerButton: some View {
@@ -293,7 +297,7 @@ struct WorkoutCameraScreen: View {
                       accessibilityIdentifier: "workoutCoachVoiceButton") {
             sendControl(.coachMute)
         }
-        .designAnchor("camera.speaker")
+        .designAnchor("camera.speaker", role: .control)
     }
 
     private var micButton: some View {
@@ -318,7 +322,7 @@ struct WorkoutCameraScreen: View {
                 }
             }
         }
-        .designAnchor("camera.mic")
+        .designAnchor("camera.mic", role: .control)
     }
 
     private var titleArea: some View {
@@ -355,7 +359,10 @@ struct WorkoutCameraScreen: View {
                 .lineLimit(1)
                 .truncationMode(.tail)
                 .frame(width: 202)
-                .designAnchor("camera.title")
+                .designAnchor("camera.title", role: .text,
+                              reference: Text(state.exercise?.displayName ?? "Workout Coach")
+                                  .font(.system(size: 16, weight: .heavy, design: .rounded)),
+                              singleLine: true)
 
             if let subtitle = state.presentation.subtitle {
                 Text(subtitle)
@@ -406,7 +413,7 @@ struct WorkoutCameraScreen: View {
         .accessibilityLabel("Too hard?")
         .accessibilityHint("Tells the coach this is too hard. The set keeps going unless you choose an option.")
         .accessibilityIdentifier("tooHardButton")
-        .designAnchor("camera.tooHard")
+        .designAnchor("camera.tooHard", role: .control)
         .background(GeometryReader { proxy in
             Color.clear.preference(key: WorkoutHUDRects.self,
                                    value: [proxy.frame(in: .named(WorkoutCoachView.coordinateSpace))])
@@ -570,7 +577,7 @@ struct WorkoutCameraScreen: View {
                 .placed(in: slots.progress)
 
             setLine(showsNext: true, onBlack: true)
-                .designAnchor("camera.setLine")
+                .designAnchor("camera.setLine", role: .text)
                 .placed(in: slots.setLine, alignment: isSplit ? .center : .bottomLeading)
 
             controlButtons(slots)
@@ -603,7 +610,7 @@ struct WorkoutCameraScreen: View {
                 .lineLimit(1)
                 .minimumScaleFactor(0.2)
                 .contentTransition(.numericText())
-                .designAnchor("camera.repCount")
+                .designAnchor("camera.repCount", role: .text)
                 .accessibilityLabel(isResting ? "Rest countdown \(state.presentation.counterText)"
                                               : "\(state.presentation.counterText) reps")
         }
@@ -779,7 +786,7 @@ struct WorkoutCameraScreen: View {
                     .monospacedDigit()
                     .foregroundStyle(CameraGlass.ink)
                     .contentTransition(.numericText())
-                    .designAnchor("camera.repCount")
+                    .designAnchor("camera.repCount", role: .text)
                     .accessibilityLabel(isResting ? "Rest countdown \(state.presentation.counterText)"
                                                   : "\(state.presentation.counterText) reps")
                 if let target = state.presentation.counterTargetText {
@@ -817,7 +824,7 @@ struct WorkoutCameraScreen: View {
         .disabled(state.presentation.primaryAction == nil)
         .accessibilityLabel(state.presentation.primaryActionLabel ?? "Workout complete")
         .accessibilityIdentifier("workoutPrimaryButton")
-        .designAnchor("camera.primary")
+        .designAnchor("camera.primary", role: .control)
     }
 
     private var primaryGradient: LinearGradient {

@@ -269,7 +269,8 @@ final class WorkoutHUDLayoutTests: XCTestCase {
                                                                  insets: Duo.insets),
                                     id: "r2-laptop-\(id)", size: Duo.window)
             let anchors = result.snapshotMeasuredAnchors
-            for (name, frame) in anchors where name.hasPrefix("camera.") {
+            // The container is the whole screen the layout was made for, not a part of it.
+            for (name, frame) in anchors where name.hasPrefix("camera.") && name != "camera.container" {
                 XCTAssertFalse(frame.intersects(fold), "\(id): \(name) \(frame) crosses the fold")
                 if name == "camera.statePill" || name == "camera.cardRoom" { continue }
                 XCTAssertGreaterThanOrEqual(frame.minY, fold.maxY + 20 - 0.5, "\(id): \(name) is not in the flat half")
@@ -343,7 +344,8 @@ final class WorkoutHUDLayoutTests: XCTestCase {
                                                                  insets: Duo.dockInsets),
                                     id: "r2-book-\(id)", size: Duo.landscape)
             let anchors = result.snapshotMeasuredAnchors
-            for (name, frame) in anchors where name.hasPrefix("camera.") {
+            // The container is the whole screen the layout was made for, not a part of it.
+            for (name, frame) in anchors where name.hasPrefix("camera.") && name != "camera.container" {
                 XCTAssertFalse(frame.intersects(Duo.gutter), "\(id): \(name) \(frame) crosses the fold")
                 if name == "camera.statePill" || name == "camera.cardRoom" { continue }
                 XCTAssertLessThanOrEqual(frame.maxX, 435.5 + 0.5, "\(id): \(name) \(frame) is not on the left half")

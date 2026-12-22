@@ -169,7 +169,7 @@ extension TrainHomeScreen {
             primaryLabel(HomeAccessibility.startRoutine)
         }
         .buttonStyle(.rePhaseStart)
-        .designAnchor("train.hero.cta")
+        .designAnchor("train.hero.cta", role: .control)
         .disabled(!routine.canStart)
         .opacity(routine.canStart ? 1 : 0.55)
     }
