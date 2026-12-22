@@ -5,14 +5,14 @@ import XCTest
 
 /// Home and the story on a foldable iPhone: literal rectangles for each shape, and the promises they keep.
 final class DuoScreenLayoutTests: XCTestCase {
-    private let shortSize = CGSize(width: 466, height: 678)
-    private let wideSize = CGSize(width: 951, height: 669)
-    private let uprightSize = CGSize(width: 669, height: 951)
-    private let fold = CGRect(x: 0, y: 455.5, width: 669, height: 40)
-    private let gutter = CGRect(x: 455.5, y: 0, width: 40, height: 669)
-    private let inner = EdgeInsets(top: 82, leading: 0, bottom: 34, trailing: 0)
-    /// Closed and sideways: the 84 pt dock strip on the right, with its clock block.
-    private let docked = EdgeInsets(top: 0, leading: 0, bottom: 34, trailing: 84)
+    private let shortSize = DuoPostures.closed.size
+    private let wideSize = DuoPostures.flat.size
+    private let uprightSize = DuoPostures.laptop.size
+    private let fold = DuoPostureFixtures.fold
+    private let gutter = DuoPostureFixtures.gutter
+    private let inner = DuoPostures.laptop.safeInsets
+    /// Closed and sideways: the dock strip on the right, with its clock block.
+    private let docked = DuoPostures.closed.safeInsets
 
     private func assertEqual(_ actual: CGRect, _ expected: CGRect, _ label: String, file: StaticString = #filePath,
                              line: UInt = #line) {
@@ -26,19 +26,21 @@ final class DuoScreenLayoutTests: XCTestCase {
 
     func testShortStoryKeepsTheSheetToAboutThirtyPercent() {
         let height = shortSize.height
+        let short = DuoPostureFixtures.chrome(shortSize, shape: .short)
         let standard = StoryLayout.make(container: shortSize, safeInsets: EdgeInsets(), scaledDialogueHeight: 170,
-                                        shape: .short)
+                                        chrome: short)
         XCTAssertEqual(standard.text.height, 170, accuracy: 0.01)
         XCTAssertLessThanOrEqual(standard.panel.height, 0.31 * height)
         // A large text size is held to the share, and the line scrolls.
         let large = StoryLayout.make(container: shortSize, safeInsets: EdgeInsets(), scaledDialogueHeight: 400,
-                                     shape: .short)
+                                     chrome: short)
         XCTAssertEqual(large.text.height, 171.4, accuracy: 0.01)
         XCTAssertEqual(large.panel.height, 0.3 * height, accuracy: 0.01)
         XCTAssertGreaterThanOrEqual(large.text.height, StoryLayout.minimumShortDialogue)
         XCTAssertGreaterThanOrEqual(large.controls.height, 44)
         XCTAssertLessThanOrEqual(large.controls.maxY, large.panel.minY)
-        let closed = StoryLayout.make(container: shortSize, safeInsets: docked, scaledDialogueHeight: 170, shape: .short)
+        let closed = StoryLayout.make(container: shortSize, safeInsets: docked, scaledDialogueHeight: 170,
+                                      chrome: DuoPostures.closed.chrome)
         XCTAssertEqual(closed.text.maxX, 364, accuracy: 0.01, "the text stops a margin short of the 84 pt dock")
         XCTAssertEqual(closed.panel.maxX, 382, accuracy: 0.01, "the sheet stops at the strip")
         assertEqual(closed.stage, CGRect(x: 0, y: 0, width: 382, height: 678), "she is centred in what the strip leaves")
@@ -51,7 +53,8 @@ final class DuoScreenLayoutTests: XCTestCase {
         for shape in [WindowShape.phone, .short] {
             for scaled in [CGFloat(170), 900] {
                 let layout = StoryLayout.make(container: shortSize, safeInsets: docked, scaledDialogueHeight: scaled,
-                                              shape: shape, clock: clock)
+                                              chrome: DuoPostureFixtures.chrome(shortSize, docked, shape: shape,
+                                                                                clock: clock))
                 let label = "\(shape) \(scaled)"
                 XCTAssertEqual(layout.controlsAxis, .vertical, label)
                 assertEqual(layout.controls, CGRect(x: 402, y: 186, width: 44, height: 268), label)
@@ -65,16 +68,16 @@ final class DuoScreenLayoutTests: XCTestCase {
         }
         // With no clock reported the closed entry's clock, 174 pt as measured on the phone, is used.
         let fallback = StoryLayout.make(container: shortSize, safeInsets: docked, scaledDialogueHeight: 170,
-                                        shape: .phone)
+                                        chrome: DuoPostureFixtures.chrome(shortSize, docked, shape: .phone))
         assertEqual(fallback.controls, CGRect(x: 402, y: 186, width: 44, height: 268), "fallback")
         assertEqual(fallback.controls, DuoPostures.closed.chrome.dockColumn(count: 5) ?? .zero, "the chrome's column")
     }
 
     /// An ordinary iPhone has no side inset and keeps the row above the text box.
     func testOrdinaryPhoneKeepsTheControlsRow() {
-        let layout = StoryLayout.make(container: CGSize(width: 390, height: 844),
-                                      safeInsets: EdgeInsets(top: 47, leading: 0, bottom: 34, trailing: 0),
-                                      scaledDialogueHeight: 170, shape: .phone)
+        let size = CGSize(width: 390, height: 844), insets = EdgeInsets(top: 47, leading: 0, bottom: 34, trailing: 0)
+        let layout = StoryLayout.make(container: size, safeInsets: insets, scaledDialogueHeight: 170,
+                                      chrome: DuoPostureFixtures.chrome(size, insets))
         XCTAssertEqual(layout.controlsAxis, .horizontal)
         XCTAssertEqual(layout.controls.height, 44)
         XCTAssertEqual(layout.controls.width, 390 - 2 * StoryLayout.margin, accuracy: 0.01)
@@ -99,8 +102,9 @@ final class DuoScreenLayoutTests: XCTestCase {
 
     /// Flat and half open like a book: her large on the left, the sheet from a margin right of the fold to the strip.
     func testWideStoryPutsHerLargeOnTheLeftAndTheSheetRightOfTheFold() {
-        for shape in [WindowShape.wide(gutter: nil), .wide(gutter: gutter)] {
-            let layout = StoryLayout.make(container: wideSize, safeInsets: docked, scaledDialogueHeight: 170, shape: shape)
+        for posture in [DuoPostures.flat, DuoPostures.book] {
+            let layout = StoryLayout.make(container: wideSize, safeInsets: docked, scaledDialogueHeight: 170,
+                                          chrome: posture.chrome)
             assertEqual(layout.stage, CGRect(x: 0, y: 0, width: 455.5, height: 669), "stage")
             assertEqual(layout.backdrop, CGRect(origin: .zero, size: wideSize), "the scene spans the window")
             XCTAssertEqual(layout.spriteFloorTop, 669, "she stands to the window's bottom")
@@ -128,14 +132,15 @@ final class DuoScreenLayoutTests: XCTestCase {
     func testWideStoryUsesTheSystemsClockBlockWhenItReportsOne() {
         let clock = CGRect(x: 867, y: 0, width: 84, height: 160)
         let layout = StoryLayout.make(container: wideSize, safeInsets: docked, scaledDialogueHeight: 170,
-                                      shape: .wide(gutter: nil), clock: clock)
+                                      chrome: DuoPostureFixtures.chrome(wideSize, docked, shape: .wide(gutter: nil),
+                                                                        clock: clock))
         XCTAssertEqual(layout.controls.minY, 172, accuracy: 0.01, "a gap under the reported block")
     }
 
     func testTheWideStoryKeepsEveryPartApartAtLargeTextSizes() {
         for scaled in [140, 170, 300, 900] as [CGFloat] {
             let layout = StoryLayout.make(container: wideSize, safeInsets: docked, scaledDialogueHeight: scaled,
-                                          shape: .wide(gutter: nil))
+                                          chrome: DuoPostures.flat.chrome)
             XCTAssertLessThanOrEqual(layout.panel.maxX, 867, "\(scaled): short of the strip")
             XCTAssertGreaterThanOrEqual(layout.panel.minY, 70, "\(scaled): below the cutout")
             XCTAssertTrue(layout.panel.contains(layout.text), "\(scaled)")
@@ -162,7 +167,7 @@ final class DuoScreenLayoutTests: XCTestCase {
 
     func testLaptopStoryPutsTheSceneAndTheLineAboveTheFoldAndAPadBelow() {
         let layout = StoryLayout.make(container: uprightSize, safeInsets: inner, scaledDialogueHeight: 170,
-                                      shape: .laptop(fold: fold))
+                                      chrome: DuoPostures.laptop.chrome)
         let upright = CGRect(x: 0, y: 0, width: 669, height: 455.5)
         assertEqual(layout.backdrop, upright, "backdrop")
         assertEqual(layout.stage, upright, "stage")
@@ -181,7 +186,7 @@ final class DuoScreenLayoutTests: XCTestCase {
         let band = fold
         for scaled in [140, 170, 300, 900] as [CGFloat] {
             let layout = StoryLayout.make(container: uprightSize, safeInsets: inner, scaledDialogueHeight: scaled,
-                                          shape: .laptop(fold: fold))
+                                          chrome: DuoPostures.laptop.chrome)
             for (name, rect) in [("text", layout.text), ("controls", layout.controls), ("pad", layout.pad),
                                  ("chooser", layout.choices(height: 5000))] {
                 XCTAssertFalse(rect.insetBy(dx: 0, dy: 0.01).intersects(band), "\(name) at \(scaled) crosses the fold")
@@ -201,9 +206,10 @@ final class DuoScreenLayoutTests: XCTestCase {
     func testTheShapesDoNotChangeThePhone() {
         let size = CGSize(width: 393, height: 852)
         let insets = EdgeInsets(top: 59, leading: 0, bottom: 34, trailing: 0)
-        let phone = StoryLayout.make(container: size, safeInsets: insets, scaledDialogueHeight: 170)
-        XCTAssertEqual(StoryLayout.make(container: size, safeInsets: insets, scaledDialogueHeight: 170, shape: .phone),
-                       phone)
+        let phone = StoryLayout.make(container: size, safeInsets: insets, scaledDialogueHeight: 170,
+                                     chrome: DuoPostureFixtures.chrome(size, insets))
+        XCTAssertEqual(StoryLayout.make(container: size, safeInsets: insets, scaledDialogueHeight: 170,
+                                        chrome: DuoPostureFixtures.chrome(size, insets, shape: .phone)), phone)
         XCTAssertEqual(phone.stage, CGRect(origin: .zero, size: size))
         XCTAssertEqual(phone.pad, .zero)
         XCTAssertFalse(phone.keepsTextAtMenu)
@@ -238,8 +244,7 @@ final class DuoScreenLayoutTests: XCTestCase {
     // MARK: Home
 
     func testShortHomeScalesTheHeroToTheHeight() {
-        let layout = HomeLayout.make(shape: .short, isAccessibilitySize: false,
-                                     window: HomeWindow(size: shortSize, safeTop: 0))
+        let layout = HomeLayout.make(chrome: DuoPostures.closed.chrome, isAccessibilitySize: false)
         XCTAssertEqual(layout.heroHeight, 224)
         XCTAssertEqual(layout.spriteHeight, 200)
         XCTAssertEqual(layout.stackedPictureHeight, 173)
@@ -251,8 +256,7 @@ final class DuoScreenLayoutTests: XCTestCase {
     }
 
     func testWideHomePinsThePictureLeftAndScrollsTheColumnRight() {
-        let flat = HomeLayout.make(shape: .wide(gutter: nil), isAccessibilitySize: false,
-                                   window: HomeWindow(size: wideSize, safeTop: 0))
+        let flat = HomeLayout.make(chrome: DuoPostures.flat.chrome, isAccessibilitySize: false)
         XCTAssertEqual(flat.columnLeading, 475.5)
         XCTAssertEqual(flat.pictureWidth, 475.5)
         XCTAssertEqual(flat.pictureHeight, 669)
@@ -266,15 +270,13 @@ final class DuoScreenLayoutTests: XCTestCase {
         XCTAssertLessThan(flat.heroHeight + HomeStyle.sectionSpacing * 2, 669 / 2)
         XCTAssertTrue(flat.pinsPicture)
         XCTAssertEqual(flat.contentTopGap, 0)
-        let book = HomeLayout.make(shape: .wide(gutter: gutter), isAccessibilitySize: false,
-                                   window: HomeWindow(size: wideSize, safeTop: 0))
+        let book = HomeLayout.make(chrome: DuoPostures.book.chrome, isAccessibilitySize: false)
         XCTAssertEqual(book.columnLeading, 495.5, "the column starts past the gutter")
         XCTAssertEqual(book.pictureWidth, 455.5, "the picture ends before it")
     }
 
     func testLaptopHomeEndsTheHeroAboveTheFoldAndStartsTheSectionsBelow() {
-        let layout = HomeLayout.make(shape: .laptop(fold: fold), isAccessibilitySize: false,
-                                     window: HomeWindow(size: uprightSize, safeTop: 82))
+        let layout = HomeLayout.make(chrome: DuoPostures.laptop.chrome, isAccessibilitySize: false)
         XCTAssertEqual(layout.heroHeight, 353.5)
         XCTAssertEqual(layout.spriteHeight, 316)
         let heroBottom = 82 + layout.heroHeight
@@ -287,16 +289,18 @@ final class DuoScreenLayoutTests: XCTestCase {
     }
 
     func testTheCameraCutoutIsClearedOnlyWhenTheTopInsetIsZero() {
-        let withInset = HomeLayout.make(shape: .wide(gutter: nil), isAccessibilitySize: false,
-                                        window: HomeWindow(size: wideSize, safeTop: 70))
+        var chrome = DuoPostures.flat.chrome
+        chrome.safeInsets.top = 70
+        let withInset = HomeLayout.make(chrome: chrome, isAccessibilitySize: false)
         XCTAssertEqual(withInset.headerClearance, 0)
         XCTAssertEqual(withInset.heroHeight, 200)
     }
 
     func testHomeWithoutAMeasuredWindowIsThePhone() {
         for shape in [WindowShape.short, .wide(gutter: nil), .laptop(fold: fold)] {
-            XCTAssertEqual(HomeLayout.make(shape: shape, isAccessibilitySize: false),
-                           HomeLayout.make(isAccessibilitySize: false))
+            XCTAssertEqual(HomeLayout.make(chrome: DuoPostureFixtures.chrome(.zero, shape: shape),
+                                           isAccessibilitySize: false),
+                           HomeLayout.make(chrome: .unknown, isAccessibilitySize: false))
         }
     }
 }

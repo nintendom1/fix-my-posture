@@ -16,7 +16,7 @@ final class HardwareClearanceTests: XCTestCase {
     }
 
     func testATentSheetKeepsItsStripAndStaysAtTheTop() throws {
-        let left = try chrome("tentLeft").sheetPadding(for: CGRect(x: 0, y: 0, width: 678, height: 466))
+        let left = try chrome("tentLeft").sheetPadding(for: CGRect(origin: .zero, size: DuoPostures.tentLeft.size))
         XCTAssertEqual(left, EdgeInsets(top: 0, leading: 84, bottom: 0, trailing: 0))
     }
 

@@ -126,25 +126,25 @@ final class CameraPictureShapeTests: XCTestCase {
 
     func testATallPictureCoversAWideStage() {
         // Book: right half of 951x669 is 475.5 wide and 669 tall; 3:4 covers it by width.
-        let size = fill(.tall, 0.75, stage: CGSize(width: 475.5, height: 669))
+        let size = fill(.tall, 0.75, stage: CGSize(width: DuoPostures.book.size.width / 2, height: DuoPostures.book.size.height))
         XCTAssertEqual(size.width, 501.75, accuracy: 0.01)
         XCTAssertEqual(size.height, 669, accuracy: 0.01)
-        let wideStage = fill(.tall, 0.75, stage: CGSize(width: 951, height: 669))
+        let wideStage = fill(.tall, 0.75, stage: DuoPostures.book.size)
         XCTAssertEqual(wideStage.width, 951, accuracy: 0.01)
         XCTAssertEqual(wideStage.height, 1268, accuracy: 0.01)
     }
 
     func testAWidePictureCoversAnUpperHalf() {
-        let size = fill(.wide, 4.0 / 3.0, stage: CGSize(width: 669, height: 475.5))
+        let size = fill(.wide, 4.0 / 3.0, stage: CGSize(width: DuoPostures.laptop.size.width, height: DuoPostures.laptop.size.height / 2))
         XCTAssertEqual(size.width, 669, accuracy: 0.01)
         XCTAssertEqual(size.height, 501.75, accuracy: 0.01)
     }
 
     func testStandardStaysFittedExceptInATallWindow() {
-        let stage = CGSize(width: 669, height: 951)
+        let stage = DuoPostures.laptop.size
         XCTAssertEqual(fill(.standard, 16.0 / 9.0, stage: stage, window: .phone), stage)
         XCTAssertEqual(fill(.standard, 16.0 / 9.0, stage: stage, window: .wide(gutter: nil)), stage)
-        XCTAssertEqual(fill(.standard, 16.0 / 9.0, stage: stage, window: .laptop(fold: CGRect(x: 0, y: 455.5, width: 669, height: 40))), stage)
+        XCTAssertEqual(fill(.standard, 16.0 / 9.0, stage: stage, window: DuoPostures.laptop.shape), stage)
         // 16:9 fits 669 wide by 376.3 tall, leaving 574.7; half of that is 287.3.
         let grown = fill(.standard, 16.0 / 9.0, stage: stage, window: .tall)
         XCTAssertEqual(grown.height, 663.65, accuracy: 0.05)

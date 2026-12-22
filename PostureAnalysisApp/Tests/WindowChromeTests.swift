@@ -30,7 +30,7 @@ final class WindowChromeTests: XCTestCase {
             XCTAssertEqual(kinds, [.cutout, .clock], entry.name)
         }
         // A large region in the middle is neither.
-        let size = CGSize(width: 951, height: 669)
+        let size = DuoPostures.flat.size
         let banner = CGRect(x: 300, y: 300, width: 200, height: 30)
         XCTAssertEqual(WindowChrome.classify([region(banner)], size: size).map(\.kind), [.other])
         // A narrow region away from every corner is no clock.
@@ -50,7 +50,7 @@ final class WindowChromeTests: XCTestCase {
                        WindowChrome.Strip(side: .leading, rect: CGRect(x: 0, y: 0, width: 84, height: 466)))
         XCTAssertNil(DuoPostures.laptop.chrome.strip)
         XCTAssertNil(DuoPostures.tall.chrome.strip)
-        let size = CGSize(width: 951, height: 669)
+        let size = DuoPostures.flat.size
         func strip(_ trailing: CGFloat, leading: CGFloat = 0) -> WindowChrome.Strip? {
             WindowChrome(size: size, safeInsets: EdgeInsets(top: 0, leading: leading, bottom: 0, trailing: trailing),
                          divisions: [], occlusions: [], source: .none).strip
@@ -120,7 +120,7 @@ final class WindowChromeTests: XCTestCase {
     // MARK: Fallback
 
     func testAReportedDivisionGetsTheEntrysClockAndCutout() {
-        let gutter = CGRect(x: 455.5, y: 0, width: 40, height: 669)
+        let gutter = DuoPostureFixtures.gutter
         let chrome = WindowChrome.resolved(
             size: DuoPostures.book.size, safeInsets: DuoPostures.book.safeInsets,
             divisions: [.init(region: .init(frame: gutter), isActive: true, isFallback: false)], occlusions: [])
@@ -289,13 +289,15 @@ final class WindowChromeTests: XCTestCase {
                 XCTAssertEqual(StoryLayout.make(container: entry.size, safeInsets: entry.insets,
                                                 scaledDialogueHeight: scaled, chrome: plain),
                                StoryLayout.make(container: entry.size, safeInsets: entry.insets,
-                                                scaledDialogueHeight: scaled, shape: .phone), entry.name)
+                                                scaledDialogueHeight: scaled,
+                                                chrome: DuoPostureFixtures.chrome(entry.size, entry.insets, shape: .phone)),
+                               entry.name)
             }
             for large in [false, true] {
                 XCTAssertEqual(HomeLayout.make(chrome: plain, isAccessibilitySize: large),
                                HomeLayout.make(chrome: reported, isAccessibilitySize: large), entry.name)
                 XCTAssertEqual(HomeLayout.make(chrome: plain, isAccessibilitySize: large),
-                               HomeLayout.make(isAccessibilitySize: large), entry.name)
+                               HomeLayout.make(chrome: .unknown, isAccessibilitySize: large), entry.name)
             }
             XCTAssertEqual(WorkoutHUDLayout.make(chrome: reported), WorkoutHUDLayout.make(chrome: plain), entry.name)
             let frame = CGRect(origin: CGPoint(x: 0, y: entry.insets.top),

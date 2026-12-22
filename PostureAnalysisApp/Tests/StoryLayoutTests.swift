@@ -44,7 +44,8 @@ final class StoryLayoutTests: XCTestCase {
             let size = CGSize(width: item.width, height: item.height)
             let insets = EdgeInsets(top: item.safeTop, leading: 0, bottom: item.safeBottom, trailing: 0)
             let layout = StoryLayout.make(container: size, safeInsets: insets,
-                                          scaledDialogueHeight: item.scaledDialogueHeight)
+                                          scaledDialogueHeight: item.scaledDialogueHeight,
+                                          chrome: DuoPostureFixtures.chrome(size, insets))
             assertEqual(layout.panel, item.ground.cgRect, "\(item.name) ground")
             assertEqual(layout.text, item.text.cgRect, "\(item.name) text")
             assertEqual(layout.controls, item.controls.cgRect, "\(item.name) controls")
@@ -55,8 +56,9 @@ final class StoryLayoutTests: XCTestCase {
     }
 
     func testTheTextBoxNeverTakesMoreThanItsShareAtLargeTextSizes() {
-        let layout = StoryLayout.make(container: CGSize(width: 393, height: 852), safeInsets: EdgeInsets(),
-                                      scaledDialogueHeight: 900)
+        let size = CGSize(width: 393, height: 852)
+        let layout = StoryLayout.make(container: size, safeInsets: EdgeInsets(), scaledDialogueHeight: 900,
+                                      chrome: DuoPostureFixtures.chrome(size))
         XCTAssertEqual(layout.text.height, 852 * 0.4, accuracy: 0.01)
         XCTAssertEqual(layout.panel.maxY, 852, accuracy: 0.01)
     }
@@ -210,8 +212,9 @@ final class StoryLayoutTests: XCTestCase {
         for (size, top, bottom, sheet) in [(CGSize(width: 375, height: 667), CGFloat(20), CGFloat(0), CGFloat(324.67)),
                                            (CGSize(width: 393, height: 852), 59, 34, 487.67),
                                            (CGSize(width: 430, height: 932), 59, 34, 567.67)] {
-            let layout = StoryLayout.make(container: size, safeInsets: .init(top: top, leading: 0, bottom: bottom, trailing: 0),
-                                          scaledDialogueHeight: 170)
+            let insets = EdgeInsets(top: top, leading: 0, bottom: bottom, trailing: 0)
+            let layout = StoryLayout.make(container: size, safeInsets: insets, scaledDialogueHeight: 170,
+                                          chrome: DuoPostureFixtures.chrome(size, insets))
             let grown = layout.panel(choicesHeight: 310.33)
             XCTAssertEqual(grown.minY, sheet, accuracy: 0.01)
             XCTAssertEqual(layout.spriteRise(aspect: aspect, over: grown), 0, "\(size)")
@@ -229,12 +232,13 @@ final class StoryLayoutTests: XCTestCase {
     }
 
     /// A scene that draws her larger lowers her chin and raises her hair, so her rise reads both as drawn.
-    func testAZoomIsPartOfHerRise() {
+    func testAZoomIsPartOfHerRise() throws {
         func rise(_ layout: StoryLayout, _ box: CGFloat) -> CGFloat {
             layout.spriteRise(aspect: aspect, zoom: 1.6, over: layout.panel(choicesHeight: box))
         }
-        let pro = StoryLayout.make(container: CGSize(width: 393, height: 852),
-                                   safeInsets: .init(top: 59, leading: 0, bottom: 34, trailing: 0), scaledDialogueHeight: 170)
+        let phone = try XCTUnwrap(DuoPostureFixtures.named("pro")).chrome
+        let pro = StoryLayout.make(container: phone.size, safeInsets: phone.safeInsets, scaledDialogueHeight: 170,
+                                   chrome: phone)
         XCTAssertEqual(rise(pro, 310.33), 2.87, accuracy: 0.1, "her hair reaches the safe area at 59")
         XCTAssertEqual(rise(pro, 0), 0, "not while reading")
         XCTAssertEqual(rise(story(DuoPostures.closed, 170), 310), 12.57, accuracy: 0.1, "her hair reaches 12")
@@ -252,8 +256,11 @@ final class StoryLayoutTests: XCTestCase {
                       ("pro", CGSize(width: 393, height: 852), 59, 34), ("proMax", CGSize(width: 440, height: 956), 62, 34)]
         let windows = DuoPostures.all.map { entry in (entry.name, { self.story(entry, $0) }) }
             + phones.map { name, size, top, bottom in
-                (name, { StoryLayout.make(container: size, safeInsets: .init(top: top, leading: 0, bottom: bottom, trailing: 0),
-                                          scaledDialogueHeight: $0) })
+                (name, {
+                    let insets = EdgeInsets(top: top, leading: 0, bottom: bottom, trailing: 0)
+                    return StoryLayout.make(container: size, safeInsets: insets, scaledDialogueHeight: $0,
+                                            chrome: DuoPostureFixtures.chrome(size, insets))
+                })
             }
         for (name, make) in windows {
             let usual: StoryLayout = make(170)

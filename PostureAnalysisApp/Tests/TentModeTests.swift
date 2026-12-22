@@ -8,19 +8,19 @@ import XCTest
 /// (594, 384, 84, 82) and the camera cutout at (612, 400, 37, 37); turned right (3) they are left 84 and bottom 34, the
 /// block (0, 0, 84, 82) and the cutout (29, 29, 37, 37). Not yet measured on a phone.
 private enum Tent {
-    static let window = CGSize(width: 678, height: 466)
-    static let insets = EdgeInsets(top: 0, leading: 0, bottom: 34, trailing: 84)
-    static let local = CGSize(width: 594, height: 432)
+    static let window = DuoPostures.tentRight.size
+    static let insets = DuoPostures.tentRight.safeInsets
+    static let local = DuoPostures.tentRight.chrome.content.size
     static let clock = CGRect(x: 594, y: 384, width: 84, height: 82)
     static let cutout = CGRect(x: 612, y: 400, width: 37, height: 37)
     // Turned right: the strip is on the left.
-    static let leftInsets = EdgeInsets(top: 0, leading: 84, bottom: 34, trailing: 0)
+    static let leftInsets = DuoPostures.tentLeft.safeInsets
     static let leftClock = CGRect(x: 0, y: 0, width: 84, height: 82)
     static let leftCutout = CGRect(x: 29, y: 29, width: 37, height: 37)
-    static let leftLayout = WorkoutHUDLayout.make(size: window, safeInsets: leftInsets, shape: .shortWide)
+    static let leftLayout = WorkoutHUDLayout.make(chrome: DuoPostures.tentLeft.chrome)
     /// Everything beside the strip: 594 pt wide and the window's full height.
     static let stage = CGRect(x: 0, y: 0, width: 594, height: 466)
-    static let layout = WorkoutHUDLayout.make(size: window, safeInsets: insets, shape: .shortWide)
+    static let layout = WorkoutHUDLayout.make(chrome: DuoPostures.tentRight.chrome)
 }
 
 final class TentModeTests: XCTestCase {
@@ -161,8 +161,8 @@ final class TentModeTests: XCTestCase {
         XCTAssertEqual(Tent.layout.slimCountSize, 72)
         XCTAssertEqual(Tent.leftLayout.slimCountSize, 72)
         XCTAssertEqual(Tent.layout.titleBox, CGSize(width: 226, height: 56))
-        let flat = WorkoutHUDLayout.make(size: CGSize(width: 678, height: 500), safeInsets: Tent.insets,
-                                         shape: .wide(gutter: nil))
+        let flat = WorkoutHUDLayout.make(chrome: DuoPostureFixtures.chrome(
+            CGSize(width: 678, height: 500), Tent.insets, shape: .wide(gutter: nil)))
         XCTAssertEqual(flat.slimCountSize, 40)
         XCTAssertEqual(flat.titleBox, CGSize(width: 202, height: 44))
     }
@@ -199,9 +199,9 @@ final class TentModeTests: XCTestCase {
 
     func testCompleteMirrorsWithTheStripOnTheLeft() {
         // Turned right the frame starts after the strip: the results beside it, the buttons on the other side.
-        let frame = CGRect(x: 84, y: 0, width: 594, height: 432)
+        let frame = DuoPostures.tentLeft.chrome.content
         let layout = WorkoutCompleteLayout.make(frame: frame, shape: .shortWide, rowCount: 3, offersHistory: true)
-        let right = WorkoutCompleteLayout.make(frame: CGRect(x: 0, y: 0, width: 594, height: 432), shape: .shortWide,
+        let right = WorkoutCompleteLayout.make(frame: DuoPostures.tentRight.chrome.content, shape: .shortWide,
                                                rowCount: 3, offersHistory: true)
         XCTAssertEqual(layout.results.width, right.results.width, accuracy: 0.001)
         XCTAssertEqual(layout.done.width, right.done.width, accuracy: 0.001)
@@ -214,7 +214,7 @@ final class TentModeTests: XCTestCase {
     }
 
     func testCompleteUsesTheBookPage() throws {
-        let frame = CGRect(x: 0, y: 0, width: 594, height: 432)
+        let frame = DuoPostures.tentRight.chrome.content
         let layout = WorkoutCompleteLayout.make(frame: frame, shape: .shortWide, rowCount: 3, offersHistory: true)
         XCTAssertTrue(layout.isSplit)
         // Buttons on the left, results on the right of a line 38% across, with an 8 pt gap.
@@ -236,9 +236,9 @@ final class TentModeTests: XCTestCase {
     func testTentStoryIsThePortraitArrangementWithTheControlsAgainstTheStrip() {
         XCTAssertEqual(StoryLayout.widePictureShare, 0.5)
         let right = StoryLayout.make(container: Tent.window, safeInsets: Tent.insets, scaledDialogueHeight: 130,
-                                     shape: .shortWide)
+                                     chrome: DuoPostures.tentRight.chrome)
         let left = StoryLayout.make(container: Tent.window, safeInsets: Tent.leftInsets, scaledDialogueHeight: 130,
-                                    shape: .shortWide)
+                                    chrome: DuoPostures.tentLeft.chrome)
         XCTAssertEqual(right.controlsAxis, .vertical)
         // 5 x 44 plus four gaps of 12, centred in the strip: above the clock block at the bottom of the right strip,
         // below the one at the top of the left strip.
@@ -267,15 +267,18 @@ final class TentModeTests: XCTestCase {
         XCTAssertEqual(left.text.minX, 102)
         XCTAssertEqual(left.text.maxX, 660)
         let reported = StoryLayout.make(container: Tent.window, safeInsets: Tent.insets, scaledDialogueHeight: 130,
-                                        shape: .shortWide, clock: CGRect(x: 594, y: 350, width: 84, height: 116))
+                                        chrome: DuoPostureFixtures.chrome(
+                                            Tent.window, Tent.insets, shape: .shortWide,
+                                            clock: CGRect(x: 594, y: 350, width: 84, height: 116)))
         XCTAssertEqual(reported.controls.maxY, 350 - 12, accuracy: 0.01, "above the reported clock block")
     }
 
     func testTentChooserIsTheSheetGrownUpward() {
-        for insets in [Tent.insets, Tent.leftInsets] {
+        for posture in [DuoPostures.tentRight, DuoPostures.tentLeft] {
+            let insets = posture.safeInsets
             for scaled in [130, 900] as [CGFloat] {
                 let layout = StoryLayout.make(container: Tent.window, safeInsets: insets, scaledDialogueHeight: scaled,
-                                              shape: .shortWide)
+                                              chrome: posture.chrome)
                 XCTAssertEqual(layout.panel, CGRect(x: insets.leading, y: 294, width: 594, height: 172))
                 // Title, one row of 56 pt choices and the ways out: 178 pt with their gaps and padding.
                 XCTAssertEqual(layout.panel(choicesHeight: 178), CGRect(x: insets.leading, y: 234, width: 594, height: 232))
@@ -286,22 +289,18 @@ final class TentModeTests: XCTestCase {
     }
 
     func testTentHomeIsThePhoneArrangementScaledToTheWindow() {
-        let home = HomeLayout.make(shape: .shortWide, isAccessibilitySize: false,
-                                   window: HomeWindow(size: Tent.window, safeTop: 0))
+        let home = HomeLayout.make(chrome: DuoPostures.tentRight.chrome, isAccessibilitySize: false)
         XCTAssertEqual(home.heroHeight, 256, "about 55% of 466")
         XCTAssertEqual(home.columnLeading, 0)
         XCTAssertFalse(home.pinsPicture)
         XCTAssertFalse(home.hugsHero)
-        let wideHome = HomeLayout.make(shape: .wide(gutter: nil), isAccessibilitySize: false,
-                                       window: HomeWindow(size: CGSize(width: 951, height: 669), safeTop: 0))
+        let wideHome = HomeLayout.make(chrome: DuoPostures.flat.chrome, isAccessibilitySize: false)
         XCTAssertEqual(wideHome.columnLeading, 475.5, accuracy: 0.01)
         XCTAssertTrue(wideHome.hugsHero)
     }
 
     private enum Posture {
-        static let book = WorkoutHUDLayout.make(
-            size: CGSize(width: 951, height: 669), safeInsets: EdgeInsets(top: 0, leading: 0, bottom: 34, trailing: 84),
-            shape: .wide(gutter: CGRect(x: 455.5, y: 0, width: 40, height: 669)))
+        static let book = WorkoutHUDLayout.make(chrome: DuoPostures.book.chrome)
     }
 }
 
@@ -318,7 +317,7 @@ final class TentModeRenderTests: XCTestCase {
     }
 
     private func screen(_ frame: String) -> some View {
-        WorkoutCameraFixtures.screen(frameID: frame, shape: .shortWide, insets: Tent.insets)
+        WorkoutCameraFixtures.screen(frameID: frame, chrome: DuoPostures.tentRight.chrome)
     }
 
     /// Draws `content` under the tent's safe area, so it never depends on the simulator.
@@ -333,15 +332,15 @@ final class TentModeRenderTests: XCTestCase {
     func testEveryStatePutsTheButtonsInTheStripAndTheRestBesideIt() throws {
         let buttons = ["camera.close", "camera.speaker", "camera.mic", "camera.tool.exerciseGuide",
                        "camera.tool.nextSet"]
-        let turns: [(String, EdgeInsets, CGRect, CGRect, CGRect)] = [
-            ("tent", Tent.insets, CGRect(x: 594, y: 0, width: 84, height: 466), Tent.clock, Tent.cutout),
-            ("tent-left", Tent.leftInsets, CGRect(x: 0, y: 0, width: 84, height: 466), Tent.leftClock, Tent.leftCutout)]
-        for (turn, insets, strip, clock, cutout) in turns {
+        let turns: [(String, DuoPostures.Entry, CGRect, CGRect, CGRect)] = [
+            ("tent", DuoPostures.tentRight, CGRect(x: 594, y: 0, width: 84, height: 466), Tent.clock, Tent.cutout),
+            ("tent-left", DuoPostures.tentLeft, CGRect(x: 0, y: 0, width: 84, height: 466), Tent.leftClock,
+             Tent.leftCutout)]
+        for (turn, posture, strip, clock, cutout) in turns {
             for (name, frame) in [("active", "camera-active"), ("ready", "camera-ready"),
                                   ("rest", "camera-rest-coach-muted"), ("paused", "camera-paused"),
                                   ("tilt", "camera-tilt"), ("tip", "camera-tip")] {
-                let view = WorkoutCameraFixtures.screen(frameID: frame, shape: .shortWide, insets: insets,
-                                                        picture: .wide)
+                let view = WorkoutCameraFixtures.screen(frameID: frame, chrome: posture.chrome, picture: .wide)
                 let result = try SnapshotHost.render(view, frameId: "\(turn)-\(name)", size: Tent.window)
                 save(result.image, turn == "tent" ? name : "left-\(name)")
                 let anchors = result.snapshotMeasuredAnchors
@@ -380,10 +379,10 @@ final class TentModeRenderTests: XCTestCase {
             ("sides", "camera-active", curl, 105),
             ("hold", "camera-ready", hold, 6), ("restLarge", "camera-rest-coach-muted", nil, 6),
         ]
-        for (turn, insets) in [("tent", Tent.insets), ("tent-left", Tent.leftInsets)] {
+        for (turn, posture) in [("tent", DuoPostures.tentRight), ("tent-left", DuoPostures.tentLeft)] {
             for (name, frame, lead, reps) in cases {
-                let view = WorkoutCameraFixtures.screen(frameID: frame, shape: .shortWide, insets: insets,
-                                                        picture: .wide, lead: lead, reps: reps)
+                let view = WorkoutCameraFixtures.screen(frameID: frame, chrome: posture.chrome, picture: .wide,
+                                                        lead: lead, reps: reps)
                 let result = try SnapshotHost.render(view, frameId: "\(turn)-\(name)", size: Tent.window)
                 save(result.image, turn == "tent" ? name : "left-\(name)")
                 let anchors = result.snapshotMeasuredAnchors
@@ -492,7 +491,7 @@ final class TentModeRenderTests: XCTestCase {
                 .safeAreaPadding(.bottom, Tent.insets.bottom)
                 .safeAreaPadding(.trailing, Tent.insets.trailing)
                 .ignoresSafeArea()
-                .environment(\.windowShape, .shortWide),
+                .windowChrome(DuoPostures.tentRight.chrome),
             frameId: "tent-finish", testCase: self, size: Tent.window, colorScheme: .light)
         save(result.image, "finish")
         let anchors = result.snapshotMeasuredAnchors

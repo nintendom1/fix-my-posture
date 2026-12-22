@@ -7,43 +7,41 @@ import XCTest
 /// The Duo's inner screen held upright: 669 x 951 with a 82 pt top and 34 pt bottom safe area, and the fold band the
 /// phone reported while half open.
 private enum Duo {
-    static let window = CGSize(width: 669, height: 951)
-    static let insets = EdgeInsets(top: 82, leading: 0, bottom: 34, trailing: 0)
-    static let fold = CGRect(x: 0, y: 455.5, width: 669, height: 40)
-    static let local = CGSize(width: 669, height: 835)
-    /// The same screen turned on its side with an 84 pt strip down the trailing edge.
-    static let landscape = CGSize(width: 951, height: 669)
-    static let dockInsets = EdgeInsets(top: 0, leading: 0, bottom: 34, trailing: 84)
-    static let dockLocal = CGSize(width: 867, height: 635)
+    static let window = DuoPostures.laptop.size
+    static let insets = DuoPostures.laptop.safeInsets
+    static let fold = DuoPostureFixtures.fold
+    static let local = DuoPostures.laptop.chrome.content.size
+    /// The same screen turned on its side with a strip down the trailing edge.
+    static let landscape = DuoPostures.flat.size
+    static let dockInsets = DuoPostures.flat.safeInsets
+    static let dockLocal = DuoPostures.flat.chrome.content.size
     /// The vertical fold of the flat screen held sideways, and the shape it makes.
-    static let gutter = CGRect(x: 455.5, y: 0, width: 40, height: 669)
-    /// The closed outer screen, 466 x 678, with the same 84 pt strip.
-    static let closed = CGSize(width: 466, height: 678)
-    static let closedLocal = CGSize(width: 382, height: 644)
+    static let gutter = DuoPostureFixtures.gutter
+    /// The closed outer screen, with the same strip.
+    static let closed = DuoPostures.closed.size
+    static let closedLocal = DuoPostures.closed.chrome.content.size
     /// The camera's cutout in the sideways window, and the clock block beside it.
     static let sidewaysCutout = DuoPostures.flatCutout
     static let sidewaysClock = DuoPostures.flat.chrome.clock ?? .zero
 }
 
-/// One posture of the phone, with the window it fills and the shape that window has.
+/// One posture of the phone, with the window it fills.
 private struct Posture {
     let name: String
-    let window: CGSize
-    let insets: EdgeInsets
-    let shape: WindowShape
+    let entry: DuoPostures.Entry
 
-    static let closed = Posture(name: "closed", window: Duo.closed, insets: Duo.dockInsets, shape: .short)
-    static let tall = Posture(name: "tall", window: Duo.window, insets: Duo.insets, shape: .tall)
-    static let wide = Posture(name: "wide", window: Duo.landscape, insets: Duo.dockInsets, shape: .wide(gutter: nil))
-    static let book = Posture(name: "book", window: Duo.landscape, insets: Duo.dockInsets, shape: .wide(gutter: Duo.gutter))
-    static let laptop = Posture(name: "laptop", window: Duo.window, insets: Duo.insets, shape: .laptop(fold: Duo.fold))
+    static let closed = Posture(name: "closed", entry: DuoPostures.closed)
+    static let tall = Posture(name: "tall", entry: DuoPostures.tall)
+    static let wide = Posture(name: "wide", entry: DuoPostures.flat)
+    static let book = Posture(name: "book", entry: DuoPostures.book)
+    static let laptop = Posture(name: "laptop", entry: DuoPostures.laptop)
     static let all = [closed, tall, wide, book, laptop]
 
-    var local: CGSize {
-        CGSize(width: window.width - insets.leading - insets.trailing,
-               height: window.height - insets.top - insets.bottom)
-    }
-    var layout: WorkoutHUDLayout { WorkoutHUDLayout.make(size: window, safeInsets: insets, shape: shape) }
+    var window: CGSize { entry.size }
+    var insets: EdgeInsets { entry.safeInsets }
+    var chrome: WindowChrome { entry.chrome }
+    var local: CGSize { chrome.content.size }
+    var layout: WorkoutHUDLayout { WorkoutHUDLayout.make(chrome: chrome) }
 }
 
 final class WorkoutHUDLayoutTests: XCTestCase {
@@ -53,21 +51,21 @@ final class WorkoutHUDLayoutTests: XCTestCase {
         let phone = EdgeInsets(top: 59, leading: 0, bottom: 34, trailing: 0)
         let size = CGSize(width: 393, height: 852)
         for shape in [WindowShape.phone, .short, .tall, .wide(gutter: nil)] {
-            XCTAssertEqual(WorkoutHUDLayout.make(size: size, safeInsets: phone, shape: shape).kind, .classic, "\(shape)")
+            XCTAssertEqual(WorkoutHUDLayout.make(chrome: DuoPostureFixtures.chrome(size, phone, shape: shape)).kind, .classic, "\(shape)")
         }
         // A strip narrower than the minimum stays classic too.
         let narrowStrip = EdgeInsets(top: 0, leading: 0, bottom: 0, trailing: WindowChrome.stripMinimum - 1)
-        XCTAssertEqual(WorkoutHUDLayout.make(size: Duo.landscape, safeInsets: narrowStrip,
-                                             shape: .wide(gutter: nil)).kind, .classic)
+        XCTAssertEqual(WorkoutHUDLayout.make(chrome: DuoPostureFixtures.chrome(
+            Duo.landscape, narrowStrip, shape: .wide(gutter: nil))).kind, .classic)
     }
 
     func testOnlyShortTallAndFlatWideShapesGetTheSlimBar() {
         let phone = EdgeInsets(top: 59, leading: 0, bottom: 34, trailing: 0)
         let size = CGSize(width: 393, height: 852)
-        XCTAssertFalse(WorkoutHUDLayout.make(size: size, safeInsets: phone, shape: .phone).slimBar)
+        XCTAssertFalse(WorkoutHUDLayout.make(chrome: DuoPostureFixtures.chrome(size, phone, shape: .phone)).slimBar)
         XCTAssertFalse(WorkoutHUDLayout.classic.slimBar)
         for shape in [WindowShape.short, .tall, .wide(gutter: nil)] {
-            XCTAssertTrue(WorkoutHUDLayout.make(size: size, safeInsets: phone, shape: shape).slimBar, "\(shape)")
+            XCTAssertTrue(WorkoutHUDLayout.make(chrome: DuoPostureFixtures.chrome(size, phone, shape: shape)).slimBar, "\(shape)")
         }
         XCTAssertFalse(Posture.laptop.layout.slimBar)
         XCTAssertFalse(Posture.book.layout.slimBar)
@@ -76,17 +74,17 @@ final class WorkoutHUDLayoutTests: XCTestCase {
     func testDockStartsAtTheStripMinimum() {
         XCTAssertEqual(WindowChrome.stripMinimum, 52)
         let strip = EdgeInsets(top: 0, leading: 0, bottom: 0, trailing: 52)
-        XCTAssertEqual(WorkoutHUDLayout.make(size: Duo.landscape, safeInsets: strip,
-                                             shape: .wide(gutter: nil)).kind, .dock)
+        XCTAssertEqual(WorkoutHUDLayout.make(chrome: DuoPostureFixtures.chrome(
+            Duo.landscape, strip, shape: .wide(gutter: nil))).kind, .dock)
         // The closed screen (466x678) and the right split (469x669) are not wide, and dock all the same.
         for shape in [WindowShape.short, .phone] {
-            XCTAssertEqual(WorkoutHUDLayout.make(size: CGSize(width: 466, height: 678), safeInsets: strip,
-                                                 shape: shape).kind, .dock)
+            XCTAssertEqual(WorkoutHUDLayout.make(chrome: DuoPostureFixtures.chrome(Duo.closed, strip, shape: shape)).kind,
+                           .dock)
         }
         // An ordinary phone has no strip.
-        XCTAssertEqual(WorkoutHUDLayout.make(size: CGSize(width: 393, height: 852),
-                                             safeInsets: EdgeInsets(top: 59, leading: 0, bottom: 34, trailing: 0),
-                                             shape: .phone).kind, .classic)
+        XCTAssertEqual(WorkoutHUDLayout.make(chrome: DuoPostureFixtures.chrome(
+            CGSize(width: 393, height: 852), EdgeInsets(top: 59, leading: 0, bottom: 34, trailing: 0),
+            shape: .phone)).kind, .classic)
     }
 
     func testBottomClearanceIsTheLongStandingValueAndFollowsTheSlimBar() {
@@ -155,8 +153,7 @@ final class WorkoutHUDLayoutTests: XCTestCase {
     @MainActor
     func testTheSlimBarIsOneShortRowWithALargePause() throws {
         for posture in [Posture.closed, .tall, .wide] {
-            let result = try render(WorkoutCameraFixtures.screen(frameID: "camera-active", shape: posture.shape,
-                                                                 insets: posture.insets),
+            let result = try render(WorkoutCameraFixtures.screen(frameID: "camera-active", chrome: posture.chrome),
                                     id: "r2-\(posture.name)-active", size: posture.window)
             let anchors = result.snapshotMeasuredAnchors
             let bar = try XCTUnwrap(anchors["camera.setSummary"], posture.name)
@@ -184,10 +181,9 @@ final class WorkoutHUDLayoutTests: XCTestCase {
 
     @MainActor
     func testTheSlimBarGrowsOnlyWhileResting() throws {
-        let active = try render(WorkoutCameraFixtures.screen(frameID: "camera-active", shape: .tall, insets: Duo.insets),
+        let active = try render(WorkoutCameraFixtures.screen(frameID: "camera-active", chrome: DuoPostures.tall.chrome),
                                 id: "r2-tall-active", size: Duo.window)
-        let rest = try render(WorkoutCameraFixtures.screen(frameID: "camera-rest-coach-muted", shape: .tall,
-                                                           insets: Duo.insets),
+        let rest = try render(WorkoutCameraFixtures.screen(frameID: "camera-rest-coach-muted", chrome: DuoPostures.tall.chrome),
                               id: "r2-tall-rest", size: Duo.window)
         let activeBar = try XCTUnwrap(active.snapshotMeasuredAnchors["camera.setSummary"])
         let restBar = try XCTUnwrap(rest.snapshotMeasuredAnchors["camera.setSummary"])
@@ -198,10 +194,12 @@ final class WorkoutHUDLayoutTests: XCTestCase {
 
     @MainActor
     func testClassicStaysWhereItWasOnAnOrdinaryPhone() throws {
-        for (size, insets) in phones {
+        XCTAssertEqual(phones.count, 2)
+        for phone in phones {
+            let size = phone.chrome.size
             let plain = try render(WorkoutCameraFixtures.screen(frameID: "camera-active"), id: "classic-\(Int(size.width))", size: size,
                                 pinsSafeArea: true)
-            let same = try render(WorkoutCameraFixtures.screen(frameID: "camera-active", shape: .phone, insets: insets),
+            let same = try render(WorkoutCameraFixtures.screen(frameID: "camera-active", chrome: phone.chrome),
                                   id: "shape", size: size, pinsSafeArea: true)
             for name in ["camera.close", "camera.primary", "camera.setSummary", "camera.toolbar"] {
                 XCTAssertEqual(same.snapshotMeasuredAnchors[name], plain.snapshotMeasuredAnchors[name], "\(size) \(name)")
@@ -265,8 +263,7 @@ final class WorkoutHUDLayoutTests: XCTestCase {
     func testSplitPutsOnlyTheCueOnThePictureAndKeepsEverythingOffTheFold() throws {
         let fold = Duo.fold
         for id in ["camera-active", "camera-ready", "camera-rest-coach-muted"] {
-            let result = try render(WorkoutCameraFixtures.screen(frameID: id, shape: .laptop(fold: fold),
-                                                                 insets: Duo.insets),
+            let result = try render(WorkoutCameraFixtures.screen(frameID: id, chrome: DuoPostures.laptop.chrome),
                                     id: "r2-laptop-\(id)", size: Duo.window)
             let anchors = result.snapshotMeasuredAnchors
             // The container is the whole screen the layout was made for, not a part of it.
@@ -355,8 +352,7 @@ final class WorkoutHUDLayoutTests: XCTestCase {
     @MainActor
     func testBookKeepsTheControlsOnTheLeftAndTheCueOnTheRight() throws {
         for id in ["camera-active", "camera-ready", "camera-rest-coach-muted"] {
-            let result = try render(WorkoutCameraFixtures.screen(frameID: id, shape: .wide(gutter: Duo.gutter),
-                                                                 insets: Duo.dockInsets),
+            let result = try render(WorkoutCameraFixtures.screen(frameID: id, chrome: DuoPostures.book.chrome),
                                     id: "r2-book-\(id)", size: Duo.landscape)
             let anchors = result.snapshotMeasuredAnchors
             // The container is the whole screen the layout was made for, not a part of it.
@@ -427,7 +423,7 @@ final class WorkoutHUDLayoutTests: XCTestCase {
     func testTheCountFillsItsRoomWithoutTouchingTooHardOrPause() throws {
         for (posture, fontSize) in [(Posture.laptop, 150.0), (Posture.book, 130.0)] {
             for id in ["camera-active", "camera-rest-coach-muted"] {
-                let result = try render(WorkoutCameraFixtures.screen(frameID: id, shape: posture.shape, insets: posture.insets),
+                let result = try render(WorkoutCameraFixtures.screen(frameID: id, chrome: posture.chrome),
                                         id: "r2-\(posture.name)-count-\(id)", size: posture.window)
                 let anchors = result.snapshotMeasuredAnchors
                 let slots = try XCTUnwrap(posture.layout.slots(in: posture.local))
@@ -446,8 +442,7 @@ final class WorkoutHUDLayoutTests: XCTestCase {
 
     @MainActor
     func testBookStacksTheSetLineInsteadOfTruncatingIt() throws {
-        let result = try render(WorkoutCameraFixtures.screen(frameID: "camera-rest-coach-muted", shape: Posture.book.shape,
-                                                             insets: Posture.book.insets),
+        let result = try render(WorkoutCameraFixtures.screen(frameID: "camera-rest-coach-muted", chrome: Posture.book.chrome),
                                 id: "r2-book-rest-lines", size: Duo.landscape)
         let slots = try XCTUnwrap(Posture.book.layout.slots(in: Duo.dockLocal))
         let line = try XCTUnwrap(result.snapshotMeasuredAnchors["camera.setLine"])
@@ -485,13 +480,11 @@ final class WorkoutHUDLayoutTests: XCTestCase {
 
     // MARK: Rendered
 
-    private let phones = [(size: CGSize(width: 393, height: 852), insets: EdgeInsets(top: 59, leading: 0, bottom: 34, trailing: 0)),
-                          (size: CGSize(width: 375, height: 667), insets: EdgeInsets(top: 20, leading: 0, bottom: 0, trailing: 0))]
+    private let phones = ["pro", "se"].compactMap(DuoPostureFixtures.named)
 
     @MainActor
     func testDockKeepsTheControlsInTheStrip() throws {
-        let result = try render(WorkoutCameraFixtures.screen(frameID: "camera-active", shape: .wide(gutter: nil),
-                                                             insets: Duo.dockInsets),
+        let result = try render(WorkoutCameraFixtures.screen(frameID: "camera-active", chrome: DuoPostures.flat.chrome),
                                 id: "r2-wide-active", size: Duo.landscape)
         let anchors = result.snapshotMeasuredAnchors
         // Below the flat clock block (`DuoPostures.flat`, 124 pt).
@@ -587,8 +580,7 @@ final class WorkoutHUDLayoutTests: XCTestCase {
             let label = "\(posture.name) \(picture)"
             let stage = posture.layout.regions(in: posture.local).stage
             XCTAssertTrue(stage.minY < 0 || stage.minX > 0, "\(label): needs an offset stage, got \(stage)")
-            let result = try render(WorkoutCameraFixtures.screen(frameID: "camera-tip", shape: posture.shape,
-                                                                 insets: posture.insets, picture: picture),
+            let result = try render(WorkoutCameraFixtures.screen(frameID: "camera-tip", chrome: posture.chrome, picture: picture),
                                     id: "tip-stage-\(posture.name)-\(picture)", size: posture.window)
             // The pinned cases must place a bubble; the others may leave no clear spot, and then the tip is only spoken.
             let pinned = (posture.name == "tall" && picture == .tall) || (posture.name == "book" && picture == .wide)
@@ -676,7 +668,7 @@ final class WorkoutHUDLayoutTests: XCTestCase {
         for posture in Posture.all {
             let layout = posture.layout
             let screen = { (frame: String) in
-                WorkoutCameraFixtures.screen(frameID: frame, shape: posture.shape, insets: posture.insets)
+                WorkoutCameraFixtures.screen(frameID: frame, chrome: posture.chrome)
             }
             for (state, frame) in [("active", "camera-active"), ("ready", "camera-ready"), ("rest", "camera-rest-coach-muted")] {
                 _ = try render(screen(frame), id: "r2-\(posture.name)-\(state)", size: posture.window)
@@ -716,7 +708,7 @@ final class WorkoutHUDLayoutTests: XCTestCase {
         let preferences = InMemoryPreferences()
         for exercise in ExerciseCatalog.all { preferences.setGuideSeen(true, for: exercise.id.rawValue) }
         let harness = WorkoutCoachHarness.make(preferences: preferences)
-        let box = HUDShapeBox()
+        let box = HUDChromeBox()
         let host = UIHostingController(rootView: LiveCoach(model: harness.model, box: box, preferences: preferences))
         let window = DesignWindow(size: Duo.window)
         window.rootViewController = host
@@ -733,8 +725,11 @@ final class WorkoutHUDLayoutTests: XCTestCase {
         XCTAssertEqual(starts, 1)
         let session = harness.model.session
 
-        for shape in [WindowShape.laptop(fold: Duo.fold), .phone, .wide(gutter: Duo.gutter), .tall, .laptop(fold: Duo.fold)] {
-            box.shape = shape
+        let phone = try XCTUnwrap(phones.first).chrome
+        for chrome in [DuoPostures.laptop.chrome, phone, DuoPostures.book.chrome, DuoPostures.tall.chrome,
+                       DuoPostures.laptop.chrome] {
+            let shape = chrome.shape
+            box.chrome = chrome
             settle(window, host)
             XCTAssertEqual(harness.camera.starts, starts, "\(shape)")
             XCTAssertEqual(harness.camera.stops, stops, "\(shape)")
@@ -791,14 +786,14 @@ private final class RectBox {
 }
 
 @MainActor
-private final class HUDShapeBox: ObservableObject {
-    @Published var shape: WindowShape = .phone
+private final class HUDChromeBox: ObservableObject {
+    @Published var chrome = WindowChrome.unknown
 }
 
 @MainActor
 private struct LiveCoach: View {
     let model: WorkoutCoachModel
-    @ObservedObject var box: HUDShapeBox
+    @ObservedObject var box: HUDChromeBox
     let preferences: any AppPreferencesStoring
 
     var body: some View {
@@ -806,6 +801,6 @@ private struct LiveCoach: View {
             .environment(\.preferences, preferences)
             // A test window has no active scene, and a backgrounded coach would not start the camera.
             .environment(\.scenePhase, .active)
-            .environment(\.windowShape, box.shape)
+            .windowChrome(box.chrome)
     }
 }

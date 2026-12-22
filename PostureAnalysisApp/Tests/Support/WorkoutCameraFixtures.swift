@@ -12,33 +12,23 @@ enum WorkoutCameraFixtures {
         WorkoutCameraDesignFixture(frameID: frameID, shape: .phone, insets: nil)
     }
 
-    /// The same screen on a window of another shape. `insets` stands in for the window's safe area, which the whole
-    /// window is drawn under, so the test names it rather than reading the simulator's.
-    @MainActor
-    /// `picture` is the camera's applied picture, as production hands it to the stage; its synthetic pose is made in the
-    /// same aspect so overlays and picture agree.
-    static func screen(frameID: String, shape: WindowShape, insets: EdgeInsets,
-                       picture: CameraPictureShape = .standard, lead: ExerciseDefinition? = nil,
-                       reps: Int = 6) -> some View {
-        WorkoutCameraDesignFixture(frameID: frameID, shape: shape, insets: insets, picture: picture,
-                                   lead: lead, reps: reps)
-    }
-
     /// The screen in a posture's window, laid out from its chrome as `WorkoutCoachView` does. `lead` replaces the
     /// first exercise and `reps` the six reference reps (the audit's long-name and three-digit variants).
     /// `tooHardOfferIsOpen` is set where the audit draws that offer, whose card replaces the button, and
     /// `questionCardIsOpen` where it draws the effort or bonus card. `direction` is what the screen inherits; the
-    /// window it sits in stays as the hardware has it.
+    /// window it sits in stays as the hardware has it. `picture` is the camera's applied picture, as production hands
+    /// it to the stage; its synthetic pose is made in the same aspect so overlays and picture agree.
     @MainActor
-    static func screen(frameID: String, chrome: WindowChrome, lead: ExerciseDefinition? = nil,
+    static func screen(frameID: String, chrome: WindowChrome, picture: CameraPictureShape = .standard,
+                       lead: ExerciseDefinition? = nil,
                        reps: Int = 6, tooHardOfferIsOpen: Bool = false, questionCardIsOpen: Bool = false,
                        direction: LayoutDirection = .leftToRight,
                        isVoiceOverRunning: @escaping () -> Bool = { false },
                        isSwitchControlRunning: @escaping () -> Bool = { false }, alone: Bool = false,
                        fanStartsOpen: Bool = false,
                        onIntent: @escaping (WorkoutIntent) -> Void = { _ in }) -> some View {
-        WorkoutCameraDesignFixture(frameID: frameID, shape: chrome.shape, insets: chrome.safeInsets, chrome: chrome,
-                                   lead: lead, reps: reps, tooHardOfferIsOpen: tooHardOfferIsOpen,
+        WorkoutCameraDesignFixture(frameID: frameID, shape: chrome.shape, insets: chrome.safeInsets,
+                                   picture: picture, chrome: chrome, lead: lead, reps: reps, tooHardOfferIsOpen: tooHardOfferIsOpen,
                                    questionCardIsOpen: questionCardIsOpen, direction: direction,
                                    isVoiceOverRunning: isVoiceOverRunning,
                                    isSwitchControlRunning: isSwitchControlRunning, alone: alone, fanStartsOpen: fanStartsOpen,
@@ -231,7 +221,7 @@ private struct WorkoutCameraDesignFixture: View {
         let full = window ?? CGSize(width: size.width + insets.leading + insets.trailing,
                                     height: size.height + insets.top + insets.bottom)
         let layout = chrome.map { WorkoutHUDLayout.make(chrome: $0.fitted(size: full, safeInsets: insets, shape: shape)) }
-            ?? WorkoutHUDLayout.make(size: full, safeInsets: insets, shape: shape)
+            ?? WorkoutHUDLayout.make(chrome: DuoPostureFixtures.chrome(full, insets, shape: shape))
         let region = layout.regions(in: size).stage
         return ZStack {
             WorkoutStageView(visual: state.visual,
