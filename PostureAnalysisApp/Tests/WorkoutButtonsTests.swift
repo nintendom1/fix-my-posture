@@ -95,7 +95,7 @@ final class WorkoutButtonsTests: XCTestCase {
                 _ = next.accessibilityActivate()
                 XCTAssertEqual(sent.intents, disabled ? [] : [.nextSet], posture, file: file, line: line)
                 sent.intents = []
-                XCTAssertTrue(next.accessibilityHint?.contains("Touch and hold") == true,
+                XCTAssertTrue(next.accessibilityHint?.contains("Actions rotor") == true,
                               "\(posture): \(next.accessibilityHint ?? "no hint")", file: file, line: line)
                 let custom = next.accessibilityCustomActions ?? []
                 XCTAssertEqual(custom.map(\.name), actions, posture, file: file, line: line)

@@ -75,7 +75,7 @@ struct NextSetButton: View {
         .accessibilityAddTraits(.isButton)
         .accessibilityLabel("Next set")
         .accessibilityValue(isEnabled ? "" : "Dimmed")
-        .accessibilityHint(choices.isEmpty ? "" : "Touch and hold for more choices.")
+        .accessibilityHint(choices.isEmpty ? "" : "More choices are in the Actions rotor.")
         .accessibilityIdentifier("workoutToolbar.next_set")
         .accessibilityAction {
             guard isEnabled else { return }
