@@ -201,7 +201,6 @@ final class StoryPlayerViewTests: XCTestCase {
         XCTAssertEqual(model.phase, .awaitingWorkout)
         let result = try render(model, id: "story-workout-standin")
         let workout = try XCTUnwrap(result.snapshotMeasuredAnchors["story.workout"])
-        XCTAssertNil(result.snapshotMeasuredAnchors["story.dialogue"])
         XCTAssertLessThanOrEqual(workout.maxY, screen.height)
         for choice in ["today", "routines", "quickStart", "notToday", "neverMind"] {
             let button = try XCTUnwrap(result.snapshotMeasuredAnchors["story.workout.\(choice)"])
@@ -212,6 +211,40 @@ final class StoryPlayerViewTests: XCTestCase {
         XCTAssertNil(result.snapshotMeasuredAnchors["story.skip"])
         let close = try XCTUnwrap(result.snapshotMeasuredAnchors["story.close"])
         XCTAssertLessThan(close.maxY, workout.minY)
+    }
+
+    /// The last line stays in the tree behind the chooser, so it must be invisible: whatever it says, the picture is the same.
+    func testTheLastLineDoesNotShowThroughTheChooser() throws {
+        for posture in ["pro", "closed", "flat"] {
+            let chrome = try XCTUnwrap(DuoPostureFixtures.named(posture)).chrome
+            let images = try [false, true].map { long in
+                let model = try DuoAuditManifest.storyModel(state: "chooserRoot", long: long)
+                return try SnapshotHost.render(
+                    GeometryReader { proxy in
+                        StoryPlayerView(model: model, safeInsets: proxy.safeAreaInsets, onClose: {}) {
+                            DuoAuditManifest.chooser(page: .root, longName: false)
+                        }
+                        .ignoresSafeArea()
+                    },
+                    frameId: "story-behind-\(posture)-\(long)", chrome: chrome, imageScale: 1).image
+            }
+            XCTAssertEqual(images[0].pngData(), images[1].pngData(), posture)
+        }
+    }
+
+    /// The width alone decides the chooser's columns: three across from 500 pt inside the box, else stacked.
+    func testChoicesStandSideBySideOnlyWhereThreeFit() throws {
+        for (width, isRow) in [(CGFloat(500), true), (498, false)] {
+            let result = try SnapshotHost.render(
+                DuoAuditManifest.chooser(page: .root, longName: false).frame(width: width + 32, height: 420),
+                frameId: "story-columns-\(Int(width))", size: CGSize(width: 700, height: 500))
+            let anchors = result.snapshotMeasuredAnchors
+            let first = try XCTUnwrap(anchors["story.workout.today"]), last = try XCTUnwrap(anchors["story.workout.quickStart"])
+            XCTAssertEqual(first.minY == last.minY, isRow, "\(width)")
+            XCTAssertEqual(first.height, 56, accuracy: 0.5)
+            XCTAssertEqual(try XCTUnwrap(anchors["story.workout.notToday"]).height, 44, accuracy: 0.5)
+            XCTAssertNotNil(anchors["story.workout.title"], "the title always shows")
+        }
     }
 
     func testLargestTextKeepsEverythingOnScreen() throws {

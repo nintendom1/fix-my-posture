@@ -5,14 +5,12 @@ import UIKit
 import XCTest
 @testable import PostureAnalysisApp
 
-private struct ChooserStyleHost: View {
-    let style: StoryChoicesStyle
+private struct ChooserHost: View {
+    let size: CGSize
     let entries: [StoryWorkoutEntry]
     var body: some View {
         StoryWorkoutChooser(exercises: entries, page: .quickStart, onLaunch: { _ in }, onNotToday: {})
-            .environment(\.storyChoicesStyle, style)
-            // The story gives the big chooser a box of its own, as the real layout does.
-            .frame(width: 600, height: 700)
+            .frame(width: size.width, height: size.height)
     }
 }
 
@@ -42,19 +40,6 @@ struct Host: View {
                         onClose: {}) { ProbeView(probe: probe) }
             .ignoresSafeArea()
             .environment(\.windowShape, box.shape)
-    }
-}
-
-
-/// A panel around a probe, floating or not as the box says.
-struct PanelHost: View {
-    let box: ShapeBox
-    let probe: Probe
-    let isNarration: Bool
-    var body: some View {
-        var floats = false
-        if case .wide = box.shape { floats = true }
-        return ProbeView(probe: probe).modifier(DialoguePanelStyle(isNarration: isNarration, floats: floats))
     }
 }
 
@@ -127,10 +112,9 @@ final class DuoScreenRenderTests: XCTestCase {
         return model
     }
 
-    /// F1: a scene that can't play has its own solid panel wherever the floor steps aside.
-    @MainActor
-    func testFailedSceneIsSolidWhereFloorStepsAside() throws {
-        for item in shapes where ["short", "tent", "tentleft"].contains(item.name) {
+    /// A scene that can't play stands on the same sheet, in the text box's place, with no second surface.
+    func testAFailedSceneStandsOnTheSheet() throws {
+        for item in shapes {
             let model = try storyModel(at: "n06")
             model.resume(scene: "gone", node: nil, picks: [:], result: nil)
             guard case .failed = model.phase else { return XCTFail("the scene should fail") }
@@ -144,12 +128,14 @@ final class DuoScreenRenderTests: XCTestCase {
                 frameId: "duo-story-\(item.name)-failed", testCase: self, size: item.size,
                 motionPolicy: .reduced, colorScheme: .light)
             let anchors = result.snapshotMeasuredAnchors
-            let panel = try XCTUnwrap(anchors["story.problem"], "\(item.name): the problem panel is drawn")
-            XCTAssertNotNil(anchors["story.floor.hidden"], "\(item.name): the floor steps aside")
-            XCTAssertNil(anchors["story.floor"], "\(item.name): one surface")
-            let solid = try XCTUnwrap(anchors["story.problem.solid"], "\(item.name): the panel has its own porcelain")
-            XCTAssertEqual(solid.minY, panel.minY, accuracy: 1, item.name)
-            XCTAssertEqual(solid.maxY, panel.maxY, accuracy: 1, item.name)
+            let problem = try XCTUnwrap(anchors["story.problem"], "\(item.name): the problem panel is drawn")
+            if case .laptop(let band) = item.shape {
+                XCTAssertGreaterThanOrEqual(problem.minY, band.maxY + StoryLayout.foldMargin - 0.5, "on the flat half")
+            } else {
+                let sheet = try XCTUnwrap(anchors["story.panel"], item.name)
+                XCTAssertTrue(sheet.contains(problem), "\(item.name): \(problem) in \(sheet)")
+                XCTAssertEqual(sheet.maxY, item.size.height, accuracy: 0.5, item.name)
+            }
         }
     }
 
@@ -159,12 +145,12 @@ final class DuoScreenRenderTests: XCTestCase {
                             onLaunch: { _ in }, onNotToday: {})
     }
 
-    /// F6: changing between the standard and big chooser keeps the same scroll view and its offset.
+    /// F6: a chooser of another size, with its choices side by side or stacked, keeps the same scroll view and offset.
     @MainActor
     func testChooserKeepsItsScrollViewAcrossShapeChanges() throws {
         let entries = (0..<30).map { StoryWorkoutEntry(title: "Exercise \($0)", option: .routine(UUID())) }
         let window = UIWindow(frame: CGRect(x: 0, y: 0, width: 669, height: 951))
-        let controller = UIHostingController(rootView: ChooserStyleHost(style: .standard, entries: entries))
+        let controller = UIHostingController(rootView: ChooserHost(size: CGSize(width: 357, height: 314), entries: entries))
         window.rootViewController = controller
         window.makeKeyAndVisible()
         func settle() {
@@ -180,19 +166,15 @@ final class DuoScreenRenderTests: XCTestCase {
         before.contentOffset.y = 120
         settle()
         XCTAssertEqual(before.contentOffset.y, 120, accuracy: 0.5, "the list can scroll")
-        for style in [StoryChoicesStyle.wide, .tent, .standard] {
-            controller.rootView = ChooserStyleHost(style: style, entries: entries)
+        for size in [CGSize(width: 558, height: 202), CGSize(width: 317, height: 314), CGSize(width: 357, height: 314)] {
+            controller.rootView = ChooserHost(size: size, entries: entries)
             controller.view.setNeedsLayout()
             settle()
             settle()
             let after = try XCTUnwrap(scrollViews(controller.view).first)
-            if style == .wide {
-                XCTAssertGreaterThan(after.frame.height, 400, "the big style applied")
-            } else if style == .standard {
-                XCTAssertEqual(after.frame.height, 190, accuracy: 1, "the standard style applied")
-            }
-            XCTAssertTrue(after === before, "\(style) kept the scroll view")
-            XCTAssertEqual(after.contentOffset.y, 120, accuracy: 0.5, "\(style) kept the scroll position")
+            XCTAssertEqual(after.frame.width, size.width - 32, accuracy: 1, "\(size) applied")
+            XCTAssertTrue(after === before, "\(size) kept the scroll view")
+            XCTAssertEqual(after.contentOffset.y, 120, accuracy: 0.5, "\(size) kept the scroll position")
         }
         window.isHidden = true
     }
@@ -280,7 +262,11 @@ final class DuoScreenRenderTests: XCTestCase {
                 save(result.image, "story-\(item.name)-\(name)")
                 let anchors = result.snapshotMeasuredAnchors
                 let controls = ["story.close", "story.history", "story.auto", "story.speed", "story.skip"]
-                let blocks = controls + ["story.dialogue", "story.workout"]
+                // The last line stays behind the chooser unseen, except on a laptop.
+                let isLaptop: Bool
+                if case .laptop = item.shape { isLaptop = true } else { isLaptop = false }
+                let boxes = (name == "line" || isLaptop ? ["story.dialogue"] : []) + ["story.workout"]
+                let blocks = controls + boxes
                 for id in blocks {
                     guard let frame = anchors[id] else { continue }
                     if case .laptop(let band) = item.shape {
@@ -331,7 +317,7 @@ final class DuoScreenRenderTests: XCTestCase {
                         for second in present[(index + 1)...] {
                             XCTAssertFalse(first.1.intersects(second.1), "\(item.name) \(name): \(first.0) overlaps \(second.0)")
                         }
-                        for id in ["story.dialogue", "story.workout"] {
+                        for id in boxes {
                             if let block = anchors[id] {
                                 XCTAssertFalse(first.1.intersects(block), "\(item.name) \(name): \(first.0) overlaps \(id)")
                             }
@@ -339,24 +325,16 @@ final class DuoScreenRenderTests: XCTestCase {
                     }
                     if name == "workout" {
                         let panel = try XCTUnwrap(anchors["story.workout"], "tent: the chooser")
-                        XCTAssertLessThanOrEqual(panel.maxY, item.size.height + 0.5)
-                        XCTAssertLessThanOrEqual(panel.height, 0.45 * item.size.height + 0.5)
+                        let sheet = try XCTUnwrap(anchors["story.panel"], "tent: the sheet")
+                        XCTAssertEqual(sheet.maxY, item.size.height, accuracy: 0.5)
+                        XCTAssertLessThanOrEqual(sheet.height, 0.55 * item.size.height + 0.5)
                         let touch = ["story.workout.today", "story.workout.routines", "story.workout.quickStart",
                                      "story.workout.notToday", "story.workout.neverMind"]
                             .compactMap { anchors[$0] }
                         XCTAssertEqual(touch.count, 5, "tent: all five choices are drawn")
-                        // The default root card hugs its buttons with the big chooser's 12 pt padding, not a fixed box.
-                        let top = touch.map(\.minY).min() ?? 0
-                        let bottom = touch.map(\.maxY).max() ?? 0
-                        XCTAssertEqual(panel.minY, top - 12, accuracy: 1.5, "tent: the card starts 12 pt above its buttons")
-                        XCTAssertEqual(panel.maxY, bottom + 12, accuracy: 1.5, "tent: the card ends 12 pt below its buttons")
-                        // One surface: the card carries the porcelain and the floor has stepped aside.
-                        XCTAssertNil(anchors["story.floor"], "tent: no floor shows behind the chooser")
-                        XCTAssertNotNil(anchors["story.floor.hidden"], "tent: the floor is the one that faded")
-                        let solid = try XCTUnwrap(anchors["story.workout.solid"], "tent: the card has its own porcelain")
-                        XCTAssertEqual(solid.minY, panel.minY, accuracy: 1)
-                        XCTAssertEqual(solid.maxY, panel.maxY, accuracy: 1)
+                        XCTAssertEqual(Set(touch.prefix(3).map(\.minY)).count, 1, "tent: wide enough for one row")
                         for frame in touch {
+                            XCTAssertTrue(panel.contains(frame), "tent: every choice shows without scrolling")
                             XCTAssertGreaterThanOrEqual(frame.height, 44 - 0.5)
                             XCTAssertFalse(frame.intersects(anchors["story.close"] ?? .null), "tent: clear of the dock column")
                         }
@@ -371,7 +349,6 @@ final class DuoScreenRenderTests: XCTestCase {
                     // Closed: the controls stand in the dock strip below the clock block (382, 0, 84, 174).
                     let present = controls.compactMap { id in anchors[id].map { (id, $0) } }
                     XCTAssertEqual(present.count, name == "line" ? 5 : 2, "\(item.name) \(name): the controls are drawn")
-                    XCTAssertEqual(anchors["story.floor.hidden"] != nil, name == "workout", "closed: the floor fades at the chooser")
                     for (index, first) in present.enumerated() {
                         XCTAssertGreaterThanOrEqual(first.1.minX, 382 - 0.5, "\(first.0) is in the strip")
                         XCTAssertLessThanOrEqual(first.1.maxX, 466 + 0.5, "\(first.0)")
@@ -396,19 +373,17 @@ final class DuoScreenRenderTests: XCTestCase {
                             XCTAssertFalse(first.1.intersects(second.1), "\(first.0) overlaps \(second.0)")
                         }
                     }
-                    for id in ["story.dialogue", "story.workout"] {
-                        if let block = anchors[id] {
-                            XCTAssertGreaterThanOrEqual(block.minX, 0.42 * item.size.width - 0.5, "\(item.name) \(name): \(id)")
-                            XCTAssertGreaterThanOrEqual(block.minY, 70 - 0.5, "\(item.name) \(name): \(id) is below the cutout")
-                        }
+                    let sheet = try XCTUnwrap(anchors["story.panel"], item.name)
+                    XCTAssertEqual(sheet.minX, gutter.maxX + 18, accuracy: 0.5, "\(item.name) \(name): right of the fold")
+                    XCTAssertEqual(sheet.maxX, item.size.width - 84, accuracy: 0.5, "\(item.name) \(name): to the strip")
+                    XCTAssertGreaterThanOrEqual(sheet.minY, 70 - 0.5, "\(item.name) \(name): below the cutout")
+                    for id in boxes {
+                        if let block = anchors[id] { XCTAssertTrue(sheet.contains(block), "\(item.name) \(name): \(id)") }
                     }
                 }
                 if case .wide = item.shape, name == "workout" {
-                    let panel = try XCTUnwrap(anchors["story.workout"], "wide: the chooser")
-                    XCTAssertLessThanOrEqual(panel.height, 0.45 * item.size.height + 0.5, "wide: capped at 45%")
-                    XCTAssertGreaterThan(panel.height, 250, "wide: a big box")
                     for id in ["story.workout.today", "story.workout.quickStart"] {
-                        if let button = anchors[id] { XCTAssertGreaterThanOrEqual(button.height, 64 - 0.5, id) }
+                        if let button = anchors[id] { XCTAssertGreaterThanOrEqual(button.height, 56 - 0.5, id) }
                     }
                     XCTAssertNotNil(anchors["story.sprite"], "she stays on the left at the chooser")
                 }
@@ -500,25 +475,5 @@ final class DuoScreenRenderTests: XCTestCase {
             XCTAssertEqual(model.phase, .awaitingWorkout)
         }
         window.isHidden = true
-    }
-
-    /// The dialogue's scroll view sits inside this panel: it must be the same view whether the text floats or not, or a
-    /// fold or a turn mid-line loses the scroll position (Sol F2).
-    func testTheDialogueKeepsItsViewWhenTheTextStartsAndStopsFloating() async throws {
-        for isNarration in [false, true] {
-            let box = ShapeBox()
-            let probe = Probe()
-            let controller = UIHostingController(rootView: PanelHost(box: box, probe: probe, isNarration: isNarration))
-            let window = UIWindow(frame: CGRect(origin: .zero, size: wideSize))
-            window.rootViewController = controller
-            window.makeKeyAndVisible()
-            try await Task.sleep(nanoseconds: 150_000_000)
-            for shape in [WindowShape.wide(gutter: nil), .phone, .wide(gutter: gutter), .shortWide] {
-                box.shape = shape
-                try await Task.sleep(nanoseconds: 150_000_000)
-            }
-            XCTAssertEqual(probe.tokens.count, 1, "narration \(isNarration): one view through every change of shape")
-            window.isHidden = true
-        }
     }
 }

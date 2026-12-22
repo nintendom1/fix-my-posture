@@ -235,13 +235,13 @@ struct StoryPlayerView<WorkoutStep: View>: View {
                 let layout = layout(in: proxy.size)
                 flatHalf(layout)
                 stage(layout)
-                    .frame(width: layout.scene.width, height: layout.scene.height)
+                    .frame(width: layout.backdrop.width, height: layout.backdrop.height)
                     .clipped()
                     .contentShape(Rectangle())
                     .onTapGesture(perform: tapStory)
                     .accessibilityHidden(true)
                 tapPad(layout)
-                content(layout)
+                pane(layout)
                 let _ = DesignAudit.publish("story", layout, enabled: designAuditEnabled)
             }
             .frame(width: proxy.size.width, height: proxy.size.height, alignment: .topLeading)
@@ -367,11 +367,12 @@ struct StoryPlayerView<WorkoutStep: View>: View {
             }
     }
 
-    /// What a laptop's flat half is drawn on: plain porcelain. Empty when the scene fills the window.
+    /// A laptop's flat half: the same porcelain, which the pad and the chooser stand on. Empty elsewhere.
     private func flatHalf(_ layout: StoryLayout) -> some View {
         RePhaseColors.porcelain
-            .frame(width: layout.container.width, height: max(0, layout.container.height - layout.scene.height))
-            .offset(y: layout.scene.height)
+            .frame(width: layout.container.width, height: max(0, layout.container.height - layout.backdrop.height))
+            .designAnchor("story.flatHalf", role: .panel)
+            .offset(y: layout.backdrop.height)
             .opacity(entrance.backdropOpacity)
             .allowsHitTesting(false)
             .accessibilityHidden(true)
@@ -403,112 +404,61 @@ struct StoryPlayerView<WorkoutStep: View>: View {
         }
     }
 
-    /// The text, chooser and controls stand in the layout's column. A row of controls rides just above the ground; a
-    /// column is drawn exactly at `layout.controls`, measured from the column's top, whatever the ground's height.
-    private func content(_ layout: StoryLayout) -> some View {
-        // A column's slot takes all the room above the ground, so it starts at the top and never pushes the ground.
-        let isColumn = layout.controlsBox != nil
-        return VStack(alignment: .leading, spacing: 0) {
-            Spacer(minLength: 0)
-            controls(layout)
-                .frame(width: layout.controlsBox?.width, height: layout.controlsBox?.height, alignment: .topLeading)
-                .frame(minHeight: isColumn ? 0 : nil, maxHeight: isColumn ? .infinity : nil, alignment: .topLeading)
-                // A column in the strip stands over the ground's edge, not under it.
-                .zIndex(1)
-                .padding(.leading, layout.controlsMargin)
-                .padding(.trailing, layout.controlsMargin + layout.trailingInset)
-                .padding(.bottom, isColumn ? 0 : layout.controlsBottomGap)
-                .offset(x: layout.controlsOffset.width,
-                        y: isColumn ? layout.controls.minY - layout.column.minY : layout.controlsOffset.height)
-            ground(layout)
-        }
-        .frame(width: layout.column.width, height: layout.column.height)
-        .offset(x: layout.column.minX, y: layout.column.minY)
-    }
-
-    /// The opaque ground under the text box. It runs to the bottom of the screen and hides where her art is cut.
-    private func ground(_ layout: StoryLayout) -> some View {
-        box(layout)
-        .environment(\.storyChoicesStyle, layout.choicesStyle)
-        .environment(\.storyChoicesSolid, layout.solidChoices)
-        .frame(maxWidth: .infinity, minHeight: layout.textHeight, alignment: .bottom)
-        .offset(y: entrance.dialogueYOffset)
-        .opacity(entrance.dialogueOpacity)
-        .padding(.leading, layout.horizontalMargin)
-        .padding(.trailing, layout.horizontalMargin + layout.trailingInset)
-        .padding(.top, layout.groundTopPadding)
-        .padding(.bottom, layout.groundBottomPadding)
-        .background(alignment: .bottomTrailing) {
-            // The floor runs the window's width even when the column is only the right part of it. Where the text
-            // floats over the picture there is no floor.
-            // One value names the floor and hides it, so a test that finds the name finds the opacity too.
-            let floorHidden = layout.solidChoices && isAtMenu
-            UnevenRoundedRectangle(topLeadingRadius: 22, topTrailingRadius: 22, style: .continuous)
-                .fill(RePhaseColors.porcelain)
-                .frame(width: layout.ground.width)
-                // Named apart while hidden, so a test can tell the one surface from two.
-                .designAnchor(floorHidden ? "story.floor.hidden" : "story.floor", role: .panel)
-                // In place as soon as she starts to fade in, ahead of the words.
-                .opacity(max(entrance.dialogueOpacity, min(1, entrance.companionOpacity * 4)))
-                .onTapGesture(perform: tapStory)
-                .accessibilityHidden(true)
-                .opacity(layout.floatsText ? 0 : 1)
-                .allowsHitTesting(!layout.floatsText)
-                // The tent's chooser is its own solid card, so the floor steps aside while it shows: one surface.
-                .opacity(floorHidden ? 0 : 1)
-                .animation(reduceMotion ? nil : .easeInOut(duration: StoryLayout.boxSeconds), value: isAtMenu)
-        }
-    }
-
-    /// The text and, in its place, the chooser, in one structure for every shape: only values change when the window
-    /// folds or turns, so the line's scroll position and the chooser's page stay. Where the chooser is large
-    /// (`resizes`) the box's frame animates from the text's height to the choices' (it stands on the same bottom edge,
-    /// so it grows upward over the picture while the ground keeps the text's height), the text fades out and the
-    /// choices fade in. With Reduce Motion the frame changes at once and only the contents cross-fade.
-    private func box(_ layout: StoryLayout) -> some View {
-        let resizes = layout.choicesStyle.resizes
-        let height = isAtMenu ? layout.choices.height : layout.textHeight
-        let fade = Animation.easeInOut(duration: reduceMotion ? TimelineMath.reducedFadeDuration : StoryLayout.boxSeconds)
-        return ZStack(alignment: .bottom) {
-            if !isAtMenu || layout.keepsTextAtMenu || resizes {
-                text(height: resizes ? height : layout.textHeight, keepsLastLine: layout.keepsTextAtMenu || resizes,
-                     floats: layout.floatsText, fills: resizes)
-                    .opacity(resizes && isAtMenu ? 0 : 1)
-                    .allowsHitTesting(!(resizes && isAtMenu))
-                    .accessibilityHidden(resizes && isAtMenu)
-            }
+    /// The sheet, the text box, what takes its place, and the buttons, each at the rectangle the layout plans for it.
+    /// One structure for every posture: folding or turning only changes rectangles, so the line's scroll position and
+    /// the chooser's page stay.
+    private func pane(_ layout: StoryLayout) -> some View {
+        StoryPane(layout: layout, isAtMenu: isAtMenu) {
+            controls
+            sheet.layoutValue(key: StoryPane.PartKey.self, value: .sheet)
+            text(layout).layoutValue(key: StoryPane.PartKey.self, value: .text)
             if isAtMenu {
-                // Only a laptop moves the chooser, onto the pad; the same view either way, so its page stays.
                 menu
                     .designAnchor("story.choices", role: .panel)
-                    .frame(height: resizes ? nil : layout.menuSlot.height, alignment: .top)
-                    // A chooser that stands over the text box's place without growing the ground takes its own height.
-                    .fixedSize(horizontal: false,
-                               vertical: !resizes && layout.menuSlot.height == nil && layout.menuSlot.layoutHeight != nil)
-                    .frame(height: resizes ? nil : layout.menuSlot.layoutHeight, alignment: .bottom)
-                    .offset(resizes ? .zero : layout.menuSlot.offset)
-                    .transition(resizes ? .opacity : .identity)
+                    .offset(y: entrance.dialogueYOffset)
+                    .opacity(entrance.dialogueOpacity)
+                    .layoutValue(key: StoryPane.PartKey.self, value: .choices)
+                    .transition(reduceMotion ? .opacity.animation(fade) : .rising(from: layout.text.height))
             }
         }
-        .animation(resizes ? fade.freezingWhenInactive : nil, value: isAtMenu)
-        .frame(height: resizes ? height : nil, alignment: .bottom)
-        .animation(resizes && !reduceMotion ? fade.freezingWhenInactive : nil, value: isAtMenu)
-        .frame(height: resizes ? layout.menuSlot.layoutHeight : nil, alignment: .bottom)
+        // With Reduce Motion nothing slides: the sheet is at its new height at once and its contents cross-fade.
+        .animation(reduceMotion ? nil : fade, value: isAtMenu)
     }
 
-    /// The line being read, or an empty box of the same height between lines. With `fills` the box takes whatever
-    /// height it is given, so a growing frame grows it.
-    @ViewBuilder
-    private func text(height: CGFloat, keepsLastLine: Bool, floats: Bool, fills: Bool = false) -> some View {
-        if let line = model.line {
-            dialogue(line, height: height, revealed: model.revealedCount, isCurrent: true, floats: floats,
-                     fills: fills)
-        } else if keepsLastLine, isAtMenu, let last = model.history.last {
-            // The last line stays up behind the chooser: on a laptop it is read, sideways it fades out.
-            dialogue(last, height: height, revealed: last.text.count, isCurrent: false, floats: floats, fills: fills)
-        } else {
-            Color.clear.frame(height: height)
+    /// The change between the text and what takes its place.
+    private var fade: Animation {
+        .easeInOut(duration: reduceMotion ? TimelineMath.reducedFadeDuration : StoryLayout.growSeconds)
+            .freezingWhenInactive
+    }
+
+    /// The opaque porcelain everything is read on. It hides where her art is cut.
+    private var sheet: some View {
+        UnevenRoundedRectangle(topLeadingRadius: 22, topTrailingRadius: 22, style: .continuous)
+            .fill(RePhaseColors.porcelain)
+            // The goldens know it by its first name.
+            .designAnchor("story.floor")
+            .designAnchor("story.panel", role: .panel)
+            // In place as soon as she starts to fade in, ahead of the words.
+            .opacity(max(entrance.dialogueOpacity, min(1, entrance.companionOpacity * 4)))
+            .onTapGesture(perform: tapStory)
+            .accessibilityHidden(true)
+    }
+
+    /// The line being read, or nothing between lines. The last line stays behind the chooser: a laptop still shows it,
+    /// elsewhere it is faded out in its place.
+    private func text(_ layout: StoryLayout) -> some View {
+        let isHidden = isAtMenu && !layout.keepsTextAtMenu
+        return ZStack {
+            if let line = model.line ?? (isAtMenu ? model.history.last : nil) {
+                dialogue(line, revealed: model.line == nil ? line.text.count : model.revealedCount,
+                         isCurrent: model.line != nil)
+            }
         }
+        .offset(y: entrance.dialogueYOffset)
+        .opacity(entrance.dialogueOpacity)
+        .animation(fade) { $0.opacity(isHidden ? 0 : 1) }
+        .allowsHitTesting(!isHidden)
+        .accessibilityHidden(isHidden)
     }
 
     /// What takes the text box's place: the workout chooser, or why the scene can't play.
@@ -518,42 +468,29 @@ struct StoryPlayerView<WorkoutStep: View>: View {
     }
 
     /// Close, then the reading controls. At the workout step and on a broken scene only Close and History apply.
-    private func controls(_ layout: StoryLayout) -> some View {
-        let axis = layout.controlsAxis
-        let reads = model.phase != .awaitingWorkout && !isFailed
-        // The same buttons either way, so a turn mid-line keeps them.
-        let arrangement = axis == .horizontal ? AnyLayout(HStackLayout(spacing: 10))
-                                              : AnyLayout(VStackLayout(spacing: layout.columnGap))
-        return arrangement {
-            controlButton("xmark", label: StoryAccessibility.close, id: "story.close",
-                          cue: .menuBack) { asksToClose = true }
-            // A row keeps Close at its start; a column keeps every button at the same spacing from the top.
-            if axis == .horizontal { Spacer(minLength: 0) }
-            if reads {
-                controlButton(
-                    model.isAutoOn ? "forward.circle.fill" : "forward.circle",
-                    label: StoryAccessibility.auto(isOn: model.isAutoOn),
-                    id: "story.auto"
-                ) { model.isAutoOn.toggle() }
-                controlButton(
-                    "gauge.with.dots.needle.50percent",
-                    label: StoryAccessibility.speed(model.textSpeed),
-                    id: "story.speed"
-                ) { model.textSpeed = model.textSpeed.next }
+    @ViewBuilder
+    private var controls: some View {
+        controlButton(.close, "xmark", label: StoryAccessibility.close, id: "story.close",
+                      cue: .menuBack) { asksToClose = true }
+        if !isAtMenu {
+            controlButton(.auto, model.isAutoOn ? "forward.circle.fill" : "forward.circle",
+                          label: StoryAccessibility.auto(isOn: model.isAutoOn), id: "story.auto") {
+                model.isAutoOn.toggle()
             }
-            controlButton("text.bubble", label: StoryAccessibility.history, id: "story.history") { showsHistory = true }
-            if reads {
-                controlButton("forward.end", label: StoryAccessibility.skip, id: "story.skip") { model.skip() }
-                    .disabled(!model.canSkip)
-            }
+            controlButton(.speed, "gauge.with.dots.needle.50percent", label: StoryAccessibility.speed(model.textSpeed),
+                          id: "story.speed") { model.textSpeed = model.textSpeed.next }
         }
-        .opacity(entrance.dialogueOpacity)
+        controlButton(.history, "text.bubble", label: StoryAccessibility.history, id: "story.history") {
+            showsHistory = true
+        }
+        if !isAtMenu {
+            controlButton(.skip, "forward.end", label: StoryAccessibility.skip, id: "story.skip") { model.skip() }
+                .disabled(!model.canSkip)
+        }
     }
 
-    private var isFailed: Bool { if case .failed = model.phase { return true }; return false }
-
-    private func controlButton(_ symbol: String, label: String, id: String, cue: SynthCue = .menuSelect,
-                               action: @escaping () -> Void) -> some View {
+    private func controlButton(_ control: StoryControl, _ symbol: String, label: String, id: String,
+                               cue: SynthCue = .menuSelect, action: @escaping () -> Void) -> some View {
         TapButton(cue: cue, action: action) {
             Image(systemName: symbol)
                 .font(.system(size: 17, weight: .medium))
@@ -566,10 +503,13 @@ struct StoryPlayerView<WorkoutStep: View>: View {
         .accessibilityIdentifier(id)
         .accessibilityLabel(label)
         .designAnchor(id, role: .control)
+        .opacity(entrance.dialogueOpacity)
+        .layoutValue(key: StoryPane.PartKey.self, value: .control(control))
+        // Read first by VoiceOver, drawn over the sheet.
+        .zIndex(1)
     }
 
-    private func dialogue(_ line: StoryLine, height: CGFloat, revealed: Int, isCurrent: Bool,
-                          floats: Bool, fills: Bool = false) -> some View {
+    private func dialogue(_ line: StoryLine, revealed: Int, isCurrent: Bool) -> some View {
         VStack(alignment: .leading, spacing: 6) {
             if let label = line.label {
                 Text(label)
@@ -595,9 +535,8 @@ struct StoryPlayerView<WorkoutStep: View>: View {
             .id(line.id)
         }
         .padding(16)
-        .frame(maxWidth: .infinity, minHeight: fills ? nil : height, maxHeight: fills ? .infinity : height,
-               alignment: .topLeading)
-        .modifier(DialoguePanelStyle(isNarration: line.isNarration, floats: floats))
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        .modifier(DialoguePanelStyle(isNarration: line.isNarration))
         .contentShape(Rectangle())
         .onTapGesture(perform: tapStory)
         .designAnchor("story.dialogue", role: .panel)
@@ -611,21 +550,30 @@ struct StoryPlayerView<WorkoutStep: View>: View {
 
     private func problemPanel(_ message: String) -> some View {
         VStack(alignment: .leading, spacing: 10) {
-            Text("This scene can't play")
-                .font(HomeStyle.sectionHeading)
-                .foregroundStyle(HomeStyle.ink)
-            Text(message)
-                .font(HomeStyle.body)
-                .foregroundStyle(HomeStyle.muted)
+            // At large text the reason scrolls, so Close stays in reach.
+            CappedHeight {
+                ScrollView {
+                    VStack(alignment: .leading, spacing: 10) {
+                        Text("This scene can't play")
+                            .font(HomeStyle.sectionHeading)
+                            .foregroundStyle(HomeStyle.ink)
+                        Text(message)
+                            .font(HomeStyle.body)
+                            .foregroundStyle(HomeStyle.muted)
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .designAuditScrollContent("story.problem")
+                }
+                .scrollBounceBehavior(.basedOnSize)
+                .designAuditScrollViewport("story.problem")
+            }
             TapButton(cue: .menuBack, action: onClose) { Text(HomeAccessibility.closeStory) }
                 .buttonStyle(.rePhasePrimary)
                 .designAnchor("story.problem.close", role: .control)
         }
         .padding(16)
-        .frame(maxWidth: .infinity, alignment: .leading)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .rePhasePanel()
-        // The floor steps aside at a failed scene too, so where the chooser is solid this panel is as well.
-        .modifier(StoryProblemBacking())
         .designAnchor("story.problem", role: .card)
     }
 
@@ -731,22 +679,85 @@ struct StoryTypedText: View {
     }
 }
 
+/// Places the player's parts at the rectangles `StoryLayout` plans, in the container's own coordinates. Only the
+/// chooser's height comes from its content; the layout caps it and grows the sheet to hold it.
+private struct StoryPane: Layout {
+    enum Part { case sheet, text, choices, control(StoryControl) }
+    struct PartKey: LayoutValueKey { static let defaultValue = Part.sheet }
+
+    let layout: StoryLayout
+    let isAtMenu: Bool
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize { layout.container }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        var choices = layout.choices(height: 0)
+        for subview in subviews {
+            guard case .choices = subview[PartKey.self] else { continue }
+            choices = layout.choices(height: subview.sizeThatFits(.init(width: choices.width, height: nil)).height)
+        }
+        let sheet = isAtMenu ? layout.panel(choicesHeight: choices.height) : layout.panel
+        for subview in subviews {
+            let rect: CGRect
+            switch subview[PartKey.self] {
+            case .sheet: rect = sheet
+            case .text: rect = layout.text
+            case .choices: rect = choices
+            case .control(let control): rect = layout.place(control, over: sheet, atMenu: isAtMenu)
+            }
+            subview.place(at: CGPoint(x: bounds.minX + rect.minX, y: bounds.minY + rect.minY),
+                          proposal: ProposedViewSize(rect.size))
+        }
+    }
+}
+
+/// The part of the chooser the growing sheet has reached: its top is cut by what the sheet has yet to grow, so it never
+/// shows over the picture.
+private struct SheetReveal: Shape {
+    var progress: CGFloat
+    /// The height the sheet's box grows from.
+    let start: CGFloat
+
+    var animatableData: CGFloat {
+        get { progress }
+        set { progress = newValue }
+    }
+
+    func path(in rect: CGRect) -> Path {
+        let hidden = (1 - progress) * max(0, rect.height - start)
+        // Out to the sheet's edges, so the box keeps its shadow.
+        return Path(CGRect(x: rect.minX - StoryLayout.margin, y: rect.minY - StoryStagingMath.floorTopPadding + hidden,
+                           width: rect.width + 2 * StoryLayout.margin,
+                           height: rect.height - hidden + StoryStagingMath.floorTopPadding + StoryLayout.margin))
+    }
+}
+
+private struct SheetRevealModifier: ViewModifier {
+    let progress: CGFloat
+    let start: CGFloat
+
+    func body(content: Content) -> some View { content.clipShape(SheetReveal(progress: progress, start: start)) }
+}
+
+private extension AnyTransition {
+    /// Fades in at the pace the sheet grows from a box of this height.
+    static func rising(from start: CGFloat) -> AnyTransition {
+        .modifier(active: SheetRevealModifier(progress: 0, start: start),
+                  identity: SheetRevealModifier(progress: 1, start: start)).combined(with: .opacity)
+    }
+}
+
 /// Speech sits in a firm glass panel; narration in a lighter one with a rule down its edge, so the two read apart.
-/// The content always stands in the same place: folding or turning the phone only changes the values of the layers
-/// behind and over it, so a long line keeps its scroll position.
 struct DialoguePanelStyle: ViewModifier {
     let isNarration: Bool
-    /// The panel floats over the picture, so it blurs what is behind it.
-    var floats = false
 
     func body(content: Content) -> some View {
         let panel = RePhasePanelShape()
         content
             .background {
                 ZStack {
-                    // Narration is frosted either way; speech is frosted only over the picture.
-                    panel.fill(.thinMaterial).opacity(isNarration ? 0.6 : (floats ? 1 : 0))
-                    panel.fill(Color.white.opacity(isNarration ? (floats ? 0.5 : 0.38) : 0))
+                    panel.fill(.thinMaterial).opacity(isNarration ? 0.6 : 0)
+                    panel.fill(Color.white.opacity(isNarration ? 0.38 : 0))
                     panel.fill(LinearGradient(colors: [Color(hex: 0xFFFFFF, alpha: 0.875),
                                                        Color(hex: 0xF4FAF9, alpha: 0.745)],
                                               startPoint: .topLeading, endPoint: .bottomTrailing))
@@ -820,16 +831,5 @@ struct StoryHistoryView: View {
             }
         }
         .presentationDetents([.medium, .large])
-    }
-}
-
-/// Solid porcelain under the failed-scene panel wherever the chooser is solid, since the floor is not under it.
-private struct StoryProblemBacking: ViewModifier {
-    @Environment(\.storyChoicesSolid) private var solid
-
-    func body(content: Content) -> some View {
-        content.background {
-            if solid { RePhasePanelShape().fill(RePhaseColors.porcelain).designAnchor("story.problem.solid") }
-        }
     }
 }

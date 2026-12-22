@@ -290,6 +290,7 @@ final class DuoAuditTests: XCTestCase {
             "truncated": record(CGRect(x: 20, y: 200, width: 100, height: 20), .text,
                                 text: DesignTextProbe(wrappedHeight: 20, idealWidth: 180, singleLine: true)),
             "farSide": record(CGRect(x: 20, y: 250, width: 44, height: 44), .control),
+            "covered": record(CGRect(x: 40, y: 480, width: 44, height: 44), .control),
             "twice": record(CGRect(x: 100, y: 100, width: 10, height: 10), .other, count: 2)
         ]
         let required = [
@@ -303,6 +304,7 @@ final class DuoAuditTests: XCTestCase {
             AuditRequirement(id: "short", role: .panel, bottomSurface: 0...382),
             AuditRequirement(id: "truncated", role: .text),
             AuditRequirement(id: "farSide", role: .control, dock: true),
+            AuditRequirement(id: "covered", role: .control, clearOf: ["short"]),
             AuditRequirement(id: "twice", role: .other),
             AuditRequirement(id: "absent", role: .text)
         ]
@@ -311,6 +313,7 @@ final class DuoAuditTests: XCTestCase {
         let expected: Set<ViolationID> = [
             ViolationID("R1", "onCutout", "cutout"), ViolationID("R1", "onCutout", "clock"),
             ViolationID("R2", "small", "size"), ViolationID("R2", "overlapA", "overlapB"),
+            ViolationID("R2", "covered", "short"),
             ViolationID("R3", "moved", "planned"), ViolationID("R4", "underStrip", "strip"),
             ViolationID("R5", "short", "bottom"), ViolationID("R6", "truncated", "width"),
             ViolationID("R4", "farSide", "strip"), ViolationID("R9", "farSide", "strip"),
@@ -472,9 +475,18 @@ final class DuoAuditTests: XCTestCase {
                                          scaledDialogueHeight: dialogue, chrome: chrome)
             finite(story, "story")
             if story.controlsAxis == .vertical {
-                let ids = ["close", "auto", "speed", "history", "skip"]
-                targets(DuoAuditManifest.storyControlSlots(story, ids: ids).map { ($0.key, $0.value) }
+                targets(StoryControl.allCases.map { ("\($0)", story.place($0, over: story.panel, atMenu: false)) }
                     .sorted { $0.0 < $1.0 }, "story")
+            }
+            // The sheet never enters the strip, nor meets a button, at any height of chooser.
+            for sheet in [story.panel, story.panel(choicesHeight: 0), story.panel(choicesHeight: 10_000)] {
+                if let strip = chrome.strip, sheet.intersection(strip.rect).width > 0.5 {
+                    failures.append(("story panel enters the strip", "\(sheet) \(strip.rect)"))
+                }
+                for control in StoryControl.allCases
+                where story.place(control, over: sheet, atMenu: false).intersects(sheet) {
+                    failures.append(("story \(control) meets the panel", "\(sheet)"))
+                }
             }
         }
         for accessibility in [false, true] {
