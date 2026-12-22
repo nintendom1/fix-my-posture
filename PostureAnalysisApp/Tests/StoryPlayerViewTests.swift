@@ -257,7 +257,7 @@ final class StoryPlayerViewTests: XCTestCase {
                     let result = try SnapshotHost.render(
                         GeometryReader { proxy in
                             StoryPlayerView(model: model, safeInsets: proxy.safeAreaInsets, onClose: {}) {
-                                DuoAuditManifest.chooser(page: page, longName: true, count: 12)
+                                DuoAuditManifest.chooser(page: page, longName: true, count: 24)
                             }
                             .ignoresSafeArea()
                             .environment(\.reduceMotionRequest, true)
@@ -268,7 +268,7 @@ final class StoryPlayerViewTests: XCTestCase {
                     let box = try XCTUnwrap(result.records["story.choices"], label).frame
                     XCTAssertEqual(try XCTUnwrap(result.snapshotMeasuredAnchors["story.workout"], label), box, label)
                     if page == .quickStart {
-                        XCTAssertGreaterThan(probe.content.height, probe.viewport.height + 20, "\(label): twelve do not fit")
+                        XCTAssertGreaterThan(probe.content.height, probe.viewport.height + 20, "\(label): they do not all fit")
                     }
                     guard probe.content.height > probe.viewport.height + 1 else { continue }
                     cutPages += 1
@@ -440,8 +440,7 @@ final class StoryPlayerViewTests: XCTestCase {
             }
         }
         XCTAssertGreaterThan(cut, 20)
-        XCTAssertEqual(faded, ["laptop line true", "laptop narration true", "laptop failed false", "tentRight failed false",
-                               "tentLeft failed false"], "only where one whole line fits")
+        XCTAssertEqual(faded, ["laptop line true", "laptop narration true", "tentRight failed false", "tentLeft failed false"], "only where one whole line fits")
     }
 
     /// A row left empty by two line separators is no place to end: the text ends at the line above it, which fades.
@@ -477,6 +476,36 @@ final class StoryPlayerViewTests: XCTestCase {
         descriptor = descriptor.withDesign(design) ?? descriptor
         if italic { descriptor = descriptor.withSymbolicTraits(.traitItalic) ?? descriptor }
         return UIFont(descriptor: descriptor, size: size)
+    }
+
+    /// A laptop's chooser has the flat half: every page hangs from under the buttons, and a list too long for it goes down to
+    /// the usual bottom margin and scrolls there.
+    func testTheLaptopsChooserUsesTheFlatHalf() throws {
+        let chrome = try XCTUnwrap(DuoPostureFixtures.named("laptop")).chrome
+        let pages: [(StoryWorkoutChooser.Page, Int, String)] = [
+            (.root, 3, "root"), (.routines, 3, "routines"), (.quickStart, 3, "quickStart"), (.quickStart, 24, "quickStartLong")]
+        for (page, count, name) in pages {
+            for type in [DynamicTypeSize.large, .accessibility5] {
+                let label = "laptop-chooser-\(name)-\(type)"
+                let model = try DuoAuditManifest.storyModel(state: "chooserRoot", long: false)
+                let result = try SnapshotHost.render(
+                    DuoAuditManifest.storyScreen(model, page: page, count: count), frameId: label, dynamicTypeSize: type,
+                    motionPolicy: .reduced, settleSeconds: 0.6, colorScheme: .light, chrome: chrome, imageScale: 2)
+                StorySnapshotOutput.write(result.image, name: label)
+                let box = try XCTUnwrap(result.snapshotMeasuredAnchors["story.workout"], label)
+                let row = try XCTUnwrap(result.snapshotMeasuredAnchors["story.close"], label)
+                XCTAssertEqual(box.minY, row.maxY + StoryLayout.controlsGap, accuracy: 0.5, "\(label): under the buttons")
+                XCTAssertLessThanOrEqual(box.maxY, 909.5, "\(label): above the bottom margin")
+                if count > 3 {
+                    // It may stop a little early, so that it is cut part way through a row.
+                    XCTAssertGreaterThan(box.maxY, 909 - 0.75 * StoryWorkoutChooser.choiceHeight, "\(label): down to the margin")
+                }
+                for (id, frame) in result.snapshotMeasuredAnchors
+                where id.hasPrefix("story.workout.entry") && !id.hasSuffix(".label") {
+                    XCTAssertGreaterThanOrEqual(frame.height, StoryWorkoutChooser.choiceHeight - 0.5, "\(label) \(id)")
+                }
+            }
+        }
     }
 
     /// A laptop's scene that fails before its first line leaves nothing on the upright half: no box, no bare sheet.

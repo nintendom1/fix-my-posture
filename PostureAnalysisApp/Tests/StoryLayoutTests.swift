@@ -125,13 +125,15 @@ final class StoryLayoutTests: XCTestCase {
         }
     }
 
-    /// A laptop's chooser stands on the flat half: past the fold's margin, on the window's bottom edge, at most 55% of it.
+    /// A laptop's chooser has the flat half: from under the buttons down to the usual bottom margin, and a short one hangs
+    /// from the buttons.
     func testTheLaptopsChooserStandsOnTheFlatHalf() {
         let layout = story(DuoPostures.laptop, 170)
         XCTAssertTrue(layout.keepsTextAtMenu)
         assertEqual(layout.choicesRegion, CGRect(x: 0, y: 495.5, width: 669, height: 455.5), "the flat half")
-        assertEqual(layout.choices(height: 5000), CGRect(x: 18, y: 712.475, width: 633, height: 196.525), "capped")
-        assertEqual(layout.choices(height: 178), CGRect(x: 18, y: 731, width: 633, height: 178), "as tall as its content")
+        assertEqual(layout.choices(height: 5000), CGRect(x: 18, y: 567.5, width: 633, height: 341.5), "all of it")
+        assertEqual(layout.choices(height: 5000), layout.pad, "the tap pad's place")
+        assertEqual(layout.choices(height: 178), CGRect(x: 18, y: 567.5, width: 633, height: 178), "as tall as its content")
         assertEqual(layout.panel(choicesHeight: 178), layout.panel, "the line's sheet stays")
     }
 

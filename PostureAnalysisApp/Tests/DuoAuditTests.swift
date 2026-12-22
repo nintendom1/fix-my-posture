@@ -760,6 +760,151 @@ final class DuoAuditTests: XCTestCase {
         }
     }
 
+    // MARK: Turned like fresh
+
+    /// The screen once it is at rest: drawn, and the same a tenth of a second later.
+    private func rested(_ screen: TurningScreen) throws -> [UInt8] {
+        var last = try picture(screen.window)
+        for _ in 0..<40 {
+            screen.settle(for: 0.1)
+            let now = try picture(screen.window)
+            let isDrawn = stride(from: 0, to: now.count, by: 404).contains { now[$0] != now[0] }
+            if isDrawn, now == last { return now }
+            last = now
+        }
+        return last
+    }
+
+    /// One audit screen in a running window that is folded and turned as the phone does it: the window's size, its safe
+    /// area and its hardware change one after the other, each with a layout of its own.
+    @MainActor
+    private final class TurningScreen {
+        let window: TurningWindow
+        private let state: ScreenState
+        private let box: TurnBox
+        private let previousKey: UIWindow?
+
+        init(_ state: ScreenState, in fixture: PostureFixture, content: AnyView? = nil) throws {
+            self.state = state
+            previousKey = UIApplication.shared.connectedScenes.compactMap { ($0 as? UIWindowScene)?.keyWindow }.first
+            box = TurnBox(chrome: fixture.chrome, content: try content ?? state.make(fixture, .large))
+            let scene = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first
+            window = try TurningWindow(windowScene: XCTUnwrap(scene))
+            window.insets = fixture.chrome.uiInsets
+            window.frame = CGRect(origin: .zero, size: fixture.chrome.size)
+            window.overrideUserInterfaceStyle = state.colorScheme == .dark ? .dark : .light
+            window.rootViewController = UIHostingController(rootView: TurnHost(box: box, colorScheme: state.colorScheme))
+            window.makeKeyAndVisible()
+            settle(for: 0.25)
+        }
+
+        /// - Parameter order: which of the six orders the three changes come in.
+        func turn(to fixture: PostureFixture, order: Int) throws {
+            let orders = [[0, 1, 2], [2, 1, 0], [1, 0, 2], [0, 2, 1], [1, 2, 0], [2, 0, 1]]
+            for step in orders[order % orders.count] {
+                switch step {
+                case 0: window.frame.size = fixture.chrome.size
+                case 1: window.insets = fixture.chrome.uiInsets
+                default:
+                    box.chrome = fixture.chrome
+                    // The workout's fixture is a picture of one posture, so it is made again; every other screen lives on.
+                    if state.screen == "workout" { box.content = try state.make(fixture, .large) }
+                }
+                pass()
+            }
+        }
+
+        func settle(for seconds: Double) {
+            let end = Date(timeIntervalSinceNow: seconds)
+            repeat { pass() } while Date() < end
+        }
+
+        private func pass() {
+            window.pinSafeArea()
+            window.setNeedsLayout()
+            window.layoutIfNeeded()
+            window.rootViewController?.view.setNeedsLayout()
+            window.rootViewController?.view.layoutIfNeeded()
+            _ = RunLoop.main.run(mode: .default, before: Date(timeIntervalSinceNow: 0.01))
+        }
+
+        func close() {
+            window.rootViewController?.presentedViewController?.dismiss(animated: false)
+            window.isHidden = true
+            previousKey?.makeKey()
+        }
+    }
+
+    /// The turns, from closed: to each tent and back, then through the inner screen's postures and splits.
+    private static let turns = ["tentLeft", "closed", "tentRight", "closed", "laptop", "book", "laptop", "flat", "closed",
+                                "splitFlat", "splitLeft", "closed"]
+
+    /// Every screen of the audit, folded and turned while it runs, ends drawn exactly as a window opened in that posture.
+    /// Anchors cannot show this: they tell where a view was put, not what the system still draws of it.
+    private func checkTurns(_ states: [ScreenState]) throws {
+        try withAnimations {
+            for (index, state) in states.enumerated() {
+                var expected: [String: [UInt8]] = [:]
+                for name in Set(Self.turns) {
+                    let fresh = try TurningScreen(state, in: XCTUnwrap(DuoPostureFixtures.named(name)))
+                    expected[name] = try rested(fresh)
+                    fresh.close()
+                }
+                let screen = try TurningScreen(state, in: XCTUnwrap(DuoPostureFixtures.named("closed")))
+                defer { screen.close() }
+                var from = "closed", bad: [String] = []
+                for (turn, name) in Self.turns.enumerated() {
+                    try screen.turn(to: XCTUnwrap(DuoPostureFixtures.named(name)), order: turn + index)
+                    let off = difference(try XCTUnwrap(expected[name]), try rested(screen))
+                    if off > 20 { bad.append("\(from) to \(name): \(off) pixels") }
+                    from = name
+                }
+                XCTAssertTrue(bad.isEmpty, "\(state.key) is not drawn as a fresh window: \(bad.joined(separator: ", "))")
+            }
+        }
+    }
+
+    func testStoryTurnsLikeAFreshWindow() throws { try checkTurns(DuoAuditManifest.story().filter { $0.variant == "base" }) }
+    func testWorkoutTurnsLikeAFreshWindow() throws {
+        try checkTurns(DuoAuditManifest.workout().filter { $0.variant == "base" })
+    }
+    /// Not the sheet: the system places it by the real scene, which a test's window does not turn.
+    /// On a simulated Duo that goes for the tab bar too, so this needs an ordinary iPhone, like the matrices.
+    func testOtherScreensTurnLikeAFreshWindow() throws {
+        try checkTurns((DuoAuditManifest.rating() + DuoAuditManifest.home() + DuoAuditManifest.complete()
+                        + DuoAuditManifest.roots()).filter { $0.variant == "base" })
+    }
+
+    /// The line after a turn: what the turn left wrong, a new line does not put right.
+    func testTheNextLineAfterATurnIsDrawnLikeAFreshWindow() throws {
+        let closed = try XCTUnwrap(DuoPostureFixtures.named("closed"))
+        let state = try XCTUnwrap(DuoAuditManifest.story().first { $0.state == "line" && $0.variant == "base" })
+        @MainActor func open() throws -> (TurningScreen, StoryPlayerModel) {
+            let model = try DuoAuditManifest.storyModel(state: "line", long: false)
+            return (try TurningScreen(state, in: closed, content: DuoAuditManifest.storyScreen(model)), model)
+        }
+        @MainActor func advance(_ screen: TurningScreen, _ model: StoryPlayerModel) throws -> [UInt8] {
+            XCTAssertTrue(model.tap())
+            model.revealAll()
+            XCTAssertEqual(model.line?.text, "The gym is quiet this early.")
+            return try rested(screen)
+        }
+        try withAnimations {
+            let (fresh, freshModel) = try open()
+            let expected = try advance(fresh, freshModel)
+            fresh.close()
+            for tent in ["tentLeft", "tentRight"] {
+                for order in 0..<6 {
+                    let (screen, model) = try open()
+                    try screen.turn(to: XCTUnwrap(DuoPostureFixtures.named(tent)), order: order)
+                    try screen.turn(to: closed, order: order)
+                    XCTAssertLessThan(difference(expected, try advance(screen, model)), 20, "\(tent) and back, order \(order)")
+                    screen.close()
+                }
+            }
+        }
+    }
+
     // MARK: A fold during the sheet's growth
 
     /// The picture as it is now, animations and all: anchors only ever report where a view is going.
@@ -1035,6 +1180,7 @@ final class DuoAuditTests: XCTestCase {
                         let isOnItsWay = layerFrames(window.layer).contains { frame in
                             frame.width > 200 && !(start + grown).contains {
                                 abs($0.minY - frame.minY) < 4 && abs($0.width - frame.width) < 4
+                                    && abs($0.height - frame.height) < 4
                             }
                         }
                         if isOnItsWay { caught = (window, box, model) }
@@ -1107,6 +1253,53 @@ final class DuoAuditTests: XCTestCase {
     }
 }
 
+/// A window whose safe area can change with it, as a turning phone's does.
+private final class TurningWindow: UIWindow {
+    var insets = UIEdgeInsets.zero
+    override var safeAreaInsets: UIEdgeInsets { insets }
+
+    /// Gives the content exactly these insets, whatever the simulator's own status bar adds.
+    func pinSafeArea() {
+        guard let controller = rootViewController else { return }
+        let actual = controller.view.safeAreaInsets, added = controller.additionalSafeAreaInsets
+        let wanted = UIEdgeInsets(top: insets.top - actual.top + added.top, left: insets.left - actual.left + added.left,
+                                  bottom: insets.bottom - actual.bottom + added.bottom,
+                                  right: insets.right - actual.right + added.right)
+        if wanted != added { controller.additionalSafeAreaInsets = wanted }
+    }
+}
+
+private extension WindowChrome {
+    var uiInsets: UIEdgeInsets {
+        UIEdgeInsets(top: safeInsets.top, left: safeInsets.leading, bottom: safeInsets.bottom, right: safeInsets.trailing)
+    }
+}
+
+@Observable
+private final class TurnBox {
+    var chrome: WindowChrome
+    var content: AnyView
+    init(chrome: WindowChrome, content: AnyView) {
+        self.chrome = chrome
+        self.content = content
+    }
+}
+
+private struct TurnHost: View {
+    let box: TurnBox
+    let colorScheme: ColorScheme
+
+    var body: some View {
+        box.content
+            .environment(\.dynamicTypeSize, .large)
+            .environment(\.motionPolicy, .reduced)
+            // The ghost never stops moving otherwise.
+            .environment(\.reduceMotionRequest, true)
+            .preferredColorScheme(colorScheme)
+            .windowChrome(box.chrome)
+    }
+}
+
 /// The posture a live host is in; changing it is folding or turning the phone.
 @Observable
 final class ChromeBox {
@@ -1126,7 +1319,7 @@ private struct ChromeStoryHost: View {
         let chrome = box.chrome
         ZStack(alignment: .topLeading) {
             StoryPlayerView(model: model, safeInsets: chrome.safeInsets, onClose: {}) {
-                DuoAuditManifest.chooser(page: box.page, longName: false, count: 12)
+                DuoAuditManifest.chooser(page: box.page, longName: false, count: 24)
             }
         }
         .frame(width: chrome.size.width, height: chrome.size.height)

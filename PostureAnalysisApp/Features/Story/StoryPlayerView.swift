@@ -397,6 +397,9 @@ struct StoryPlayerView<WorkoutStep: View>: View {
                 .padding(.top, frame.minY)
                 .offset(y: -layout.spriteRise(aspect: aspect, zoom: zoom, over: sheet))
                 .frame(width: layout.backdrop.width, height: layout.backdrop.height, alignment: .topLeading)
+                // A layer of her own for the clip to stand on. Without it the system draws the clip in her frame's place and
+                // leaves it there when a turn moves her, so she came back from a tent cut down the middle.
+                .compositingGroup()
                 .clipShape(BesideSheetClip(top: sheet.minY, span: layout.spriteSpanUnderSheet))
                 // With the sheet, which hides her cut edge all the way. With Reduce Motion both are there at once.
                 .animation(reduceMotion ? nil : fade, value: isAtMenu)
@@ -450,6 +453,7 @@ struct StoryPlayerView<WorkoutStep: View>: View {
             text(layout).layoutValue(key: StoryPane.PartKey.self, value: .text)
             if isAtMenu {
                 menu
+                    .environment(\.storyChoicesFillTheirRegion, layout.keepsTextAtMenu)
                     .designAnchor("story.choices", role: .panel)
                     .background(GeometryReader { proxy in
                         Color.clear.preference(key: ChooserKey.self, value: ChooserKey.Value(height: proxy.size.height))
@@ -457,7 +461,8 @@ struct StoryPlayerView<WorkoutStep: View>: View {
                     .offset(y: entrance.dialogueYOffset)
                     .opacity(entrance.dialogueOpacity)
                     .layoutValue(key: StoryPane.PartKey.self, value: .choices)
-                    .transition(reduceMotion ? .opacity.animation(fade) : .rising(from: layout.text.height))
+                    .transition(reduceMotion ? .opacity.animation(fade)
+                        : .growing(from: layout.text.height, down: layout.keepsTextAtMenu))
             }
         }
         // With Reduce Motion nothing slides: the sheet is at its new height at once and its contents cross-fade.
@@ -963,11 +968,12 @@ private struct StoryPane: Layout {
 }
 
 /// The part of the chooser the growing sheet has reached: its top is cut by what the sheet has yet to grow, so it never
-/// shows over the picture.
+/// shows over the picture. On a laptop it grows down from the buttons and its bottom is cut.
 private struct SheetReveal: Shape {
     var progress: CGFloat
     /// The height the sheet's box grows from.
     let start: CGFloat
+    let down: Bool
 
     var animatableData: CGFloat {
         get { progress }
@@ -977,7 +983,7 @@ private struct SheetReveal: Shape {
     func path(in rect: CGRect) -> Path {
         let hidden = (1 - progress) * max(0, rect.height - start)
         // Out to the sheet's edges, so the box keeps its shadow.
-        return Path(CGRect(x: rect.minX - StoryLayout.margin, y: rect.minY - StoryStagingMath.floorTopPadding + hidden,
+        return Path(CGRect(x: rect.minX - StoryLayout.margin, y: rect.minY - StoryStagingMath.floorTopPadding + (down ? 0 : hidden),
                            width: rect.width + 2 * StoryLayout.margin,
                            height: rect.height - hidden + StoryStagingMath.floorTopPadding + StoryLayout.margin))
     }
@@ -986,15 +992,18 @@ private struct SheetReveal: Shape {
 private struct SheetRevealModifier: ViewModifier {
     let progress: CGFloat
     let start: CGFloat
+    let down: Bool
 
-    func body(content: Content) -> some View { content.clipShape(SheetReveal(progress: progress, start: start)) }
+    func body(content: Content) -> some View {
+        content.clipShape(SheetReveal(progress: progress, start: start, down: down))
+    }
 }
 
 private extension AnyTransition {
     /// Fades in at the pace the sheet grows from a box of this height.
-    static func rising(from start: CGFloat) -> AnyTransition {
-        .modifier(active: SheetRevealModifier(progress: 0, start: start),
-                  identity: SheetRevealModifier(progress: 1, start: start)).combined(with: .opacity)
+    static func growing(from start: CGFloat, down: Bool) -> AnyTransition {
+        .modifier(active: SheetRevealModifier(progress: 0, start: start, down: down),
+                  identity: SheetRevealModifier(progress: 1, start: start, down: down)).combined(with: .opacity)
     }
 }
 

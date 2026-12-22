@@ -20,6 +20,7 @@ struct StoryWorkoutChooser: View {
     @State private var page = Page.root
     @Environment(\.effectiveReduceMotion) private var reduceMotion
     @Environment(\.dynamicTypeSize) private var typeSize
+    @Environment(\.storyChoicesFillTheirRegion) private var fillsRegion
     /// Where the choices and ways out stand in the scrolling content, for cutting it part way through one.
     @State private var rows: [ClosedRange<CGFloat>] = []
     /// Three choices stand side by side only where each gets this much, more at larger text.
@@ -27,7 +28,8 @@ struct StoryWorkoutChooser: View {
 
     static let choiceHeight: CGFloat = 56
     static let gap: CGFloat = 10
-    /// A list shows at most three and a half rows, about as tall as the first page.
+    /// A list shows at most three and a half rows, about as tall as the first page, unless the chooser has a region of its
+    /// own to fill.
     private static let listHeight = 3.5 * choiceHeight + 3 * gap
 
     init(today: StoryWorkoutEntry? = nil, routines: [StoryWorkoutEntry] = [], exercises: [StoryWorkoutEntry] = [],
@@ -51,7 +53,7 @@ struct StoryWorkoutChooser: View {
         let scrollsAll = typeSize.isAccessibilitySize
         VStack(alignment: .leading, spacing: Self.gap) {
             if !scrollsAll { header }
-            CappedHeight(maximum: page == .root || scrollsAll ? .infinity : Self.listHeight, rows: rows) {
+            CappedHeight(maximum: page == .root || scrollsAll || fillsRegion ? .infinity : Self.listHeight, rows: rows) {
                 ScrollView {
                     VStack(alignment: .leading, spacing: Self.gap) {
                         if scrollsAll { header }
@@ -191,6 +193,18 @@ struct StoryWorkoutChooser: View {
         })
         .accessibilityIdentifier("story.workout.\(id)")
         .designAnchor("story.workout.\(id)", role: .control)
+    }
+}
+
+private struct StoryChoicesFillTheirRegionKey: EnvironmentKey {
+    static let defaultValue = false
+}
+
+extension EnvironmentValues {
+    /// True where the chooser covers nothing, as on a laptop's flat half: a list may be as long as the room there.
+    var storyChoicesFillTheirRegion: Bool {
+        get { self[StoryChoicesFillTheirRegionKey.self] }
+        set { self[StoryChoicesFillTheirRegionKey.self] = newValue }
     }
 }
 

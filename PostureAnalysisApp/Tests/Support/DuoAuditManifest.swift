@@ -114,12 +114,28 @@ enum DuoAuditManifest {
     @MainActor
     static func chooser(page: StoryWorkoutChooser.Page, longName: Bool, count: Int = 3) -> StoryWorkoutChooser {
         let exercises = (longName ? [longestExercise.displayName] : [])
-            + ["Shoulder Press", "Hammer Curl", "Air Squat"] + (4...12).map { "Exercise \($0)" }
+            + ["Shoulder Press", "Hammer Curl", "Air Squat"] + (4...30).map { "Exercise \($0)" }
         return StoryWorkoutChooser(
             today: StoryWorkoutEntry(title: "Today's Session", option: .todaySession),
             routines: routines,
             exercises: exercises.prefix(count).map { StoryWorkoutEntry(title: $0, option: .routine(UUID())) },
             page: page, onLaunch: { _ in }, onNotToday: {})
+    }
+
+    @MainActor
+    static func storyScreen(_ model: StoryPlayerModel, page: StoryWorkoutChooser.Page = .root,
+                            longName: Bool = false, count: Int = 3) -> AnyView {
+        AnyView(GeometryReader { proxy in
+            ZStack {
+                RePhaseColors.porcelain.ignoresSafeArea()
+                StoryPlayerView(model: model, safeInsets: proxy.safeAreaInsets, onClose: {}) {
+                    chooser(page: page, longName: longName, count: count)
+                }
+                .ignoresSafeArea()
+                // The sheet at its height at once, never on its way there.
+                .environment(\.reduceMotionRequest, true)
+            }
+        })
     }
 
     static func story() -> [ScreenState] {
@@ -134,17 +150,7 @@ enum DuoAuditManifest {
                     screen: "story", state: state, variant: variant, sizes: large, art: "story.sprite",
                     make: { _, _ in
                         let model = try storyModel(state: state, long: variant == "long")
-                        return AnyView(GeometryReader { proxy in
-                            ZStack {
-                                RePhaseColors.porcelain.ignoresSafeArea()
-                                StoryPlayerView(model: model, safeInsets: proxy.safeAreaInsets, onClose: {}) {
-                                    chooser(page: page, longName: variant == "longName")
-                                }
-                                .ignoresSafeArea()
-                                // The sheet at its height at once, never on its way there.
-                                .environment(\.reduceMotionRequest, true)
-                            }
-                        })
+                        return storyScreen(model, page: page, longName: variant == "longName")
                     },
                     required: { storyRequired($0, state: state) }))
             }
