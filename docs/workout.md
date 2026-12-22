@@ -31,7 +31,7 @@ Pose estimation and speech run on device: Apple Vision estimates the pose, `AVSp
 - The effort, bonus and Too hard cards, the exercise chooser and the complete card open in the control half in laptop and book, never over the camera: in the flat half above the count row, or in the left half (beside the buttons column where a book has no strip). Pause stays reachable.
 - Layout values place the parts (`WorkoutHUDLayout.Slots`); the screen keeps its state (`toolbarVisibility`, open dialogs) above the placement, so folding mid-set keeps the session. `placed(in:)` never changes the size its parent measures, so a stage that reaches past the safe area does not stretch the screen.
 - The exercise chooser and the exercise complete card stay in the control half too (`WorkoutOverlayRoom`): the flat half of a laptop, or the left half of a book. They scroll if they do not fit, as they do in a tent, which is shorter than the complete card. On every other window they fill the screen as before. Folding with one open keeps it open and the session intact.
-- Folding mid-set only moves things. The same views stay in the tree, so the preview, the model and the timers keep running. Only the stateless cards change their wrapper.
+- Folding mid-set keeps the set going. The preview, the model, the timers and what the screen remembers stay. A fold between a layout with a place for everything (laptop, book, split) and one that flows builds the buttons and cards anew, so VoiceOver may move off a button, and an open skip card or Camera view choice closes.
 - `Voice` owns speech and voice control. [Audio architecture](audio.md) documents synthesizer behavior and shared audio-session ownership. Workout-specific command phrases and parsing rules are in [Voice control](#voice-control).
 
 ## Workout settings
@@ -143,7 +143,7 @@ Every row is at least 44 pt high and tappable across the card, which is no wider
 
 While it is open the other workout buttons (Close, sound, mic and Guide) stand back at 35% and VoiceOver cannot reach them. It closes on a second tap of the button, a tap anywhere else (which does nothing more, a faded button included), a choice, a fold or turn, a card, chooser, sheet or finish screen opening over the camera, nothing being left to offer, and by itself after 6 s of active time. The set keeps counting while it is open, the rows follow the set, and one that no longer applies does nothing. The side toolbar does not auto-hide while it is open.
 
-VoiceOver reads the button as "Next set and more", expanded or collapsed. Opening moves focus to the first choice, the escape gesture closes it, focus returns to the button, and it does not close by itself.
+VoiceOver reads the button as "Next set and more", expanded or collapsed. Opening moves focus to the first choice, the escape gesture closes it, focus returns to the button, and it does not close by itself. Nor does it under Switch Control.
 
 Voice commands are unchanged: "restart set", "change exercise" and "next exercise" still work. Joint angles are a switch in Settings.
 
@@ -643,7 +643,7 @@ The tip is measured on one line (up to 320 pt) and as a compact, wrapped tip (up
 
 - The ghost figure shows during setup, including rest, and threshold lines show during a set. Both are drawn beneath the joints. See [Guidance](#guidance).
 - The overlay draws only the focus segments (each shoulder→elbow→wrist chain plus thin shoulder and hip lines) and their joints. Joints are cyan when tracked, green while that arm holds the counted top position, and amber while a form tip refers to them. Joints missing for up to 0.3 s turn muted gray, then disappear. The overlay never uses red.
-- The camera HUD keeps its state-colored instruction pill and edge glow above the preview, with the title, plan subtitle, speaker and microphone toggles in the top row. Rep count, primary action, progress, set summary, and next line stay at the bottom; five controls sit in the right-edge toolbar, which leaves while an effort, bonus or Too hard card is open. Tap the skip button for Next set, Skip to Next Exercise, Switch exercise and Restart set. Long-press the microphone for Voice Commands and mic mute controls. The HUD regions publish their frames (`WorkoutHUDRects`), and form tips keep clear of them.
+- The camera HUD keeps its state-colored instruction pill and edge glow above the preview, with the title, plan subtitle, speaker and microphone toggles in the top row. Rep count, primary action, progress, set summary, and next line stay at the bottom; Guide and the skip button sit in the right-edge toolbar, which leaves while an effort, bonus or Too hard card is open ([Workout buttons](#workout-buttons)). Long-press the microphone for Voice Commands and mic mute controls. The HUD regions publish their frames (`WorkoutHUDRects`), and form tips keep clear of them.
 - The idle timer is disabled while the screen is open.
 
 ## Speech and audio

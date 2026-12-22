@@ -152,7 +152,7 @@ Laptop and book use light text and a visible progress track on the black half, w
 
 `WindowShapeReader.swift` adds `.readsWindowShape()`, applied once in `AppShellView` so overlays and full-screen covers inherit it. A geometry reader in a background measures the window, safe areas included. On iOS 27.1 it also asks `GeometryProxy.reservedRegions` for divisions and occlusions and builds the `WindowChrome` (above); the active division is the fold. Older systems report no fold. It also sets `\.isHalfFolded`, true while an active fold exists.
 
-It never changes the content's identity, so folding mid-set or mid-line keeps view state. Layout code changes values that place content and never branches a stateful view on the shape.
+It never changes the content's identity, so folding mid-set or mid-line keeps view state. Layout code changes values that place content and never branches the camera, the model or a timer on the shape. The workout's buttons and cards hold no state, and a fold between layout kinds rebuilds them.
 
 ## Probing
 

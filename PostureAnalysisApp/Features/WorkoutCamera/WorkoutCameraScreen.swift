@@ -19,6 +19,7 @@ struct WorkoutCameraScreen: View {
     /// Cards, sheets and screens that the owner draws over this one, by name: a new one closes the fan.
     private let openOverlays: Set<String>
     private let isVoiceOverRunning: () -> Bool
+    private let isSwitchControlRunning: () -> Bool
     @State private var isFanOpen: Bool
     @State private var voiceOverChanges = 0
     /// What the fan offers as of the latest update, which a choice made from an older one is held to.
@@ -33,6 +34,7 @@ struct WorkoutCameraScreen: View {
     init(state: WorkoutHUDViewState,
          scheduler: (any Scheduling)? = nil,
          isVoiceOverRunning: @escaping () -> Bool = { UIAccessibility.isVoiceOverRunning },
+         isSwitchControlRunning: @escaping () -> Bool = { UIAccessibility.isSwitchControlRunning },
          endNotice: String = "Your finished sets are saved to workout history.",
          layout: WorkoutHUDLayout = .classic,
          questionCardIsOpen: Bool = false,
@@ -45,6 +47,7 @@ struct WorkoutCameraScreen: View {
         self.questionCardIsOpen = questionCardIsOpen
         self.openOverlays = openOverlays
         self.isVoiceOverRunning = isVoiceOverRunning
+        self.isSwitchControlRunning = isSwitchControlRunning
         _isFanOpen = State(initialValue: fanStartsOpen)
         self.onIntent = onIntent
         _toolbarVisibility = State(initialValue: EdgeToolbarVisibilityController(
@@ -162,9 +165,9 @@ struct WorkoutCameraScreen: View {
                 if choices.isEmpty { closeFan() }
             }
             .task(id: FanWait(isOpen: isFanOpen, voiceOverChanges: voiceOverChanges)) {
-                guard isFanOpen, !isVoiceOverRunning() else { return }
+                guard isFanOpen, !fanWaitsForAChoice else { return }
                 do { try await ActiveSleep.sleep(seconds: Self.fanSeconds) } catch { return }
-                if !isVoiceOverRunning() { closeFan() }
+                if !fanWaitsForAChoice { closeFan() }
             }
             // The view the layout was made for: its regions and slots are relative to this.
             .designAnchor("camera.container", role: .container)
@@ -367,6 +370,9 @@ struct WorkoutCameraScreen: View {
         let isOpen: Bool
         let voiceOverChanges: Int
     }
+
+    /// Moving through the rows with VoiceOver or Switch Control takes longer than the fan's timer allows.
+    private var fanWaitsForAChoice: Bool { isVoiceOverRunning() || isSwitchControlRunning() }
 
     private var nextSetButton: NextSetButton {
         NextSetButton(isEnabled: !fanChoices.isEmpty, isExpanded: isFanOpen, focus: $fanFocus, onToggle: {

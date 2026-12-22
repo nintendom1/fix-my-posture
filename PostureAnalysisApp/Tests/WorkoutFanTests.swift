@@ -15,6 +15,7 @@ final class WorkoutFanTests: XCTestCase {
         var tooHard = false
         var alone = false
         var voiceOver = false
+        var switchControl = false
         @ObservationIgnored var intents: [WorkoutIntent] = []
         @ObservationIgnored var cues = 0
     }
@@ -26,7 +27,8 @@ final class WorkoutFanTests: XCTestCase {
             if let chrome = DuoPostureFixtures.named(inputs.posture)?.chrome {
                 WorkoutCameraFixtures.screen(frameID: inputs.frameID, chrome: chrome,
                                              tooHardOfferIsOpen: inputs.tooHard, questionCardIsOpen: inputs.card,
-                                             isVoiceOverRunning: { inputs.voiceOver }, alone: inputs.alone,
+                                             isVoiceOverRunning: { inputs.voiceOver },
+                                             isSwitchControlRunning: { inputs.switchControl }, alone: inputs.alone,
                                              onIntent: { inputs.intents.append($0) })
                     .environment(\.windowChrome, chrome)
                     .environment(\.playCue, PlayCueAction { _ in inputs.cues += 1 })
@@ -281,13 +283,36 @@ final class WorkoutFanTests: XCTestCase {
         }
     }
 
-    func testItStaysOpenForVoiceOver() throws {
+    func testItStaysOpenForVoiceOverAndSwitchControl() throws {
         try hosting { inputs, root, change in
-            change { inputs.voiceOver = true }
-            let button = try self.button(root)
-            change { _ = button.accessibilityActivate() }
-            self.run(7)
-            XCTAssertEqual(self.offered(root), Self.labels)
+            for voiceOver in [true, false] {
+                change { inputs.voiceOver = voiceOver; inputs.switchControl = !voiceOver }
+                let button = try self.button(root)
+                change { _ = button.accessibilityActivate() }
+                self.run(7)
+                XCTAssertEqual(self.offered(root), Self.labels, voiceOver ? "VoiceOver" : "Switch Control")
+                if !self.offered(root).isEmpty { change { _ = button.accessibilityActivate() } }
+            }
+        }
+    }
+
+    /// Flat to book replaces the title that the choices open from.
+    func testAFoldClosesTheCameraViewChoices() throws {
+        try hosting { inputs, root, change in
+            let screen = try XCTUnwrap((root as? UIView)?.window?.rootViewController)
+            change { inputs.posture = "flat" }
+            let title = try XCTUnwrap(self.element(beginning: "Dumbbell Shoulder Press", in: root))
+            change { _ = title.accessibilityActivate() }
+            XCTAssertNotNil(screen.presentedViewController, "open")
+            change { inputs.posture = "book" }
+            self.run(0.8)
+            XCTAssertNil(screen.presentedViewController, "closed by the fold")
+            change { inputs.posture = "flat" }
+            self.run(0.8)
+            XCTAssertNil(screen.presentedViewController, "and stays closed")
+            let again = try XCTUnwrap(self.element(beginning: "Dumbbell Shoulder Press", in: root))
+            change { _ = again.accessibilityActivate() }
+            XCTAssertNotNil(screen.presentedViewController, "and the title opens them again")
         }
     }
 
@@ -555,12 +580,20 @@ final class WorkoutFanTests: XCTestCase {
         }
     }
 
-    private func element(_ label: String, in root: NSObject, depth: Int = 0) -> NSObject? {
-        if root.accessibilityLabel == label, root.accessibilityTraits.contains(.button) { return root }
+    private func element(_ label: String, in root: NSObject) -> NSObject? {
+        element(in: root) { $0 == label }
+    }
+
+    private func element(beginning label: String, in root: NSObject) -> NSObject? {
+        element(in: root) { $0.hasPrefix(label) }
+    }
+
+    private func element(in root: NSObject, depth: Int = 0, where matches: (String) -> Bool) -> NSObject? {
+        if let label = root.accessibilityLabel, matches(label), root.accessibilityTraits.contains(.button) { return root }
         guard depth < 40 else { return nil }
         let children = (root.accessibilityElements ?? []).compactMap { $0 as? NSObject }
             + ((root as? UIView)?.subviews ?? [])
-        for child in children { if let found = element(label, in: child, depth: depth + 1) { return found } }
+        for child in children { if let found = element(in: child, depth: depth + 1, where: matches) { return found } }
         return nil
     }
 

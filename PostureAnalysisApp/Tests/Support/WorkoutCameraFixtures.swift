@@ -33,13 +33,15 @@ enum WorkoutCameraFixtures {
     static func screen(frameID: String, chrome: WindowChrome, lead: ExerciseDefinition? = nil,
                        reps: Int = 6, tooHardOfferIsOpen: Bool = false, questionCardIsOpen: Bool = false,
                        direction: LayoutDirection = .leftToRight,
-                       isVoiceOverRunning: @escaping () -> Bool = { false }, alone: Bool = false,
+                       isVoiceOverRunning: @escaping () -> Bool = { false },
+                       isSwitchControlRunning: @escaping () -> Bool = { false }, alone: Bool = false,
                        fanStartsOpen: Bool = false,
                        onIntent: @escaping (WorkoutIntent) -> Void = { _ in }) -> some View {
         WorkoutCameraDesignFixture(frameID: frameID, shape: chrome.shape, insets: chrome.safeInsets, chrome: chrome,
                                    lead: lead, reps: reps, tooHardOfferIsOpen: tooHardOfferIsOpen,
                                    questionCardIsOpen: questionCardIsOpen, direction: direction,
-                                   isVoiceOverRunning: isVoiceOverRunning, alone: alone, fanStartsOpen: fanStartsOpen,
+                                   isVoiceOverRunning: isVoiceOverRunning,
+                                   isSwitchControlRunning: isSwitchControlRunning, alone: alone, fanStartsOpen: fanStartsOpen,
                                    onIntent: onIntent)
     }
 
@@ -182,6 +184,7 @@ private struct WorkoutCameraDesignFixture: View {
     var questionCardIsOpen = false
     var direction = LayoutDirection.leftToRight
     var isVoiceOverRunning: () -> Bool = { false }
+    var isSwitchControlRunning: () -> Bool = { false }
     /// One exercise and no plan.
     var alone = false
     var fanStartsOpen = false
@@ -259,6 +262,7 @@ private struct WorkoutCameraDesignFixture: View {
             WorkoutCameraScreen(state: state,
                                 scheduler: ManualScheduler(clock: ManualClock()),
                                 isVoiceOverRunning: isVoiceOverRunning,
+                                isSwitchControlRunning: isSwitchControlRunning,
                                 layout: layout,
                                 questionCardIsOpen: questionCardIsOpen,
                                 fanStartsOpen: fanStartsOpen,
