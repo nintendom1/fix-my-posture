@@ -247,16 +247,24 @@ struct StoryLayout: Equatable {
         return local.offsetBy(dx: stage.minX, dy: stage.minY)
     }
 
+    /// The sheet's sides where it stands under her but not under the whole picture, beside a dock strip; nil elsewhere.
+    var spriteSpanUnderSheet: ClosedRange<CGFloat>? {
+        let isUnderHer = stage.midX > panel.minX && stage.midX < panel.maxX
+        return isUnderHer && panel.width < backdrop.width - 0.5 ? panel.minX...panel.maxX : nil
+    }
+
     /// How far she rises with the sheet when it grows over her chin: enough to clear it, as far as the top of her hair
-    /// has room. Never more than the sheet itself rises, so her cut edge stays behind it. Read from her frame before a
-    /// scene's own zoom, which is the scene's choice.
-    func spriteRise(aspect: CGFloat, over sheet: CGRect) -> CGFloat {
+    /// has room. Never more than the sheet itself rises, so her cut edge stays behind it.
+    /// - Parameter zoom: how much larger than her frame the scene draws her, about her face.
+    func spriteRise(aspect: CGFloat, zoom: CGFloat = 1, over sheet: CGRect) -> CGFloat {
         let frame = spriteFrame(aspect: aspect)
-        let covered = frame.minY + Self.chinShare * frame.height - sheet.minY
+        let face = StoryStagingMath.faceAnchor.y
+        func drawn(_ share: CGFloat) -> CGFloat { frame.minY + frame.height * (face + zoom * (share - face)) }
+        let covered = drawn(Self.chinShare) - sheet.minY
         guard covered > 0, frame.midX > sheet.minX, frame.midX < sheet.maxX else { return 0 }
         // The gap builds up with what was covered, so a page of another height never makes her jump.
         let wanted = covered + min(Self.chinGap, covered)
-        let room = frame.minY + Self.hairShare * frame.height - spriteHighest
+        let room = drawn(Self.hairShare) - spriteHighest
         return max(0, min(wanted, room, panel.minY - sheet.minY))
     }
 }

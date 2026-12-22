@@ -637,6 +637,192 @@ final class DuoAuditTests: XCTestCase {
         }
     }
 
+    /// On a laptop at the largest text only one line fits whole, so its end fades: until the last line is reached.
+    func testTheFadeUnderCutTextGoesAtTheEnd() throws {
+        let registry = DesignAnchorRegistry.shared
+        registry.reset()
+        registry.activeScope = 90_211
+        defer {
+            registry.activeScope = 0
+            registry.reset()
+        }
+        let model = try DuoAuditManifest.storyModel(state: "line", long: true)
+        let window = host(ChromeStoryHost(box: ChromeBox(chrome: try XCTUnwrap(DuoPostureFixtures.named("laptop")).chrome),
+                                          model: model)
+            .environment(\.dynamicTypeSize, .accessibility5)
+            .environment(\.designAuditEnabled, true)
+            .environment(\.designAnchorScope, registry.activeScope))
+        defer { window.isHidden = true }
+        settle(window)
+        let scroll = try XCTUnwrap(scrollViews(window).first)
+        let end = scroll.contentSize.height - scroll.bounds.height
+        XCTAssertGreaterThan(end, 200)
+        for (offset, fades) in [(CGFloat(0), true), (end - 30, true), (end, false), (40, true)] {
+            scroll.contentOffset.y = offset
+            settle(window)
+            XCTAssertEqual(registry.records["story.line.fade"] != nil, fades, "scrolled to \(offset) of \(end)")
+        }
+    }
+
+    // MARK: A fold during the sheet's growth
+
+    /// The picture as it is now, animations and all: anchors only ever report where a view is going.
+    private func picture(_ window: UIWindow) throws -> [UInt8] {
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = 1
+        let image = UIGraphicsImageRenderer(size: window.bounds.size, format: format).image { _ in
+            window.drawHierarchy(in: window.bounds, afterScreenUpdates: false)
+        }
+        let cgImage = try XCTUnwrap(image.cgImage)
+        var data = [UInt8](repeating: 0, count: cgImage.width * cgImage.height * 4)
+        let context = try XCTUnwrap(CGContext(
+            data: &data, width: cgImage.width, height: cgImage.height, bitsPerComponent: 8, bytesPerRow: cgImage.width * 4,
+            space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue))
+        context.draw(cgImage, in: CGRect(x: 0, y: 0, width: cgImage.width, height: cgImage.height))
+        return data
+    }
+
+    /// How many pixels differ by more than a shade.
+    private func difference(_ first: [UInt8], _ second: [UInt8]) -> Int {
+        guard first.count == second.count else { return .max }
+        return stride(from: 0, to: first.count, by: 4).reduce(0) { sum, index in
+            sum + ((0..<3).contains { abs(Int(first[index + $0]) - Int(second[index + $0])) > 6 } ? 1 : 0)
+        }
+    }
+
+    private func element(_ label: String, in root: NSObject, depth: Int = 0) -> NSObject? {
+        if root.accessibilityLabel == label, root.accessibilityTraits.contains(.button) { return root }
+        guard depth < 40 else { return nil }
+        let children = (root.accessibilityElements ?? []).compactMap { $0 as? NSObject }
+            + ((root as? UIView)?.subviews ?? [])
+        for child in children { if let found = element(label, in: child, depth: depth + 1) { return found } }
+        return nil
+    }
+
+    /// Where every layer is at this moment, which is quick enough to read in the middle of an animation.
+    private func layerFrames(_ layer: CALayer) -> [CGRect] {
+        [layer.convert(layer.bounds, to: nil)] + (layer.sublayers ?? []).flatMap(layerFrames)
+    }
+
+    /// SwiftUI builds its accessibility tree only for an assistive technology or automation.
+    private func setAutomation(_ isOn: Bool) {
+        guard let library = dlopen("/usr/lib/libAccessibility.dylib", RTLD_LAZY),
+              let symbol = dlsym(library, "_AXSSetAutomationEnabled") else { return }
+        unsafeBitCast(symbol, to: (@convention(c) (Int32) -> Void).self)(isOn ? 1 : 0)
+    }
+
+    /// With Reduce Motion off, the phone is folded part way through the sheet's 0.35 s growth: as the chooser opens, and
+    /// as Quick Start does. Everything ends at the new posture's planned rectangles, and the picture is the one a phone
+    /// that was never folded shows.
+    func testAFoldDuringTheSheetsGrowthSettlesOnTheNewPosture() throws {
+        let scene = try XCTUnwrap(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
+        let registry = DesignAnchorRegistry.shared
+        var scope = 71_000
+        // An earlier snapshot leaves them off.
+        let animates = UIView.areAnimationsEnabled, hidesActions = CATransaction.disableActions()
+        UIView.setAnimationsEnabled(true)
+        CATransaction.setDisableActions(false)
+        setAutomation(true)
+        defer {
+            setAutomation(false)
+            UIView.setAnimationsEnabled(animates)
+            CATransaction.setDisableActions(hidesActions)
+            registry.activeScope = 0
+            registry.reset()
+        }
+        func run(_ seconds: Double) { RunLoop.main.run(until: Date(timeIntervalSinceNow: seconds)) }
+        func open(_ posture: String, reduceMotion: Bool = false) throws -> (UIWindow, ChromeBox, StoryPlayerModel) {
+            scope += 1
+            registry.reset()
+            registry.activeScope = scope
+            let model = try DuoAuditManifest.storyModel(state: "narration", long: false)
+            let box = ChromeBox(chrome: try XCTUnwrap(DuoPostureFixtures.named(posture)).chrome)
+            box.page = .root
+            let window = UIWindow(windowScene: scene)
+            window.frame = CGRect(x: 0, y: 0, width: 951, height: 951)
+            window.windowLevel = .alert
+            window.rootViewController = UIHostingController(
+                rootView: ChromeStoryHost(box: box, model: model, reduceMotion: reduceMotion)
+                    .environment(\.designAuditEnabled, true)
+                    .environment(\.designAnchorScope, scope))
+            window.makeKeyAndVisible()
+            run(0.4)
+            return (window, box, model)
+        }
+        /// Starts the growth: the workout step's, or from its first page to Quick Start's.
+        func grow(_ window: UIWindow, _ model: StoryPlayerModel, toList: Bool) throws {
+            guard toList else { _ = model.tap(); return }
+            let root = try XCTUnwrap(window.rootViewController?.view)
+            XCTAssertTrue(try XCTUnwrap(element("Quick Start", in: root)).accessibilityActivate())
+        }
+
+        for walk in [["closed", "flat"], ["flat", "laptop"], ["laptop", "tentLeft"], ["closed", "flat", "closed"]] {
+            for toList in [false, true] {
+                let label = walk.joined(separator: " to ") + (toList ? ", to the list" : ", opening")
+                // Never folded: in the first posture, how the growth ends; in the last, the picture to end on.
+                let (still, _, stillModel) = try open(walk[0])
+                if toList { _ = stillModel.tap(); run(0.8) }
+                try grow(still, stillModel, toList: toList)
+                run(0.8)
+                let grown = layerFrames(still.layer)
+                still.isHidden = true
+                let end = try XCTUnwrap(walk.last)
+                let (reference, _, referenceModel) = try open(end, reduceMotion: true)
+                _ = referenceModel.tap()
+                run(0.4)
+                if toList { try grow(reference, referenceModel, toList: true); run(0.8) }
+                let expected = try picture(reference)
+                reference.isHidden = true
+
+                // A slow machine can miss the growth altogether, so try again until it is caught on its way.
+                var caught: (UIWindow, ChromeBox, StoryPlayerModel)?
+                for _ in 0..<6 where caught == nil {
+                    let (window, box, model) = try open(walk[0])
+                    if toList { _ = model.tap(); run(0.8) }
+                    let start = layerFrames(window.layer)
+                    try grow(window, model, toList: toList)
+                    for _ in 0..<40 where caught == nil {
+                        run(0.02)
+                        let isOnItsWay = layerFrames(window.layer).contains { frame in
+                            frame.width > 200 && !(start + grown).contains {
+                                abs($0.minY - frame.minY) < 4 && abs($0.width - frame.width) < 4
+                            }
+                        }
+                        if isOnItsWay { caught = (window, box, model) }
+                    }
+                    if caught == nil { window.isHidden = true }
+                }
+                let (window, box, model) = try XCTUnwrap(caught, "\(label): never caught part way")
+                defer { window.isHidden = true }
+                for posture in walk.dropFirst() {
+                    // A chooser made anew would now open the other page.
+                    box.page = toList ? .root : .quickStart
+                    box.chrome = try XCTUnwrap(DuoPostureFixtures.named(posture)).chrome
+                    run(0.08)
+                }
+                run(1.2)
+
+                XCTAssertEqual(model.phase, .awaitingWorkout, label)
+                XCTAssertEqual(registry.records["story.workout.entry11"] != nil, toList, "\(label): the page is kept")
+                XCTAssertEqual(registry.records["story.workout.today"] != nil, !toList, "\(label): the page is kept")
+                let context = AuditContext(fixture: try XCTUnwrap(DuoPostureFixtures.named(end)), records: registry.records,
+                                           layouts: registry.layouts)
+                var compared = 0
+                for requirement in DuoAuditManifest.storyRequired(context, state: toList ? "chooserList" : "chooserRoot") {
+                    guard let planned = requirement.planned else { continue }
+                    let frame = try XCTUnwrap(registry.records[requirement.id], "\(label): \(requirement.id)").frame
+                    compared += 1
+                    XCTAssertEqual(frame.minX, planned.minX, accuracy: 0.5, "\(label): \(requirement.id)")
+                    XCTAssertEqual(frame.minY, planned.minY, accuracy: 0.5, "\(label): \(requirement.id)")
+                    XCTAssertEqual(frame.width, planned.width, accuracy: 0.5, "\(label): \(requirement.id)")
+                    XCTAssertEqual(frame.height, planned.height, accuracy: 0.5, "\(label): \(requirement.id)")
+                }
+                XCTAssertGreaterThanOrEqual(compared, 5, "\(label): sheet, chooser, both buttons and her")
+                XCTAssertLessThan(difference(expected, try picture(window)), 20, "\(label): drawn as if never folded")
+            }
+        }
+    }
+
     func testWorkoutKeepsTheSetThroughEveryPostureChange() async throws {
         let preferences = InMemoryPreferences()
         for exercise in ExerciseCatalog.all { preferences.setGuideSeen(true, for: exercise.id.rawValue) }
@@ -677,6 +863,8 @@ final class ChromeBox {
 private struct ChromeStoryHost: View {
     let box: ChromeBox
     let model: StoryPlayerModel
+    /// On where rectangles are read right after each change, so nothing may still be on its way.
+    var reduceMotion = true
 
     var body: some View {
         let chrome = box.chrome
@@ -687,8 +875,7 @@ private struct ChromeStoryHost: View {
         }
         .frame(width: chrome.size.width, height: chrome.size.height)
         .windowChrome(chrome)
-        // Rectangles are read right after each change, so nothing may still be on its way.
-        .environment(\.reduceMotionRequest, true)
+        .environment(\.reduceMotionRequest, reduceMotion)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .ignoresSafeArea()
     }

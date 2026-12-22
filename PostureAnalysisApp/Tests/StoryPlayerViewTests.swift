@@ -285,6 +285,158 @@ final class StoryPlayerViewTests: XCTestCase {
         XCTAssertGreaterThan(cutPages, DuoPostureFixtures.all.count)
     }
 
+    // MARK: The first run's close-up
+
+    /// The shipped first run, at its workout step: she is still drawn 1.6 times larger, about her face.
+    private func firstRunAtTheWorkout(isReading: Bool = false) throws -> StoryPlayerModel {
+        let content = try XCTUnwrap(StoryContent.bundled())
+        let model = StoryPlayerModel(script: content.script, speakerNames: content.speakerNames, seed: 3)
+        model.revealsInstantly = true
+        model.resume(scene: "first-run", node: "fr-058", picks: [:], result: nil)
+        model.revealAll()
+        if !isReading {
+            _ = model.tap()
+            XCTAssertEqual(model.phase, .awaitingWorkout)
+        }
+        XCTAssertEqual(model.staging.sprite.scale, 1.6)
+        return model
+    }
+
+    private func renderFirstRun(at fixture: PostureFixture, isReading: Bool = false, hidesArt: Bool = false) throws -> SnapshotResult {
+        let model = try firstRunAtTheWorkout(isReading: isReading)
+        return try SnapshotHost.render(
+            GeometryReader { proxy in
+                StoryPlayerView(model: model, safeInsets: proxy.safeAreaInsets, onClose: {}) {
+                    DuoAuditManifest.chooser(page: .root, longName: false)
+                }
+                .ignoresSafeArea()
+                .environment(\.reduceMotionRequest, true)
+            },
+            frameId: "story-first-run-\(fixture.name)", colorScheme: .light, chrome: fixture.chrome, hidesArt: hidesArt,
+            imageScale: 1)
+    }
+
+    /// Drawn larger she is wider than the sheet beside a dock strip, where the edge her art is cut at would show.
+    func testTheFirstRunsCloseUpLeavesNothingOfHerBesideTheSheet() throws {
+        for name in ["closed", "splitFlat", "splitBook", "tentRight", "tentLeft"] {
+            let fixture = try XCTUnwrap(DuoPostureFixtures.named(name))
+            for isReading in [true, false] {
+                let label = "\(name) \(isReading ? "reading" : "choosing")"
+                let shown = try renderFirstRun(at: fixture, isReading: isReading)
+                if isReading { StorySnapshotOutput.write(shown.image, name: "story-first-run-reading-\(name)") }
+                let with = try pixels(shown.image)
+                let without = try pixels(renderFirstRun(at: fixture, isReading: isReading, hidesArt: true).image)
+                let sheet = try XCTUnwrap(shown.records["story.panel"], label).frame
+                var beside = 0, above = 0
+                for y in 0..<Int(fixture.chrome.size.height) {
+                    for x in 0..<with.width where CGFloat(x) > sheet.maxX + 1 || CGFloat(x) < sheet.minX - 2 || CGFloat(y) < sheet.minY {
+                        let at = (y * with.width + x) * 4
+                        guard (0..<3).contains(where: { abs(Int(with.data[at + $0]) - Int(without.data[at + $0])) > 6 }) else { continue }
+                        if CGFloat(y) > sheet.minY + 1 { beside += 1 } else { above += 1 }
+                    }
+                }
+                XCTAssertEqual(beside, 0, "\(label): pixels of her beside the sheet")
+                XCTAssertGreaterThan(above, 10_000, "\(label): she is drawn")
+            }
+        }
+    }
+
+    /// In the real scene, as she is drawn: her chin clears the grown sheet, or her hair is as high as it may go; and the
+    /// edge where her art is cut stays behind the sheet.
+    func testTheFirstRunsCloseUpKeepsHerChinClearOfTheChooser() throws {
+        // There the picture is too low for both, and her hair has the say.
+        let stillCovered: [String: CGFloat] = ["closed": 49.9, "splitFlat": 66.9, "splitBook": 66.9, "splitLeft": 54.2,
+                                               "splitLeftBook": 54.2, "tentRight": 0.8, "tentLeft": 0.8, "se": 41.2,
+                                               "pro": 7.5]
+        for fixture in DuoPostureFixtures.all {
+            let result = try renderFirstRun(at: fixture)
+            StorySnapshotOutput.write(result.image, name: "story-first-run-\(fixture.name)")
+            let label = fixture.name
+            let layout = try XCTUnwrap(result.layouts["story"] as? StoryLayout, label)
+            let sheet = try XCTUnwrap(result.records["story.panel"], label).frame
+            // The anchor is her frame before the zoom, which is about her face at 0.43 of the art.
+            let frame = try XCTUnwrap(result.records["story.sprite"], label).frame
+            func drawn(_ share: CGFloat) -> CGFloat { frame.minY + frame.height * (0.43 + 1.6 * (share - 0.43)) }
+            XCTAssertGreaterThan(drawn(1), sheet.minY + 22, "\(label): the cut edge")
+            let hair = drawn(0.113)
+            if layout.spriteRise(aspect: frame.width / frame.height, zoom: 1.6, over: sheet) > 0 {
+                XCTAssertGreaterThanOrEqual(hair, layout.spriteHighest - 0.1, "\(label): her hair")
+            }
+            // Flat and half open the sheet stands beside her, not over her.
+            let isUnder = frame.midX > sheet.minX && frame.midX < sheet.maxX
+            let covered = isUnder ? max(0, drawn(0.604) - sheet.minY) : 0
+            XCTAssertEqual(covered, stillCovered[label] ?? 0, accuracy: 0.5, "\(label): how much of her chin is covered")
+            if covered > 0.5 { XCTAssertLessThan(hair, layout.spriteHighest + 0.1, "\(label): she is as high as she may go") }
+        }
+    }
+
+    // MARK: Text longer than its box
+
+    /// In every posture at the largest text, a line or failure message that is cut shows part of its next line, or ends
+    /// under a fade; and one that fits has neither.
+    func testCutTextAlwaysShowsThereIsMore() throws {
+        var cut = 0, faded: Set<String> = []
+        for fixture in DuoPostureFixtures.all {
+            for (state, long) in [("line", true), ("narration", true), ("line", false), ("failed", false)] {
+                let model = try DuoAuditManifest.storyModel(state: state, long: long)
+                let result = try SnapshotHost.render(
+                    GeometryReader { proxy in
+                        StoryPlayerView(model: model, safeInsets: proxy.safeAreaInsets, onClose: {}) { EmptyView() }
+                            .ignoresSafeArea()
+                            .environment(\.reduceMotionRequest, true)
+                    },
+                    frameId: "story-peek-\(fixture.name)", dynamicTypeSize: .accessibility5, colorScheme: .light,
+                    chrome: fixture.chrome, imageScale: 1)
+                let label = "\(fixture.name) \(state) \(long)"
+                let id = state == "failed" ? "story.problem" : "story.line"
+                let probe = try XCTUnwrap(result.scrolls[id], label)
+                let fade = result.records["\(id).fade"]?.frame
+                StorySnapshotOutput.write(result.image, name: "story-peek-\(state)-\(long)-\(fixture.name)")
+                guard probe.content.height > probe.viewport.height + 1 else {
+                    XCTAssertNil(fade, "\(label): it fits")
+                    continue
+                }
+                cut += 1
+                if let fade {
+                    faded.insert(label)
+                    XCTAssertEqual(fade.maxY, probe.viewport.maxY, accuracy: 0.5, label)
+                    XCTAssertGreaterThan(fade.height, 10, label)
+                    continue
+                }
+                let fonts: [(String, UIFont)]
+                switch state {
+                case "failed":
+                    fonts = [("This scene can't play", largest(.title2, .serif, weight: .medium)), ("", largest(.subheadline, .default))]
+                case "narration": fonts = [(DuoAuditManifest.longestLine, largest(.body, .serif, italic: true))]
+                default: fonts = [(DuoAuditManifest.longestLine, largest(.title3, .serif))]
+                }
+                // Down to the paragraph the end is in, then how far into one of its lines.
+                var depth = probe.viewport.height, font = fonts[0].1
+                if fonts.count > 1 {
+                    let title = (fonts[0].0 as NSString).boundingRect(
+                        with: CGSize(width: probe.viewport.width, height: 5000), options: [.usesLineFragmentOrigin],
+                        attributes: [.font: font], context: nil).height
+                    if depth > title + 10 { (depth, font) = (depth - title - 10, fonts[1].1) }
+                }
+                let share = (depth / font.lineHeight).truncatingRemainder(dividingBy: 1)
+                XCTAssertTrue(share > 0.45 && share < 0.72, "\(label): ends \(share) of the way down a line")
+            }
+        }
+        XCTAssertGreaterThan(cut, 20)
+        XCTAssertEqual(faded, ["laptop line true", "laptop narration true", "laptop failed false", "tentRight failed false",
+                               "tentLeft failed false"], "only where one whole line fits")
+    }
+
+    private func largest(_ style: UIFont.TextStyle, _ design: UIFontDescriptor.SystemDesign, weight: UIFont.Weight = .regular,
+                         italic: Bool = false) -> UIFont {
+        let traits = UITraitCollection(preferredContentSizeCategory: .accessibilityExtraExtraExtraLarge)
+        let size = UIFont.preferredFont(forTextStyle: style, compatibleWith: traits).pointSize
+        var descriptor = UIFont.systemFont(ofSize: size, weight: weight).fontDescriptor
+        descriptor = descriptor.withDesign(design) ?? descriptor
+        if italic { descriptor = descriptor.withSymbolicTraits(.traitItalic) ?? descriptor }
+        return UIFont(descriptor: descriptor, size: size)
+    }
+
     /// A laptop's scene that fails before its first line leaves nothing on the upright half: no box, no bare sheet.
     func testAFailedLaptopSceneLeavesTheUprightHalfEmpty() throws {
         let chrome = try XCTUnwrap(DuoPostureFixtures.named("laptop")).chrome

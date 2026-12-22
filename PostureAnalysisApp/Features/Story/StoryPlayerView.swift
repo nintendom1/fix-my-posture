@@ -369,7 +369,9 @@ struct StoryPlayerView<WorkoutStep: View>: View {
                 .opacity(entrance.companionOpacity)
                 .padding(.leading, frame.minX)
                 .padding(.top, frame.minY)
-                .offset(y: -layout.spriteRise(aspect: aspect, over: sheet))
+                .offset(y: -layout.spriteRise(aspect: aspect, zoom: zoom, over: sheet))
+                .frame(width: layout.backdrop.width, height: layout.backdrop.height, alignment: .topLeading)
+                .clipShape(BesideSheetClip(top: sheet.minY, span: layout.spriteSpanUnderSheet))
                 // With the sheet, which hides her cut edge all the way. With Reduce Motion both are there at once.
                 .animation(reduceMotion ? nil : fade, value: isAtMenu)
             }
@@ -528,7 +530,8 @@ struct StoryPlayerView<WorkoutStep: View>: View {
     }
 
     private func dialogue(_ line: StoryLine, revealed: Int, isCurrent: Bool) -> some View {
-        VStack(alignment: .leading, spacing: 6) {
+        let font = line.isNarration ? HomeStyle.serif(.body).italic() : HomeStyle.serif(.title3)
+        return VStack(alignment: .leading, spacing: 6) {
             if let label = line.label {
                 Text(label)
                     .font(HomeStyle.caption)
@@ -537,18 +540,14 @@ struct StoryPlayerView<WorkoutStep: View>: View {
                     .accessibilityHidden(true)
             }
             // The panel keeps one height; a line too long for it scrolls.
-            ScrollView {
+            PeekingText(id: "story.line", paragraphs: [.init(text: line.text, font: font)], spill: 12, fills: true) {
                 StoryTypedText(text: line.text, revealedCount: revealed)
-                    .font(line.isNarration ? HomeStyle.serif(.body).italic() : HomeStyle.serif(.title3))
+                    .font(font)
                     .foregroundStyle(line.isNarration ? HomeStyle.muted : HomeStyle.ink)
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .fixedSize(horizontal: false, vertical: true)
-                    .designAnchor("story.line", role: .text, reference: Text(line.text)
-                        .font(line.isNarration ? HomeStyle.serif(.body).italic() : HomeStyle.serif(.title3)))
-                    .designAuditScrollContent("story.line")
+                    .designAnchor("story.line", role: .text, reference: Text(line.text).font(font))
             }
-            .scrollBounceBehavior(.basedOnSize)
-            .designAuditScrollViewport("story.line")
             // Each line starts from its top.
             .id(line.id)
         }
@@ -567,23 +566,21 @@ struct StoryPlayerView<WorkoutStep: View>: View {
     }
 
     private func problemPanel(_ message: String) -> some View {
-        VStack(alignment: .leading, spacing: 10) {
+        let title = "This scene can't play"
+        return VStack(alignment: .leading, spacing: 10) {
             // At large text the reason scrolls, so Close stays in reach.
-            CappedHeight {
-                ScrollView {
-                    VStack(alignment: .leading, spacing: 10) {
-                        Text("This scene can't play")
-                            .font(HomeStyle.sectionHeading)
-                            .foregroundStyle(HomeStyle.ink)
-                        Text(message)
-                            .font(HomeStyle.body)
-                            .foregroundStyle(HomeStyle.muted)
-                    }
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .designAuditScrollContent("story.problem")
+            PeekingText(id: "story.problem", paragraphs: [.init(text: title, font: HomeStyle.sectionHeading),
+                                                          .init(text: message, font: HomeStyle.body)],
+                        spacing: 10, spill: 6) {
+                VStack(alignment: .leading, spacing: 10) {
+                    Text(title)
+                        .font(HomeStyle.sectionHeading)
+                        .foregroundStyle(HomeStyle.ink)
+                    Text(message)
+                        .font(HomeStyle.body)
+                        .foregroundStyle(HomeStyle.muted)
                 }
-                .scrollBounceBehavior(.basedOnSize)
-                .designAuditScrollViewport("story.problem")
+                .frame(maxWidth: .infinity, alignment: .leading)
             }
             TapButton(cue: .menuBack, action: onClose) { Text(HomeAccessibility.closeStory) }
                 .buttonStyle(.rePhasePrimary)
@@ -694,6 +691,149 @@ struct StoryTypedText: View {
         rest.foregroundColor = .clear
         typed.append(rest)
         return typed
+    }
+}
+
+/// Text that scrolls when it is longer than its place, and then never stops cleanly between two lines: the place ends
+/// part way through a line, or, where that would leave no whole line, under a short fade while there is more below.
+struct PeekingText<Content: View>: View {
+    struct Paragraph { let text: String; let font: Font }
+
+    /// The scroll view's name in the audit.
+    let id: String
+    /// What `content` draws, one under the other, so its lines can be measured.
+    let paragraphs: [Paragraph]
+    var spacing: CGFloat = 0
+    /// How far below its place a cut may reach, into empty padding.
+    var spill: CGFloat = 0
+    /// True to fill the height it is offered; else it is as tall as its text, up to that.
+    var fills = false
+    @ViewBuilder let content: Content
+
+    var body: some View {
+        LineCut(spacing: spacing, spill: spill, fills: fills) {
+            ScrollView {
+                content
+                    .designAuditScrollContent(id)
+                    .anchorPreference(key: PeekKey.self, value: .bounds) { Peek(content: $0) }
+            }
+            .scrollBounceBehavior(.basedOnSize)
+            .designAuditScrollViewport(id)
+            Color.clear.anchorPreference(key: PeekKey.self, value: .bounds) { Peek(fade: $0) }
+            // The same text again, only to measure: a whole paragraph, then one line and two of its font.
+            ForEach(Array(paragraphs.enumerated()), id: \.offset) { _, paragraph in
+                Text(paragraph.text).font(paragraph.font).hidden()
+                Text("A").font(paragraph.font).hidden()
+                Text("A\nA").font(paragraph.font).hidden()
+            }
+        }
+        .overlayPreferenceValue(PeekKey.self) { peek in
+            GeometryReader { proxy in
+                if let content = peek.content.map({ proxy[$0] }), let fade = peek.fade.map({ proxy[$0] }),
+                   fade.height > 0, content.maxY > fade.maxY + 1 {
+                    LinearGradient(colors: [RePhaseColors.porcelain.opacity(0), RePhaseColors.porcelain],
+                                   startPoint: .top, endPoint: .bottom)
+                        .frame(width: fade.width, height: fade.height)
+                        .designAnchor("\(id).fade", role: .other)
+                        .offset(x: fade.minX, y: fade.minY)
+                }
+            }
+            .allowsHitTesting(false)
+            .accessibilityHidden(true)
+        }
+    }
+}
+
+/// Where the scrolling text and the fade over its end stand.
+private struct Peek {
+    var content: Anchor<CGRect>?
+    var fade: Anchor<CGRect>?
+}
+
+private struct PeekKey: SwiftUI.PreferenceKey {
+    static let defaultValue = Peek()
+    static func reduce(value: inout Peek, nextValue: () -> Peek) {
+        let next = nextValue()
+        value = Peek(content: value.content ?? next.content, fade: value.fade ?? next.fade)
+    }
+}
+
+/// Places a scroll view of text so that its end shows part of a line. Its subviews are the scroll view, the fade, and
+/// three measures for each paragraph (`PeekingText`).
+struct LineCut: Layout {
+    var spacing: CGFloat = 0
+    var spill: CGFloat = 0
+    var fills = false
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        guard let scroll = subviews.first else { return .zero }
+        let ideal = scroll.sizeThatFits(ProposedViewSize(width: proposal.width, height: nil))
+        let room = proposal.height ?? ideal.height
+        return CGSize(width: proposal.width ?? ideal.width, height: fills ? room : min(ideal.height, room))
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        guard subviews.count >= 2 else { return }
+        let end = Self.end(of: lines(subviews, width: bounds.width), room: bounds.height, spill: spill)
+        subviews[0].place(at: bounds.origin, proposal: ProposedViewSize(width: bounds.width, height: end.height))
+        subviews[1].place(at: CGPoint(x: bounds.minX, y: bounds.minY + end.height - end.fade),
+                          proposal: ProposedViewSize(width: bounds.width, height: end.fade))
+        for measure in subviews.dropFirst(2) { measure.place(at: bounds.origin, proposal: .zero) }
+    }
+
+    /// Each line's place in the scrolling text.
+    private func lines(_ subviews: Subviews, width: CGFloat) -> [ClosedRange<CGFloat>] {
+        var lines: [ClosedRange<CGFloat>] = []
+        var top: CGFloat = 0
+        for index in stride(from: 2, to: subviews.count - 2, by: 3) {
+            let height = subviews[index].sizeThatFits(ProposedViewSize(width: width, height: nil)).height
+            let one = subviews[index + 1].sizeThatFits(.unspecified).height
+            let pitch = subviews[index + 2].sizeThatFits(.unspecified).height - one
+            guard pitch > 0 else { continue }
+            let count = max(1, Int(((height - one) / pitch).rounded()) + 1)
+            lines += (0..<count).map { top + CGFloat($0) * pitch...top + CGFloat($0) * pitch + one }
+            top += height + spacing
+        }
+        return lines
+    }
+
+    /// Where the visible part ends, and how much of its end fades.
+    ///
+    /// Text that fits has all its room. Longer text ends between half and two thirds of the way down a line, where the
+    /// letters show but are plainly cut, using `spill` if that shows more. Where only the first line would be left to
+    /// cut, it stays whole and the end fades instead.
+    static func end(of lines: [ClosedRange<CGFloat>], room: CGFloat, spill: CGFloat) -> (height: CGFloat, fade: CGFloat) {
+        guard let first = lines.first, let last = lines.last, last.upperBound > room + 0.5 else { return (room, 0) }
+        func depth(_ line: ClosedRange<CGFloat>, _ share: CGFloat) -> CGFloat {
+            line.lowerBound + share * (line.upperBound - line.lowerBound)
+        }
+        let most = room + spill
+        if let line = lines.dropFirst().last(where: { depth($0, 0.5) <= most }) {
+            return (min(most, depth(line, 0.65)), 0)
+        }
+        return (most, min(most, 0.35 * (first.upperBound - first.lowerBound)))
+    }
+}
+
+/// Keeps her out of the picture beside the sheet: a close-up is wider than the sheet under her, and the edge where her
+/// art is cut would show in the dock strip. Nothing is cut above the sheet's top, or where she stands beside it.
+private struct BesideSheetClip: Shape {
+    var top: CGFloat
+    let span: ClosedRange<CGFloat>?
+
+    var animatableData: CGFloat {
+        get { top }
+        set { top = newValue }
+    }
+
+    func path(in rect: CGRect) -> Path {
+        // Past the picture's own edges, so only the strip is ever cut.
+        let all = rect.insetBy(dx: -rect.width, dy: -rect.height)
+        guard let span else { return Path(all) }
+        var path = Path(CGRect(x: all.minX, y: all.minY, width: all.width, height: max(0, top - all.minY)))
+        path.addRect(CGRect(x: span.lowerBound, y: top, width: span.upperBound - span.lowerBound,
+                            height: max(0, all.maxY - top)))
+        return path
     }
 }
 
