@@ -21,7 +21,7 @@ struct WorkoutCameraScreen: View {
     private let isVoiceOverRunning: () -> Bool
     private let isSwitchControlRunning: () -> Bool
     @State private var isFanOpen: Bool
-    @State private var voiceOverChanges = 0
+    @State private var assistiveChanges = 0
     /// What the fan offers as of the latest update, which a choice made from an older one is held to.
     @State private var offeredNow: [WorkoutCameraControl] = []
     @AccessibilityFocusState private var fanFocus: WorkoutFanFocus?
@@ -164,7 +164,7 @@ struct WorkoutCameraScreen: View {
                 offeredNow = choices
                 if choices.isEmpty { closeFan() }
             }
-            .task(id: FanWait(isOpen: isFanOpen, voiceOverChanges: voiceOverChanges)) {
+            .task(id: FanWait(isOpen: isFanOpen, assistiveChanges: assistiveChanges)) {
                 guard isFanOpen, !fanWaitsForAChoice else { return }
                 do { try await ActiveSleep.sleep(seconds: Self.fanSeconds) } catch { return }
                 if !fanWaitsForAChoice { closeFan() }
@@ -190,7 +190,10 @@ struct WorkoutCameraScreen: View {
             .onDisappear { toolbarVisibility.disappear() }
             .onReceive(NotificationCenter.default.publisher(for: UIAccessibility.voiceOverStatusDidChangeNotification)) { _ in
                 toolbarVisibility.voiceOverStatusChanged()
-                voiceOverChanges += 1
+                assistiveChanges += 1
+            }
+            .onReceive(NotificationCenter.default.publisher(for: UIAccessibility.switchControlStatusDidChangeNotification)) { _ in
+                assistiveChanges += 1
             }
         }
     }
@@ -368,7 +371,7 @@ struct WorkoutCameraScreen: View {
     /// What the timer of an open fan starts over for.
     private struct FanWait: Equatable {
         let isOpen: Bool
-        let voiceOverChanges: Int
+        let assistiveChanges: Int
     }
 
     /// Moving through the rows with VoiceOver or Switch Control takes longer than the fan's timer allows.

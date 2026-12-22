@@ -291,6 +291,15 @@ final class WorkoutFanTests: XCTestCase {
                 change { _ = button.accessibilityActivate() }
                 self.run(7)
                 XCTAssertEqual(self.offered(root), Self.labels, voiceOver ? "VoiceOver" : "Switch Control")
+                // Turned off with the card still open, it closes by itself again.
+                change {
+                    inputs.voiceOver = false
+                    inputs.switchControl = false
+                    NotificationCenter.default.post(name: voiceOver ? UIAccessibility.voiceOverStatusDidChangeNotification
+                                                        : UIAccessibility.switchControlStatusDidChangeNotification, object: nil)
+                }
+                self.run(7)
+                XCTAssertEqual(self.offered(root), [], voiceOver ? "VoiceOver off" : "Switch Control off")
                 if !self.offered(root).isEmpty { change { _ = button.accessibilityActivate() } }
             }
         }
