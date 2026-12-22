@@ -72,7 +72,6 @@ enum WorkoutRecordingEvent: Equatable {
     case audioWork(AudioWorkStep, seconds: TimeInterval, executionContext: AudioWorkExecutionContext)
     case guidePresented(Bool)
     case helpPresented(Bool)
-    case measurementsShown(Bool)
 
     /// The reducer inputs worth recording; the rest are recorded another way or are too frequent.
     init?(input event: WorkoutEvent) {

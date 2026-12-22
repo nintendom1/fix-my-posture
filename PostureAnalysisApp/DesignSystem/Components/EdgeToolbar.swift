@@ -1,30 +1,19 @@
 import SwiftUI
 
-/// The five one-tap controls on the camera's right edge, plus a reveal target when collapsed.
+/// The two one-tap controls on the camera's right edge, plus a reveal target when collapsed.
 struct EdgeToolbar: View {
     let isVisible: Bool
-    let canRestartSet: Bool
     let canAdvanceSet: Bool
-    let canSkipExercise: Bool
-    let canChangeExercise: Bool
-    let showsMeasurements: Bool
-    /// Closed up where a tent's short dock strip holds the column.
-    var spacing: CGFloat = 10
+    let nextSetChoices: [WorkoutCameraControl]
     let onAction: (WorkoutCameraControl) -> Void
     let onReveal: () -> Void
 
     var body: some View {
         Group {
             if isVisible {
-                VStack(spacing: spacing) {
+                VStack(spacing: WorkoutHUDLayout.dockButtonGap) {
                     item("menu_book", label: "Exercise guide", control: .exerciseGuide)
-                    item("restart_alt", label: "Restart set", control: .restartSet, enabled: canRestartSet)
-                    nextSetItem
-                    item("swap_horiz", label: "Change exercise", control: .changeExercise, enabled: canChangeExercise)
-                    item("straighten",
-                         label: showsMeasurements ? "Hide measurements" : "Show measurements",
-                         control: .showMeasurements,
-                         selected: showsMeasurements)
+                    NextSetButton(isEnabled: canAdvanceSet, choices: nextSetChoices, onAction: onAction)
                 }
                 // Opacity, not blur: this sits over the live camera preview.
                 .transition(.opacity)
@@ -52,32 +41,68 @@ struct EdgeToolbar: View {
         .accessibilityIdentifier("workoutEdgeToolbar")
     }
 
-    private func item(_ icon: String, label: String, control: WorkoutCameraControl,
-                      enabled: Bool = true, selected: Bool = false) -> some View {
+    private func item(_ icon: String, label: String, control: WorkoutCameraControl) -> some View {
         HUDIconButton(icon: icon,
                       label: label,
-                      isSelected: selected,
-                      isEnabled: enabled,
                       accessibilityIdentifier: "workoutToolbar.\(label.lowercased().replacingOccurrences(of: " ", with: "_"))") {
             onAction(control)
         }
         .designAnchor("camera.tool.\(control)", role: .control)
     }
+}
 
-    private var nextSetItem: some View {
-        HUDIconButton(icon: "skip_next",
-                      label: "Next set",
-                      isEnabled: canAdvanceSet,
-                      accessibilityIdentifier: "workoutToolbar.next_set") {
+/// Next set: a tap finishes the set. Touch and hold opens the other ways on, even while the button itself is off, and
+/// VoiceOver offers the same ones as actions.
+struct NextSetButton: View {
+    let isEnabled: Bool
+    /// Empty where there is no other way on, and then there is no menu and no hint.
+    let choices: [WorkoutCameraControl]
+    let onAction: (WorkoutCameraControl) -> Void
+    @Environment(\.playCue) private var playCue
+
+    var body: some View {
+        HUDIconButton(icon: "skip_next", label: "Next set", isEnabled: isEnabled) {
             onAction(.nextSet)
         }
         .contextMenu {
-            if canSkipExercise {
-                Button { onAction(.skipExercise) } label: {
-                    Label("Skip to Next Exercise", systemImage: "forward.fill")
-                }
+            ForEach(choices, id: \.self) { choice in
+                Button { onAction(choice) } label: { Label(Self.title(choice), systemImage: Self.symbol(choice)) }
+            }
+        }
+        // A disabled button runs none of its actions for VoiceOver, so Next set is one element of its own that stays
+        // on, says when the tap is off, and keeps the other ways on.
+        .accessibilityElement(children: .ignore)
+        .accessibilityAddTraits(.isButton)
+        .accessibilityLabel("Next set")
+        .accessibilityValue(isEnabled ? "" : "Dimmed")
+        .accessibilityHint(choices.isEmpty ? "" : "Touch and hold for more choices.")
+        .accessibilityIdentifier("workoutToolbar.next_set")
+        .accessibilityAction {
+            guard isEnabled else { return }
+            TapButton<EmptyView>.fire(cue: .menuSelect, play: { playCue($0) }, action: { onAction(.nextSet) })
+        }
+        // SwiftUI lists these last first, so they are given backwards to read in the menu's order.
+        .accessibilityActions {
+            ForEach(choices.reversed(), id: \.self) { choice in
+                Button(Self.title(choice)) { onAction(choice) }
             }
         }
         .designAnchor("camera.tool.nextSet", role: .control)
+    }
+
+    private static func title(_ choice: WorkoutCameraControl) -> String {
+        switch choice {
+        case .skipExercise: return "Skip to Next Exercise"
+        case .changeExercise: return "Switch exercise"
+        default: return "Restart set"
+        }
+    }
+
+    private static func symbol(_ choice: WorkoutCameraControl) -> String {
+        switch choice {
+        case .skipExercise: return "forward.fill"
+        case .changeExercise: return "arrow.left.arrow.right"
+        default: return "arrow.counterclockwise"
+        }
     }
 }

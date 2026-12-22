@@ -58,6 +58,7 @@ struct AuditRequirement {
 /// The rules R1–R6 and R9 read off recorded anchors. Pure, so each rule is tested without drawing.
 enum DuoAudit {
     static let edgeTolerance: CGFloat = 1
+    static let dockEdgeMargin: CGFloat = 20
 
     static func violations(records: [String: DesignAnchorRecord], scrolls: [String: DesignScrollProbe],
                            required: [AuditRequirement], chrome: WindowChrome, isHandheld: Bool,
@@ -189,6 +190,19 @@ enum DuoAudit {
                     if !overlap.isNull, overlap.width > 0.5, overlap.height > 0.5 {
                         add("R4", id, "strip", "\(frame) under \(strip.rect)")
                     }
+                }
+            }
+
+            // R4 also: a button in the strip keeps 20 pt from the window's side and top edges, and from the bottom
+            // edge or the safe area above it, whichever is more. Nearer, a finger misses it and the screen's curve
+            // cuts it.
+            if role == .control, record.scroll == nil, !requirement.isSystemBar, let strip = chrome.strip,
+               requirement.dock || strip.rect.intersects(record.frame) {
+                let margin = dockEdgeMargin
+                let safe = window.inset(by: UIEdgeInsets(top: margin, left: margin,
+                                                         bottom: max(margin, chrome.safeInsets.bottom), right: margin))
+                if !safe.insetBy(dx: -0.5, dy: -0.5).contains(record.frame) {
+                    add("R4", id, "edge", "\(record.frame) is nearer a window edge than \(safe)")
                 }
             }
 

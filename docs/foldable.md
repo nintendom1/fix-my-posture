@@ -53,12 +53,12 @@ Standing in a V with the outer screen sideways. **Sideways numbers, measured on 
   | --- | --- |
   | Camera | Everything beside the strip (594×466), 4:3 picture |
   | Bottom bar | One row; count, hold time and rest time at 72 pt (40 pt elsewhere) |
-  | Buttons | All eight in the strip, 44 pt, 2.7 pt apart |
+  | Buttons | Five in the strip, 44 pt, 10 pt apart, 20 pt or more from every window edge |
   | Title box | 226×56 |
   | Cards | Effort and bonus take their wide form; the chooser and complete card scroll |
 
 - **Finish page:** see [Workout complete at the fold](#workout-complete-at-the-fold). **Story and Home:** see [Story and Home sideways](#story-and-home-sideways). Other menus scroll.
-- **Smallest strip.** Eight 44 pt buttons need 352 pt of clear strip; a tent's has 376 pt. With less, they float as on a window without a strip. No measured phone has less.
+- **Smallest strip.** Five 44 pt buttons with 10 pt gaps need 260 pt of clear strip, 20 pt or more from the window's edges. With less, they float as on a window without a strip. No measured phone has less.
 - **Tilt.** In tent mode the phone leans on purpose, so the warning waits for 30° and clears under 25° (15° and 10° elsewhere), and says "Fold the phone a little more". Gravity is already in the window's axes on iOS 27.
 - **Camera.** The outer screen's landscape cases already map through `CameraRotation.angle`; `TentModeTests` pins them with literal numbers (landscape left or right, not the inner screen).
 
@@ -176,7 +176,7 @@ It reports the window, safe area, fold regions (active and not), hinge state and
 | R1 | Nothing read or tapped is within 8 pt of a clock or camera, or across a half-open fold. |
 | R2 | Controls are at least 44 pt, shown or scrolled to, and do not overlap. |
 | R3 | A part is drawn where its layout planned it. |
-| R4 | Dock controls stand in the strip, and no text or card goes under it. |
+| R4 | Dock controls stand in the strip, and no text or card goes under it. A button in the strip is 20 pt or more from the window's top and side edges, and from its bottom edge or the bottom safe area, whichever is more. |
 | R5 | A bottom surface reaches the bottom edge, and the cut edge of her picture is covered. |
 | R6 | Text shows all of itself, or scrolls to it. |
 | R9 | In a posture held in the hand, dock controls are on the strip's side. |

@@ -21,8 +21,6 @@ private enum Tent {
     /// Everything beside the strip: 594 pt wide and the window's full height.
     static let stage = CGRect(x: 0, y: 0, width: 594, height: 466)
     static let layout = WorkoutHUDLayout.make(size: window, safeInsets: insets, shape: .shortWide)
-    /// Eight 44 pt buttons in 376 pt of strip leave nine gaps of 24 / 9.
-    static let gap: CGFloat = 24.0 / 9
 }
 
 final class TentModeTests: XCTestCase {
@@ -120,33 +118,26 @@ final class TentModeTests: XCTestCase {
         XCTAssertEqual(regions.stage, Tent.stage)
         XCTAssertEqual(regions.stage.maxX, Tent.clock.minX, "the stage ends where the strip begins")
         XCTAssertEqual(regions.controls, CGRect(origin: .zero, size: Tent.local))
-        // Above the clock block and the cutout at the strip's bottom, by the clearance.
-        XCTAssertEqual(regions.dock, CGRect(x: 594, y: 0, width: 84, height: 376))
+        // Five buttons, hugging the clock block at the strip's bottom.
+        XCTAssertEqual(regions.dock, CGRect(x: 594, y: 114, width: 84, height: 260))
         XCTAssertEqual(layout.primarySize, 56)
         XCTAssertEqual(layout.topInset, 12, "no upright clock block to drop below")
         XCTAssertEqual(layout.cardTopClearance, 0)
     }
 
-    func testEightButtonsFitAShortStripClearOfTheClockAtEitherEnd() throws {
+    func testFiveButtonsStandInAShortStripClearOfTheClockAtEitherEnd() throws {
         for (layout, clock, insets) in [(Tent.layout, Tent.clock, Tent.insets),
                                         (Tent.leftLayout, Tent.leftClock, Tent.leftInsets)] {
-            XCTAssertEqual(layout.dockGap(in: Tent.local), Tent.gap, accuracy: 0.001)
-            func button(_ center: CGPoint) -> CGRect {
-                CGRect(x: center.x - 22 + insets.leading, y: center.y - 22, width: 44, height: 44)
+            let column = try WorkoutHUDLayout.Control.allCases.map {
+                let center = try XCTUnwrap(layout.dockedControlCenter($0, in: Tent.local))
+                return CGRect(x: center.x - 22 + insets.leading, y: center.y - 22 + insets.top, width: 44, height: 44)
             }
-            let top = try WorkoutHUDLayout.TopBarControl.allCases.map {
-                button(try XCTUnwrap(layout.dockedControlCenter($0, in: Tent.local)))
-            }
-            let toolbar = layout.toolbarCenter(in: Tent.local, isVisible: true)
-            let pitch = 44 + Tent.gap
-            let tools = (-2...2).map { button(CGPoint(x: toolbar.x, y: toolbar.y + CGFloat($0) * pitch)) }
-            let column = top + tools
             for (first, second) in zip(column, column.dropFirst()) {
-                XCTAssertEqual(second.minY - first.maxY, Tent.gap, accuracy: 0.001)
+                XCTAssertEqual(second.minY - first.maxY, 10, accuracy: 0.001)
             }
             for rect in column {
-                XCTAssertGreaterThanOrEqual(rect.minY, 0)
-                XCTAssertLessThanOrEqual(rect.maxY, 466)
+                XCTAssertGreaterThanOrEqual(rect.minY, 20)
+                XCTAssertLessThanOrEqual(rect.maxY, 466 - max(20, insets.bottom))
                 XCTAssertFalse(rect.intersects(clock.insetBy(dx: -8, dy: -7.99)), "\(rect) by \(clock)")
             }
         }
@@ -156,8 +147,8 @@ final class TentModeTests: XCTestCase {
         let layout = Tent.leftLayout
         XCTAssertEqual(layout.kind, .dock)
         XCTAssertTrue(layout.isMirrored)
-        // The screen's space starts after the strip, so the strip is left of it, below the block (82) and clearance.
-        XCTAssertEqual(layout.regions(in: Tent.local).dock, CGRect(x: -84, y: 90, width: 84, height: 376))
+        // The screen's space starts after the strip, so the strip is left of it, below the block (82) and a gap.
+        XCTAssertEqual(layout.regions(in: Tent.local).dock, CGRect(x: -84, y: 92, width: 84, height: 260))
         XCTAssertEqual(layout.regions(in: Tent.local).stage, Tent.stage)
         XCTAssertEqual(layout.cardTopClearance, 91, "cards start a point below the block and its clearance")
         let place = layout.tooHardPlacement(in: Tent.local)
@@ -183,7 +174,7 @@ final class TentModeTests: XCTestCase {
         let chrome = WindowChrome.resolved(size: Tent.window, safeInsets: Tent.insets, divisions: [],
                                            occlusions: [tall], shape: .shortWide)
         let layout = WorkoutHUDLayout.make(chrome: chrome)
-        XCTAssertEqual(layout.kind, .classic, "under 352 pt is left between the block and the cutout")
+        XCTAssertEqual(layout.kind, .classic, "under 260 pt is left between the block and the cutout")
         XCTAssertNil(layout.dockedControlCenter(.close, in: Tent.local))
     }
 
@@ -341,8 +332,7 @@ final class TentModeRenderTests: XCTestCase {
     /// The strip's buttons stand in the strip and clear of the clock and cutout; everything else stays beside it.
     func testEveryStatePutsTheButtonsInTheStripAndTheRestBesideIt() throws {
         let buttons = ["camera.close", "camera.speaker", "camera.mic", "camera.tool.exerciseGuide",
-                       "camera.tool.restartSet", "camera.tool.nextSet", "camera.tool.changeExercise",
-                       "camera.tool.showMeasurements"]
+                       "camera.tool.nextSet"]
         let turns: [(String, EdgeInsets, CGRect, CGRect, CGRect)] = [
             ("tent", Tent.insets, CGRect(x: 594, y: 0, width: 84, height: 466), Tent.clock, Tent.cutout),
             ("tent-left", Tent.leftInsets, CGRect(x: 0, y: 0, width: 84, height: 466), Tent.leftClock, Tent.leftCutout)]
@@ -416,11 +406,10 @@ final class TentModeRenderTests: XCTestCase {
 
     /// The strip is a side of the hardware, so a right-to-left language must not move the dock's buttons.
     func testTheDocksButtonsKeepTheirPlacesRightToLeft() throws {
-        let controls: [(String, WorkoutHUDLayout.TopBarControl)] = [
+        let controls: [(String, WorkoutHUDLayout.Control)] = [
             ("camera.close", .close), ("camera.speaker", .speaker), ("camera.mic", .microphone),
         ]
-        let tools = ["camera.tool.exerciseGuide", "camera.tool.restartSet", "camera.tool.nextSet",
-                     "camera.tool.changeExercise", "camera.tool.showMeasurements"]
+        let tools = ["camera.tool.exerciseGuide", "camera.tool.nextSet"]
         for posture in [DuoPostures.tentRight, DuoPostures.tentLeft, DuoPostures.closed] {
             let chrome = posture.chrome
             let layout = WorkoutHUDLayout.make(chrome: chrome)

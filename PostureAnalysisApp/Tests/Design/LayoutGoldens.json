@@ -12,7 +12,7 @@
     "camera.statePill": [62.77,115,249.47,46.5],
     "camera.title": [60.67,28.67,202,19.33],
     "camera.tooHard": [12.5,419,150.67,52],
-    "camera.toolbar": [309.5,211.5,44,260]
+    "camera.toolbar": [309.5,292.5,44,98]
   },
   "camera-active@393x852": {
     "camera.close": [17.5,63,44,44],
@@ -27,7 +27,7 @@
     "camera.statePill": [71.77,154,249.47,46.5],
     "camera.title": [69.67,67.67,202,19.33],
     "camera.tooHard": [20,570,150.67,52],
-    "camera.toolbar": [335,306.5,44,260]
+    "camera.toolbar": [335,387.5,44,98]
   },
   "camera-active@430x932": {
     "camera.close": [36,63,44,44],
@@ -42,7 +42,7 @@
     "camera.statePill": [90.27,154,249.47,46.5],
     "camera.title": [88,67.67,202,19.33],
     "camera.tooHard": [20,650,150.67,52],
-    "camera.toolbar": [372,346.5,44,260]
+    "camera.toolbar": [372,427.5,44,98]
   },
   "camera-lost-mic-off@375x667": {
     "camera.close": [8.5,24,44,44],
@@ -57,7 +57,7 @@
     "camera.statePill": [28.4,115,318.2,46.5],
     "camera.title": [60.67,28.67,202,19.33],
     "camera.tooHard": [12.5,419,150.67,52],
-    "camera.toolbar": [309.5,211.5,44,260]
+    "camera.toolbar": [309.5,292.5,44,98]
   },
   "camera-lost-mic-off@393x852": {
     "camera.close": [17.5,63,44,44],
@@ -72,7 +72,7 @@
     "camera.statePill": [37.4,154,318.2,46.5],
     "camera.title": [69.67,67.67,202,19.33],
     "camera.tooHard": [20,570,150.67,52],
-    "camera.toolbar": [335,306.5,44,260]
+    "camera.toolbar": [335,387.5,44,98]
   },
   "camera-lost-mic-off@430x932": {
     "camera.close": [36,63,44,44],
@@ -87,7 +87,7 @@
     "camera.statePill": [55.9,154,318.2,46.5],
     "camera.title": [88,67.67,202,19.33],
     "camera.tooHard": [20,650,150.67,52],
-    "camera.toolbar": [372,346.5,44,260]
+    "camera.toolbar": [372,427.5,44,98]
   },
   "camera-paused@375x667": {
     "camera.close": [8.5,24,44,44],
@@ -102,7 +102,7 @@
     "camera.statePill": [64.27,115,246.47,46.5],
     "camera.title": [60.67,28.67,202,19.33],
     "camera.tooHard": [12.5,419,150.67,52],
-    "camera.toolbar": [309.5,211.5,44,260]
+    "camera.toolbar": [309.5,292.5,44,98]
   },
   "camera-paused@393x852": {
     "camera.close": [17.5,63,44,44],
@@ -117,7 +117,7 @@
     "camera.statePill": [73.27,154,246.47,46.5],
     "camera.title": [69.67,67.67,202,19.33],
     "camera.tooHard": [20,570,150.67,52],
-    "camera.toolbar": [335,306.5,44,260]
+    "camera.toolbar": [335,387.5,44,98]
   },
   "camera-paused@430x932": {
     "camera.close": [36,63,44,44],
@@ -132,7 +132,7 @@
     "camera.statePill": [91.77,154,246.47,46.5],
     "camera.title": [88,67.67,202,19.33],
     "camera.tooHard": [20,650,150.67,52],
-    "camera.toolbar": [372,346.5,44,260]
+    "camera.toolbar": [372,427.5,44,98]
   },
   "camera-ready@375x667": {
     "camera.close": [8.5,24,44,44],
@@ -146,7 +146,7 @@
     "camera.stateLabel": [12.5,495,135,17],
     "camera.statePill": [12.5,115,350,58.33],
     "camera.title": [60.67,28.67,202,19.33],
-    "camera.toolbar": [309.5,211.5,44,260]
+    "camera.toolbar": [309.5,292.5,44,98]
   },
   "camera-ready@393x852": {
     "camera.close": [17.5,63,44,44],
@@ -160,7 +160,7 @@
     "camera.stateLabel": [20,646,135,17],
     "camera.statePill": [21.5,154,350,58.33],
     "camera.title": [69.67,67.67,202,19.33],
-    "camera.toolbar": [335,306.5,44,260]
+    "camera.toolbar": [335,387.5,44,98]
   },
   "camera-ready@430x932": {
     "camera.close": [36,63,44,44],
@@ -174,7 +174,7 @@
     "camera.stateLabel": [20,726,135,17],
     "camera.statePill": [40,154,350,58.33],
     "camera.title": [88,67.67,202,19.33],
-    "camera.toolbar": [372,346.5,44,260]
+    "camera.toolbar": [372,427.5,44,98]
   },
   "camera-rest-coach-muted@375x667": {
     "camera.close": [8.5,24,44,44],
@@ -188,7 +188,7 @@
     "camera.stateLabel": [12.5,502.5,70,17],
     "camera.statePill": [57.93,115,259.13,46.5],
     "camera.title": [60.67,28.67,202,19.33],
-    "camera.toolbar": [309.5,211.5,44,260]
+    "camera.toolbar": [309.5,292.5,44,98]
   },
   "camera-rest-coach-muted@393x852": {
     "camera.close": [17.5,63,44,44],
@@ -202,7 +202,7 @@
     "camera.stateLabel": [20,653.5,70,17],
     "camera.statePill": [66.93,154,259.13,46.5],
     "camera.title": [69.67,67.67,202,19.33],
-    "camera.toolbar": [335,306.5,44,260]
+    "camera.toolbar": [335,387.5,44,98]
   },
   "camera-rest-coach-muted@430x932": {
     "camera.close": [36,63,44,44],
@@ -216,7 +216,7 @@
     "camera.stateLabel": [20,733.5,70,17],
     "camera.statePill": [85.43,154,259.13,46.5],
     "camera.title": [88,67.67,202,19.33],
-    "camera.toolbar": [372,346.5,44,260]
+    "camera.toolbar": [372,427.5,44,98]
   },
   "camera-tilt@375x667": {
     "camera.close": [8.5,24,44,44],
@@ -231,7 +231,7 @@
     "camera.statePill": [24.57,115,325.87,46.5],
     "camera.title": [60.67,28.67,202,19.33],
     "camera.tooHard": [12.5,419,150.67,52],
-    "camera.toolbar": [309.5,211.5,44,260]
+    "camera.toolbar": [309.5,292.5,44,98]
   },
   "camera-tilt@393x852": {
     "camera.close": [17.5,63,44,44],
@@ -246,7 +246,7 @@
     "camera.statePill": [33.57,154,325.87,46.5],
     "camera.title": [69.67,67.67,202,19.33],
     "camera.tooHard": [20,570,150.67,52],
-    "camera.toolbar": [335,306.5,44,260]
+    "camera.toolbar": [335,387.5,44,98]
   },
   "camera-tilt@430x932": {
     "camera.close": [36,63,44,44],
@@ -261,7 +261,7 @@
     "camera.statePill": [52.07,154,325.87,46.5],
     "camera.title": [88,67.67,202,19.33],
     "camera.tooHard": [20,650,150.67,52],
-    "camera.toolbar": [372,346.5,44,260]
+    "camera.toolbar": [372,427.5,44,98]
   },
   "camera-tip@375x667": {
     "camera.close": [8.5,24,44,44],
@@ -276,7 +276,7 @@
     "camera.statePill": [80.77,115,213.47,46.5],
     "camera.title": [60.67,28.67,202,19.33],
     "camera.tooHard": [12.5,419,150.67,52],
-    "camera.toolbar": [309.5,211.5,44,260]
+    "camera.toolbar": [309.5,292.5,44,98]
   },
   "camera-tip@393x852": {
     "camera.close": [17.5,63,44,44],
@@ -291,7 +291,7 @@
     "camera.statePill": [89.77,154,213.47,46.5],
     "camera.title": [69.67,67.67,202,19.33],
     "camera.tooHard": [20,570,150.67,52],
-    "camera.toolbar": [335,306.5,44,260]
+    "camera.toolbar": [335,387.5,44,98]
   },
   "camera-tip@430x932": {
     "camera.close": [36,63,44,44],
@@ -306,7 +306,7 @@
     "camera.statePill": [108.27,154,213.47,46.5],
     "camera.title": [88,67.67,202,19.33],
     "camera.tooHard": [20,650,150.67,52],
-    "camera.toolbar": [372,346.5,44,260]
+    "camera.toolbar": [372,427.5,44,98]
   },
   "continue-story@375x667": {
     "story.auto": [151,413,44,44],

@@ -195,6 +195,37 @@ final class CameraRotationTests: XCTestCase {
         XCTAssertEqual(CameraRotationState.shared.previewAngle(for: session), 90)
     }
 
+    func testACameraIsNotedOnlyForTheSessionThatIsStillAlive() {
+        var memo = SessionMemo<String>()
+        let kept = NSObject()
+        memo.note("front", for: kept)
+        autoreleasepool {
+            let gone = NSObject()
+            memo.note("back", for: gone)
+            XCTAssertEqual(memo.value(for: gone), "back")
+        }
+        let next = NSObject()
+        memo.note("other", for: next)
+        XCTAssertEqual(memo.count, 2, "the dead session's entry is gone, so its address inherits nothing")
+        XCTAssertEqual(memo.value(for: kept), "front")
+        memo.forget(kept)
+        XCTAssertNil(memo.value(for: kept))
+    }
+
+    /// The simulator has no camera, so every setup here fails.
+    func testAFailedCameraSetupLeavesNoCameraNoted() {
+        final class Delegate: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {}
+        let session = AVCaptureSession()
+        let state = CameraRotationState.shared
+        state.noteDevice(NSObject(), for: session)
+        XCTAssertNotNil(state.notedDevice(for: session))
+        let failure = PortraitCameraSession.configure(session: session, output: AVCaptureVideoDataOutput(),
+                                                      position: .front, delegate: Delegate(),
+                                                      queue: DispatchQueue(label: "test.camera"))
+        XCTAssertNotNil(failure)
+        XCTAssertNil(state.notedDevice(for: session))
+    }
+
     func testFramesBeforeATurnAreStaleAndStatusesAreNot() {
         let gate = RotationFrameGate()
         let queued = gate.currentRevision

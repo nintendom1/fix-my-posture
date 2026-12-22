@@ -28,7 +28,6 @@ enum WorkoutIntent: Equatable {
     case showVoiceHelp
     case hideVoiceHelp
     case retryVoice
-    case toggleMeasurements
     case dismissTip
     /// Flags this moment in the developer session recording.
     case dropMarker

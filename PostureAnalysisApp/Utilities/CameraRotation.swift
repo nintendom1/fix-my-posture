@@ -78,6 +78,32 @@ struct AppliedCameraRotation: Equatable {
     var picture: CameraPictureShape = .standard
 }
 
+/// What was noted for each live session. An entry answers only to the session it was noted for: a dead session's
+/// address, and so its identifier, can be used again.
+struct SessionMemo<Value> {
+    private struct Entry {
+        weak var owner: AnyObject?
+        let value: Value
+    }
+    private var entries: [ObjectIdentifier: Entry] = [:]
+
+    var count: Int { entries.count }
+
+    mutating func note(_ value: Value, for session: AnyObject) {
+        entries = entries.filter { $0.value.owner != nil }
+        entries[ObjectIdentifier(session)] = Entry(owner: session, value: value)
+    }
+
+    func value(for session: AnyObject) -> Value? {
+        guard let entry = entries[ObjectIdentifier(session)], entry.owner === session else { return nil }
+        return entry.value
+    }
+
+    mutating func forget(_ session: AnyObject) {
+        entries[ObjectIdentifier(session)] = nil
+    }
+}
+
 /// Tells frames from before a turn of the picture from frames after it. A frame at the old angle would draw a
 /// skeleton in the wrong place or count a rep from a half-turned picture, so those are dropped, not delivered.
 final class RotationFrameGate: @unchecked Sendable {
@@ -142,7 +168,7 @@ final class CameraRotationState: @unchecked Sendable {
     /// What the preview may show: the applied angle, once the status events that clear old overlays have been handled.
     private var acknowledgedBySession: [ObjectIdentifier: AppliedCameraRotation] = [:]
     /// The camera each session was last given, so the preview never has to ask the session.
-    private var deviceBySession: [ObjectIdentifier: AVCaptureDevice] = [:]
+    private var deviceBySession = SessionMemo<AnyObject>()
 
     var context: CameraRotationContext {
         lock.lock()
@@ -243,20 +269,32 @@ final class CameraRotationState: @unchecked Sendable {
     }
 
     /// Call on the capture queue when a session gets its camera.
-    func noteDevice(_ device: AVCaptureDevice, for session: AnyObject) {
+    func noteDevice(_ device: AnyObject, for session: AnyObject) {
         lock.lock()
-        deviceBySession[ObjectIdentifier(session)] = device
+        deviceBySession.note(device, for: session)
         lock.unlock()
+    }
+
+    /// Call when a session loses its camera: its inputs are removed, or its setup fails.
+    func forgetDevice(for session: AnyObject) {
+        lock.lock()
+        deviceBySession.forget(session)
+        lock.unlock()
+    }
+
+    /// The camera last noted for this session. Takes no camera lock.
+    func notedDevice(for session: AnyObject?) -> AnyObject? {
+        guard let session else { return nil }
+        lock.lock()
+        defer { lock.unlock() }
+        return deviceBySession.value(for: session)
     }
 
     /// The angle a preview shows: the acknowledged one while capture runs, else the wanted one for the session's camera.
     /// Takes no camera lock, so the main thread may call it while the session starts.
     func previewAngle(for session: AnyObject?) -> CGFloat {
         if let shown = acknowledged(for: session) { return shown.angle }
-        lock.lock()
-        let device = session.flatMap { deviceBySession[ObjectIdentifier($0)] }
-        lock.unlock()
-        return angle(for: device)
+        return angle(for: notedDevice(for: session) as? AVCaptureDevice)
     }
 
     /// Call when capture stops, so a later preview falls back to the wanted angle.

@@ -47,6 +47,10 @@ enum PortraitCameraSession {
         defer { session.commitConfiguration() }
         session.inputs.forEach { session.removeInput($0) }
         session.outputs.forEach { session.removeOutput($0) }
+        // The camera noted for the old inputs goes with them, and a failed attempt leaves none behind.
+        CameraRotationState.shared.forgetDevice(for: session)
+        var configured = false
+        defer { if !configured { CameraRotationState.shared.forgetDevice(for: session) } }
 
         let shaped = picture == .standard ? nil : ShapedCamera.device(position: position)
         session.sessionPreset = shaped == nil ? .high : .inputPriority
@@ -77,6 +81,7 @@ enum PortraitCameraSession {
         if publishes {
             CameraRotationState.shared.publishApplied(angle: connection.videoRotationAngle, picture: picture, for: session)
         }
+        configured = true
         return nil
     }
 

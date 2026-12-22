@@ -383,6 +383,28 @@ final class DuoAuditTests: XCTestCase {
         XCTAssertEqual(ids, expected)
     }
 
+    /// A tent's squeezed column started 2.7 pt from the screen's top edge, and no rule said so.
+    func testAButtonNearTheWindowsEdgeIsFound() throws {
+        let chrome = try XCTUnwrap(DuoPostureFixtures.named("tentRight")).chrome
+        let strip = try XCTUnwrap(chrome.strip)
+        let x = strip.rect.midX - 22
+        func record(_ x: CGFloat, _ y: CGFloat) -> DesignAnchorRecord {
+            DesignAnchorRecord(frame: CGRect(x: x, y: y, width: 44, height: 44), role: .control, planned: nil, count: 1,
+                               text: nil, scroll: nil)
+        }
+        let records = ["clear": record(x, 20), "top": record(x, 2.7), "side": record(x + 8, 120),
+                       "homeIndicator": record(x, 400),
+                       // In the content, where nothing is a dock button.
+                       "elsewhere": record(20, 2)]
+        let ids = Set(DuoAudit.violations(
+            records: records, scrolls: [:],
+            required: records.keys.sorted().map { AuditRequirement(id: $0, role: .control) },
+            chrome: chrome, isHandheld: false, isAccessibilitySize: false
+        ).map(\.id).filter { $0.counterpart == "edge" })
+        XCTAssertEqual(ids, [ViolationID("R4", "top", "edge"), ViolationID("R4", "side", "edge"),
+                             ViolationID("R4", "homeIndicator", "edge")])
+    }
+
     /// What the audit used to miss: a control nothing requires, a small target's waiver hiding that it left the window,
     /// a target its scroll view can never show, and text with nothing to measure it by.
     func testTheAuditCatchesDefectsItUsedToMiss() throws {
@@ -572,8 +594,8 @@ final class DuoAuditTests: XCTestCase {
                            height: chrome.size.height - chrome.safeInsets.top - chrome.safeInsets.bottom)
         finite(hud.regions(in: local), "hud.regions")
         if let slots = hud.slots(in: local) { finite(slots, "hud.slots") }
-        if hud.kind == .dock {
-            let controls = WorkoutHUDLayout.TopBarControl.allCases.compactMap { control -> (String, CGRect)? in
+        if hud.column != nil {
+            let controls = WorkoutHUDLayout.Control.allCases.compactMap { control -> (String, CGRect)? in
                 hud.dockedControlCenter(control, in: local).map {
                     ("\(control)", CGRect(x: $0.x - 22 + chrome.safeInsets.leading, y: $0.y - 22 + chrome.safeInsets.top,
                                           width: 44, height: 44))

@@ -38,7 +38,8 @@ final class WorkoutCoachModel: WorkoutCoachViewModeling {
     private(set) var activeTip: CoachingTip?
     /// The last rep's form values, for Show Measurements.
     private(set) var formReadings: [FormReading] = []
-    private(set) var showsMeasurements: Bool
+    /// The Joint angles setting, read when the workout opens.
+    let showsMeasurements: Bool
     private(set) var isGuidePresented = false
     /// The REC chip's state while a developer session recording runs; nil when not recording.
     private(set) var recordingHUD: WorkoutRecordingHUD?
@@ -399,10 +400,6 @@ final class WorkoutCoachModel: WorkoutCoachViewModeling {
             presentHelp(false)
         case .retryVoice:
             retryVoice()
-        case .toggleMeasurements:
-            showsMeasurements.toggle()
-            preferences.workoutCoachShowMeasurements = showsMeasurements
-            recorder?.recordEvent(.measurementsShown(showsMeasurements), at: clock.now)
         case .dropMarker:
             dropMarker(WorkoutMarkerRequest(source: .tap))
         case .dismissTip:

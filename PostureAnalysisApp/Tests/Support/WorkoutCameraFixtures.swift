@@ -32,10 +32,11 @@ enum WorkoutCameraFixtures {
     @MainActor
     static func screen(frameID: String, chrome: WindowChrome, lead: ExerciseDefinition? = nil,
                        reps: Int = 6, tooHardOfferIsOpen: Bool = false, questionCardIsOpen: Bool = false,
-                       direction: LayoutDirection = .leftToRight) -> some View {
+                       direction: LayoutDirection = .leftToRight,
+                       onIntent: @escaping (WorkoutIntent) -> Void = { _ in }) -> some View {
         WorkoutCameraDesignFixture(frameID: frameID, shape: chrome.shape, insets: chrome.safeInsets, chrome: chrome,
                                    lead: lead, reps: reps, tooHardOfferIsOpen: tooHardOfferIsOpen,
-                                   questionCardIsOpen: questionCardIsOpen, direction: direction)
+                                   questionCardIsOpen: questionCardIsOpen, direction: direction, onIntent: onIntent)
     }
 
     static func viewState(frameID: String, shape: WindowShape = .phone, lead: ExerciseDefinition? = nil,
@@ -175,6 +176,7 @@ private struct WorkoutCameraDesignFixture: View {
     var tooHardOfferIsOpen = false
     var questionCardIsOpen = false
     var direction = LayoutDirection.leftToRight
+    var onIntent: (WorkoutIntent) -> Void = { _ in }
 
     @State private var hudRects: [CGRect] = []
 
@@ -249,7 +251,7 @@ private struct WorkoutCameraDesignFixture: View {
                                 isVoiceOverRunning: { false },
                                 layout: layout,
                                 questionCardIsOpen: questionCardIsOpen,
-                                onIntent: { _ in })
+                                onIntent: onIntent)
                 .environment(\.layoutDirection, direction)
         }
         .coordinateSpace(name: WorkoutCoachView.coordinateSpace)

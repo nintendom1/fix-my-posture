@@ -10,7 +10,6 @@ final class WorkoutCameraIntentTests: XCTestCase {
             (.nextSet, .nextSet),
             (.skipExercise, .nextExercise),
             (.changeExercise, .changeExercise),
-            (.showMeasurements, .toggleMeasurements),
             (.coachMute, .toggleCoachMute),
             (.microphone, .microphoneTapped),
             (.voiceCommands, .showVoiceHelp),

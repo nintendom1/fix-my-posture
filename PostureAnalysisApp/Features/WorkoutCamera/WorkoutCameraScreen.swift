@@ -102,7 +102,10 @@ struct WorkoutCameraScreen: View {
                     // The top row is wider than a closed screen or a split, and would widen the stack the dock's
                     // column is positioned in.
                     .frame(width: layout.kind == .dock ? geometry.size.width : nil)
+                }
 
+                // The side toolbar, and the strip's column where there is one. A split's row holds them all.
+                if slots == nil || layout.column != nil {
                     dockColumn(in: geometry.size)
                 }
 
@@ -280,20 +283,17 @@ struct WorkoutCameraScreen: View {
         .padding(.horizontal, 16)
     }
 
-    /// The edge toolbar and, in a dock, Close, sound and mic above it. A dock's strip is a side of the hardware, and
-    /// `position` mirrors in a right-to-left language, so a dock places them left-to-right.
+    /// The edge toolbar and, where a strip holds them, Close, sound and mic above it. A strip is a side of the
+    /// hardware, and `position` mirrors in a right-to-left language, so its column is placed left-to-right.
     private func dockColumn(in size: CGSize) -> some View {
         ZStack {
             stripTopControls(in: size)
 
-            if !hidesToolbar {
+            // A book's cards open beside the strip, not over it, so its column stays.
+            if !hidesToolbar || layout.placesElements {
                 EdgeToolbar(isVisible: toolbarVisibility.isVisible || layout.pinsToolbar,
-                            canRestartSet: state.presentation.isSetInProgress,
                             canAdvanceSet: state.presentation.canAdvanceSet,
-                            canSkipExercise: state.isFollowingPlan,
-                            canChangeExercise: state.exerciseOptions.count > 1,
-                            showsMeasurements: state.showsMeasurements,
-                            spacing: layout.dockGap(in: size),
+                            nextSetChoices: nextSetChoices,
                             onAction: sendControl,
                             onReveal: { toolbarVisibility.interact() })
                     .environment(\.layoutDirection, layoutDirection)
@@ -303,7 +303,13 @@ struct WorkoutCameraScreen: View {
                     .animation(reduceMotion ? nil : .easeInOut(duration: 0.18), value: toolbarVisibility.isVisible)
             }
         }
-        .environment(\.layoutDirection, layout.kind == .dock ? .leftToRight : layoutDirection)
+        .environment(\.layoutDirection, layout.column != nil ? .leftToRight : layoutDirection)
+    }
+
+    private var nextSetChoices: [WorkoutCameraControl] {
+        WorkoutCameraControl.nextSetChoices(isFollowingPlan: state.isFollowingPlan,
+                                            exerciseCount: state.exerciseOptions.count,
+                                            isSetInProgress: state.presentation.isSetInProgress)
     }
 
     /// Close, sound and mic at their places in the strip, on a layout that has one.
@@ -620,13 +626,12 @@ struct WorkoutCameraScreen: View {
                 .designAnchor("camera.setLine", role: .text)
                 .placed(in: slots.setLine, alignment: isSplit ? .center : .bottomLeading)
 
-            controlButtons(slots, in: size)
-                .designAnchor("camera.controlStrip")
-                .placed(in: slots.buttons)
-
-            // A book with a side strip keeps these three in it rather than in its panel.
-            ZStack { stripTopControls(in: size) }
-                .environment(\.layoutDirection, .leftToRight)
+            // A book with a side strip keeps its buttons there, as the same screen does when flat.
+            if layout.column == nil {
+                controlButtons(slots)
+                    .designAnchor("camera.controlStrip")
+                    .placed(in: slots.buttons)
+            }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
@@ -738,56 +743,38 @@ struct WorkoutCameraScreen: View {
         }
     }
 
-    /// Close, sound, mic, guide, restart, skip, change exercise and measurements, spread along their slot. The first
-    /// three are left out where the strip has them.
-    private func controlButtons(_ slots: WorkoutHUDLayout.Slots, in size: CGSize) -> some View {
-        let topBar = layout.dockedControlCenter(.close, in: size) == nil
-            ? [AnyView(closeButton), AnyView(speakerButton), AnyView(micButton)] : []
-        let items: [AnyView] = topBar + [
-            AnyView(toolbarButton("menu_book", label: "Exercise guide", control: .exerciseGuide)),
-            AnyView(toolbarButton("restart_alt", label: "Restart set", control: .restartSet,
-                                  enabled: state.presentation.isSetInProgress)),
-            AnyView(HUDIconButton(icon: "skip_next",
-                                  label: "Next set",
-                                  isEnabled: state.presentation.canAdvanceSet,
-                                  accessibilityIdentifier: "workoutToolbar.next_set") {
-                sendControl(.nextSet)
-            }
-            .contextMenu {
-                if state.isFollowingPlan {
-                    Button { sendControl(.skipExercise) } label: {
-                        Label("Skip to Next Exercise", systemImage: "forward.fill")
-                    }
-                }
-            }
-            .designAnchor("camera.tool.nextSet", role: .control)),
-            AnyView(toolbarButton("swap_horiz", label: "Change exercise", control: .changeExercise,
-                                  enabled: state.exerciseOptions.count > 1)),
-            AnyView(toolbarButton("straighten",
-                                  label: state.showsMeasurements ? "Hide measurements" : "Show measurements",
-                                  control: .showMeasurements, selected: state.showsMeasurements)),
-        ]
+    /// The buttons spread along their slot, for a split, or a book without a strip.
+    private func controlButtons(_ slots: WorkoutHUDLayout.Slots) -> some View {
+        let controls = WorkoutHUDLayout.Control.allCases
         let button = WorkoutHUDLayout.controlButton
         let horizontal = slots.buttonsAxis == .horizontal
         // Evenly spread along the slot, the first and last flush with its ends.
         return GeometryReader { box in
             let length = horizontal ? box.size.width : box.size.height
-            let pitch = (length - button) / CGFloat(items.count - 1)
-            ForEach(items.indices, id: \.self) { index in
-                let along = button / 2 + pitch * CGFloat(index)
-                items[index]
+            let pitch = (length - button) / CGFloat(controls.count - 1)
+            ForEach(controls, id: \.self) { control in
+                let along = button / 2 + pitch * CGFloat(control.rawValue)
+                rowButton(control)
                     .position(x: horizontal ? along : box.size.width / 2,
                               y: horizontal ? box.size.height / 2 : along)
             }
         }
     }
 
-    private func toolbarButton(_ icon: String, label: String, control: WorkoutCameraControl,
-                               enabled: Bool = true, selected: Bool = false) -> some View {
+    @ViewBuilder private func rowButton(_ control: WorkoutHUDLayout.Control) -> some View {
+        switch control {
+        case .close: closeButton
+        case .speaker: speakerButton
+        case .microphone: micButton
+        case .exerciseGuide: toolbarButton("menu_book", label: "Exercise guide", control: .exerciseGuide)
+        case .nextSet:
+            NextSetButton(isEnabled: state.presentation.canAdvanceSet, choices: nextSetChoices, onAction: sendControl)
+        }
+    }
+
+    private func toolbarButton(_ icon: String, label: String, control: WorkoutCameraControl) -> some View {
         HUDIconButton(icon: icon,
                       label: label,
-                      isSelected: selected,
-                      isEnabled: enabled,
                       accessibilityIdentifier: "workoutToolbar.\(label.lowercased().replacingOccurrences(of: " ", with: "_"))") {
             sendControl(control)
         }

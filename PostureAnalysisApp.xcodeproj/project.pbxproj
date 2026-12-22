@@ -677,6 +677,7 @@
 		A10000012B00000000013093 /* HardwareClearance.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000012B00000000013093 /* HardwareClearance.swift */; };
 		A10000012B00000000013094 /* HardwareClearanceTests.swift in TestSources */ = {isa = PBXBuildFile; fileRef = B10000012B00000000013094 /* HardwareClearanceTests.swift */; };
 		A10000012B00000000013095 /* SettingsRowTapTests.swift in TestSources */ = {isa = PBXBuildFile; fileRef = B10000012B00000000013095 /* SettingsRowTapTests.swift */; };
+		A10000012B00000000013096 /* WorkoutButtonsTests.swift in TestSources */ = {isa = PBXBuildFile; fileRef = B10000012B00000000013096 /* WorkoutButtonsTests.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -1362,6 +1363,7 @@
 		B10000012B00000000013093 /* HardwareClearance.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HardwareClearance.swift; sourceTree = "<group>"; };
 		B10000012B00000000013094 /* HardwareClearanceTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HardwareClearanceTests.swift; sourceTree = "<group>"; };
 		B10000012B00000000013095 /* SettingsRowTapTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsRowTapTests.swift; sourceTree = "<group>"; };
+		B10000012B00000000013096 /* WorkoutButtonsTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WorkoutButtonsTests.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -1743,6 +1745,7 @@
 				B10000012B00000000013092 /* DuoAuditTests.swift */,
 				B10000012B00000000013094 /* HardwareClearanceTests.swift */,
 				B10000012B00000000013095 /* SettingsRowTapTests.swift */,
+				B10000012B00000000013096 /* WorkoutButtonsTests.swift */,
 			);
 			path = Tests;
 			sourceTree = "<group>";
@@ -3456,6 +3459,7 @@
 				A10000012B00000000013092 /* DuoAuditTests.swift in TestSources */,
 				A10000012B00000000013094 /* HardwareClearanceTests.swift in TestSources */,
 				A10000012B00000000013095 /* SettingsRowTapTests.swift in TestSources */,
+				A10000012B00000000013096 /* WorkoutButtonsTests.swift in TestSources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

@@ -394,8 +394,9 @@ enum DuoAuditManifest {
             point.map { window(CGRect(x: $0.x - side / 2, y: $0.y - side / 2, width: side, height: side)) }
         }
         let slots = layout.slots(in: size)
-        // A question card takes the side toolbar away; a split's and a book's row of buttons stays.
-        let showsToolbar = slots == nil && !["effort", "bonus", "tooHard"].contains(state)
+        // A question card takes the side toolbar away; a split's row and a book's column stay.
+        let isCard = ["effort", "bonus", "tooHard"].contains(state)
+        let showsToolbar = slots == nil ? !isCard : layout.column != nil
         required += [AuditRequirement(id: "camera.title", role: .text),
                      AuditRequirement(id: "camera.repCount", role: .text),
                      AuditRequirement(id: "camera.statePill", role: .text, optional: true, composite: true),
@@ -416,12 +417,12 @@ enum DuoAuditManifest {
                      AuditRequirement(id: "camera.primary", role: .control,
                                       planned: slots.map { window($0.pause) }, centreOnly: true)]
         if showsToolbar {
-            let centre = layout.kind == .dock ? layout.toolbarCenter(in: size, isVisible: true) : nil
+            let centre = layout.column != nil ? layout.toolbarCenter(in: size, isVisible: true) : nil
             required.append(AuditRequirement(id: "camera.toolbar", role: .other, planned: centred(centre),
                                              dock: true, centreOnly: true))
         }
-        // The column's buttons in the flow, or the eight along their slot (close, speaker and mic are listed above).
-        for tool in ["exerciseGuide", "restartSet", "nextSet", "changeExercise", "showMeasurements"]
+        // The column's buttons, or the row's along its slot (close, speaker and mic are listed above).
+        for tool in ["exerciseGuide", "nextSet"]
         where showsToolbar || slots != nil {
             required.append(AuditRequirement(id: "camera.tool.\(tool)", role: .control))
         }
@@ -504,13 +505,14 @@ enum DuoAuditManifest {
         let progress = ["progress.seeAll", "progress.workout.upperBody", "progress.workout.quickStrength",
                         "progress.workout.recent2", "progress.posture"]
         let rows = ["Spoken coaching", "Voice commands", "What you can say", "Rest between sets", "Music", "Effects",
-                    "Weight units", "Start by holding position", "Workout reminders", "Camera & framing",
+                    "Weight units", "Start by holding position", "Joint angles",
+                    "Workout reminders", "Camera & framing",
                     "Tilt warnings", "Posture display", "Privacy", "About & medical notice", "Acknowledgements",
                     "Developer diagnostics"]
         let settings = ["settings.done", "settings.slider.settingsMusicVolume",
                         "settings.slider.settingsEffectsVolume"] + rows.map { "settings.row.\($0)" }
         let switches = ["Spoken coaching", "Voice commands", "Music", "Effects", "Start by holding position",
-                        "Tilt warnings"].map { rowSwitch in
+                        "Joint angles", "Tilt warnings"].map { rowSwitch in
             var requirement = AuditRequirement(id: "settings.row.\(rowSwitch).switch", role: .control)
             requirement.within = "settings.row.\(rowSwitch)"
             requirement.isNativeSwitch = true

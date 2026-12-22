@@ -307,15 +307,16 @@ final class WorkoutHUDLayoutTests: XCTestCase {
         let regions = layout.regions(in: Duo.dockLocal)
         XCTAssertEqual(regions.stage, CGRect(x: 495.5, y: 0, width: 455.5, height: 669))
         XCTAssertEqual(regions.controls, CGRect(x: 0, y: 0, width: 435.5, height: 635))
-        // Close, sound and mic take the strip below the clock block; the other five keep the panel's column.
-        XCTAssertEqual(regions.dock, CGRect(x: 867, y: 124, width: 84, height: 545))
+        // All five stand in the strip below the clock block, where they stand when flat.
+        XCTAssertEqual(regions.dock, CGRect(x: 867, y: 134, width: 84, height: 260))
         XCTAssertEqual(layout.dockedControlCenter(.close, in: Duo.dockLocal), CGPoint(x: 909, y: 156))
         XCTAssertEqual(layout.dockedControlCenter(.microphone, in: Duo.dockLocal), CGPoint(x: 909, y: 264))
+        XCTAssertEqual(layout.dockedControlCenter(.nextSet, in: Duo.dockLocal), CGPoint(x: 909, y: 372))
         XCTAssertEqual(layout.primarySize, 110)
-        XCTAssertEqual(layout.overlayRoom(in: Duo.dockLocal), CGRect(x: 0, y: 0, width: 383.5, height: 635), "stops short of the buttons column")
+        XCTAssertEqual(layout.overlayRoom(in: Duo.dockLocal), CGRect(x: 0, y: 0, width: 435.5, height: 635), "20 pt before the fold")
         let slots = try XCTUnwrap(layout.slots(in: Duo.dockLocal))
         XCTAssertEqual(slots.buttonsAxis, .vertical)
-        XCTAssertEqual(slots.buttons, CGRect(x: 391.5, y: 12, width: 44, height: 611))
+        XCTAssertEqual(slots.buttons, .zero, "no column by the fold")
         XCTAssertEqual(slots.pause, CGRect(x: 20, y: 509, width: 110, height: 110), "lower left corner")
         XCTAssertEqual(slots.progress.minX, 146)
         XCTAssertEqual(slots.progress.midY, slots.pause.midY)
@@ -324,7 +325,7 @@ final class WorkoutHUDLayoutTests: XCTestCase {
             XCTAssertLessThanOrEqual(rect.maxX, 435.5, "\(rect) is within 20 pt of the fold")
         }
         XCTAssertGreaterThan(slots.tooHard.minX, slots.count.maxX - 1, "Too hard? sits beside the count")
-        XCTAssertLessThan(slots.tooHard.maxX, slots.buttons.minX)
+        XCTAssertLessThanOrEqual(slots.tooHard.maxX, 435.5)
         XCTAssertEqual(slots.count.width, 190)
         XCTAssertGreaterThanOrEqual(slots.count.minY, slots.chips.maxY, "the count is clear of the title and chips")
         XCTAssertLessThanOrEqual(slots.count.maxY, slots.measurements.minY)
@@ -336,8 +337,19 @@ final class WorkoutHUDLayoutTests: XCTestCase {
         XCTAssertLessThanOrEqual(slots.cue.maxX, 867, "the cue ends before the strip")
         XCTAssertFalse(slots.cue.intersects(Duo.sidewaysClock))
         XCTAssertFalse(slots.cue.intersects(Duo.sidewaysCutout))
-        // Without a strip the column holds all eight 44 pt buttons.
-        XCTAssertGreaterThanOrEqual(slots.buttons.height, 8 * 44)
+        // Without a strip the five stand in a column by the fold, and the rest ends short of it.
+        let tall = WindowChrome.Occlusion(kind: .clock,
+                                          region: .init(frame: CGRect(x: 867, y: 0, width: 84, height: 500)),
+                                          isFallback: false)
+        let bare = WorkoutHUDLayout.make(chrome: .resolved(size: Duo.landscape, safeInsets: Duo.dockInsets,
+                                                          divisions: [.init(region: .init(frame: Duo.gutter), isActive: true,
+                                                                             isFallback: false)],
+                                                          occlusions: [tall],
+                                                          shape: .wide(gutter: Duo.gutter)))
+        let column = try XCTUnwrap(bare.slots(in: Duo.dockLocal))
+        XCTAssertEqual(column.buttons, CGRect(x: 391.5, y: 12, width: 44, height: 611))
+        XCTAssertEqual(bare.overlayRoom(in: Duo.dockLocal)?.width, 383.5)
+        XCTAssertLessThan(column.tooHard.maxX, column.buttons.minX)
     }
 
     @MainActor
@@ -348,7 +360,8 @@ final class WorkoutHUDLayoutTests: XCTestCase {
                                     id: "r2-book-\(id)", size: Duo.landscape)
             let anchors = result.snapshotMeasuredAnchors
             // The container is the whole screen the layout was made for, not a part of it.
-            let docked = ["camera.close", "camera.speaker", "camera.mic"]
+            let docked = ["camera.close", "camera.speaker", "camera.mic", "camera.tool.exerciseGuide",
+                          "camera.tool.nextSet", "camera.toolbar"]
             for (name, frame) in anchors where name.hasPrefix("camera.") && name != "camera.container" {
                 XCTAssertFalse(frame.intersects(Duo.gutter), "\(id): \(name) \(frame) crosses the fold")
                 if name == "camera.statePill" || name == "camera.cardRoom" || docked.contains(name) { continue }
@@ -356,7 +369,7 @@ final class WorkoutHUDLayoutTests: XCTestCase {
             }
             for name in docked {
                 let frame = try XCTUnwrap(anchors[name], "\(id): \(name)")
-                XCTAssertTrue(CGRect(x: 867, y: 124, width: 84, height: 545).contains(frame), "\(id): \(name) \(frame)")
+                XCTAssertTrue(CGRect(x: 867, y: 134, width: 84, height: 260).contains(frame), "\(id): \(name) \(frame)")
             }
             if let pill = anchors["camera.statePill"] {
                 XCTAssertGreaterThanOrEqual(pill.minX, 495.5 - 0.5, id)
@@ -368,9 +381,7 @@ final class WorkoutHUDLayoutTests: XCTestCase {
             XCTAssertEqual(primary.width, 110, accuracy: 0.5, id)
             XCTAssertLessThan(primary.midX, 200, "Pause is in the lower left corner")
             XCTAssertGreaterThan(primary.midY, 669 / 2, "Pause is in the lower half")
-            let strip = try XCTUnwrap(anchors["camera.controlStrip"])
-            XCTAssertGreaterThanOrEqual(strip.width, 44, id)
-            XCTAssertGreaterThanOrEqual(strip.height, 8 * 44, id)
+            XCTAssertNil(anchors["camera.controlStrip"], "\(id): no second set of buttons by the fold")
             try assertTargets(anchors, id: id)
         }
     }
@@ -459,15 +470,15 @@ final class WorkoutHUDLayoutTests: XCTestCase {
         XCTAssertEqual(layout.kind, .dock)
         let regions = layout.regions(in: Duo.dockLocal)
         XCTAssertEqual(regions.stage, CGRect(x: 0, y: 0, width: 867, height: 635))
-        // Flat, the strip starts below the flat clock block (124 pt, `DuoPostures.flat`).
-        XCTAssertEqual(regions.dock, CGRect(x: 867, y: 124, width: 84, height: 545))
+        // Flat, the column starts 10 pt below the flat clock block (124 pt, `DuoPostures.flat`).
+        XCTAssertEqual(regions.dock, CGRect(x: 867, y: 134, width: 84, height: 260))
         XCTAssertEqual(layout.dockedControlCenter(.close, in: Duo.dockLocal), CGPoint(x: 909, y: 156))
         XCTAssertEqual(layout.dockedControlCenter(.speaker, in: Duo.dockLocal), CGPoint(x: 909, y: 210))
         XCTAssertEqual(layout.dockedControlCenter(.microphone, in: Duo.dockLocal), CGPoint(x: 909, y: 264))
-        XCTAssertEqual(layout.toolbarCenter(in: Duo.dockLocal, isVisible: false), CGPoint(x: 909, y: 426))
+        XCTAssertEqual(layout.toolbarCenter(in: Duo.dockLocal, isVisible: false), CGPoint(x: 909, y: 345))
         // Closed, below the closed one (174 pt).
         XCTAssertEqual(Posture.closed.layout.regions(in: Duo.closedLocal).dock,
-                       CGRect(x: 382, y: 174, width: 84, height: 504))
+                       CGRect(x: 382, y: 184, width: 84, height: 260))
         XCTAssertEqual(layout.primarySize, 56, "the slim bar's Pause")
         XCTAssertTrue(layout.pinsToolbar)
     }
@@ -500,7 +511,7 @@ final class WorkoutHUDLayoutTests: XCTestCase {
     func testCardsOpenInTheControlHalf() throws {
         let cases: [(Posture, CGRect)] = [
             (.laptop, CGRect(x: 0, y: 515.5, width: 669, height: 179.5)),
-            (.book, CGRect(x: 0, y: 12, width: 383.5, height: 489)),
+            (.book, CGRect(x: 0, y: 12, width: 435.5, height: 489)),
         ]
         for (posture, expected) in cases {
             let layout = posture.layout
@@ -626,7 +637,7 @@ final class WorkoutHUDLayoutTests: XCTestCase {
             let book = try render(inWindow(make(Posture.book.layout), size: Duo.landscape, insets: Duo.dockInsets),
                                   id: "book-\(label)", size: Duo.landscape)
             let left = try XCTUnwrap(book.snapshotMeasuredAnchors[anchor], label)
-            XCTAssertLessThanOrEqual(left.maxX, 383.5 + 0.5, "\(label) \(left) reaches the buttons column")
+            XCTAssertLessThanOrEqual(left.maxX, 435.5 + 0.5, "\(label) \(left) is within 20 pt of the fold")
             XCTAssertFalse(left.intersects(Duo.gutter), label)
             let laptop = try render(inWindow(make(Posture.laptop.layout), size: Duo.window, insets: Duo.insets),
                                     id: "laptop-\(label)", size: Duo.window)
@@ -770,7 +781,7 @@ final class WorkoutHUDLayoutTests: XCTestCase {
         }
         if let toolbar = anchors["camera.toolbar"] {
             XCTAssertGreaterThanOrEqual(toolbar.width, 44, id)
-            XCTAssertGreaterThanOrEqual(toolbar.height, 5 * 44, id)
+            XCTAssertGreaterThanOrEqual(toolbar.height, 2 * 44 + 10, id)
         }
     }
 }

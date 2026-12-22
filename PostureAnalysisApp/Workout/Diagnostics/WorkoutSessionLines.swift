@@ -400,8 +400,6 @@ enum WorkoutSessionLines {
             fields = [("type", "ui.guide"), ("shown", .bool(shown))]
         case .helpPresented(let shown):
             fields = [("type", "ui.help"), ("shown", .bool(shown))]
-        case .measurementsShown(let shown):
-            fields = [("type", "ui.measurements"), ("shown", .bool(shown))]
         }
         return .object([("k", "e"), ("t", time(t))] + fields)
     }

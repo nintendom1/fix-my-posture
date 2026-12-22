@@ -51,6 +51,10 @@ final class SettingsViewModel {
         didSet { preferences.startByHolding = startByHoldingEnabled }
     }
 
+    var showsJointAngles: Bool {
+        didSet { preferences.workoutCoachShowMeasurements = showsJointAngles }
+    }
+
     var cameraTiltCompensationEnabled: Bool {
         didSet { preferences.cameraTiltCompensationEnabled = cameraTiltCompensationEnabled }
     }
@@ -193,6 +197,7 @@ final class SettingsViewModel {
         restPolicy = preferences.restPolicy
         weightUnit = preferences.weightUnit
         startByHoldingEnabled = preferences.startByHolding
+        showsJointAngles = preferences.workoutCoachShowMeasurements
         cameraTiltCompensationEnabled = preferences.cameraTiltCompensationEnabled
         showHorizonLine = preferences.showHorizonLine
         showAlignmentTargets = preferences.showAlignmentTargets
