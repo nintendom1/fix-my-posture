@@ -14,12 +14,12 @@ struct PostureFixture: Hashable {
 
     /// Postures held in the hand, where the primary controls stay on the strip's side (rule R9).
     var isHandheld: Bool {
-        ["closed", "flat", "book", "splitFlat", "splitBook", "tentLeft"].contains(name)
+        ["closed", "flat", "book", "splitFlat", "splitBook", "tentLeft", "splitLeft", "splitLeftBook"].contains(name)
     }
 }
 
 enum DuoPostureFixtures {
-    /// The nine measured postures, as the system would describe them if it reported nothing.
+    /// Every measured posture, as the system would describe them if it reported nothing.
     static let duo: [PostureFixture] = DuoPostures.all.map {
         PostureFixture(name: $0.name, chrome: $0.chrome, isDuo: true)
     }

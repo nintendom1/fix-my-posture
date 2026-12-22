@@ -346,17 +346,20 @@ final class DuoAuditTests: XCTestCase {
                 let size = CGSize(width: (entry.size.width * random.next(in: 0.88...1.12)).rounded(),
                                   height: (entry.size.height * random.next(in: 0.88...1.12)).rounded())
                 var occlusions: [WindowChrome.Occlusion] = []
-                var clock = DuoPostures.reanchor(entry.clock, from: entry.size, to: size)
-                clock.size.height = random.next(in: 60...220)
-                clock.origin.y = random.next(in: 0...1) < 0.5 ? 0 : size.height - clock.height
-                var cutout = DuoPostures.reanchor(entry.cutout, from: entry.size, to: size)
-                cutout.origin.x += random.next(in: -20...20)
-                cutout.origin.y = max(0, cutout.origin.y + random.next(in: -20...20))
-                if random.next(in: 0...1) < 0.7 {
-                    occlusions.append(.init(kind: .clock, region: .init(frame: clock), isFallback: false))
-                }
-                if random.next(in: 0...1) < 0.7 {
-                    occlusions.append(.init(kind: .cutout, region: .init(frame: cutout), isFallback: false))
+                // A posture without a clock or cutout (the left split) is fuzzed for size and division only.
+                if let measuredClock = entry.clock, let measuredCutout = entry.cutout {
+                    var clock = DuoPostures.reanchor(measuredClock, from: entry.size, to: size)
+                    clock.size.height = random.next(in: 60...220)
+                    clock.origin.y = random.next(in: 0...1) < 0.5 ? 0 : size.height - clock.height
+                    var cutout = DuoPostures.reanchor(measuredCutout, from: entry.size, to: size)
+                    cutout.origin.x += random.next(in: -20...20)
+                    cutout.origin.y = max(0, cutout.origin.y + random.next(in: -20...20))
+                    if random.next(in: 0...1) < 0.7 {
+                        occlusions.append(.init(kind: .clock, region: .init(frame: clock), isFallback: false))
+                    }
+                    if random.next(in: 0...1) < 0.7 {
+                        occlusions.append(.init(kind: .cutout, region: .init(frame: cutout), isFallback: false))
+                    }
                 }
                 var divisions: [WindowChrome.Division] = []
                 if let division = entry.division, random.next(in: 0...1) < 0.7 {
@@ -454,7 +457,7 @@ final class DuoAuditTests: XCTestCase {
 
     // MARK: Transitions (R7)
 
-    /// Every ordered pair of the nine postures, as one walk that takes each change once.
+    /// Every ordered pair of the postures, as one walk that takes each change once.
     static var everyChange: [Int] {
         let count = DuoPostureFixtures.duo.count
         var unused = (0..<count).map { from in (0..<count).filter { $0 != from } }
@@ -487,7 +490,7 @@ final class DuoAuditTests: XCTestCase {
 
     func testStoryKeepsTheLineAndTheChooserThroughEveryPostureChange() throws {
         let walk = Self.everyChange
-        XCTAssertEqual(walk.count, 73, "72 changes")
+        XCTAssertEqual(walk.count, 111, "110 changes")
         for state in ["line", "chooserList"] {
             let model = try DuoAuditManifest.storyModel(state: state, long: true)
             let box = ChromeBox(chrome: DuoPostureFixtures.duo[walk[0]].chrome)

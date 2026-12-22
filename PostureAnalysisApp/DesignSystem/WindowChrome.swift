@@ -168,11 +168,12 @@ struct WindowChrome: Equatable, Sendable {
         if let shape { chrome.shape = shape }
         let hasDivision = !divisions.isEmpty
         // A kept entry must still fit: a strip that moved to the other side (tent turned over) is another posture.
-        var entry = preferring.flatMap { DuoPostures.entry(named: $0, shape: chrome.shape) }
+        let hasStrip = chrome.strip != nil
+        var entry = preferring.flatMap { DuoPostures.entry(named: $0, shape: chrome.shape, hasStrip: hasStrip) }
             .flatMap { chrome.strip == nil || $0.stripSide == chrome.strip?.side ? $0 : nil }
             ?? DuoPostures.entry(shape: chrome.shape, stripSide: chrome.strip?.side, hasDivision: hasDivision)
         if entry == nil, lenient {
-            entry = DuoPostures.entry(shape: chrome.shape, hasDivision: hasDivision)
+            entry = DuoPostures.entry(shape: chrome.shape, hasStrip: hasStrip, hasDivision: hasDivision)
         }
         guard let entry else { return chrome }
         let keepsClock = entry.stripSide == chrome.strip?.side
@@ -289,11 +290,10 @@ enum DuoPostures {
         var size: CGSize
         var safeInsets: EdgeInsets
         var division: WindowChrome.Division?
-        var clock: CGRect
-        var cutout: CGRect
+        /// Nil where the window holds no clock block or cutout (the inner screen's left split).
+        var clock: CGRect?
+        var cutout: CGRect?
         var measuredOn: MeasuredOn
-        /// What the simulator reports where it differs from the phone; for the drift alarm only.
-        var simulatorClock: CGRect? = nil
 
         /// The shape this window has, its division counting when active.
         var shape: WindowShape {
@@ -315,10 +315,12 @@ enum DuoPostures {
         /// The clock and the cutout moved into a window of `size`, each keeping its distance to its nearer edges, so a
         /// slightly different window (Display Zoom, an unmeasured model) gets sensible places.
         func occlusions(in size: CGSize) -> [WindowChrome.Occlusion] {
-            [WindowChrome.Occlusion(kind: .clock, region: .init(frame: reanchor(clock, from: self.size, to: size)),
-                                    isFallback: true),
-             WindowChrome.Occlusion(kind: .cutout, region: .init(frame: reanchor(cutout, from: self.size, to: size)),
-                                    isFallback: true)]
+            [(WindowChrome.Occlusion.Kind.clock, clock), (.cutout, cutout)].compactMap { kind, frame in
+                frame.map {
+                    WindowChrome.Occlusion(kind: kind, region: .init(frame: reanchor($0, from: self.size, to: size)),
+                                           isFallback: true)
+                }
+            }
         }
     }
 
@@ -329,11 +331,17 @@ enum DuoPostures {
 
     private static let sideStrip = EdgeInsets(top: 0, leading: 0, bottom: 34, trailing: 84)
     private static let upright = EdgeInsets(top: 82, leading: 0, bottom: 34, trailing: 0)
+    private static let bottomOnly = EdgeInsets(top: 0, leading: 0, bottom: 34, trailing: 0)
+    private static let leftSplitDivision = CGRect(x: 455.5, y: 0, width: 13.5, height: 669)
+    private static let leftSplitMargins = EdgeInsets(top: 0, leading: 20, bottom: 0, trailing: 20)
+
+    /// The flat screen's cutout and the upright screen's clock block, which two layouts read for any posture.
+    static let flatCutout = CGRect(x: 659, y: 22, width: 62, height: 40)
+    static let laptopClock = CGRect(x: 525, y: 0, width: 144, height: 82)
 
     static let closed = Entry(name: "closed", size: CGSize(width: 466, height: 678), safeInsets: sideStrip,
-                              division: nil, clock: CGRect(x: 382, y: 0, width: 84, height: 196),
-                              cutout: CGRect(x: 400, y: 29, width: 37, height: 37), measuredOn: .phone,
-                              simulatorClock: CGRect(x: 382, y: 0, width: 84, height: 174))
+                              division: nil, clock: CGRect(x: 382, y: 0, width: 84, height: 174),
+                              cutout: CGRect(x: 400, y: 29, width: 37, height: 37), measuredOn: .phone)
     static let tentRight = Entry(name: "tentRight", size: CGSize(width: 678, height: 466), safeInsets: sideStrip,
                                  division: nil, clock: CGRect(x: 594, y: 384, width: 84, height: 82),
                                  cutout: CGRect(x: 612, y: 400, width: 37, height: 37), measuredOn: .simulator)
@@ -344,7 +352,7 @@ enum DuoPostures {
     static let flat = Entry(name: "flat", size: CGSize(width: 951, height: 669), safeInsets: sideStrip,
                             division: division(CGRect(x: 455.5, y: 0, width: 40, height: 669), active: false),
                             clock: CGRect(x: 867, y: 0, width: 84, height: 124),
-                            cutout: CGRect(x: 659, y: 22, width: 62, height: 40), measuredOn: .phone)
+                            cutout: flatCutout, measuredOn: .phone)
     /// Derived from `flat`: the same window with its division active.
     static let book = Entry(name: "book", size: flat.size, safeInsets: sideStrip,
                             division: division(CGRect(x: 455.5, y: 0, width: 40, height: 669), active: true),
@@ -359,14 +367,24 @@ enum DuoPostures {
     static let laptop = Entry(name: "laptop", size: CGSize(width: 669, height: 951), safeInsets: upright,
                               division: division(CGRect(x: 0, y: 455.5, width: 669, height: 40), active: true,
                                                  margins: EdgeInsets(top: 20, leading: 0, bottom: 20, trailing: 0)),
-                              clock: CGRect(x: 525, y: 0, width: 144, height: 82),
+                              clock: laptopClock,
                               cutout: CGRect(x: 22, y: 230, width: 40, height: 62), measuredOn: .phone)
     /// Derived from `laptop`: the same window lying flat, its division inactive.
     static let tall = Entry(name: "tall", size: laptop.size, safeInsets: upright,
                             division: division(CGRect(x: 0, y: 455.5, width: 669, height: 40), active: false),
                             clock: laptop.clock, cutout: laptop.cutout, measuredOn: .phone)
 
-    static let all = [closed, tentRight, tentLeft, flat, book, splitFlat, splitBook, laptop, tall]
+    /// The inner screen's left split: no strip, clock or cutout, and the division down its right edge.
+    static let splitLeft = Entry(name: "splitLeft", size: splitFlat.size, safeInsets: bottomOnly,
+                                 division: division(leftSplitDivision, active: false, margins: leftSplitMargins),
+                                 clock: nil, cutout: nil, measuredOn: .phone)
+    /// Derived from `splitLeft`: the same window with its division active.
+    static let splitLeftBook = Entry(name: "splitLeftBook", size: splitFlat.size, safeInsets: bottomOnly,
+                                     division: division(leftSplitDivision, active: true, margins: leftSplitMargins),
+                                     clock: nil, cutout: nil, measuredOn: .phone)
+
+    static let all = [closed, tentRight, tentLeft, flat, book, splitFlat, splitBook, laptop, tall, splitLeft,
+                      splitLeftBook]
 
     /// The entry for a window of this shape with its strip on this side; among several, the one whose division
     /// matches `hasDivision`. Nil for every ordinary iPhone (`.phone` has no entry).
@@ -378,13 +396,22 @@ enum DuoPostures {
     }
 
     /// The named entry while it is of this shape's kind; for `fitted`, which keeps the entry a chrome came from.
-    static func entry(named name: String, shape: WindowShape) -> Entry? {
-        all.first { $0.name == name && family($0.shape) == family(shape) }
+    static func entry(named name: String, shape: WindowShape, hasStrip: Bool) -> Entry? {
+        rows(shape: shape, hasStrip: hasStrip).first { $0.name == name }
     }
 
-    /// The shape's entry whatever its strip; for `fitted` and `legacy` only.
-    static func entry(shape: WindowShape, hasDivision: Bool) -> Entry? {
-        pick(all.filter { family($0.shape) == family(shape) }, hasDivision: hasDivision)
+    /// The shape's entry whatever side its strip is on; for `fitted` and `legacy` only.
+    static func entry(shape: WindowShape, hasStrip: Bool, hasDivision: Bool) -> Entry? {
+        pick(rows(shape: shape, hasStrip: hasStrip), hasDivision: hasDivision)
+    }
+
+    /// The shape's rows. Where they come both with and without a strip (the short windows), a window never gets the
+    /// other sort; where every row has a strip, an injected shape without one still finds its hardware.
+    private static func rows(shape: WindowShape, hasStrip: Bool) -> [Entry] {
+        let rows = all.filter { family($0.shape) == family(shape) }
+        let matching = rows.filter { ($0.stripSide != nil) == hasStrip }
+        let mixed = rows.contains { $0.stripSide == nil } && rows.contains { $0.stripSide != nil }
+        return mixed ? matching : rows
     }
 
     private static func pick(_ candidates: [Entry], hasDivision: Bool) -> Entry? {
@@ -413,9 +440,9 @@ enum DuoPostures {
         var unreported: [String] = []
     }
 
-    /// Compares the reported clock (the simulator's own where it differs), cutout, division and insets with the entry
-    /// for this window. Filled-in fields are never evidence: they are listed as unreported.
-    static func drift(_ live: WindowChrome, inSimulator: Bool) -> Drift {
+    /// Compares the reported clock, cutout, division and insets with the entry for this window. Filled-in fields are
+    /// never evidence: they are listed as unreported.
+    static func drift(_ live: WindowChrome) -> Drift {
         let reportedDivisions = live.divisions.filter { !$0.isFallback }
         guard let entry = entry(shape: live.shape, stripSide: live.strip?.side,
                                 hasDivision: !reportedDivisions.isEmpty) else { return Drift() }
@@ -424,14 +451,17 @@ enum DuoPostures {
             abs(a.minX - b.minX) > 1 || abs(a.minY - b.minY) > 1 || abs(a.width - b.width) > 1
                 || abs(a.height - b.height) > 1
         }
-        func compare(_ name: String, live rect: CGRect?, entry expected: CGRect) {
+        func compare(_ name: String, live rect: CGRect?, entry expected: CGRect?) {
+            guard let expected else {
+                if let rect { result.drift.append("\(entry.name) \(name): reported \(rect), table none") }
+                return
+            }
             guard let rect else { result.unreported.append(name); return }
             let wanted = reanchor(expected, from: entry.size, to: live.size)
             if far(rect, wanted) { result.drift.append("\(entry.name) \(name): reported \(rect), table \(wanted)") }
         }
         let reported = live.occlusions.filter { !$0.isFallback }
-        let clock = inSimulator ? entry.simulatorClock ?? entry.clock : entry.clock
-        compare("clock", live: reported.first { $0.kind == .clock }?.frame, entry: clock)
+        compare("clock", live: reported.first { $0.kind == .clock }?.frame, entry: entry.clock)
         compare("cutout", live: reported.first { $0.kind == .cutout }?.frame, entry: entry.cutout)
         if let division = entry.division {
             compare("division", live: reportedDivisions.first?.frame, entry: division.frame)
