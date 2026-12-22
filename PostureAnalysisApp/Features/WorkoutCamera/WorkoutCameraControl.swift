@@ -13,10 +13,11 @@ enum WorkoutCameraControl: Equatable {
     case voiceCommands
     case endWorkout
 
-    /// What touch and hold on Next set offers, in order.
-    static func nextSetChoices(isFollowingPlan: Bool, exerciseCount: Int,
-                               isSetInProgress: Bool) -> [WorkoutCameraControl] {
+    /// What the skip button's fan offers now, nearest the button first.
+    static func fanChoices(canAdvanceSet: Bool, isFollowingPlan: Bool, exerciseCount: Int,
+                           isSetInProgress: Bool) -> [WorkoutCameraControl] {
         var choices: [WorkoutCameraControl] = []
+        if canAdvanceSet { choices.append(.nextSet) }
         if isFollowingPlan { choices.append(.skipExercise) }
         if exerciseCount > 1 { choices.append(.changeExercise) }
         if isSetInProgress { choices.append(.restartSet) }

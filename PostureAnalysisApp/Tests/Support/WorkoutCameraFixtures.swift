@@ -33,23 +33,28 @@ enum WorkoutCameraFixtures {
     static func screen(frameID: String, chrome: WindowChrome, lead: ExerciseDefinition? = nil,
                        reps: Int = 6, tooHardOfferIsOpen: Bool = false, questionCardIsOpen: Bool = false,
                        direction: LayoutDirection = .leftToRight,
+                       isVoiceOverRunning: @escaping () -> Bool = { false }, alone: Bool = false,
+                       fanStartsOpen: Bool = false,
                        onIntent: @escaping (WorkoutIntent) -> Void = { _ in }) -> some View {
         WorkoutCameraDesignFixture(frameID: frameID, shape: chrome.shape, insets: chrome.safeInsets, chrome: chrome,
                                    lead: lead, reps: reps, tooHardOfferIsOpen: tooHardOfferIsOpen,
-                                   questionCardIsOpen: questionCardIsOpen, direction: direction, onIntent: onIntent)
+                                   questionCardIsOpen: questionCardIsOpen, direction: direction,
+                                   isVoiceOverRunning: isVoiceOverRunning, alone: alone, fanStartsOpen: fanStartsOpen,
+                                   onIntent: onIntent)
     }
 
     static func viewState(frameID: String, shape: WindowShape = .phone, lead: ExerciseDefinition? = nil,
-                          reps: Int = 6) -> WorkoutHUDViewState {
+                          reps: Int = 6, alone: Bool = false) -> WorkoutHUDViewState {
         let press = lead ?? ShoulderPressExercise.definition()
         let row = DumbbellRowExercise.definition()
         let curl = HammerCurlExercise.definition()
         let triceps = TricepsExtensionExercise.definition()
-        let exercises = [press, row, curl, triceps]
+        let exercises = alone ? [press] : [press, row, curl, triceps]
         let plan = WorkoutPlan(name: "Upper Body", items: exercises.map {
             WorkoutPlanItem(id: UUID(), exerciseID: $0.id, sets: 2, targetReps: $0.targetReps)
         })
-        var session = WorkoutSession(exercises: exercises, initialExercise: nil, plan: plan)
+        var session = WorkoutSession(exercises: exercises, initialExercise: alone ? press.id : nil,
+                                     plan: alone ? nil : plan)
         _ = session.handle(.opened, at: 0)
         _ = session.handle(.framingChanged(FramingStatus(isReliable: true, guidance: nil)), at: 1)
 
@@ -176,12 +181,17 @@ private struct WorkoutCameraDesignFixture: View {
     var tooHardOfferIsOpen = false
     var questionCardIsOpen = false
     var direction = LayoutDirection.leftToRight
+    var isVoiceOverRunning: () -> Bool = { false }
+    /// One exercise and no plan.
+    var alone = false
+    var fanStartsOpen = false
     var onIntent: (WorkoutIntent) -> Void = { _ in }
 
     @State private var hudRects: [CGRect] = []
 
     private var state: WorkoutHUDViewState {
-        var state = WorkoutCameraFixtures.viewState(frameID: frameID, shape: shape, lead: lead, reps: reps)
+        var state = WorkoutCameraFixtures.viewState(frameID: frameID, shape: shape, lead: lead, reps: reps,
+                                                      alone: alone)
         state.tooHardOfferIsOpen = tooHardOfferIsOpen
         return state
     }
@@ -248,9 +258,10 @@ private struct WorkoutCameraDesignFixture: View {
 
             WorkoutCameraScreen(state: state,
                                 scheduler: ManualScheduler(clock: ManualClock()),
-                                isVoiceOverRunning: { false },
+                                isVoiceOverRunning: isVoiceOverRunning,
                                 layout: layout,
                                 questionCardIsOpen: questionCardIsOpen,
+                                fanStartsOpen: fanStartsOpen,
                                 onIntent: onIntent)
                 .environment(\.layoutDirection, direction)
         }

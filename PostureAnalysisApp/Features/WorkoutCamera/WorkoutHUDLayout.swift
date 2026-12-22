@@ -117,6 +117,9 @@ struct WorkoutHUDLayout: Equatable {
     /// The clock block and the camera cutout in window space, from the window's chrome; nil on a classic screen.
     var clock: CGRect?
     var cutout: CGRect?
+    /// Every block a foldable's hardware covers, in window space, whatever the kind: the skip button's card keeps clear
+    /// of it.
+    var hardware: [CGRect] = []
     /// Where a strip holds the buttons, in window space: a column against its clock block (`WindowChrome.dockColumn`).
     /// Nil leaves them in the bar and the side toolbar, or in a split's or a book's own place for them.
     var column: CGRect?
@@ -175,6 +178,8 @@ struct WorkoutHUDLayout: Equatable {
                     .max() ?? 0
             }
         }
+        // An ordinary iPhone's island is inside its safe area, and its layouts ignore it.
+        if chrome.shape != .phone { layout.hardware = chrome.occlusions.map(\.frame) }
         if layout.kind != .classic {
             layout.clock = chrome.clock
             layout.cutout = chrome.cutout

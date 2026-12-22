@@ -15,6 +15,16 @@ struct WorkoutCameraScreen: View {
     let layout: WorkoutHUDLayout
     /// An effort or bonus card is over the screen. The "Too hard?" offer is already in `state`.
     private let questionCardIsOpen: Bool
+    /// Cards, sheets and screens that the owner draws over this one, by name: a new one closes the fan.
+    private let openOverlays: Set<String>
+    private let isVoiceOverRunning: () -> Bool
+    @State private var isFanOpen: Bool
+    @State private var voiceOverChanges = 0
+    /// What the fan offers as of the latest update, which a choice made from an older one is held to.
+    @State private var offeredNow: [WorkoutCameraControl] = []
+    @AccessibilityFocusState private var fanFocus: WorkoutFanFocus?
+    /// How long the fan stays open untouched, in active time.
+    private static let fanSeconds: Double = 6
     @State private var toolbarVisibility: EdgeToolbarVisibilityController
     @State private var confirmingEnd = false
     @State private var showingCameraViewPicker = false
@@ -25,11 +35,16 @@ struct WorkoutCameraScreen: View {
          endNotice: String = "Your finished sets are saved to workout history.",
          layout: WorkoutHUDLayout = .classic,
          questionCardIsOpen: Bool = false,
+         openOverlays: Set<String> = [],
+         fanStartsOpen: Bool = false,
          onIntent: @escaping (WorkoutIntent) -> Void) {
         self.state = state
         self.endNotice = endNotice
         self.layout = layout
         self.questionCardIsOpen = questionCardIsOpen
+        self.openOverlays = openOverlays
+        self.isVoiceOverRunning = isVoiceOverRunning
+        _isFanOpen = State(initialValue: fanStartsOpen)
         self.onIntent = onIntent
         _toolbarVisibility = State(initialValue: EdgeToolbarVisibilityController(
             scheduler: scheduler,
@@ -131,6 +146,25 @@ struct WorkoutCameraScreen: View {
                 let _ = DesignAudit.publish("camera", layout, enabled: designAuditEnabled)
             }
             .frame(width: geometry.size.width, height: geometry.size.height)
+            .overlayPreferenceValue(WorkoutFanAnchors.self) { anchors in
+                fanLayer(anchors)
+            }
+            .preference(key: WorkoutFanIsOpen.self, value: isFanOpen)
+            // A fold or a turn, a new card or screen, and nothing left to offer each close the fan.
+            .onChange(of: layout) { _, _ in closeFan() }
+            .onChange(of: geometry.size) { _, _ in closeFan() }
+            .onChange(of: overlaysInFront) { old, new in
+                if !new.isSubset(of: old) { closeFan() }
+            }
+            .onChange(of: fanChoices, initial: true) { _, choices in
+                offeredNow = choices
+                if choices.isEmpty { closeFan() }
+            }
+            .task(id: FanWait(isOpen: isFanOpen, voiceOverChanges: voiceOverChanges)) {
+                guard isFanOpen, !isVoiceOverRunning() else { return }
+                do { try await ActiveSleep.sleep(seconds: Self.fanSeconds) } catch { return }
+                if !isVoiceOverRunning() { closeFan() }
+            }
             // The view the layout was made for: its regions and slots are relative to this.
             .designAnchor("camera.container", role: .container)
             .environment(\.colorScheme, .light)
@@ -147,10 +181,12 @@ struct WorkoutCameraScreen: View {
                 .fullWidthSheet(background: RePhaseColors.porcelain, cornerRadius: 32, showsGrabber: false)
             }
             .onAppear { toolbarVisibility.onAppear() }
-            .onChange(of: hidesToolbar, initial: true) { _, hidden in toolbarVisibility.setSuspended(hidden) }
+            // An open fan holds the side toolbar, whose button it opens from.
+            .onChange(of: hidesToolbar || isFanOpen, initial: true) { _, held in toolbarVisibility.setSuspended(held) }
             .onDisappear { toolbarVisibility.disappear() }
             .onReceive(NotificationCenter.default.publisher(for: UIAccessibility.voiceOverStatusDidChangeNotification)) { _ in
                 toolbarVisibility.voiceOverStatusChanged()
+                voiceOverChanges += 1
             }
         }
     }
@@ -292,8 +328,8 @@ struct WorkoutCameraScreen: View {
             // A book's cards open beside the strip, not over it, so its column stays.
             if !hidesToolbar || layout.placesElements {
                 EdgeToolbar(isVisible: toolbarVisibility.isVisible || layout.pinsToolbar,
-                            canAdvanceSet: state.presentation.canAdvanceSet,
-                            nextSetChoices: nextSetChoices,
+                            nextSet: nextSetButton,
+                            isFanOpen: isFanOpen,
                             onAction: sendControl,
                             onReveal: { toolbarVisibility.interact() })
                     .environment(\.layoutDirection, layoutDirection)
@@ -306,10 +342,79 @@ struct WorkoutCameraScreen: View {
         .environment(\.layoutDirection, layout.column != nil ? .leftToRight : layoutDirection)
     }
 
-    private var nextSetChoices: [WorkoutCameraControl] {
-        WorkoutCameraControl.nextSetChoices(isFollowingPlan: state.isFollowingPlan,
-                                            exerciseCount: state.exerciseOptions.count,
-                                            isSetInProgress: state.presentation.isSetInProgress)
+    // MARK: The skip button's fan
+
+    private var fanChoices: [WorkoutCameraControl] {
+        WorkoutCameraControl.fanChoices(canAdvanceSet: state.presentation.canAdvanceSet,
+                                        isFollowingPlan: state.isFollowingPlan,
+                                        exerciseCount: state.exerciseOptions.count,
+                                        isSetInProgress: state.presentation.isSetInProgress)
+    }
+
+    private var overlaysInFront: Set<String> {
+        var open = openOverlays
+        if questionCardIsOpen { open.insert("question") }
+        if state.tooHardOfferIsOpen { open.insert("tooHard") }
+        if state.visual.showsExerciseChooser { open.insert("chooser") }
+        if confirmingEnd { open.insert("end") }
+        if showingCameraViewPicker { open.insert("cameraView") }
+        return open
+    }
+
+    /// What the timer of an open fan starts over for.
+    private struct FanWait: Equatable {
+        let isOpen: Bool
+        let voiceOverChanges: Int
+    }
+
+    private var nextSetButton: NextSetButton {
+        NextSetButton(isEnabled: !fanChoices.isEmpty, isExpanded: isFanOpen, focus: $fanFocus, onToggle: {
+            if isFanOpen {
+                closeFan(returningFocus: true)
+            } else {
+                toolbarVisibility.interact()
+                isFanOpen = true
+            }
+        }, onEscape: { closeFan(returningFocus: true) })
+    }
+
+    private func closeFan(returningFocus: Bool = false) {
+        guard isFanOpen else { return }
+        isFanOpen = false
+        if returningFocus { fanFocus = .button }
+    }
+
+    @ViewBuilder private func fanLayer(_ anchors: [WorkoutFanAnchors.Part: Anchor<CGRect>]) -> some View {
+        GeometryReader { screen in
+            if isFanOpen, !fanChoices.isEmpty, let anchor = anchors[.button] {
+                let button = screen[anchor]
+                let window = CGRect(origin: CGPoint(x: -layout.insets.leading, y: -layout.insets.top),
+                                    size: layout.windowSize(for: screen.size))
+                WorkoutFan(choices: fanChoices,
+                           button: button,
+                           placement: layout.fanPlacement(button: button, pause: anchors[.pause].map { screen[$0] },
+                                                          title: anchors[.title].map { screen[$0] },
+                                                          in: screen.size),
+                           window: window,
+                           focus: $fanFocus,
+                           onChoose: { choice in
+                               // Only what still applies: the set may have moved on under the finger.
+                               guard offeredNow.contains(choice) else { return }
+                               closeFan(returningFocus: true)
+                               sendControl(choice)
+                           },
+                           onClose: { closeFan(returningFocus: true) })
+                    .environment(\.layoutDirection, layoutDirection)
+                    // The card grows out of the button's side of itself, in one piece.
+                    .transition(reduceMotion ? .opacity
+                                : .scale(scale: 0.3, anchor: UnitPoint(x: button.midX / screen.size.width,
+                                                                       y: button.midY / screen.size.height))
+                                    .combined(with: .opacity))
+            }
+        }
+        .animation(.easeOut(duration: 0.18), value: isFanOpen)
+        // The frames are the screen's own, which `position` and `offset` would mirror right to left.
+        .environment(\.layoutDirection, .leftToRight)
     }
 
     /// Close, sound and mic at their places in the strip, on a layout that has one.
@@ -332,6 +437,7 @@ struct WorkoutCameraScreen: View {
             toolbarVisibility.interact()
             confirmingEnd = true
         }
+        .fadedByFan(isFanOpen)
         .designAnchor("camera.close", role: .control)
     }
 
@@ -342,6 +448,7 @@ struct WorkoutCameraScreen: View {
                       accessibilityIdentifier: "workoutCoachVoiceButton") {
             sendControl(.coachMute)
         }
+        .fadedByFan(isFanOpen)
         .designAnchor("camera.speaker", role: .control)
     }
 
@@ -367,6 +474,7 @@ struct WorkoutCameraScreen: View {
                 }
             }
         }
+        .fadedByFan(isFanOpen)
         .designAnchor("camera.mic", role: .control)
     }
 
@@ -388,6 +496,7 @@ struct WorkoutCameraScreen: View {
                 titleLabel
             }
         }
+        .anchorPreference(key: WorkoutFanAnchors.self, value: .bounds) { [.title: $0] }
         .confirmationDialog("Camera view", isPresented: $showingCameraViewPicker, titleVisibility: .visible) {
             cameraViewChoice("Auto", preference: .auto)
             cameraViewChoice("Front", preference: .locked(.facing))
@@ -766,9 +875,9 @@ struct WorkoutCameraScreen: View {
         case .close: closeButton
         case .speaker: speakerButton
         case .microphone: micButton
-        case .exerciseGuide: toolbarButton("menu_book", label: "Exercise guide", control: .exerciseGuide)
-        case .nextSet:
-            NextSetButton(isEnabled: state.presentation.canAdvanceSet, choices: nextSetChoices, onAction: sendControl)
+        case .exerciseGuide:
+            toolbarButton("menu_book", label: "Exercise guide", control: .exerciseGuide).fadedByFan(isFanOpen)
+        case .nextSet: nextSetButton
         }
     }
 
@@ -880,6 +989,7 @@ struct WorkoutCameraScreen: View {
         .disabled(state.presentation.primaryAction == nil)
         .accessibilityLabel(state.presentation.primaryActionLabel ?? "Workout complete")
         .accessibilityIdentifier("workoutPrimaryButton")
+        .anchorPreference(key: WorkoutFanAnchors.self, value: .bounds) { [.pause: $0] }
         .designAnchor("camera.primary", role: .control)
     }
 

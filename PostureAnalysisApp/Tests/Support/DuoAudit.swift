@@ -43,6 +43,10 @@ struct AuditRequirement {
     var composite = false
     /// A control drawn on top of a larger one by design, such as a card's own menu: that pair may overlap.
     var within: String?
+    /// Controls it may lie over, as an open fan does "Too hard?".
+    var mayCover: Set<String> = []
+    /// Keeps the dock's margin from the window's edges wherever it stands (rule R4).
+    var keepsEdgeMargin = false
     /// Surfaces it must stand clear of: a button the sheet covers cannot be tapped (rule R2).
     var clearOf: [String] = []
     /// A button of a system bar that scroll content passes under, as the tab bar is: overlapping such content is not
@@ -206,6 +210,15 @@ enum DuoAudit {
                 }
             }
 
+            if onScreen, requirement.keepsEdgeMargin {
+                let margin = dockEdgeMargin
+                let safe = window.inset(by: UIEdgeInsets(top: margin, left: margin,
+                                                         bottom: max(margin, chrome.safeInsets.bottom), right: margin))
+                if !safe.insetBy(dx: -0.5, dy: -0.5).contains(frame) {
+                    add("R4", id, "edge", "\(frame) is nearer a window edge than \(safe)")
+                }
+            }
+
             // R5: a bottom surface reaches the bottom edge across its whole footprint.
             if onScreen, let footprint = requirement.bottomSurface {
                 let edge = requirement.bottomEdge ?? chrome.size.height
@@ -261,6 +274,7 @@ enum DuoAudit {
         for pair in report.overlaps {
             let (first, second) = (shownControls[pair[0]].0, shownControls[pair[1]].0)
             if first.within == second.id || second.within == first.id { continue }
+            if first.mayCover.contains(second.id) || second.mayCover.contains(first.id) { continue }
             // The system lays out its own items and arbitrates their touches: its glass bar overlaps them by design.
             if first.isSystemBar && second.isSystemBar { continue }
             if first.isSystemBar && shownControls[pair[1]].1.scroll != nil

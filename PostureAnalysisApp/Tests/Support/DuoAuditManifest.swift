@@ -392,6 +392,29 @@ enum DuoAuditManifest {
                     required: { workoutRequired($0, state: state) }))
             }
         }
+        // The skip button's card, open over a set: the only workout state whose own text follows Dynamic Type.
+        states.append(ScreenState(
+            screen: "workout", state: "fan", variant: "base", sizes: large, settleSeconds: 0.5,
+            make: { fixture, _ in
+                // VoiceOver keeps it open, so no earlier cell's fan times out and publishes its layout into a later one.
+                AnyView(WorkoutCameraFixtures.screen(frameID: "camera-active", chrome: fixture.chrome,
+                                                     isVoiceOverRunning: { true }, fanStartsOpen: true))
+            },
+            required: { context in
+                var required = workoutRequired(context, state: "active")
+                var card = AuditRequirement(id: "camera.fan", role: .card)
+                card.clearOf = ["camera.primary", "camera.tool.nextSet"]
+                card.keepsEdgeMargin = true
+                required.append(card)
+                for choice in ["nextSet", "skipExercise", "changeExercise", "restartSet"] {
+                    var button = AuditRequirement(id: "camera.fan.\(choice)", role: .control)
+                    button.clearOf = ["camera.primary", "camera.tool.nextSet"]
+                    button.mayCover = ["camera.tooHard"]
+                    button.keepsEdgeMargin = true
+                    required += [button, AuditRequirement(id: "camera.fan.\(choice).label", role: .text)]
+                }
+                return required
+            }))
         return states
     }
 
