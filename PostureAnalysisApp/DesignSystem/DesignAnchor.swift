@@ -14,6 +14,10 @@ private struct DesignAuditHidesArtKey: EnvironmentKey {
     static let defaultValue = false
 }
 
+private struct DesignAuditIgnoresControlsKey: EnvironmentKey {
+    static let defaultValue = false
+}
+
 private struct DesignAuditScrollKey: EnvironmentKey {
     static let defaultValue: String? = nil
 }
@@ -29,6 +33,12 @@ extension EnvironmentValues {
     var designAuditHidesArt: Bool {
         get { self[DesignAuditHidesArtKey.self] }
         set { self[DesignAuditHidesArtKey.self] = newValue }
+    }
+
+    /// Test only: set where a button is drawn invisible and cannot be tapped, so the audit leaves it out.
+    var designAuditIgnoresControls: Bool {
+        get { self[DesignAuditIgnoresControlsKey.self] }
+        set { self[DesignAuditIgnoresControlsKey.self] = newValue }
     }
 
     /// The scroll probe the anchored view is inside, if any.
@@ -98,6 +108,7 @@ public final class DesignAnchorRegistry {
     private var textProbes: [String: DesignTextProbe] = [:]
     private var scrollProbes: [String: DesignScrollProbe] = [:]
     private var publishedLayouts: [String: Any] = [:]
+    private var targets: [UUID: CGRect] = [:]
 
     private init() {}
 
@@ -134,6 +145,10 @@ public final class DesignAnchorRegistry {
 
     func publish(_ key: String, _ value: Any) { publishedLayouts[key] = value }
 
+    func recordTarget(_ token: UUID, frame: CGRect?) { targets[token] = frame }
+    /// Where each control on screen can be tapped, anchored or not.
+    var tapTargets: [CGRect] { Array(targets.values) }
+
     /// Every anchor that declared a role, with its latest frame and how many views carry the name.
     var records: [String: DesignAnchorRecord] {
         var result: [String: DesignAnchorRecord] = [:]
@@ -155,6 +170,7 @@ public final class DesignAnchorRegistry {
         textProbes.removeAll(keepingCapacity: true)
         scrollProbes.removeAll(keepingCapacity: true)
         publishedLayouts.removeAll(keepingCapacity: true)
+        targets.removeAll(keepingCapacity: true)
     }
 }
 
@@ -171,6 +187,7 @@ private struct DesignAnchorModifier: ViewModifier {
     @Environment(\.designAuditEnabled) private var auditEnabled
     @Environment(\.designAuditHidesArt) private var hidesArt
     @Environment(\.designAuditScroll) private var scroll
+    @Environment(\.designAuditIgnoresControls) private var ignoresControls
     @State private var token = UUID()
 
     func body(content: Content) -> some View {
@@ -232,7 +249,7 @@ private struct DesignAnchorModifier: ViewModifier {
     private func report(_ frame: CGRect) {
         guard scope == DesignAnchorRegistry.shared.activeScope else { return }
         DesignAnchorRegistry.shared.record(name, frame: frame)
-        if let role {
+        if let role, !(role == .control && ignoresControls) {
             DesignAnchorRegistry.shared.record(name, token: token, frame: frame, role: role, planned: planned,
                                                scroll: scroll)
         }
@@ -253,6 +270,37 @@ private struct DesignAnchorModifier: ViewModifier {
         probe.singleLine = singleLine
         probe.minimumScale = minimumScale
         registry.recordText(name, probe)
+    }
+}
+
+/// Records a control's own frame while the audit runs, so one without an anchor cannot go unchecked. It draws nothing.
+@MainActor
+private struct DesignTapTargetModifier: ViewModifier {
+    @Environment(\.designAuditEnabled) private var auditEnabled
+    @Environment(\.designAuditIgnoresControls) private var ignoresControls
+    @Environment(\.designAnchorScope) private var scope
+    @State private var token = UUID()
+
+    func body(content: Content) -> some View {
+        content.background {
+            if auditEnabled, !ignoresControls {
+                GeometryReader { geometry in
+                    let frame = geometry.frame(in: .global)
+                    let _ = report(frame)
+                    Color.clear
+                        .onAppear { report(frame) }
+                        .onChange(of: frame) { _, value in report(value) }
+                        .onDisappear { report(nil) }
+                }
+                .allowsHitTesting(false)
+                .accessibilityHidden(true)
+            }
+        }
+    }
+
+    private func report(_ frame: CGRect?) {
+        guard scope == DesignAnchorRegistry.shared.activeScope else { return }
+        DesignAnchorRegistry.shared.recordTarget(token, frame: frame)
     }
 }
 
@@ -314,6 +362,11 @@ extension View {
                                       singleLine: singleLine, minimumScale: minimumScale))
     }
 
+    /// On a control: `TapButton` carries it, so only system controls need it by hand.
+    func designAuditTapTarget() -> some View {
+        modifier(DesignTapTargetModifier())
+    }
+
     /// On a scroll view: its visible rectangle, for the audit.
     func designAuditScrollViewport(_ id: String, axes: Axis.Set = .vertical, enabled: Bool = true) -> some View {
         modifier(DesignAuditScrollModifier(id: id, isContent: false, axes: axes, enabled: enabled))
@@ -343,6 +396,7 @@ extension View {
                       singleLine: Bool = false, minimumScale: CGFloat = 1) -> some View { self }
     func designAuditScrollViewport(_ id: String, axes: Axis.Set = .vertical, enabled: Bool = true) -> some View { self }
     func designAuditScrollContent(_ id: String) -> some View { self }
+    func designAuditTapTarget() -> some View { self }
 }
 
 enum DesignAudit {

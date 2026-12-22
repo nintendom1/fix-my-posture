@@ -20,6 +20,8 @@ struct HUDPill: View {
                 .foregroundStyle(CameraGlass.ink)
                 .multilineTextAlignment(.leading)
                 .fixedSize(horizontal: false, vertical: true)
+                .designAnchor("component.hudPill.message", role: .text,
+                              reference: Text(message).font(.system(size: 15.2, weight: .bold, design: .rounded)))
         }
         .padding(.horizontal, horizontalPadding)
         .padding(.vertical, isTall ? 11 : 8)

@@ -24,7 +24,8 @@ struct AdaptiveInvitationSheet: View {
                     .font(HomeStyle.storyHeading)
                     .foregroundStyle(ColorTokens.palette(for: .light).textPrimary)
                     .accessibilityIdentifier("adaptiveInvitationTitle")
-                    .designAnchor("adaptive.title", role: .text)
+                    .designAnchor("adaptive.title", role: .text,
+                                  reference: Text(AdaptiveInvitationCopy.title).font(HomeStyle.storyHeading))
 
                 Text(AdaptiveInvitationCopy.body)
                     .font(HomeStyle.sans(.callout))

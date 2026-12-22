@@ -52,6 +52,7 @@ struct TooHardOfferView: View {
                 .accessibilityLabel("Close")
                 .accessibilityHint("Closes this offer. Your set keeps going.")
                 .accessibilityIdentifier("tooHardDismissButton")
+                .designAnchor("camera.tooHardDismissButton", role: .control)
             }
 
             HStack(spacing: 10) {
@@ -110,5 +111,6 @@ struct TooHardOfferView: View {
         .accessibilityLabel(title)
         .accessibilityHint(hint)
         .accessibilityIdentifier(identifier)
+        .designAnchor("camera.\(identifier)", role: .control)
     }
 }

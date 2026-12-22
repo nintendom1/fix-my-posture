@@ -136,5 +136,6 @@ struct BonusOfferView: View {
         .accessibilityLabel(title)
         .accessibilityHint(hint)
         .accessibilityIdentifier(identifier)
+        .designAnchor("camera.\(identifier)", role: .control)
     }
 }

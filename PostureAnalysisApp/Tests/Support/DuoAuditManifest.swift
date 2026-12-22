@@ -207,6 +207,7 @@ enum DuoAuditManifest {
         let surface = layout.solidChoices ? nil : (layout.floatsText ? nil : floor)
         if state == "failed" {
             required.append(AuditRequirement(id: "story.problem", role: .card))
+            required.append(AuditRequirement(id: "story.problem.close", role: .control))
             if let surface { required.append(surface) }
             return required
         }
@@ -252,9 +253,17 @@ enum DuoAuditManifest {
                     .ignoresSafeArea()
                     .environment(\.reduceMotionRequest, true)
             })
-        }, required: { _ in
-            [AuditRequirement(id: "rating.letter", role: .text), AuditRequirement(id: "rating.days", role: .text),
-             AuditRequirement(id: "rating.dots", role: .art), AuditRequirement(id: "rating.row.0", role: .text)]
+        }, required: { context in
+            var required = [AuditRequirement(id: "rating.letter", role: .text),
+                            AuditRequirement(id: "rating.days", role: .text),
+                            AuditRequirement(id: "rating.dots", role: .art),
+                            AuditRequirement(id: "rating.row.0", role: .text, composite: true)]
+            required += ["kind", "name", "summary"].map { AuditRequirement(id: "rating.row.0.\($0)", role: .text) }
+            // Continue stands on a laptop's flat half; elsewhere the card itself is tapped.
+            if case .laptop = context.fixture.chrome.shape {
+                required.append(AuditRequirement(id: "rating.continue", role: .control))
+            }
+            return required
         })]
     }
 
@@ -267,11 +276,17 @@ enum DuoAuditManifest {
             present.story = StoryHomeState(cycle: 1, day: 3, filledDays: 2)
             return AnyView(TrainHomeFixtures.tabView(present))
         }, required: { _ in
-            [AuditRequirement(id: "train.container", role: .container),
+            // The bare controls are optional: which of them Home draws follows the fixture's session.
+            // The Quick Start tiles sit in a lazy grid below the fold, which draws none of them at rest.
+            let optional = ["train.hero.cta", "train.hero.primary", "train.hero.alternative", "train.hero.pickAnother",
+                            "train.hero.create", "train.lastWorkout"]
+                + (0..<TrainHomeFixtures.designWithToday.exercises.count).map { "train.quickStart.tile\($0)" }
+            let controls = ["train.settings", "train.hero.continue", "train.quickStart.all"]
+            return controls.map { AuditRequirement(id: $0, role: .control) }
+                + optional.map { AuditRequirement(id: $0, role: .control, optional: true) }
+                + [AuditRequirement(id: "train.container", role: .container),
              AuditRequirement(id: "train.title", role: .text),
              AuditRequirement(id: "train.hero.sprite", role: .art),
-             AuditRequirement(id: "train.hero.continue", role: .control),
-             AuditRequirement(id: "train.hero.cta", role: .control, optional: true),
              AuditRequirement(id: "train.cycleDay", role: .text)]
         })]
     }
@@ -310,7 +325,8 @@ enum DuoAuditManifest {
     static func workout() -> [ScreenState] {
         let frames = [("ready", "camera-ready"), ("active", "camera-active"), ("rest", "camera-rest-coach-muted"),
                       ("paused", "camera-paused"), ("tilt", "camera-tilt"), ("tooHard", "camera-active"),
-                      ("effort", "camera-active"), ("bonus", "camera-active")]
+                      // The two questions follow a finished set, so they are asked over the rest.
+                      ("effort", "camera-rest-coach-muted"), ("bonus", "camera-rest-coach-muted")]
         var states: [ScreenState] = []
         for (state, frame) in frames {
             let variants = state == "active" ? ["base", "longName", "count100"] : ["base"]
@@ -321,7 +337,8 @@ enum DuoAuditManifest {
                         let chrome = fixture.chrome
                         let lead = variant == "longName" ? longestExercise : nil
                         let screen = WorkoutCameraFixtures.screen(frameID: frame, chrome: chrome, lead: lead,
-                                                                  reps: variant == "count100" ? 100 : 6)
+                                                                  reps: variant == "count100" ? 100 : 6,
+                                                                  tooHardOfferIsOpen: state == "tooHard")
                         let layout = WorkoutHUDLayout.make(chrome: chrome.fitted(size: chrome.size,
                                                                                  safeInsets: chrome.safeInsets,
                                                                                  shape: chrome.shape))
@@ -346,10 +363,13 @@ enum DuoAuditManifest {
         }
         let slots = layout.slots(in: size, showsMeasurements: false)
         required += [AuditRequirement(id: "camera.title", role: .text),
-                     // The classic rep card draws its count without an anchor of its own.
-                     AuditRequirement(id: "camera.repCount", role: .text, optional: layout.kind == .classic),
-                     AuditRequirement(id: "camera.statePill", role: .text, optional: true),
-                     AuditRequirement(id: "camera.setLine", role: .text, optional: true),
+                     AuditRequirement(id: "camera.repCount", role: .text),
+                     AuditRequirement(id: "camera.statePill", role: .text, optional: true, composite: true),
+                     AuditRequirement(id: "component.hudPill.message", role: .text, optional: true),
+                     AuditRequirement(id: "camera.setLine", role: .text, optional: true, composite: true),
+                     AuditRequirement(id: "camera.setLine.summary", role: .text, optional: true),
+                     AuditRequirement(id: "camera.setLine.next", role: .text, optional: true),
+                     AuditRequirement(id: "camera.viewPicker", role: .control, optional: true),
                      AuditRequirement(id: "camera.tooHard", role: .control, optional: true),
                      AuditRequirement(id: "camera.speaker", role: .control,
                                       planned: centred(layout.dockedControlCenter(.speaker, in: size)), centreOnly: true),
@@ -363,13 +383,27 @@ enum DuoAuditManifest {
                                       planned: slots.map { window($0.pause) }, centreOnly: true)]
         if slots == nil {
             let centre = layout.kind == .dock ? layout.toolbarCenter(in: size, isVisible: true) : nil
-            required.append(AuditRequirement(id: "camera.toolbar", role: .control, planned: centred(centre),
+            required.append(AuditRequirement(id: "camera.toolbar", role: .other, planned: centred(centre),
                                              dock: true, centreOnly: true))
         }
+        // The column's buttons in the flow, or the eight along their slot (close, speaker and mic are listed above).
+        for tool in ["exerciseGuide", "restartSet", "nextSet", "changeExercise", "showMeasurements"] {
+            required.append(AuditRequirement(id: "camera.tool.\(tool)", role: .control))
+        }
+        func buttons(_ names: [String]) -> [AuditRequirement] {
+            names.map { AuditRequirement(id: "camera.\($0)", role: .control) }
+        }
         switch state {
-        case "effort": required.append(AuditRequirement(id: "camera.effortCard", role: .card))
-        case "bonus": required.append(AuditRequirement(id: "camera.bonusCard", role: .card))
-        case "tooHard": required.append(AuditRequirement(id: "camera.tooHardCard", role: .card))
+        case "effort":
+            required.append(AuditRequirement(id: "camera.effortCard", role: .card))
+            required += buttons(["effortDecreaseButton", "effortIncreaseButton", "effortTooHardButton",
+                                 "effortOkayButton", "effortEasyButton", "effortSkipButton"])
+        case "bonus":
+            required.append(AuditRequirement(id: "camera.bonusCard", role: .card))
+            required += buttons(["bonusAcceptButton", "bonusDeclineButton"])
+        case "tooHard":
+            required.append(AuditRequirement(id: "camera.tooHardCard", role: .card))
+            required += buttons(["tooHardDismissButton", "tooHardStopButton", "tooHardEasierButton"])
         default: break
         }
         return required
@@ -407,8 +441,12 @@ enum DuoAuditManifest {
         func planned(_ rect: CGRect) -> CGRect? {
             layout.isSplit ? rect.offsetBy(dx: origin.x, dy: origin.y) : nil
         }
+        let metrics = WorkoutCompletionStats(record: WorkoutCompleteFixtures.record).metrics
+        for metric in metrics {
+            required += ["value", "title"].map { AuditRequirement(id: "complete.stat.\(metric.id).\($0)", role: .text) }
+        }
         required += [AuditRequirement(id: "complete.title", role: .text),
-                     AuditRequirement(id: "complete.stats", role: .text),
+                     AuditRequirement(id: "complete.stats", role: .text, composite: true),
                      AuditRequirement(id: "complete.close", role: .control, planned: planned(layout.close)),
                      AuditRequirement(id: "complete.done", role: .control, planned: planned(layout.done))]
         for index in 0..<WorkoutCompleteFixtures.record.entries.count {
@@ -423,18 +461,38 @@ enum DuoAuditManifest {
     // MARK: Tab roots and the sheet
 
     static func roots() -> [ScreenState] {
-        let roots: [(String, String, @MainActor () -> AnyView)] = [
-            ("routines", "routines.title", { AnyView(RoutinesFixtures.designTabView) }),
-            ("progress", "progress.title", { AnyView(ProgressFixtures.designTabView()) }),
-            ("posture", "posture.title", { AnyView(PostureFixtures.designTabView()) }),
-            ("settings", "settings.title", { AnyView(SettingsFixtures.screen()) })
+        let routines = ["routines.create", "routines.emptyState", "routines.card.upperBody",
+                        "routines.card.quickStrength", "routines.card.legsPush"]
+        let cards = routines.filter { $0.hasPrefix("routines.card.") }
+        let posture = ["posture.liveCTA", "posture.takePhoto", "posture.choosePhoto", "posture.seeAll",
+                       "posture.assessment.latest", "posture.assessment.side", "posture.assessment.baseline"]
+        let progress = ["progress.seeAll", "progress.workout.upperBody", "progress.workout.quickStrength",
+                        "progress.workout.recent2", "progress.posture"]
+        let rows = ["Spoken coaching", "Voice commands", "What you can say", "Rest between sets", "Music", "Effects",
+                    "Weight units", "Start by holding position", "Workout reminders", "Camera & framing",
+                    "Tilt warnings", "Posture display", "Privacy", "About & medical notice", "Acknowledgements",
+                    "Developer diagnostics"]
+        let settings = ["settings.done", "settings.slider.settingsMusicVolume",
+                        "settings.slider.settingsEffectsVolume"] + rows.map { "settings.row.\($0)" }
+        let roots: [(String, [String], @MainActor () -> AnyView)] = [
+            ("routines", routines + cards.flatMap { ["\($0).menu", "\($0).start"] },
+             { AnyView(RoutinesFixtures.designTabView) }),
+            ("progress", progress, { AnyView(ProgressFixtures.designTabView()) }),
+            ("posture", posture, { AnyView(PostureFixtures.designTabView()) }),
+            ("settings", settings, { AnyView(SettingsFixtures.screen()) })
         ]
-        return roots.map { screen, title, make in
+        return roots.map { screen, controls, make in
             ScreenState(screen: screen, state: "root", variant: "base", sizes: standardOnly, make: { _, _ in make() },
                         required: { _ in
-                var required = [AuditRequirement(id: title, role: .text)]
-                if screen == "settings" { required.append(AuditRequirement(id: "settings.done", role: .control)) }
-                return required
+                [AuditRequirement(id: "\(screen).title", role: .text)]
+                    + controls.map { id in
+                        var requirement = AuditRequirement(id: id, role: .control)
+                        // A routine card is one button, with its menu and Start drawn on top of it on purpose.
+                        for part in [".menu", ".start"] where id.hasSuffix(part) {
+                            requirement.within = String(id.dropLast(part.count))
+                        }
+                        return requirement
+                    }
             })
         }
     }

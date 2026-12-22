@@ -584,7 +584,8 @@ struct WorkoutCardPlacement: ViewModifier {
                 // The room is proposed exactly, so a card too tall for it takes the scrolling choice.
                 ViewThatFits(in: .vertical) {
                     content
-                    ScrollView { content }.scrollBounceBehavior(.basedOnSize)
+                    ScrollView { content.designAuditScrollContent("camera.card") }.scrollBounceBehavior(.basedOnSize)
+                        .designAuditScrollViewport("camera.card")
                 }
                 .frame(width: room.width, height: room.height, alignment: hugsBottom ? .bottom : .center)
                 .designAnchor("camera.cardRoom")
@@ -620,7 +621,8 @@ struct WorkoutOverlayRoom: ViewModifier {
                 let room = layout.overlayRoom(in: screen.size) ?? CGRect(origin: .zero, size: screen.size)
                 ViewThatFits(in: .vertical) {
                     content
-                    ScrollView { content }.scrollBounceBehavior(.basedOnSize)
+                    ScrollView { content.designAuditScrollContent("camera.card") }.scrollBounceBehavior(.basedOnSize)
+                        .designAuditScrollViewport("camera.card")
                 }
                 .frame(width: room.width, height: room.height)
                 .offset(x: room.minX, y: room.minY)

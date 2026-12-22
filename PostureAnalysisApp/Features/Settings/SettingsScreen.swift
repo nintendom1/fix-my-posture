@@ -48,7 +48,8 @@ struct SettingsScreen: View {
                         .font(HomeStyle.homeTitle)
                         .foregroundStyle(ColorTokens.palette(for: .light).textPrimary)
                         .frame(maxWidth: .infinity, alignment: .leading)
-                        .designAnchor("settings.title", role: .text)
+                        .designAnchor("settings.title", role: .text,
+                                      reference: Text("Settings").font(HomeStyle.homeTitle))
                         .padding(.top, 8)
 
                     if viewModel.homeSections.contains(.adaptiveTraining),
@@ -64,8 +65,10 @@ struct SettingsScreen: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(.horizontal, 20)
                 .padding(.bottom, 28)
+                .designAuditScrollContent("settings")
             }
             .scrollIndicators(.hidden)
+            .designAuditScrollViewport("settings")
         }
         .lightMenuScreen()
         .toolbar(.hidden, for: .navigationBar)

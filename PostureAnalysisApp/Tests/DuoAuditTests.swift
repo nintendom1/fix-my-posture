@@ -105,7 +105,8 @@ final class DuoAuditTests: XCTestCase {
         var violations = DuoAudit.violations(records: result.records, scrolls: result.scrolls,
                                              required: state.required(context), chrome: chrome,
                                              isHandheld: fixture.isHandheld,
-                                             isAccessibilitySize: size.isAccessibilitySize)
+                                             isAccessibilitySize: size.isAccessibilitySize,
+                                             tapTargets: result.tapTargets)
         var renders = 1
         if size == .large, let art = state.art, let frame = result.records[art]?.frame,
            let mask = Self.cutEdgeMask(art: frame, window: chrome.size) {
@@ -298,7 +299,7 @@ final class DuoAuditTests: XCTestCase {
             AuditRequirement(id: "overlapA", role: .control),
             AuditRequirement(id: "overlapB", role: .control),
             AuditRequirement(id: "moved", role: .control, planned: column.offsetBy(dx: 0, dy: 90)),
-            AuditRequirement(id: "underStrip", role: .text),
+            AuditRequirement(id: "underStrip", role: .text, composite: true),
             AuditRequirement(id: "short", role: .panel, bottomSurface: 0...382),
             AuditRequirement(id: "truncated", role: .text),
             AuditRequirement(id: "farSide", role: .control, dock: true),
@@ -309,13 +310,63 @@ final class DuoAuditTests: XCTestCase {
                                           isHandheld: true, isAccessibilitySize: false).map(\.id))
         let expected: Set<ViolationID> = [
             ViolationID("R1", "onCutout", "cutout"), ViolationID("R1", "onCutout", "clock"),
-            ViolationID("R2", "small", "window"), ViolationID("R2", "overlapA", "overlapB"),
+            ViolationID("R2", "small", "size"), ViolationID("R2", "overlapA", "overlapB"),
             ViolationID("R3", "moved", "planned"), ViolationID("R4", "underStrip", "strip"),
             ViolationID("R5", "short", "bottom"), ViolationID("R6", "truncated", "width"),
             ViolationID("R4", "farSide", "strip"), ViolationID("R9", "farSide", "strip"),
             ViolationID("M", "twice", "duplicate"), ViolationID("M", "absent", "missing")
         ]
         XCTAssertEqual(ids, expected)
+    }
+
+    /// What the audit used to miss: a control nothing requires, a small target's waiver hiding that it left the window,
+    /// a target its scroll view can never show, and text with nothing to measure it by.
+    func testTheAuditCatchesDefectsItUsedToMiss() throws {
+        let chrome = try XCTUnwrap(DuoPostureFixtures.named("pro")).chrome
+        func record(_ frame: CGRect, _ role: DesignAnchorRole, scroll: String? = nil) -> DesignAnchorRecord {
+            DesignAnchorRecord(frame: frame, role: role, planned: nil, count: 1, text: nil, scroll: scroll)
+        }
+        let records: [String: DesignAnchorRecord] = [
+            "unlisted": record(CGRect(x: 20, y: 100, width: 44, height: 44), .control),
+            "gone": record(CGRect(x: 500, y: 200, width: 40, height: 40), .control),
+            "sideways": record(CGRect(x: 250, y: 300, width: 44, height: 44), .control, scroll: "list"),
+            "below": record(CGRect(x: 100, y: 900, width: 44, height: 44), .control, scroll: "list"),
+            "framed": record(CGRect(x: 20, y: 400, width: 100, height: 44), .control),
+            "counter": record(CGRect(x: 20, y: 500, width: 30, height: 40), .text)
+        ]
+        let scroll = DesignScrollProbe(viewport: CGRect(x: 20, y: 0, width: 200, height: 800),
+                                       content: CGRect(x: 20, y: 0, width: 300, height: 1200))
+        let ids = Set(DuoAudit.violations(
+            records: records, scrolls: ["list": scroll],
+            required: ["gone", "sideways", "below", "framed"].map { AuditRequirement(id: $0, role: .control) }
+                + [AuditRequirement(id: "counter", role: .text)],
+            chrome: chrome, isHandheld: false, isAccessibilitySize: false,
+            // A 20 pt button in a 44 pt frame, and a button with no anchor at all.
+            tapTargets: [CGRect(x: 20, y: 412, width: 100, height: 20), CGRect(x: 20, y: 600, width: 44, height: 44)]
+        ).map(\.id))
+        let expected: Set<ViolationID> = [
+            ViolationID("M", "unlisted", "unlisted"), ViolationID("M", "tapTarget", "unanchored"),
+            ViolationID("R2", "gone", "size"), ViolationID("R2", "gone", "window"),
+            ViolationID("R2", "sideways", "scroll"), ViolationID("R2", "framed", "size"),
+            ViolationID("M", "counter", "probe")
+        ]
+        XCTAssertEqual(ids, expected)
+    }
+
+    /// The probe is real: a drawn `TapButton` without an anchor is found, and an anchored one is not reported.
+    func testADrawnTapButtonWithoutAnAnchorIsFound() throws {
+        let fixture = try XCTUnwrap(DuoPostureFixtures.named("pro"))
+        let view = VStack(spacing: 40) {
+            TapButton("Anchored") {}.frame(width: 120, height: 44).designAnchor("proof.button", role: .control)
+            TapButton(action: {}) { Color.red.frame(width: 80, height: 50) }
+        }
+        let result = try SnapshotHost.render(view, frameId: "duo-proof-tap-target", chrome: fixture.chrome,
+                                             imageScale: 1)
+        XCTAssertEqual(result.tapTargets.count, 2)
+        let (claimed, unanchored) = DuoAudit.claim(result.tapTargets,
+                                                   by: result.records.filter { $0.value.role == .control })
+        XCTAssertEqual(Array(claimed.keys), ["proof.button"])
+        XCTAssertEqual(unanchored.map(\.size), [CGSize(width: 80, height: 50)])
     }
 
     /// A ledger entry matches its own cells and no other, and a variant-less entry matches every variant.

@@ -124,6 +124,7 @@ struct EffortCardView: View {
         .accessibilityLabel("Skip")
         .accessibilityHint("Closes this question without rating what you just did.")
         .accessibilityIdentifier("effortSkipButton")
+        .designAnchor("camera.effortSkipButton", role: .control)
     }
 
     private var tallCard: some View {
@@ -162,6 +163,7 @@ struct EffortCardView: View {
             .accessibilityLabel("Skip")
             .accessibilityHint("Closes this question without rating what you just did.")
             .accessibilityIdentifier("effortSkipButton")
+            .designAnchor("camera.effortSkipButton", role: .control)
         }
         .padding(layout.isTent ? 12 : 20)
         .frame(maxWidth: 360)
@@ -211,6 +213,7 @@ struct EffortCardView: View {
         .accessibilityLabel(label)
         .accessibilityHint("Changes the amount by \(state.step) \(state.unit == .seconds ? "seconds" : state.step == 1 ? "rep" : "reps").")
         .accessibilityIdentifier(identifier)
+        .designAnchor("camera.\(identifier)", role: .control)
     }
 
     private func ratingButton(_ title: String, effort: EffortFeedback, tint: Color, hint: String,
@@ -237,5 +240,6 @@ struct EffortCardView: View {
         .accessibilityHint(hint)
         .accessibilityAddTraits(isPreselected ? .isSelected : [])
         .accessibilityIdentifier(identifier)
+        .designAnchor("camera.\(identifier)", role: .control)
     }
 }

@@ -36,6 +36,6 @@ extension TrainHomeScreen {
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("\(workout.dateLabel), \(workout.summary)")
         .accessibilityAddTraits(.isButton)
-        .designAnchor("train.lastWorkout")
+        .designAnchor("train.lastWorkout", role: .control)
     }
 }

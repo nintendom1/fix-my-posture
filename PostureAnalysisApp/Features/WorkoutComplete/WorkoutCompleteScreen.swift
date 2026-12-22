@@ -106,7 +106,8 @@ struct WorkoutCompleteScreen: View {
                 .font(HomeStyle.homeTitle)
                 .foregroundStyle(palette.textPrimary)
                 .multilineTextAlignment(.center)
-                .designAnchor("complete.title", role: .text)
+                .designAnchor("complete.title", role: .text,
+                              reference: Text(viewModel.state.title).font(HomeStyle.homeTitle))
                 .padding(.top, compact ? 4 : 16)
 
             Text(viewModel.state.subtitle)
@@ -129,11 +130,18 @@ struct WorkoutCompleteScreen: View {
                         .foregroundStyle(palette.textPrimary)
                         .lineLimit(1)
                         .minimumScaleFactor(0.5)
+                        .designAnchor("complete.stat.\(metric.id).value", role: .text,
+                                      reference: Text(metric.value).font(HomeStyle.serif(.title2, weight: .medium))
+                                          .monospacedDigit(),
+                                      singleLine: true, minimumScale: 0.5)
                     Text(metric.title)
                         .font(HomeStyle.caption)
                         .foregroundStyle(palette.textMuted)
                         .lineLimit(1)
                         .minimumScaleFactor(0.5)
+                        .designAnchor("complete.stat.\(metric.id).title", role: .text,
+                                      reference: Text(metric.title).font(HomeStyle.caption),
+                                      singleLine: true, minimumScale: 0.5)
                 }
                 .frame(maxWidth: .infinity)
             }

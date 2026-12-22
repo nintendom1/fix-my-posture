@@ -30,7 +30,7 @@ extension TrainHomeScreen {
             .font(HomeStyle.homeTitle)
             .foregroundStyle(HomeStyle.ink)
             .accessibilityAddTraits(.isHeader)
-            .designAnchor("train.title", role: .text)
+            .designAnchor("train.title", role: .text, reference: Text("Home").font(HomeStyle.homeTitle))
             .tabRootTitleFrame(in: "train.content")
     }
 
