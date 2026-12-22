@@ -390,8 +390,9 @@ export function listen(server, port, shouldOpen) {
   const url = `http://127.0.0.1:${port}/`;
   server.on("error", (error) => {
     if (error.code !== "EADDRINUSE") throw error;
-    console.log(`Port ${port} is in use. The story editor may already be running at ${url}`);
-    process.exit(1);
+    console.log(`The story editor may already be running at ${url} (port ${port} is in use).`);
+    if (shouldOpen) spawn("open", [url], { stdio: "ignore", detached: true }).unref();
+    process.exit(0);
   });
   server.listen(port, "127.0.0.1", () => {
     console.log(`Story editor: ${url}  (scenes: PostureAnalysisApp/Resources/Story/scenes/, Ctrl-C to stop)`);

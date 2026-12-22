@@ -10,7 +10,7 @@ The story the player reads lives in `PostureAnalysisApp/Resources/Story/`: `stor
 make story
 ```
 
-opens the editor at `http://127.0.0.1:4318` (it binds to this Mac only; Node 20+ and Swift are needed). Pick a scene, type, and press Cmd-S.
+opens the editor at `http://127.0.0.1:4318` (it binds to this Mac only; Node 20+ and Swift are needed). Double-clicking `Story Editor.command` in the repository root does the same. Pick a scene, type, and press Cmd-S.
 
 - The phone on the right renders the line under the cursor: **live** as the cursor moves, or on **Render** / Cmd-Enter, and either **played into** (the staging move, then the typewriter) or as a **still frame** (Settings).
 - The switches under the phone set the facts `if` blocks read, such as a rough workout or a streak. When the cursor is inside a branch the switches don't reach, the editor shows it anyway and says what it assumed.

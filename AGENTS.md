@@ -26,8 +26,8 @@ Packages/Narrative/             Foundation-only story script runtime (`swift tes
 Packages/StoryProgress/         Foundation-only story scene selection and weekly grading (`swift test`)
 scripts/design/                 Design reference extraction and pixel diff
 scripts/diagnostics/            Local workout recording pull tools
-tools/session-replay/           Replay viewer, Movement Lab (`make lab`), `fmp-replay` MCP
-tools/story-editor/             Local story scene editor and preview (`make story`)
+tools/session-replay/           Replay viewer, Movement Lab (`make lab`), `fmp-replay` MCP (`Session Replay.command`)
+tools/story-editor/             Local story scene editor and preview (`Story Editor.command`)
 diagnostics/                    Gitignored recordings and Movement Lab runs
 Design/                         App icon, notification character, and metrics sources
 ```
@@ -63,6 +63,10 @@ The full ghost figure renders through setup, Ready, and rest, at an ideal spot u
 Exercise thumbnails use vetted real photography. Do not use unvetted or AI-generated or generatively altered images. Crop and resize approved photos only; preserve instructional/form visuals such as `ExerciseDemoFigureView`.
 
 For every thumbnail add, replacement, removal, rename, or material change, synchronize the asset catalog, `PostureAnalysisApp/Assets.xcassets/ExerciseThumbnails/SOURCES.md`, `THIRD_PARTY_NOTICES.md`, and in-app Exercise Photography acknowledgements backed by `ExercisePhotography`. Keep IDs, asset names, exact source links, credits, license/status, and processing notes aligned. Retain only final cropped/resized derivatives. If provenance or a usable crop cannot be verified, stop and report it.
+
+## Opening Tools for the Developer
+
+To open the story editor or the replay viewer (with the Movement Lab dashboard), run `open "Story Editor.command"` or `open "Session Replay.command"` from the repo root: the files the developer double-clicks. It returns at once, the server runs in its own Terminal window, and repeating it reopens the page. Don't run `make story` or `make viewer` in your own shell; they block until stopped. To jump to a recording or Lab run, use `fmp_open_viewer` or `fmp_lab_open` (`fmp-replay` MCP).
 
 ## Build and Validation
 
