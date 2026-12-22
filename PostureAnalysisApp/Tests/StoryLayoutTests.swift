@@ -194,7 +194,7 @@ final class StoryLayoutTests: XCTestCase {
         XCTAssertEqual(layout.spriteFrame(aspect: aspect).minY - rise + 0.113 * 441.54, 70, accuracy: 0.01)
     }
 
-    /// A scene that draws her larger lowers her chin and raises her hair, so both are read as drawn.
+    /// A scene that draws her larger lowers her chin and raises her hair, so her rise reads both as drawn.
     func testAZoomIsPartOfHerRise() {
         func rise(_ layout: StoryLayout, _ box: CGFloat) -> CGFloat {
             layout.spriteRise(aspect: aspect, zoom: 1.6, over: layout.panel(choicesHeight: box))
@@ -206,6 +206,49 @@ final class StoryLayoutTests: XCTestCase {
         XCTAssertEqual(rise(story(DuoPostures.closed, 170), 310), 12.57, accuracy: 0.1, "her hair reaches 12")
         XCTAssertEqual(rise(story(DuoPostures.splitFlat, 170), 310), 0, "her hair is already past the lens")
         XCTAssertEqual(rise(story(DuoPostures.laptop, 170), 310), 0, "the sheet under her does not grow")
+    }
+
+    /// Over the chooser a close-up is eased to the largest that clears her chin and her hair; one that fits is left alone,
+    /// and so is every scene that draws her at her usual size.
+    func testACloseUpIsEasedOnlyAsFarAsItMust() throws {
+        let expected: [String: CGFloat] = [
+            "closed": 1.34, "splitFlat": 1.05, "splitBook": 1.05, "splitLeft": 1.31, "splitLeftBook": 1.31, "tentRight": 1.24,
+            "tentLeft": 1.24, "flat": 1.6, "book": 1.6, "laptop": 1.6, "tall": 1.6, "se": 1.37, "pro": 1.54, "proMax": 1.6]
+        let phones = [("se", CGSize(width: 375, height: 667), CGFloat(20), CGFloat(0)),
+                      ("pro", CGSize(width: 393, height: 852), 59, 34), ("proMax", CGSize(width: 440, height: 956), 62, 34)]
+        let windows = DuoPostures.all.map { entry in (entry.name, { self.story(entry, $0) }) }
+            + phones.map { name, size, top, bottom in
+                (name, { StoryLayout.make(container: size, safeInsets: .init(top: top, leading: 0, bottom: bottom, trailing: 0),
+                                          scaledDialogueHeight: $0) })
+            }
+        for (name, make) in windows {
+            let usual: StoryLayout = make(170)
+            let first = usual.panel(choicesHeight: 310)
+            XCTAssertEqual(usual.spriteZoom(1.6, aspect: aspect, over: first), try XCTUnwrap(expected[name]), accuracy: 0.01, name)
+            XCTAssertEqual(usual.spriteZoom(1.6, aspect: aspect, over: usual.panel), 1.6, "\(name): not while reading")
+            for scaled in [CGFloat(170), 300, 470] {
+                let layout: StoryLayout = make(scaled)
+                let frame = layout.spriteFrame(aspect: aspect), eyes = frame.minY + 0.43 * frame.height
+                var last: CGFloat = 1.6, worst: CGFloat = 0
+                for height in stride(from: CGFloat(0), through: 700, by: 2) {
+                    let sheet = layout.panel(choicesHeight: height), label = "\(name) \(scaled) \(height)"
+                    XCTAssertEqual(layout.spriteZoom(1, aspect: aspect, over: sheet), 1, label)
+                    let zoom = layout.spriteZoom(1.6, aspect: aspect, over: sheet)
+                    XCTAssertTrue(zoom >= 1 && zoom <= last, "\(label): a taller page never enlarges her")
+                    last = zoom
+                    let rise = layout.spriteRise(aspect: aspect, zoom: zoom, over: sheet)
+                    let chin = eyes + zoom * 0.174 * frame.height - rise, hair = eyes - zoom * 0.317 * frame.height - rise
+                    let isUnder = frame.midX > sheet.minX && frame.midX < sheet.maxX
+                    if isUnder, sheet.minY < layout.panel.minY { worst = max(worst, chin - sheet.minY) }
+                    guard zoom < 1.6 else { continue }
+                    XCTAssertGreaterThanOrEqual(eyes + zoom * 0.57 * frame.height - rise, sheet.minY + 22, "\(label): the cut edge")
+                    guard zoom > 1 else { continue }
+                    XCTAssertLessThanOrEqual(chin, sheet.minY - 7.98, "\(label): her chin")
+                    XCTAssertGreaterThanOrEqual(hair, layout.spriteHighest - 0.01, "\(label): her hair")
+                }
+                XCTAssertLessThanOrEqual(worst, 0.01, "\(name) \(scaled): her chin is clear everywhere")
+            }
+        }
     }
 
     /// In every posture, text size and chooser height her chin is clear or she is as high as she may go, and the sheet
@@ -261,6 +304,11 @@ final class StoryLayoutTests: XCTestCase {
             XCTAssertEqual(end.fade, fade, accuracy: 0.01, "\(room) + \(spill)")
         }
         XCTAssertEqual(LineCut.end(of: [], room: 90, spill: 12).height, 90, "nothing to read")
+        // An empty second row is no line: the first stays whole and fades, or the third is cut.
+        let gap = [lines[0], lines[2], lines[3]]
+        XCTAssertEqual(LineCut.end(of: gap, room: 120, spill: 12).height, 132)
+        XCTAssertEqual(LineCut.end(of: gap, room: 120, spill: 12).fade, 21, accuracy: 0.01)
+        XCTAssertEqual(LineCut.end(of: gap, room: 160, spill: 0).height, 159, accuracy: 0.01)
     }
 
     private func story(_ entry: DuoPostures.Entry, _ scaled: CGFloat) -> StoryLayout {

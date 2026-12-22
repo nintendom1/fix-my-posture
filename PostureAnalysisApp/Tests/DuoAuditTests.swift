@@ -754,40 +754,128 @@ final class DuoAuditTests: XCTestCase {
         [layer.convert(layer.bounds, to: nil)] + (layer.sublayers ?? []).flatMap(layerFrames)
     }
 
-    /// SwiftUI builds its accessibility tree only for an assistive technology or automation.
-    private func setAutomation(_ isOn: Bool) {
+    /// SwiftUI builds its accessibility tree only for an assistive technology or automation, and offers no public way to
+    /// turn it on. Skips the test, saying so, where the private calls are gone.
+    private func withAutomation(_ body: @MainActor () throws -> Void) throws {
+        typealias Get = @convention(c) () -> Int32
+        typealias Set = @convention(c) (Int32) -> Void
         guard let library = dlopen("/usr/lib/libAccessibility.dylib", RTLD_LAZY),
-              let symbol = dlsym(library, "_AXSSetAutomationEnabled") else { return }
-        unsafeBitCast(symbol, to: (@convention(c) (Int32) -> Void).self)(isOn ? 1 : 0)
+              let get = dlsym(library, "_AXSAutomationEnabled"), let set = dlsym(library, "_AXSSetAutomationEnabled")
+        else { throw XCTSkip("libAccessibility has no automation switch here, so no button can be pressed") }
+        let setEnabled = unsafeBitCast(set, to: Set.self), before = unsafeBitCast(get, to: Get.self)()
+        setEnabled(1)
+        defer { setEnabled(before) }
+        try body()
+    }
+
+    /// The first run's last line before its workout, where she is drawn 1.6 times larger.
+    private func firstRun() throws -> StoryPlayerModel {
+        let content = try XCTUnwrap(StoryContent.bundled())
+        let model = StoryPlayerModel(script: content.script, speakerNames: content.speakerNames, seed: 3)
+        model.revealsInstantly = true
+        model.resume(scene: "first-run", node: "fr-058", picks: [:], result: nil)
+        model.revealAll()
+        return model
+    }
+
+    /// How tall her picture is drawn right now: the largest layer with a picture of her art's shape.
+    private func drawnHeight(_ layer: CALayer) -> CGFloat {
+        let frame = layer.convert(layer.bounds, to: nil)
+        let isHers = layer.contents != nil && frame.height > 100 && abs(frame.width / frame.height - 1011.0 / 1145) < 0.01
+        return (layer.sublayers ?? []).map(drawnHeight).reduce(isHers ? frame.height : 0, max)
+    }
+
+    /// Lets animations run: an earlier snapshot leaves them off.
+    private func withAnimations(_ body: @MainActor () throws -> Void) rethrows {
+        let animates = UIView.areAnimationsEnabled, hidesActions = CATransaction.disableActions()
+        UIView.setAnimationsEnabled(true)
+        CATransaction.setDisableActions(false)
+        defer {
+            UIView.setAnimationsEnabled(animates)
+            CATransaction.setDisableActions(hidesActions)
+        }
+        try body()
+    }
+
+    /// The first run's close-up, eased for the chooser: she only ever gets smaller on the way in, keeps her size from page
+    /// to page, and goes straight on to the scene's next size when the chooser closes.
+    func testHerCloseUpNeverPumps() throws {
+        let scene = try XCTUnwrap(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
+        let frames: [String: CGFloat] = ["closed": 447.5, "splitFlat": 441.5]
+        try withAnimations { try withAutomation {
+            for posture in ["closed", "splitFlat"] {
+                let model = try firstRun()
+                let box = ChromeBox(chrome: try XCTUnwrap(DuoPostureFixtures.named(posture)).chrome)
+                box.page = .root
+                let window = UIWindow(windowScene: scene)
+                window.frame = CGRect(x: 0, y: 0, width: 951, height: 951)
+                window.windowLevel = .alert
+                window.rootViewController = UIHostingController(rootView: ChromeStoryHost(box: box, model: model, reduceMotion: false))
+                window.makeKeyAndVisible()
+                defer { window.isHidden = true }
+                @MainActor func sizes(for seconds: Double) -> [CGFloat] {
+                    let end = Date(timeIntervalSinceNow: seconds)
+                    var sizes: [CGFloat] = []
+                    while Date() < end {
+                        RunLoop.main.run(until: Date(timeIntervalSinceNow: 0.015))
+                        sizes.append(drawnHeight(window.layer))
+                    }
+                    return sizes
+                }
+                @MainActor func press(_ label: String) throws {
+                    let root = try XCTUnwrap(window.rootViewController?.view)
+                    XCTAssertTrue(try XCTUnwrap(element(label, in: root), label).accessibilityActivate())
+                }
+                let reading = try XCTUnwrap(sizes(for: 0.8).last)
+                _ = model.tap()
+                let opening = sizes(for: 1)
+                try press("Quick Start")
+                let list = sizes(for: 1)
+                try press("Back")
+                let back = sizes(for: 1)
+                model.completeWorkout(.rough)
+                let closing = sizes(for: 1.5)
+                for (name, sizes) in [("opening", opening), ("the list", list), ("back", back), ("closing", closing)] {
+                    for (before, after) in zip(sizes, sizes.dropFirst()) {
+                        XCTAssertLessThanOrEqual(after, before + 0.5, "\(posture), \(name): she never grows")
+                    }
+                }
+                let usual = try XCTUnwrap(frames[posture])
+                XCTAssertEqual(reading, 1.6 * usual, accuracy: 2, "\(posture): the scene's close-up")
+                XCTAssertLessThan(try XCTUnwrap(opening.last), 1.4 * usual, "\(posture): eased")
+                // The list is a little taller than the first page, so she gives way once and stays so on the way back.
+                XCTAssertEqual(try XCTUnwrap(list.last), try XCTUnwrap(opening.last), accuracy: 5, posture)
+                XCTAssertEqual(try XCTUnwrap(back.last), try XCTUnwrap(list.last), accuracy: 0.5, "\(posture): going back")
+                XCTAssertEqual(try XCTUnwrap(closing.first), try XCTUnwrap(back.last), accuracy: 30, "\(posture): no jump")
+                XCTAssertEqual(try XCTUnwrap(closing.last), usual, accuracy: 1, "\(posture): the scene's next size")
+            }
+        } }
     }
 
     /// With Reduce Motion off, the phone is folded part way through the sheet's 0.35 s growth: as the chooser opens, and
     /// as Quick Start does. Everything ends at the new posture's planned rectangles, and the picture is the one a phone
     /// that was never folded shows.
     func testAFoldDuringTheSheetsGrowthSettlesOnTheNewPosture() throws {
+        try withAnimations { try withAutomation(foldDuringTheSheetsGrowth) }
+    }
+
+    private func foldDuringTheSheetsGrowth() throws {
         let scene = try XCTUnwrap(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
         let registry = DesignAnchorRegistry.shared
         var scope = 71_000
-        // An earlier snapshot leaves them off.
-        let animates = UIView.areAnimationsEnabled, hidesActions = CATransaction.disableActions()
-        UIView.setAnimationsEnabled(true)
-        CATransaction.setDisableActions(false)
-        setAutomation(true)
         defer {
-            setAutomation(false)
-            UIView.setAnimationsEnabled(animates)
-            CATransaction.setDisableActions(hidesActions)
             registry.activeScope = 0
             registry.reset()
         }
         func run(_ seconds: Double) { RunLoop.main.run(until: Date(timeIntervalSinceNow: seconds)) }
-        func open(_ posture: String, reduceMotion: Bool = false) throws -> (UIWindow, ChromeBox, StoryPlayerModel) {
+        func open(_ posture: String, reduceMotion: Bool = false,
+                  page: StoryWorkoutChooser.Page = .root) throws -> (UIWindow, ChromeBox, StoryPlayerModel) {
             scope += 1
             registry.reset()
             registry.activeScope = scope
-            let model = try DuoAuditManifest.storyModel(state: "narration", long: false)
+            let model = try firstRun()
             let box = ChromeBox(chrome: try XCTUnwrap(DuoPostureFixtures.named(posture)).chrome)
-            box.page = .root
+            box.page = page
             let window = UIWindow(windowScene: scene)
             window.frame = CGRect(x: 0, y: 0, width: 951, height: 951)
             window.windowLevel = .alert
@@ -817,10 +905,13 @@ final class DuoAuditTests: XCTestCase {
                 let grown = layerFrames(still.layer)
                 still.isHidden = true
                 let end = try XCTUnwrap(walk.last)
-                let (reference, _, referenceModel) = try open(end, reduceMotion: true)
+                // Her size is the tallest page's in that window: back in the first posture that includes the first page.
+                let sawFirstPage = toList && end == walk[0]
+                let (reference, _, referenceModel) = try open(end, reduceMotion: true,
+                                                              page: toList && !sawFirstPage ? .quickStart : .root)
                 _ = referenceModel.tap()
-                run(0.4)
-                if toList { try grow(reference, referenceModel, toList: true); run(0.8) }
+                run(0.8)
+                if sawFirstPage { try grow(reference, referenceModel, toList: true); run(0.8) }
                 let expected = try picture(reference)
                 reference.isHidden = true
 
@@ -857,9 +948,16 @@ final class DuoAuditTests: XCTestCase {
                 XCTAssertEqual(registry.records["story.workout.today"] != nil, !toList, "\(label): the page is kept")
                 let context = AuditContext(fixture: try XCTUnwrap(DuoPostureFixtures.named(end)), records: registry.records,
                                            layouts: registry.layouts)
+                // The manifest plans her at her usual size; this scene's close-up is eased for the sheet.
+                let layout = try XCTUnwrap(registry.layouts["story"] as? StoryLayout, label)
+                let sheet = try XCTUnwrap(registry.records["story.panel"], label).frame
+                let zoom = layout.spriteZoom(1.6, aspect: 1011.0 / 1145, over: sheet)
+                let her = layout.spriteFrame(aspect: 1011.0 / 1145)
+                    .offsetBy(dx: 0, dy: -layout.spriteRise(aspect: 1011.0 / 1145, zoom: zoom, over: sheet))
+                XCTAssertEqual(drawnHeight(window.layer) / her.height, zoom, accuracy: 0.01, "\(label): her size")
                 var compared = 0
                 for requirement in DuoAuditManifest.storyRequired(context, state: toList ? "chooserList" : "chooserRoot") {
-                    guard let planned = requirement.planned else { continue }
+                    guard let planned = requirement.id == "story.sprite" ? her : requirement.planned else { continue }
                     let frame = try XCTUnwrap(registry.records[requirement.id], "\(label): \(requirement.id)").frame
                     compared += 1
                     XCTAssertEqual(frame.minX, planned.minX, accuracy: 0.5, "\(label): \(requirement.id)")

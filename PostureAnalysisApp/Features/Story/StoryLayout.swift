@@ -261,11 +261,30 @@ struct StoryLayout: Equatable {
         let face = StoryStagingMath.faceAnchor.y
         func drawn(_ share: CGFloat) -> CGFloat { frame.minY + frame.height * (face + zoom * (share - face)) }
         let covered = drawn(Self.chinShare) - sheet.minY
-        guard covered > 0, frame.midX > sheet.minX, frame.midX < sheet.maxX else { return 0 }
-        // The gap builds up with what was covered, so a page of another height never makes her jump.
-        let wanted = covered + min(Self.chinGap, covered)
+        guard frame.midX > sheet.minX, frame.midX < sheet.maxX else { return 0 }
+        // At her usual size a chin that is clear by less than the gap is left alone, as on ordinary iPhones, so the gap
+        // builds up with what was covered and a page of another height never makes her jump. A close-up keeps all of it.
+        let wanted = covered + (zoom > 1 ? Self.chinGap : min(Self.chinGap, covered))
         let room = drawn(Self.hairShare) - spriteHighest
         return max(0, min(wanted, room, panel.minY - sheet.minY))
+    }
+
+    /// How much larger than her frame she is drawn over a grown sheet: the scene's own `zoom`, unless not even
+    /// `spriteRise` gets the chin of that close-up clear by `chinGap`. Then it is the largest that clears both her chin
+    /// and the top of her hair, and never less than her usual size.
+    func spriteZoom(_ zoom: CGFloat, aspect: CGFloat, over sheet: CGRect) -> CGFloat {
+        let frame = spriteFrame(aspect: aspect)
+        let face = StoryStagingMath.faceAnchor.y
+        let eyes = frame.minY + face * frame.height
+        let chin = (Self.chinShare - face) * frame.height, hair = (face - Self.hairShare) * frame.height
+        let floor = sheet.minY - Self.chinGap
+        guard zoom > 1, sheet.minY < panel.minY, frame.midX > sheet.minX, frame.midX < sheet.maxX,
+              eyes + zoom * chin - spriteRise(aspect: aspect, zoom: zoom, over: sheet) > floor + 0.01
+        else { return zoom }
+        // Her head between the sheet and what is over it; her chin with all the rise the sheet allows; her hair with none.
+        let fits = min((floor - spriteHighest) / (chin + hair), (floor + panel.minY - sheet.minY - eyes) / chin,
+                       (eyes - spriteHighest) / hair)
+        return min(zoom, max(1, fits))
     }
 }
 
