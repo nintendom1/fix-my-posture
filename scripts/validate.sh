@@ -23,7 +23,7 @@ DESTINATION="${SIMULATOR_DESTINATION:-}"
 if [[ -z "$DESTINATION" ]]; then
     command -v python3 >/dev/null 2>&1 || fail "Python 3 is required to select an installed simulator."
     SDK_VERSION="$(xcrun --sdk iphonesimulator --show-sdk-version)" || fail "Could not read the simulator SDK version."
-    # An app built with an older SDK is drawn in the older style on a newer iOS (tab bar, sheets), which no phone the app
+    # An app built with an older SDK is drawn in the older style on a newer iOS (tab bar), which no phone the app
     # is installed on shows. So prefer a simulator whose iOS this Xcode knows; CI has both kinds.
     SIMULATOR="$(xcrun simctl list devices available -j | SDK_VERSION="$SDK_VERSION" python3 -c '
 import json, os, re, sys
