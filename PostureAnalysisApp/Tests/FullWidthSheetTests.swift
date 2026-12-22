@@ -61,6 +61,32 @@ final class FullWidthSheetTests: XCTestCase {
         XCTAssertEqual(wrapped, plain)
     }
 
+    /// A tent's content steps in from the hardware; what is drawn behind it must not, or the pane shows beside it.
+    func testABackgroundReachesThePanesEdgesWhereTheContentStepsIn() throws {
+        let fixture = try XCTUnwrap(DuoPostureFixtures.named("tentLeft"))
+        let content = Frame(), ground = Frame()
+        let view = Color.clear
+            .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { content.rect = $0 }
+            .background {
+                Color.red
+                    .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { ground.rect = $0 }
+                    .reachesSheetEdges()
+            }
+            .fullWidthSheet(background: Color.clear)
+            .environment(\.windowChrome, fixture.chrome)
+        let window = UIWindow(frame: CGRect(origin: .zero, size: DuoPostures.tentLeft.size))
+        window.rootViewController = UIHostingController(rootView: view)
+        window.isHidden = false
+        for _ in 0..<8 {
+            window.layoutIfNeeded()
+            RunLoop.main.run(until: Date().addingTimeInterval(0.05))
+        }
+        window.isHidden = true
+        XCTAssertLessThan(content.rect.width, DuoPostures.tentLeft.size.width - 20, "the content has stepped in")
+        XCTAssertEqual(ground.rect.minX, 0, accuracy: 0.5)
+        XCTAssertEqual(ground.rect.maxX, DuoPostures.tentLeft.size.width, accuracy: 0.5)
+    }
+
     func testTheGrabberValuesKeepTheOldMeaning() {
         XCTAssertEqual(FullWidthSheet.indicator(true), .visible)
         XCTAssertEqual(FullWidthSheet.indicator(false), .hidden)
