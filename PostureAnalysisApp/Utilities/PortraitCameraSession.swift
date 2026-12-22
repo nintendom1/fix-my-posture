@@ -55,6 +55,7 @@ enum PortraitCameraSession {
             return "Camera hardware is unavailable. Try again on an iPhone with a camera."
         }
         session.addInput(input)
+        CameraRotationState.shared.noteDevice(device, for: session)
         // The sensor's name for the shape depends on the angle, so the angle is settled first.
         let wantedAngle = CameraRotationState.shared.angle(for: device)
         if shaped != nil {

@@ -141,6 +141,8 @@ final class CameraRotationState: @unchecked Sendable {
     private var lastRevision = 0
     /// What the preview may show: the applied angle, once the status events that clear old overlays have been handled.
     private var acknowledgedBySession: [ObjectIdentifier: AppliedCameraRotation] = [:]
+    /// The camera each session was last given, so the preview never has to ask the session.
+    private var deviceBySession: [ObjectIdentifier: AVCaptureDevice] = [:]
 
     var context: CameraRotationContext {
         lock.lock()
@@ -240,9 +242,21 @@ final class CameraRotationState: @unchecked Sendable {
         if changed { NotificationCenter.default.post(name: Self.didChange, object: nil) }
     }
 
-    /// The angle a preview shows: the acknowledged one while capture runs, else the wanted one.
-    func previewAngle(for session: AnyObject?, device: AVCaptureDevice?) -> CGFloat {
-        acknowledged(for: session)?.angle ?? angle(for: device)
+    /// Call on the capture queue when a session gets its camera.
+    func noteDevice(_ device: AVCaptureDevice, for session: AnyObject) {
+        lock.lock()
+        deviceBySession[ObjectIdentifier(session)] = device
+        lock.unlock()
+    }
+
+    /// The angle a preview shows: the acknowledged one while capture runs, else the wanted one for the session's camera.
+    /// Takes no camera lock, so the main thread may call it while the session starts.
+    func previewAngle(for session: AnyObject?) -> CGFloat {
+        if let shown = acknowledged(for: session) { return shown.angle }
+        lock.lock()
+        let device = session.flatMap { deviceBySession[ObjectIdentifier($0)] }
+        lock.unlock()
+        return angle(for: device)
     }
 
     /// Call when capture stops, so a later preview falls back to the wanted angle.
