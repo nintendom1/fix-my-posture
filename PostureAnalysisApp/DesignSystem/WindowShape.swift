@@ -6,6 +6,9 @@ enum WindowShape: Equatable {
     case phone
     /// A phone-width window with little height: a foldable's outer screen, or the app in one half of its inner screen.
     case short
+    /// Taller than wide and tablet-sized: a foldable's inner screen held upright, lying flat. Home and Story keep the
+    /// phone arrangement; the workout gives the camera the whole screen.
+    case tall
     /// Wider than tall. `gutter` is the fold when it is standing half open like a book.
     case wide(gutter: CGRect?)
     /// Half open with the fold across the window: an upright half above it and a flat half below.
@@ -14,7 +17,7 @@ enum WindowShape: Equatable {
     /// Below this height-to-width ratio a phone-width window is `short`. The squattest ordinary iPhone, the SE, is 1.78;
     /// the iPhone Duo's outer screen is 1.45.
     static let shortAspect: CGFloat = 1.6
-    /// The Duo's outer screen is 466 pt wide and its inner screen, held upright, 669 pt, which keeps the phone layout.
+    /// The Duo's outer screen is 466 pt wide and its inner screen, held upright, 669 pt, which is `tall`.
     static let phoneWidthLimit: CGFloat = 600
     /// Each side of a fold needs this much room before a layout splits there.
     static let minimumHalf: CGFloat = 200
@@ -33,9 +36,29 @@ enum WindowShape: Equatable {
                   fold.minX >= minimumHalf, size.width - fold.maxX >= minimumHalf else { return .wide(gutter: nil) }
             return .wide(gutter: fold)
         }
-        if size.width < phoneWidthLimit, size.height / size.width < shortAspect { return .short }
+        if size.width >= phoneWidthLimit { return .tall }
+        if size.height / size.width < shortAspect { return .short }
         return .phone
     }
+
+    /// The camera picture that suits the space this shape gives it.
+    var cameraPicture: CameraPictureShape {
+        switch self {
+        case .phone, .short: return .standard
+        case .tall, .wide(gutter: .some): return .tall
+        case .wide(gutter: nil), .laptop: return .wide
+        }
+    }
+}
+
+/// The shape of the upright camera picture, as the person sees it.
+enum CameraPictureShape: Equatable {
+    /// The camera's own 16:9 picture, turned upright. Every ordinary iPhone, always.
+    case standard
+    /// 3:4, taller than wide.
+    case tall
+    /// 4:3, wider than tall.
+    case wide
 }
 
 private struct WindowShapeKey: EnvironmentKey {

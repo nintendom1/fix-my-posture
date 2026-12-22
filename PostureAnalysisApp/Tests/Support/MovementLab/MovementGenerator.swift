@@ -24,7 +24,11 @@ struct MovementMaterialization {
 /// Samples an exercise guide and applies scenario mutations in a fixed, reproducible order.
 enum MovementGenerator {
     static let framesPerSecond = 30.0
-    static let imageSize = CGSize(width: 1080, height: 1920)
+    /// The 9:16 picture every scenario is authored in.
+    static let authoredSize = CGSize(width: 1080, height: 1920)
+    /// The picture the scenario is rendered into. A test sets a 3:4 or 4:3 canvas to see what a different picture
+    /// shape does; the body keeps its pixel size and sits in the middle, so only the picture around it differs.
+    nonisolated(unsafe) static var imageSize = authoredSize
     static let readyHold = MovementSequenceDurations.readyHold
     static let minimumCompositeDepthScale = 1.0 / 16.0
     static let maximumCompositeDepthScale = 16.0
@@ -264,6 +268,13 @@ enum MovementGenerator {
             guard pointsAreFinite(points) else {
                 return invalid(["Projected guide coordinates must remain finite."])
             }
+            let canvasShift = CGPoint(x: (imageSize.width - authoredSize.width) / 2,
+                                      y: (imageSize.height - authoredSize.height) / 2)
+            if canvasShift != .zero {
+                for (joint, point) in Array(points) {
+                    points[joint] = CGPoint(x: point.x + canvasShift.x, y: point.y + canvasShift.y)
+                }
+            }
 
             // 6. Framing is a camera transform, followed by confidence and visibility changes.
             for mutation in scenario.mutations {
@@ -306,6 +317,8 @@ enum MovementGenerator {
             if inGap { continue }
 
             var pose = renderedFrame.pose
+            pose.imageWidth = imageSize.width
+            pose.imageHeight = imageSize.height
             for joint in LandmarkType.allCases {
                 guard var landmark = pose[joint] else { continue }
                 guard let point = points[joint] else {

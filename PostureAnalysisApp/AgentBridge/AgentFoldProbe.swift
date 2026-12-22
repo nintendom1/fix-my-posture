@@ -30,6 +30,7 @@ final class AgentFoldProbe {
             "gravityForWindow": Self.gravity(windowMotion),
             "hinge": hingeText.map { .string($0) } ?? .null,
             "hingeAngle": hingeAngle.map { .double($0) } ?? .null,
+            "wantedPicture": .string(String(describing: CameraRotationState.shared.context.picture)),
             "cameras": .array(cameras(window: window)),
             "previews": .array(Self.previews(in: window.layer, window: window))
         ]
@@ -96,8 +97,35 @@ final class AgentFoldProbe {
                 })
             }
             #endif
+            entry["activeFormat"] = .object(Self.describe(device.activeFormat))
+            #if compiler(>=6.4)
+            if #available(iOS 26.0, *) {
+                entry["currentShape"] = .string(device.dynamicAspectRatio?.rawValue ?? "none")
+                entry["shapeFormats"] = .array(device.formats.filter { !$0.supportedDynamicAspectRatios.isEmpty }
+                    .map { .object(Self.describe($0)) })
+            }
+            #endif
             return .object(entry)
         }
+    }
+
+    /// A capture format's size, frame rate and the picture shapes the camera can switch to while using it.
+    private static func describe(_ format: AVCaptureDevice.Format) -> [String: AgentJSON] {
+        let size = CMVideoFormatDescriptionGetDimensions(format.formatDescription)
+        var entry: [String: AgentJSON] = [
+            "size": .string("\(size.width)x\(size.height)"),
+            "maxRate": .double(format.videoSupportedFrameRateRanges.map(\.maxFrameRate).max() ?? 0),
+            "fieldOfView": .double(Double(format.videoFieldOfView)),
+            "binned": .bool(format.isVideoBinned)
+        ]
+        #if compiler(>=6.4)
+        if #available(iOS 26.0, *) {
+            entry["shapes"] = .object(Dictionary(uniqueKeysWithValues: format.supportedDynamicAspectRatios.map {
+                ($0.rawValue, .double(Double(format.videoFieldOfView(for: $0, geometricDistortionCorrected: false))))
+            }))
+        }
+        #endif
+        return entry
     }
 
     /// Every camera preview on screen: the camera behind it, its rotation, and where its picture lands.
@@ -106,7 +134,12 @@ final class AgentFoldProbe {
         if let preview = layer as? AVCaptureVideoPreviewLayer, let connection = preview.connection {
             let picture = preview.layerRectConverted(fromMetadataOutputRect: CGRect(x: 0, y: 0, width: 1, height: 1))
             let outputs = preview.session?.outputs.flatMap(\.connections).map(\.videoRotationAngle) ?? []
+            // What capture applied, and what the preview was allowed to follow: the stage fills by the latter.
+            let applied = CameraRotationState.shared.applied(for: preview.session)
+            let acknowledged = CameraRotationState.shared.acknowledged(for: preview.session)
             result.append(.object([
+                "appliedPicture": .string(applied.map { String(describing: $0.picture) } ?? "none"),
+                "acknowledgedPicture": .string(acknowledged.map { String(describing: $0.picture) } ?? "none"),
                 "angle": .double(Double(connection.videoRotationAngle)),
                 "mirrored": .bool(connection.isVideoMirrored),
                 "outputAngles": .array(outputs.map { .double(Double($0)) }),

@@ -361,6 +361,61 @@ final class WorkoutCoachModelTests: XCTestCase {
         XCTAssertEqual(harness.model.session.repCount, 1)
     }
 
+    /// The phone folds mid-set while capture is busy: frames queued at the old angle must not reach the model.
+    func testFoldingMidSetDropsOldAngleFramesPausesKeepsRepsAndRecovers() throws {
+        let harness = try makeHarness()
+        var capture = try startSet(harness)
+        for step in 1...15 { capture = emit(harness, Self.pressDemo(at: 1 + 0.2 * Double(step)), after: capture) }
+        for _ in 0..<3 { capture = emit(harness, Self.pressDemo(at: 0), after: capture) }
+        XCTAssertEqual(harness.model.session.repCount, 1)
+
+        // Capture is delayed: a whole second rep waits in the queue at the old angle when the turn is applied.
+        let gate = RotationFrameGate()
+        typealias Queued = (revision: Int, event: PoseFrameSourceEvent)
+        var queue: [Queued] = (1...10).map { step in
+            (gate.currentRevision, .frame(ReadyPoseFixtures.frame(Self.pressDemo(at: 1 + 0.4 * Double(step)),
+                                                                   at: capture + Double(step) / 10)))
+        }
+        gate.rotationApplied(at: 50)
+        queue.append((gate.currentRevision, .interrupted(reason: nil)))
+        queue.append((gate.currentRevision, .running))
+        for step in 11...13 {
+            queue.append((gate.currentRevision, .frame(ReadyPoseFixtures.frame(Self.pressDemo(at: 0),
+                                                                                 at: capture + Double(step) / 10))))
+        }
+        var delivered: [String] = []
+        for item in queue {
+            var isFrame = false
+            if case .frame = item.event { isFrame = true }
+            guard gate.shouldDeliver(revision: item.revision, isFrame: isFrame) else { continue }
+            switch item.event {
+            case .interrupted: delivered.append("interrupted")
+            case .running: delivered.append("running")
+            case .frame: delivered.append("frame")
+            case .failed: delivered.append("failed")
+            }
+            if case .interrupted = item.event {
+                harness.camera.emit(item.event)
+                XCTAssertEqual(harness.model.session.phase, .paused(.interruption))
+            } else {
+                harness.camera.emit(item.event)
+            }
+        }
+
+        XCTAssertEqual(delivered, ["interrupted", "running", "frame", "frame", "frame"],
+                       "No old-angle frame is delivered, and the pause comes before the first new one.")
+        XCTAssertEqual(harness.model.session.repCount, 1, "The reps already counted are kept and no false one appears.")
+        XCTAssertEqual(harness.model.session.phase, .paused(.interruption), "The turn pauses the set until Resume.")
+
+        // Resume continues counting from the reps already kept.
+        harness.model.send(.resume)
+        XCTAssertEqual(harness.model.session.phase, .exercising)
+        var later = capture + 1.5
+        for step in 1...20 { later = emit(harness, Self.pressDemo(at: 0.2 * Double(step)), after: later) }
+        for _ in 0..<3 { later = emit(harness, Self.pressDemo(at: 0), after: later) }
+        XCTAssertEqual(harness.model.session.repCount, 2, "Counting goes on after Resume.")
+    }
+
     private func makeHarness() throws -> WorkoutCoachHarness {
         let harness = WorkoutCoachHarness.make()
         harness.model.onAppear(isApplicationActive: true)

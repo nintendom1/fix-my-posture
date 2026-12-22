@@ -6,7 +6,8 @@ The app picks its layout from the window, never from the device model. `WindowSh
 
 | Shape | When | Example |
 | --- | --- | --- |
-| `.phone` | Anything that is not one of the shapes below, and any zero size. | Every ordinary iPhone; the inner screen held upright, 669×951 pt. |
+| `.phone` | Anything that is not one of the shapes below, and any zero size. | Every ordinary iPhone; 375×667 to 440×956 pt. |
+| `.tall` | Taller than wide and 600 pt or wider. Home and Story keep the phone layout. | The inner screen held upright, 669×951 pt. |
 | `.short` | Narrower than 600 pt and under 1.6 times as tall as wide. | The outer screen, 466×678 pt. |
 | `.wide(gutter:)` | Wider than tall. `gutter` is a vertical fold with 200 pt or more on each side. | The inner screen held sideways, 951×669 pt. |
 | `.laptop(fold:)` | A horizontal fold with 200 pt or more above and below it. | Inner screen half open: fold band at (0, 455.5, 669, 40). |
@@ -18,7 +19,7 @@ A fold too near an edge is ignored. `WindowShape.resolve(size:fold:)` is a pure 
 | Posture | Window | Fold | Shape |
 | --- | --- | --- | --- |
 | Closed, outer screen | 466×678 | none | `.short` |
-| Open flat, upright | 669×951 | none | `.phone` |
+| Open flat, upright | 669×951 | none | `.tall` |
 | Open flat, sideways | 951×669 | none | `.wide(gutter: nil)` |
 | Half open, laptop | 669×951 | horizontal | `.laptop` |
 | Half open, book | 951×669 | vertical | `.wide(gutter:)` |
@@ -30,10 +31,32 @@ The camera picture is turned by `CameraRotation.angle(interface:isInnerScreen:mo
 - **Screens.** The outer screen shares the device's frame. The inner screen is turned a quarter against it: interface portrait is device landscapeRight, landscapeLeft is portrait, landscapeRight is portraitUpsideDown, portraitUpsideDown is landscapeLeft. The window is on the inner screen when it reports any `.division` region, active or not.
 - **Foldable camera.** A camera uses the mapping when the window is on the inner screen, or when its portrait angle is not 90 (the Duo's front camera is 270). An ordinary iPhone's camera reports 90 in portrait and never reports a fold, so it keeps 90 in every orientation. No device model name is read, and it works when the phone is closed.
 - **Angles.** Front camera upright angle: closed 270, laptop 0, flat landscape or split 270. Back camera: closed 90, laptop 0, flat landscape or split 90. Tests use these literal numbers.
-- **One source.** `CameraRotationState` holds the window's orientation and screen, read from the main actor by `CameraPreviewUIView` when it lays out. Capture (`PortraitCameraSession`) and preview both read the angle from it, so they cannot disagree. Capture changes the angle on its own queue and only when it differs.
+- **One source.** `CameraRotationState` holds the window's orientation and screen, read from the main actor by `CameraPreviewUIView` when it lays out. Capture (`PortraitCameraSession`) reads the wanted angle from it.
+- **One applied angle.** The capture queue turns the buffers first, then publishes the applied angle with a revision. The preview follows the applied angle, so it never turns before the buffers do. With no capture running, it uses the wanted angle.
+- **Acknowledged angle.** The preview does not read the applied angle directly. Every `configureConnection` path (layout, `updateUIView`, the window observer) reads the acknowledged angle, which the main queue sets in a callback queued after the status events. So a layout pass between capture's turn and the pause keeps the old angle over the old skeleton. The first report of a session counts as acknowledged, since no overlay exists yet, and an ordinary iPhone stays at 90 from the first frame. Stopping capture clears it, so a restart at another angle starts clean.
+- **Refused angles.** The supported angle is the wanted one, else 90, else the current one. Capture and preview use that same result.
+- **During a fold.** Frames queued or captured before the turn are dropped (`RotationFrameGate`). The pause and tracking reset reach the model before any frame at the new angle. An ordinary iPhone keeps 90 and pauses nothing.
 - **Changing mid-set.** A new angle sends the workout `.interrupted` then `.running`, which pauses the set and resets tracking. Reps already counted stay. Realtime Posture shows "searching" until the next frame. An interruption that ends also re-reads the angle, so unfolding recovers.
 - **Landscape buffers.** In laptop posture the buffers are landscape. Rules that use a fraction of image width or height read it per axis, so they still work, but their meaning shifts.
 - **Tilt.** While `\.isHalfFolded` is true the workout passes no pitch, so the tilt warning clears and stays quiet. Otherwise, on iOS 27, `WindowMotionBinder` sets `deviceMotionBody` to the window, so gravity is in the window's own axes and the pitch and roll formulas stay as they are. `HorizonMonitor` does the same. Before iOS 27 nothing changes.
+
+## Camera picture
+
+`WindowShape.cameraPicture` says which upright picture a shape wants: standard (the camera's 16:9), tall (3:4) or wide (4:3). Only the workout's front camera on a foldable acts on it; everything else keeps the standard picture.
+
+- **Camera.** For tall or wide, capture switches to the front ultra-wide, whose square sensor (1280×1280, unbinned) takes `setDynamicAspectRatio` (iOS 26, behind `#if compiler(>=6.4)`), with geometric distortion correction where supported. Standard keeps the wide camera and the `.high` preset exactly. `CameraCapturePlan.resolve` decides; it never leaves standard on an ordinary iPhone (`CameraRotation.isFoldable` is false), on the back camera, or in Realtime Posture.
+- **Sensor names.** Shapes are named before the connection's rotation: at 90 or 270 an upright tall picture is sensor 4×3 and an upright wide one 3×4; at 0 or 180 they match the name.
+- **A turn.** A change of camera, shape or angle is handled like a fold: the capture queue switches, `RotationFrameGate` marks old frames stale, and the workout gets `.interrupted`. A turn with no shape before or after keeps today's order (`.running`, then the preview follows once acknowledged). A switch of shape holds both back: `PictureSwitch` (pure) keeps the requested picture apart from the applied one, drops frames until a buffer has the new size, and only then sends `.running` and publishes the picture. Until then the stage and preview keep the last acknowledged picture. A first shaped picture at the start is published the same way, and the stage shows the standard fit until then. The skeleton is never drawn from the old picture.
+- **Failure.** If the switch is refused (no format, lock fails, the angle can't be applied), capture falls back to the standard camera and does not try again that run, so the set never sticks. A switch also gives up after 60 old-size frames or 3 s with no frame at all (the limit is cancelled by a second switch or a stop, and waits out a system interruption), and goes back to the standard camera. If the standard camera fails too, the workout gets `.failed`, never `.running`.
+- **Fill.** `WorkoutStageView` gives its contents a frame with the applied picture's own shape that covers the stage, centred and clipped (`WorkoutStageFill`). Overlays keep their aspect-fit math, so `CoordinateConverter` is unchanged. Tips are laid out in the visible stage, not the cropped frame. A standard picture stays fitted, except in a `.tall` window where it grows to cover half of the height the fit leaves empty.
+- **Shape in use.** The stage reads the acknowledged picture (`AppliedCameraPicture`), never the wanted one. The `fold` probe reports `wantedPicture`, and per preview `appliedPicture` and `acknowledgedPicture`.
+- **Rules that use fractions of the picture.** `MovementLabPictureShapeTests` runs the push-up and air squat presets in 9:16, 3:4 and 4:3 canvases, the body keeping its pixel size, and requires the same reps, outcomes and rejections.
+
+## Workout screen at the fold
+
+The workout keeps the person's body visible in every Duo posture. Laptop: the camera fills the whole upper half and only the cue, tips and rep flash sit on it; everything else is in the flat half. Book: the camera is the right half and everything else is on the left, ending 20 pt before the fold. Closed, upright and flat-sideways windows use a slim one-row bottom bar, with "Too hard?" at about hip height at the trailing side. Cards, the chooser and the complete card open in the control half. Ordinary iPhones are unchanged. The exact placements are in [workout.md](workout.md) (`WorkoutHUDLayout`).
+
+Laptop and book use light text and a visible progress track on the black half, with a huge shrink-to-fit rep count (150 / 130 pt); the book stacks its set and next lines instead of truncating; tall draws the stage behind the clock; and non-`.phone` shapes ask for light status bar content through `preferredColorScheme(.dark)` with the content pinned light (see docs/workout.md).
 
 ## Where the fold comes from
 
@@ -50,3 +73,7 @@ scripts/agent/app.sh <sim-id|device|udid> send '{"command":"fold"}'
 ```
 
 It reports the window, safe area, fold regions (active and not), hinge state and angle, gravity, camera angles and preview pictures. Send it twice: motion and hinge updates arrive after the first reply. Compare the fold rectangle with the table above.
+
+## Workout complete at the fold
+
+`WorkoutCompleteLayout` (a pure value, like `StoryRatingLayout`) places the results and the actions. Half open like a laptop, the results (check mark, title, stats, exercise list) fill the upper half below the top inset and end 20 pt above the fold; they scroll only when the list is long, and the check mark shrinks first (120 pt down to 48). Below the fold, 20 pt past it, Done (bigger) and View in history are two full-width buttons, with Close in the top-right corner. Half open like a book, the results sit right of the fold and clear of the dock strip, and the buttons and Close (top-left, the buttons below the camera cutout) fill the left half. Without View in history, Done fills the space. Every other shape keeps the one page. The scroll view is the same view in every shape, so folding keeps its position and never dismisses the screen.

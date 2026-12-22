@@ -287,6 +287,8 @@ private final class RealtimeCameraController: NSObject, RealtimeCaptureService, 
         }
     }
     private var interrupted = false
+    /// Samples taken before the picture turned are at the old angle and are dropped.
+    private let rotationGate = RotationFrameGate()
 
     init(estimator: FramePoseEstimator) {
         self.estimator = estimator
@@ -298,9 +300,10 @@ private final class RealtimeCameraController: NSObject, RealtimeCaptureService, 
         observe(.AVCaptureSessionInterruptionEnded) { controller in
             controller.interrupted = false
             // The phone may have been folded or unfolded while the screens swapped.
-            _ = PortraitCameraSession.refreshCaptureRotation(session: controller.session, output: controller.output)
+            let turned = controller.applyRotation()
             if !controller.session.isRunning { controller.session.startRunning() }
             controller.publish(.searchingForBody)
+            if turned { controller.announceRotation() }
         }
         observe(.AVCaptureSessionRuntimeError) { controller in
             controller.interrupted = true
@@ -314,19 +317,38 @@ private final class RealtimeCameraController: NSObject, RealtimeCaptureService, 
         })
     }
 
+    /// Turns the buffers to the wanted angle. Capture queue only. Returns whether the angle changed.
+    private func applyRotation() -> Bool {
+        guard PortraitCameraSession.refreshCaptureRotation(session: session, output: output) else { return false }
+        rotationGate.rotationApplied()
+        previousTarget = nil
+        return true
+    }
+
+    /// The preview follows only after "searching" is queued, so no old overlay is left over a turned picture.
+    private func announceRotation() {
+        PortraitCameraSession.publishAppliedRotation(session: session, output: output)
+    }
+
     private func rotationChanged() {
         guard let generation, isCurrent(generation), !interrupted, session.isRunning else { return }
         interrupted = true
-        let changed = PortraitCameraSession.refreshCaptureRotation(session: session, output: output)
+        let changed = applyRotation()
         interrupted = false
-        if changed { publish(.searchingForBody) }
+        if changed {
+            publish(.searchingForBody)
+            announceRotation()
+        }
     }
 
     deinit {
         observers.forEach { NotificationCenter.default.removeObserver($0) }
         // The model normally stops on disappearance. This also covers unexpected teardown.
         let captureSession = session
-        queue.async { if captureSession.isRunning { captureSession.stopRunning() } }
+        queue.async {
+            if captureSession.isRunning { captureSession.stopRunning() }
+            CameraRotationState.shared.clearApplied(for: captureSession)
+        }
     }
 
     private func observe(_ name: Notification.Name, action: @escaping (RealtimeCameraController) -> Void) {
@@ -383,6 +405,7 @@ private final class RealtimeCameraController: NSObject, RealtimeCaptureService, 
             self.receive = nil
             self.output.setSampleBufferDelegate(nil, queue: nil)
             if self.session.isRunning { self.session.stopRunning() }
+            CameraRotationState.shared.clearApplied(for: self.session)
         }
     }
 
@@ -401,7 +424,9 @@ private final class RealtimeCameraController: NSObject, RealtimeCaptureService, 
         guard let generation, isCurrent(generation), !interrupted,
               let buffer = CMSampleBufferGetImageBuffer(sampleBuffer) else { return }
         let now = ProcessInfo.processInfo.systemUptime
-        guard gate.accepts(time: now, rate: feedbackRate) else { return }
+        let captured = CMSampleBufferGetPresentationTimeStamp(sampleBuffer)
+        guard rotationGate.acceptsCapture(at: captured.isValid ? captured.seconds : RotationFrameGate.hostTime),
+              gate.accepts(time: now, rate: feedbackRate) else { return }
         autoreleasepool {
             do {
                 let pose = RealtimePoseProcessing.reliablePose(try estimator.estimatePose(in: buffer))

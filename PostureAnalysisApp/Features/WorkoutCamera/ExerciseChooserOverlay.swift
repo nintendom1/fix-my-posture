@@ -71,6 +71,7 @@ struct ExerciseChooserOverlay: View {
         .frame(maxWidth: 360)
         .cameraCard(in: RoundedRectangle(cornerRadius: 32, style: .continuous))
         .compositingGroup()
+        .designAnchor("camera.chooser")
         .shadow(color: .black.opacity(0.4), radius: 24, y: 12)
         .padding(24)
         .environment(\.colorScheme, .light)

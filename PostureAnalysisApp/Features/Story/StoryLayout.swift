@@ -71,7 +71,7 @@ struct StoryLayout: Equatable {
     static func make(container: CGSize, safeInsets: EdgeInsets, scaledDialogueHeight: CGFloat,
                      shape: WindowShape = .phone) -> StoryLayout {
         switch shape {
-        case .phone:
+        case .phone, .tall:
             return phone(container: container, safeInsets: safeInsets, scaledDialogueHeight: scaledDialogueHeight)
         case .short:
             let share = shortGroundShare * container.height
@@ -196,7 +196,7 @@ struct StoryRatingLayout: Equatable {
     /// - Parameter frame: the view's rectangle in the window.
     static func make(frame: CGRect, shape: WindowShape) -> StoryRatingLayout {
         switch shape {
-        case .phone, .short:
+        case .phone, .tall, .short:
             return StoryRatingLayout(maxContentWidth: nil, leadingReserve: 0, bottomReserve: 0, continueButton: .zero)
         case .wide(let gutter):
             // Centred in what is left of the gutter, if there is one.

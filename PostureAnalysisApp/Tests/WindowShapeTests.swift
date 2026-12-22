@@ -7,9 +7,22 @@ final class WindowShapeTests: XCTestCase {
     }
 
     func testOrdinaryIPhonesAreAlwaysPhone() {
-        for (width, height) in [(375, 667), (393, 852), (402, 874), (430, 932), (440, 956), (669, 951)] as [(CGFloat, CGFloat)] {
+        for (width, height) in [(375, 667), (393, 852), (402, 874), (430, 932), (440, 956)] as [(CGFloat, CGFloat)] {
             XCTAssertEqual(shape(width, height), .phone, "\(width)x\(height)")
         }
+    }
+
+    func testTheInnerScreenHeldUprightIsTall() {
+        XCTAssertEqual(shape(669, 951), .tall)
+    }
+
+    func testEachShapeAsksForThePictureThatSuitsIt() {
+        XCTAssertEqual(WindowShape.phone.cameraPicture, .standard)
+        XCTAssertEqual(WindowShape.short.cameraPicture, .standard)
+        XCTAssertEqual(WindowShape.tall.cameraPicture, .tall)
+        XCTAssertEqual(WindowShape.wide(gutter: nil).cameraPicture, .wide)
+        XCTAssertEqual(WindowShape.wide(gutter: CGRect(x: 455.5, y: 0, width: 40, height: 669)).cameraPicture, .tall)
+        XCTAssertEqual(WindowShape.laptop(fold: CGRect(x: 0, y: 455.5, width: 669, height: 40)).cameraPicture, .wide)
     }
 
     func testTheOuterScreenIsShort() {
@@ -28,8 +41,8 @@ final class WindowShapeTests: XCTestCase {
     }
 
     func testAFoldTooNearAnEdgeIsIgnored() {
-        XCTAssertEqual(shape(669, 951, fold: CGRect(x: 0, y: 100, width: 669, height: 40)), .phone)
-        XCTAssertEqual(shape(669, 951, fold: CGRect(x: 0, y: 850, width: 669, height: 40)), .phone)
+        XCTAssertEqual(shape(669, 951, fold: CGRect(x: 0, y: 100, width: 669, height: 40)), .tall)
+        XCTAssertEqual(shape(669, 951, fold: CGRect(x: 0, y: 850, width: 669, height: 40)), .tall)
         XCTAssertEqual(shape(951, 669, fold: CGRect(x: 100, y: 0, width: 40, height: 669)), .wide(gutter: nil))
         XCTAssertEqual(shape(951, 669, fold: CGRect(x: 820, y: 0, width: 40, height: 669)), .wide(gutter: nil))
     }

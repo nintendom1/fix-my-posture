@@ -21,16 +21,21 @@ enum CameraRotation {
     ///     quarter against the device frame. The outer screen and ordinary iPhones share the device's frame.
     ///   - mount: the camera's fixed angles; nil before iOS 27 or when they can't be read.
     static func angle(interface: UIInterfaceOrientation, isInnerScreen: Bool, mount: CameraMountAngles?) -> CGFloat {
-        guard let mount else { return ordinaryAngle }
-        // An ordinary iPhone's camera turns the picture 90 degrees in portrait. A foldable's front camera does not, and
-        // on the inner screen every camera needs the mapping. Anything else keeps today's angle in every orientation.
-        guard isInnerScreen || mount.portrait != ordinaryAngle else { return ordinaryAngle }
+        guard let mount, isFoldable(isInnerScreen: isInnerScreen, mount: mount) else { return ordinaryAngle }
         switch deviceOrientation(interface: interface, isInnerScreen: isInnerScreen) {
         case .portraitUpsideDown: return mount.portraitUpsideDown
         case .landscapeRight: return mount.landscapeRight
         case .landscapeLeft: return mount.landscapeLeft
         default: return mount.portrait
         }
+    }
+
+    /// Whether this camera belongs to a foldable. An ordinary iPhone's camera turns the picture 90 degrees in portrait and
+    /// its window never reports a fold. A foldable's front camera does not turn by 90, and on the inner screen every camera
+    /// needs the mapping. The camera and shape switch use this same test, so an ordinary iPhone never switches.
+    static func isFoldable(isInnerScreen: Bool, mount: CameraMountAngles?) -> Bool {
+        guard let mount else { return false }
+        return isInnerScreen || mount.portrait != ordinaryAngle
     }
 
     /// The device frame's orientation behind an interface orientation. `AVCaptureVideoOrientation` shares the interface
@@ -53,6 +58,58 @@ enum CameraRotation {
 struct CameraRotationContext: Equatable {
     var interface: UIInterfaceOrientation = .portrait
     var isInnerScreen = false
+    /// The picture the window wants. Only the workout sets it; everything else stays standard.
+    var picture: CameraPictureShape = .standard
+}
+
+/// The angle the capture queue has put on a session's connection. `revision` rises with every turn and every new
+/// capture run and is never used twice, so a late callback can't be mistaken for a current one. The preview
+/// follows this, not the wanted angle, so it never turns before the buffers do.
+struct AppliedCameraRotation: Equatable {
+    var angle: CGFloat
+    var revision: Int
+    /// The picture shape the camera is outputting, upright.
+    var picture: CameraPictureShape = .standard
+}
+
+/// Tells frames from before a turn of the picture from frames after it. A frame at the old angle would draw a
+/// skeleton in the wrong place or count a rep from a half-turned picture, so those are dropped, not delivered.
+final class RotationFrameGate: @unchecked Sendable {
+    private let lock = NSLock()
+    private var revision = 0
+    private var notBefore = -Double.infinity
+
+    /// Stamped on every queued event, so delivery can tell which side of a turn it was captured on.
+    var currentRevision: Int {
+        lock.lock()
+        defer { lock.unlock() }
+        return revision
+    }
+
+    /// The host clock the camera stamps its samples with.
+    static var hostTime: Double { CMClockGetTime(CMClockGetHostTimeClock()).seconds }
+
+    /// Call on the capture queue once the connection turns. Anything already queued becomes stale, and so does any
+    /// sample the camera captured before `time` and has not handed over yet.
+    func rotationApplied(at time: Double = RotationFrameGate.hostTime) {
+        lock.lock()
+        revision += 1
+        notBefore = time
+        lock.unlock()
+    }
+
+    /// Whether a sample captured at `time` was taken at the current angle.
+    func acceptsCapture(at time: Double) -> Bool {
+        lock.lock()
+        defer { lock.unlock() }
+        return time >= notBefore
+    }
+
+    /// Status events always go through, in order. A frame goes through only if no turn came after it was queued.
+    func shouldDeliver(revision queued: Int, isFrame: Bool) -> Bool {
+        guard isFrame else { return true }
+        return queued == currentRevision
+    }
 }
 
 /// The one place that knows the window's orientation and screen. UIKit reads happen on the main actor in `update`;
@@ -63,11 +120,21 @@ final class CameraRotationState: @unchecked Sendable {
     static let didChange = Notification.Name("CameraRotationStateDidChange")
     /// Posted when the window that reports motion and rotation changes.
     static let windowDidChange = Notification.Name("CameraRotationStateWindowDidChange")
+    /// Posted from the capture queue when a session's applied angle changes. The object is the session.
+    static let appliedDidChange = Notification.Name("CameraRotationStateAppliedDidChange")
+    /// The `AppliedCameraRotation` that `appliedDidChange` reports.
+    static let appliedRotationKey = "appliedRotation"
+    /// Posted from the main queue when the preview is allowed to follow a new applied rotation. The object is the session.
+    static let acknowledgedDidChange = Notification.Name("CameraRotationStateAcknowledgedDidChange")
 
     private let lock = NSLock()
     private var current = CameraRotationContext()
     private weak var trackedWindow: UIWindow?
     private var mounts: [String: CameraMountAngles?] = [:]
+    private var appliedBySession: [ObjectIdentifier: AppliedCameraRotation] = [:]
+    private var lastRevision = 0
+    /// What the preview may show: the applied angle, once the status events that clear old overlays have been handled.
+    private var acknowledgedBySession: [ObjectIdentifier: AppliedCameraRotation] = [:]
 
     var context: CameraRotationContext {
         lock.lock()
@@ -89,10 +156,102 @@ final class CameraRotationState: @unchecked Sendable {
         return CameraRotation.angle(interface: context.interface, isInnerScreen: context.isInnerScreen, mount: mount)
     }
 
+    /// What capture has applied for this session, or nil while none runs. Safe on any queue.
+    func applied(for session: AnyObject?) -> AppliedCameraRotation? {
+        guard let session else { return nil }
+        lock.lock()
+        defer { lock.unlock() }
+        return appliedBySession[ObjectIdentifier(session)]
+    }
+
+    /// Call on the capture queue after the connection turns, and after any status that clears overlays, so the
+    /// preview turns last. A first report at the ordinary angle posts nothing: the preview already shows that.
+    @discardableResult
+    func publishApplied(angle: CGFloat, picture: CameraPictureShape = .standard,
+                        for session: AnyObject) -> AppliedCameraRotation {
+        let key = ObjectIdentifier(session)
+        lock.lock()
+        let previous = appliedBySession[key]
+        let changed = previous.map { $0.angle != angle || $0.picture != picture }
+            ?? (angle != CameraRotation.ordinaryAngle || picture != .standard)
+        if previous == nil || changed { lastRevision += 1 }
+        let result = AppliedCameraRotation(angle: angle, revision: changed ? lastRevision : previous?.revision ?? lastRevision,
+                                           picture: picture)
+        appliedBySession[key] = result
+        // A first report comes before any overlay exists. Later ones wait for `acknowledge`, and until then the
+        // preview keeps the last angle it was allowed to show.
+        if previous == nil {
+            acknowledgedBySession[key] = result
+        } else if acknowledgedBySession[key] == nil, let previous {
+            acknowledgedBySession[key] = previous
+        }
+        lock.unlock()
+        if changed {
+            NotificationCenter.default.post(name: Self.appliedDidChange, object: session,
+                                            userInfo: [Self.appliedRotationKey: result])
+        }
+        return result
+    }
+
+    /// The angle the preview may show for this session, or nil while none runs. Safe on any queue.
+    func acknowledged(for session: AnyObject?) -> AppliedCameraRotation? {
+        guard let session else { return nil }
+        lock.lock()
+        defer { lock.unlock() }
+        return acknowledgedBySession[ObjectIdentifier(session)]
+    }
+
+    /// Lets the preview follow `rotation`, and no later turn: a second fold has its own status events to wait for.
+    /// Does nothing once capture has stopped or restarted. Call from the main queue, in a block queued after the capture
+    /// queue's status events, so every old overlay is gone before the picture turns.
+    @MainActor func acknowledge(_ rotation: AppliedCameraRotation, for session: AnyObject) {
+        let key = ObjectIdentifier(session)
+        lock.lock()
+        // A run's first report is acknowledged at once, so anything older comes from before a stop.
+        if appliedBySession[key] != nil, let shown = acknowledgedBySession[key], rotation.revision > shown.revision {
+            acknowledgedBySession[key] = rotation
+            lock.unlock()
+            NotificationCenter.default.post(name: Self.acknowledgedDidChange, object: session)
+            return
+        }
+        lock.unlock()
+    }
+
+    /// Whether this camera's phone is a foldable, by the same test the angle uses. Safe on any queue.
+    func isFoldable(device: AVCaptureDevice?) -> Bool {
+        CameraRotation.isFoldable(isInnerScreen: context.isInnerScreen, mount: device.flatMap { mountAngles(of: $0) })
+    }
+
+    /// Sets the picture the window wants. Main actor, called by the workout's stage when its window shape changes.
+    @MainActor func setPicture(_ picture: CameraPictureShape) {
+        lock.lock()
+        let changed = current.picture != picture
+        current.picture = picture
+        lock.unlock()
+        if changed { NotificationCenter.default.post(name: Self.didChange, object: nil) }
+    }
+
+    /// The angle a preview shows: the acknowledged one while capture runs, else the wanted one.
+    func previewAngle(for session: AnyObject?, device: AVCaptureDevice?) -> CGFloat {
+        acknowledged(for: session)?.angle ?? angle(for: device)
+    }
+
+    /// Call when capture stops, so a later preview falls back to the wanted angle.
+    func clearApplied(for session: AnyObject) {
+        let key = ObjectIdentifier(session)
+        lock.lock()
+        appliedBySession[key] = nil
+        acknowledgedBySession[key] = nil
+        lock.unlock()
+    }
+
     @MainActor func update(from window: UIWindow) {
+        lock.lock()
+        let picture = current.picture
+        lock.unlock()
         let new = CameraRotationContext(
             interface: window.windowScene?.interfaceOrientation ?? .portrait,
-            isInnerScreen: Self.isOnInnerScreen(window))
+            isInnerScreen: Self.isOnInnerScreen(window), picture: picture)
         lock.lock()
         let changed = new != current
         let windowChanged = trackedWindow !== window

@@ -75,6 +75,8 @@ struct WorkoutCoachView: View {
     @Environment(\.appNow) private var appNow
     @Environment(\.storyWorkoutSink) private var storyWorkoutSink
     @Environment(\.windowShape) private var windowShape
+    /// What an ordinary iPhone's workout draws in. On a foldable this turns dark with the status bar request below.
+    @Environment(\.colorScheme) private var inheritedScheme
     @Environment(\.isHalfFolded) private var isHalfFolded
     @State private var model: any WorkoutCoachViewModeling
     /// Open the Voice Commands help once the guide finishes dismissing.
@@ -102,6 +104,14 @@ struct WorkoutCoachView: View {
     }
 
     var body: some View {
+        content
+            // The Duo's clock and battery are dark on the dark preview, so a window that isn't `.phone` asks for light
+            // status bar content. The content is pinned light below, and the request ends with the workout. Nil leaves an
+            // ordinary iPhone exactly as it was.
+            .preferredColorScheme(windowShape == .phone ? nil : .dark)
+    }
+
+    private var content: some View {
         ZStack {
             Color.black.ignoresSafeArea()
 
@@ -195,6 +205,7 @@ struct WorkoutCoachView: View {
             .presentationDragIndicator(.hidden)
             .presentationBackground(RePhaseColors.porcelain)
         }
+        .environment(\.colorScheme, windowShape == .phone ? inheritedScheme : .light)
         // The app's cue player is silent during a workout, so taps here sound through the workout's own audio. It
         // reads the model when a button is tapped, and stays quiet while the coach is speaking.
         .environment(\.playCue, PlayCueAction { [model, preferences] cue in
@@ -207,21 +218,24 @@ struct WorkoutCoachView: View {
             let layout = hudLayout(for: geo)
             let stage = layout.regions(in: geo.size).stage
             ZStack {
-                WorkoutStageView(visual: model.hud.visual,
-                                 exercise: model.session.exercise,
-                                 overlay: model.overlay,
-                                 ghostFitOverlay: model.ghostFitOverlay,
-                                 guideMetrics: model.guideMetrics,
-                                 thresholds: model.hud.thresholds,
-                                 holdProgress: { model.startHoldProgress() },
-                                 tip: model.activeTip,
-                                 hudRects: hudRects,
-                                 tipProtectedRects: { tipProtectedRects(in: $0) }) {
-                    if let captureSession = model.captureSession {
-                        RealtimeCameraPreview(session: captureSession, isMirrored: true)
-                            .frame(width: stage.width, height: stage.height)
-                            .allowsHitTesting(false)
-                            .clipped()
+                AppliedCameraPicture(session: model.captureSession) { picture, aspect in
+                    WorkoutStageView(visual: model.hud.visual,
+                                     exercise: model.session.exercise,
+                                     overlay: model.overlay,
+                                     ghostFitOverlay: model.ghostFitOverlay,
+                                     guideMetrics: model.guideMetrics,
+                                     thresholds: model.hud.thresholds,
+                                     holdProgress: { model.startHoldProgress() },
+                                     tip: model.activeTip,
+                                     // Measured on the screen; tips are placed on the stage, which may start elsewhere.
+                                     hudRects: WorkoutHUDLayout.onStage(hudRects, stage: stage),
+                                     tipProtectedRects: { tipProtectedRects(in: $0) },
+                                     picture: picture,
+                                     pictureAspect: aspect) {
+                        if let captureSession = model.captureSession {
+                            RealtimeCameraPreview(session: captureSession, isMirrored: true)
+                                .allowsHitTesting(false)
+                        }
                     }
                 }
                 .placed(in: stage)
@@ -275,6 +289,7 @@ struct WorkoutCoachView: View {
                                              onAnotherRound: { routeIntent(.anotherRound) },
                                              onChooseExercise: { routeIntent(.changeExercise) },
                                              onEndWorkout: { routeIntent(.endWorkout) })
+                            .modifier(WorkoutOverlayRoom(layout: layout))
                             .transition(.blurFade)
                     }
                 }
@@ -283,6 +298,7 @@ struct WorkoutCoachView: View {
                     ExerciseChooserOverlay(session: model.session, voiceActive: model.session.voiceControlActive,
                                            onSelect: { routeIntent(.chooseExercise($0)) },
                                            onCancel: { routeIntent(.cancelExerciseChange) })
+                        .modifier(WorkoutOverlayRoom(layout: layout))
                 }
             }
             .coordinateSpace(name: Self.coordinateSpace)

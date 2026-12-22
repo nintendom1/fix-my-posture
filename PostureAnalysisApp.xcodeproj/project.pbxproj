@@ -653,6 +653,13 @@
 		A10000012B00000000013069 /* StoryLayoutTests.swift in TestSources */ = {isa = PBXBuildFile; fileRef = B10000012B00000000013069 /* StoryLayoutTests.swift */; };
 		A10000012B00000000013070 /* DuoScreenLayoutTests.swift in TestSources */ = {isa = PBXBuildFile; fileRef = B10000012B00000000013070 /* DuoScreenLayoutTests.swift */; };
 		A10000012B00000000013071 /* DuoScreenRenderTests.swift in TestSources */ = {isa = PBXBuildFile; fileRef = B10000012B00000000013071 /* DuoScreenRenderTests.swift */; };
+		A10000012B00000000013072 /* WorkoutCompleteLayout.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000012B00000000013072 /* WorkoutCompleteLayout.swift */; };
+		A10000012B00000000013073 /* WorkoutCompleteLayoutTests.swift in TestSources */ = {isa = PBXBuildFile; fileRef = B10000012B00000000013073 /* WorkoutCompleteLayoutTests.swift */; };
+		A10000012B00000000013074 /* CameraPictureShapeTests.swift in TestSources */ = {isa = PBXBuildFile; fileRef = B10000012B00000000013074 /* CameraPictureShapeTests.swift */; };
+		A10000012B00000000013075 /* MovementLabPictureShapeTests.swift in TestSources */ = {isa = PBXBuildFile; fileRef = B10000012B00000000013075 /* MovementLabPictureShapeTests.swift */; };
+		A10000012B00000000013076 /* CameraCapturePlan.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000012B00000000013076 /* CameraCapturePlan.swift */; };
+		A10000012B00000000013077 /* ShapedCamera.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000012B00000000013077 /* ShapedCamera.swift */; };
+		A10000012B00000000013078 /* PictureSwitchTests.swift in TestSources */ = {isa = PBXBuildFile; fileRef = B10000012B00000000013078 /* PictureSwitchTests.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -1314,6 +1321,13 @@
 		B10000012B00000000013069 /* StoryLayoutTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StoryLayoutTests.swift; sourceTree = "<group>"; };
 		B10000012B00000000013070 /* DuoScreenLayoutTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DuoScreenLayoutTests.swift; sourceTree = "<group>"; };
 		B10000012B00000000013071 /* DuoScreenRenderTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DuoScreenRenderTests.swift; sourceTree = "<group>"; };
+		B10000012B00000000013072 /* WorkoutCompleteLayout.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WorkoutCompleteLayout.swift; sourceTree = "<group>"; };
+		B10000012B00000000013073 /* WorkoutCompleteLayoutTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WorkoutCompleteLayoutTests.swift; sourceTree = "<group>"; };
+		B10000012B00000000013074 /* CameraPictureShapeTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CameraPictureShapeTests.swift; sourceTree = "<group>"; };
+		B10000012B00000000013075 /* MovementLabPictureShapeTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MovementLabPictureShapeTests.swift; sourceTree = "<group>"; };
+		B10000012B00000000013076 /* CameraCapturePlan.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CameraCapturePlan.swift; sourceTree = "<group>"; };
+		B10000012B00000000013077 /* ShapedCamera.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ShapedCamera.swift; sourceTree = "<group>"; };
+		B10000012B00000000013078 /* PictureSwitchTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PictureSwitchTests.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -1683,6 +1697,10 @@
 				B10000012B00000000013069 /* StoryLayoutTests.swift */,
 				B10000012B00000000013070 /* DuoScreenLayoutTests.swift */,
 				B10000012B00000000013071 /* DuoScreenRenderTests.swift */,
+				B10000012B00000000013073 /* WorkoutCompleteLayoutTests.swift */,
+				B10000012B00000000013074 /* CameraPictureShapeTests.swift */,
+				B10000012B00000000013075 /* MovementLabPictureShapeTests.swift */,
+				B10000012B00000000013078 /* PictureSwitchTests.swift */,
 			);
 			path = Tests;
 			sourceTree = "<group>";
@@ -1793,6 +1811,8 @@
 				B10000012B00000000000160 /* CameraPermission.swift */,
 				B10000012B00000000000161 /* CameraPreviewProviding.swift */,
 				B10000012B00000000000432 /* PendingFrameQueue.swift */,
+				B10000012B00000000013076 /* CameraCapturePlan.swift */,
+				B10000012B00000000013077 /* ShapedCamera.swift */,
 			);
 			path = Camera;
 			sourceTree = "<group>";
@@ -2203,6 +2223,7 @@
 				B10000012B00000000000264 /* WorkoutCompleteState.swift */,
 				B10000012B00000000000265 /* WorkoutCompleteViewModel.swift */,
 				B10000012B00000000000266 /* WorkoutCompleteScreen.swift */,
+				B10000012B00000000013072 /* WorkoutCompleteLayout.swift */,
 			);
 			path = WorkoutComplete;
 			sourceTree = "<group>";
@@ -3116,6 +3137,9 @@
 				A10000012B00000000013065 /* WorkoutStageView.swift in Sources */,
 				A10000012B00000000013067 /* StoryLayout.swift in Sources */,
 				A10000012B00000000013068 /* HomeLayout.swift in Sources */,
+				A10000012B00000000013072 /* WorkoutCompleteLayout.swift in Sources */,
+				A10000012B00000000013076 /* CameraCapturePlan.swift in Sources */,
+				A10000012B00000000013077 /* ShapedCamera.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -3360,6 +3384,10 @@
 				A10000012B00000000013069 /* StoryLayoutTests.swift in TestSources */,
 				A10000012B00000000013070 /* DuoScreenLayoutTests.swift in TestSources */,
 				A10000012B00000000013071 /* DuoScreenRenderTests.swift in TestSources */,
+				A10000012B00000000013073 /* WorkoutCompleteLayoutTests.swift in TestSources */,
+				A10000012B00000000013074 /* CameraPictureShapeTests.swift in TestSources */,
+				A10000012B00000000013075 /* MovementLabPictureShapeTests.swift in TestSources */,
+				A10000012B00000000013078 /* PictureSwitchTests.swift in TestSources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
