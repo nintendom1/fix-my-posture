@@ -22,8 +22,12 @@ xcrun --find simctl >/dev/null 2>&1 || fail "The selected Xcode installation doe
 DESTINATION="${SIMULATOR_DESTINATION:-}"
 if [[ -z "$DESTINATION" ]]; then
     command -v python3 >/dev/null 2>&1 || fail "Python 3 is required to select an installed simulator."
-    SIMULATOR_ID="$(xcrun simctl list devices available -j | python3 -c '
-import json, sys
+    SDK_VERSION="$(xcrun --sdk iphonesimulator --show-sdk-version)" || fail "Could not read the simulator SDK version."
+    # An app built with an older SDK is drawn in the older style on a newer iOS (tab bar, sheets), which no phone the app
+    # is installed on shows. So prefer a simulator whose iOS this Xcode knows; CI has both kinds.
+    SIMULATOR="$(xcrun simctl list devices available -j | SDK_VERSION="$SDK_VERSION" python3 -c '
+import json, os, sys
+sdk_major = int(os.environ["SDK_VERSION"].split(".")[0])
 inventory = json.load(sys.stdin)["devices"]
 candidates = []
 for runtime, devices in inventory.items():
@@ -37,12 +41,14 @@ for runtime, devices in inventory.items():
         if "Duo" in device["name"]:
             continue
         if device.get("isAvailable") and device["name"].startswith("iPhone"):
-            candidates.append((device["name"] == "iPhone 15 Pro", version, device["name"], device["udid"]))
+            candidates.append((version[0] <= sdk_major, device["name"] == "iPhone 15 Pro", version, device["name"], device["udid"]))
 if not candidates:
     sys.exit("No available iPhone simulator with iOS 17+. Install an iOS runtime in Xcode Settings > Components and create an iPhone simulator in Devices and Simulators.")
-print(max(candidates)[-1])
+_, _, version, name, udid = max(candidates)
+print(udid, name, "(iOS", ".".join(map(str, version)) + ")")
 ')" || fail "Could not select an iOS simulator. Check the diagnostic above."
-    DESTINATION="platform=iOS Simulator,id=$SIMULATOR_ID"
+    echo "Simulator: ${SIMULATOR#* }, built with the iOS $SDK_VERSION SDK"
+    DESTINATION="platform=iOS Simulator,id=${SIMULATOR%% *}"
 fi
 
 # Reject physical-device and generic destinations: tests need a concrete simulator.
