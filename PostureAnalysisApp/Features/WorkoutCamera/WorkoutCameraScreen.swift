@@ -154,8 +154,12 @@ struct WorkoutCameraScreen: View {
                 fanLayer(anchors)
             }
             .preference(key: WorkoutFanIsOpen.self, value: isFanOpen)
-            // A fold or a turn, a new card or screen, and nothing left to offer each close the fan.
-            .onChange(of: layout) { _, _ in closeFan() }
+            // A fold or a turn, a new card or screen, and nothing left to offer each close the fan. A fold can also replace
+            // the title that the Camera view choices open from, so they close with it.
+            .onChange(of: layout) { _, _ in
+                closeFan()
+                showingCameraViewPicker = false
+            }
             .onChange(of: geometry.size) { _, _ in closeFan() }
             .onChange(of: overlaysInFront) { old, new in
                 if !new.isSubset(of: old) { closeFan() }
