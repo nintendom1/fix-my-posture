@@ -85,6 +85,8 @@ enum WorkoutEvent: Equatable {
     case startPositionChanged(Bool)
     /// The phone has settled into (or out of) a forward/back lean that distorts heights.
     case phoneTiltChanged(Bool)
+    /// The phone was stood in a tent, or taken out of one.
+    case phoneStandChanged(PhoneStand)
     /// Periodic clock for debounced guidance and the rest timer.
     case tick
     case appBackgrounded
@@ -235,8 +237,8 @@ struct WorkoutSession {
     private var lastPoseObservedAt: TimeInterval?
     private var readySince: TimeInterval?
     private var lastTiltWarningAt: TimeInterval?
-    /// True while the phone stands in tent mode, where the tilt cue must say what the HUD says, not "stand it upright".
-    var isTentMode = false
+    /// In a tent the tilt cue must say what the HUD says, not "stand it upright".
+    private(set) var phoneStand = PhoneStand.handheld
     private var restLeadsToNextExercise = false
     private var coaching: CoachingCueScheduler
     private var isCoachSpeaking = false
@@ -441,8 +443,11 @@ struct WorkoutSession {
             // Advisory only: counting continues, and the warning never blocks a set.
             guard tilted, lastTiltWarningAt.map({ now - $0 >= Self.tiltWarningInterval }) ?? true else { return [] }
             lastTiltWarningAt = now
-            let text = isTentMode ? Self.tentTiltCue : "Your phone is tilted. Stand it upright so your reps are measured accurately."
+            let text = phoneStand == .tent ? Self.tentTiltCue : "Your phone is tilted. Stand it upright so your reps are measured accurately."
             return [.speak(Utterance(text: text))]
+        case .phoneStandChanged(let stand):
+            phoneStand = stand
+            return []
         case .tick:
             return inactiveSince == nil ? tick(at: now) : []
         case .appBackgrounded:

@@ -81,7 +81,7 @@ enum WorkoutCameraFixtures {
         let micStatus: VoiceStatus = isMicMuted ? .off : .listening
         // The model words the tilt cue by shape; so does the fixture.
         var hudInputs = WorkoutHUDInputs(session: session, visual: visualInputs, voiceCommandsAvailable: !isMicMuted)
-        hudInputs.tiltInstruction = PhoneTiltPolicy.message(for: shape)
+        hudInputs.tiltInstruction = PhoneTiltPolicy.message(for: WorkoutCoachModel.phoneStand(for: shape))
         let presentation = WorkoutHUDPresenter.derive(hudInputs)
 
         return WorkoutHUDViewState(

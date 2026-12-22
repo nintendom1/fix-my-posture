@@ -484,6 +484,7 @@ enum WorkoutSessionLines {
                     ("sides", .strings(rep.sides.map(\.rawValue)))]
         case .startPositionChanged(let held): return [("type", "startPosition"), ("held", .bool(held))]
         case .phoneTiltChanged(let tilted): return [("type", "tilt"), ("tilted", .bool(tilted))]
+        case .phoneStandChanged(let stand): return [("type", "phoneStand"), ("stand", .string(stand.rawValue))]
         case .appBackgrounded: return [("type", "app.background")]
         case .appForegrounded: return [("type", "app.foreground")]
         case .appInactivated: return [("type", "app.inactive")]
