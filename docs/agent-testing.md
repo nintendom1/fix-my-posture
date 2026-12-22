@@ -27,9 +27,10 @@ every notification request.
 
 Write `Library/Caches/agent/inbox/<n>.json`; read `outbox/<n>.json` (and `<n>.png`). `{"command": ...}` with:
 `state`, `screenshot`, `route` (`"route"`: train, routines, progress, posture, library, history, postureHistory,
-settings, root, dismiss; calibration and livePostureCheck need a sandbox), `action` (sandbox; `selectTab`, `popToRoot`,
-`dismissFullScreen`), `layout` (elements, frames, overlaps, interactive targets under 44 pt), `animation`
-(sandbox; replies `supported:false` until wired), `story` (sandbox; the saved story state, see `docs/story-mode.md`), `setNow` (sandbox; `"date"`, or none for real time), `audio` (reports the
+settings, root, dismiss; calibration, livePostureCheck and workout (an Air Squat set) need a sandbox), `action` (sandbox; `selectTab`, `popToRoot`,
+`dismissFullScreen`), `layout` (elements, frames, overlaps, interactive targets under 44 pt), `fold` (window, safe area, fold regions,
+hinge, gravity and camera angles, for foldable iPhones; send it twice, since motion and hinge updates arrive after the
+first), `animation` (sandbox; replies `supported:false` until wired), `story` (sandbox; the saved story state, see `docs/story-mode.md`), `setNow` (sandbox; `"date"`, or none for real time), `audio` (reports the
 audio director's snapshot: track, area, level, session category, silence reasons, engine, workout, last error and `launchGain`; `audioGain` scales all music and effects, is never saved, and 0 is silent),
 `frames` (dropped-frame counter; `"argument":"reset"`).
 

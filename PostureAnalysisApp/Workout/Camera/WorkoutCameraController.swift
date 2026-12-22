@@ -44,6 +44,8 @@ final class WorkoutCameraController: NSObject, PoseFrameSource, CameraPreviewPro
         }
         observe(.AVCaptureSessionInterruptionEnded) { controller, _ in
             controller.interrupted = false
+            // The phone may have been folded or unfolded while the screens swapped.
+            _ = PortraitCameraSession.refreshCaptureRotation(session: controller.session, output: controller.output)
             if !controller.session.isRunning { controller.session.startRunning() }
             controller.publish(.running)
         }
@@ -52,6 +54,23 @@ final class WorkoutCameraController: NSObject, PoseFrameSource, CameraPreviewPro
             controller.session.stopRunning()
             controller.publish(.failed("The camera stopped unexpectedly. Close this screen and try again."))
         }
+        // Folding or turning the phone changes the picture's angle. Pausing and resuming resets tracking, which the
+        // old angle's joints would otherwise confuse.
+        observers.append(NotificationCenter.default.addObserver(forName: CameraRotationState.didChange, object: nil,
+                                                                queue: nil) { [weak self] _ in
+            self?.queue.async { self?.rotationChanged() }
+        })
+    }
+
+    private func rotationChanged() {
+        guard let generation, isCurrent(generation), !interrupted, session.isRunning else { return }
+        // Frames wait while the angle changes. An unchanged angle, as on any ordinary iPhone, pauses nothing.
+        interrupted = true
+        let changed = PortraitCameraSession.refreshCaptureRotation(session: session, output: output)
+        interrupted = false
+        guard changed else { return }
+        publish(.interrupted(reason: nil))
+        publish(.running)
     }
 
     deinit {

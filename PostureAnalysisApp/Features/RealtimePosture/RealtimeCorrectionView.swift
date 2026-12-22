@@ -416,15 +416,35 @@ public struct RealtimeCameraPreview: UIViewRepresentable {
 
 public class CameraPreviewUIView: UIView {
     var isMirrored = true
+    private var rotationObserver: NSObjectProtocol?
+
+    public override func didMoveToWindow() {
+        super.didMoveToWindow()
+        // The preview is how the app learns how the window is held, for capture and preview alike.
+        if let window { CameraRotationState.shared.update(from: window) }
+        if window != nil, rotationObserver == nil {
+            rotationObserver = NotificationCenter.default.addObserver(
+                forName: CameraRotationState.didChange, object: nil, queue: .main) { [weak self] _ in
+                MainActor.assumeIsolated { self?.configureConnection() }
+            }
+        } else if window == nil, let observer = rotationObserver {
+            NotificationCenter.default.removeObserver(observer)
+            rotationObserver = nil
+        }
+    }
 
     public override func layoutSubviews() {
         super.layoutSubviews()
+        if let window { CameraRotationState.shared.update(from: window) }
         configureConnection()
     }
 
     func configureConnection() {
         guard let connection = previewLayer.connection else { return }
-        CameraConnectionSettings.preview(isMirrored: isMirrored).apply(to: connection)
+        let device = previewLayer.session?.inputs.compactMap { ($0 as? AVCaptureDeviceInput)?.device }.first
+        let angle = CameraRotationState.shared.angle(for: device)
+        let settings = CameraConnectionSettings.preview(isMirrored: isMirrored, rotationAngle: angle)
+        if !settings.apply(to: connection) { CameraConnectionSettings.preview(isMirrored: isMirrored).apply(to: connection) }
     }
 
     public override class var layerClass: AnyClass {

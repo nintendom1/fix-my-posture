@@ -14,8 +14,9 @@ extension AVCaptureConnection: CameraConnectionConfigurable {}
 /// How a camera connection turns and flips its picture. Capture and preview use the same rotation, so the overlays
 /// drawn from captured buffers line up with the preview.
 struct CameraConnectionSettings: Equatable {
-    /// The front and back cameras are mounted sideways, so an upright portrait picture is turned by 90 degrees.
-    static let portraitRotationAngle: CGFloat = 90
+    /// The front and back cameras of an ordinary iPhone are mounted sideways, so an upright portrait picture is turned
+    /// by 90 degrees. `CameraRotation` gives the angle for the other postures of a foldable.
+    static let portraitRotationAngle: CGFloat = CameraRotation.ordinaryAngle
 
     var rotationAngle: CGFloat
     var isMirrored: Bool
@@ -23,9 +24,17 @@ struct CameraConnectionSettings: Equatable {
     /// Buffers are upright and never mirrored, so left and right stay the person's own.
     static let capture = CameraConnectionSettings(rotationAngle: portraitRotationAngle, isMirrored: false)
 
+    static func capture(rotationAngle: CGFloat) -> CameraConnectionSettings {
+        CameraConnectionSettings(rotationAngle: rotationAngle, isMirrored: false)
+    }
+
     /// Only the preview shows the selfie view.
     static func preview(isMirrored: Bool) -> CameraConnectionSettings {
         CameraConnectionSettings(rotationAngle: portraitRotationAngle, isMirrored: isMirrored)
+    }
+
+    static func preview(isMirrored: Bool, rotationAngle: CGFloat) -> CameraConnectionSettings {
+        CameraConnectionSettings(rotationAngle: rotationAngle, isMirrored: isMirrored)
     }
 
     /// Returns false, leaving the rotation alone, when the connection can't turn to `rotationAngle`.
@@ -36,7 +45,8 @@ struct CameraConnectionSettings: Equatable {
             connection.isVideoMirrored = isMirrored
         }
         guard connection.isVideoRotationAngleSupported(rotationAngle) else { return false }
-        connection.videoRotationAngle = rotationAngle
+        // Turning a data output reconfigures its pipeline, so only change it when it differs.
+        if connection.videoRotationAngle != rotationAngle { connection.videoRotationAngle = rotationAngle }
         return true
     }
 }

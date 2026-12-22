@@ -1,0 +1,50 @@
+import SwiftUI
+
+/// What the window is shaped like, from its size and fold and never from the device model. `phone` is every ordinary
+/// iPhone, and the default.
+enum WindowShape: Equatable {
+    case phone
+    /// A phone-width window with little height: a foldable's outer screen, or the app in one half of its inner screen.
+    case short
+    /// Wider than tall. `gutter` is the fold when it is standing half open like a book.
+    case wide(gutter: CGRect?)
+    /// Half open with the fold across the window: an upright half above it and a flat half below.
+    case laptop(fold: CGRect)
+
+    /// Below this height-to-width ratio a phone-width window is `short`. The squattest ordinary iPhone, the SE, is 1.78;
+    /// the iPhone Duo's outer screen is 1.45.
+    static let shortAspect: CGFloat = 1.6
+    /// The Duo's outer screen is 466 pt wide and its inner screen, held upright, 669 pt, which keeps the phone layout.
+    static let phoneWidthLimit: CGFloat = 600
+    /// Each side of a fold needs this much room before a layout splits there.
+    static let minimumHalf: CGFloat = 200
+
+    /// - Parameters:
+    ///   - size: the whole window, safe areas included.
+    ///   - fold: the fold's rectangle in the window while the phone is partly folded; nil when it is flat or absent.
+    static func resolve(size: CGSize, fold: CGRect?) -> WindowShape {
+        guard size.width > 0, size.height > 0 else { return .phone }
+        if let fold, fold.width >= fold.height,
+           fold.minY >= minimumHalf, size.height - fold.maxY >= minimumHalf {
+            return .laptop(fold: fold)
+        }
+        if size.width > size.height {
+            guard let fold, fold.height > fold.width,
+                  fold.minX >= minimumHalf, size.width - fold.maxX >= minimumHalf else { return .wide(gutter: nil) }
+            return .wide(gutter: fold)
+        }
+        if size.width < phoneWidthLimit, size.height / size.width < shortAspect { return .short }
+        return .phone
+    }
+}
+
+private struct WindowShapeKey: EnvironmentKey {
+    static let defaultValue = WindowShape.phone
+}
+
+extension EnvironmentValues {
+    var windowShape: WindowShape {
+        get { self[WindowShapeKey.self] }
+        set { self[WindowShapeKey.self] = newValue }
+    }
+}

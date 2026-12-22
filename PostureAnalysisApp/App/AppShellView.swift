@@ -32,6 +32,7 @@ struct AppShellView: View {
         // Above the whole stack, so the overlays' buttons sound too, not only the tab shell's.
         .environment(\.playCue, PlayCueAction { [weak environment] in environment?.audioDirector.play($0) })
         .modifier(ShellMotionModifier())
+        .readsWindowShape()
         .environment(\.openingModel, environment.opening)
         .animation(overlayFade, value: router.isStoryOpen)
         .animation(overlayFade, value: environment.opening.isActive)

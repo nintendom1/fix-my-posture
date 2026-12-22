@@ -1,0 +1,52 @@
+# Foldable iPhones
+
+The app picks its layout from the window, never from the device model. `WindowShape` (`DesignSystem/WindowShape.swift`) names the shape, and views read it from `@Environment(\.windowShape)`. Its default is `.phone`, so every ordinary iPhone keeps today's layout.
+
+## WindowShape
+
+| Shape | When | Example |
+| --- | --- | --- |
+| `.phone` | Anything that is not one of the shapes below, and any zero size. | Every ordinary iPhone; the inner screen held upright, 669×951 pt. |
+| `.short` | Narrower than 600 pt and under 1.6 times as tall as wide. | The outer screen, 466×678 pt. |
+| `.wide(gutter:)` | Wider than tall. `gutter` is a vertical fold with 200 pt or more on each side. | The inner screen held sideways, 951×669 pt. |
+| `.laptop(fold:)` | A horizontal fold with 200 pt or more above and below it. | Inner screen half open: fold band at (0, 455.5, 669, 40). |
+
+A fold too near an edge is ignored. `WindowShape.resolve(size:fold:)` is a pure function, tested in `WindowShapeTests`.
+
+## Postures
+
+| Posture | Window | Fold | Shape |
+| --- | --- | --- | --- |
+| Closed, outer screen | 466×678 | none | `.short` |
+| Open flat, upright | 669×951 | none | `.phone` |
+| Open flat, sideways | 951×669 | none | `.wide(gutter: nil)` |
+| Half open, laptop | 669×951 | horizontal | `.laptop` |
+| Half open, book | 951×669 | vertical | `.wide(gutter:)` |
+
+## Camera and tilt
+
+The camera picture is turned by `CameraRotation.angle(interface:isInnerScreen:mount:)`, a pure function. `mount` is the camera's fixed angle for each way of holding the phone, from `AVCaptureDevice.RotationCoordinator.videoRotationAngleRelative(toDeviceOrientation:)` (iOS 27). Nil, meaning an older system or a failed read, gives 90, as does every ordinary iPhone.
+
+- **Screens.** The outer screen shares the device's frame. The inner screen is turned a quarter against it: interface portrait is device landscapeRight, landscapeLeft is portrait, landscapeRight is portraitUpsideDown, portraitUpsideDown is landscapeLeft. The window is on the inner screen when it reports any `.division` region, active or not.
+- **Foldable camera.** A camera uses the mapping when the window is on the inner screen, or when its portrait angle is not 90 (the Duo's front camera is 270). An ordinary iPhone's camera reports 90 in portrait and never reports a fold, so it keeps 90 in every orientation. No device model name is read, and it works when the phone is closed.
+- **Angles.** Front camera upright angle: closed 270, laptop 0, flat landscape or split 270. Back camera: closed 90, laptop 0, flat landscape or split 90. Tests use these literal numbers.
+- **One source.** `CameraRotationState` holds the window's orientation and screen, read from the main actor by `CameraPreviewUIView` when it lays out. Capture (`PortraitCameraSession`) and preview both read the angle from it, so they cannot disagree. Capture changes the angle on its own queue and only when it differs.
+- **Changing mid-set.** A new angle sends the workout `.interrupted` then `.running`, which pauses the set and resets tracking. Reps already counted stay. Realtime Posture shows "searching" until the next frame. An interruption that ends also re-reads the angle, so unfolding recovers.
+- **Landscape buffers.** In laptop posture the buffers are landscape. Rules that use a fraction of image width or height read it per axis, so they still work, but their meaning shifts.
+- **Tilt.** While `\.isHalfFolded` is true the workout passes no pitch, so the tilt warning clears and stays quiet. Otherwise, on iOS 27, `WindowMotionBinder` sets `deviceMotionBody` to the window, so gravity is in the window's own axes and the pitch and roll formulas stay as they are. `HorizonMonitor` does the same. Before iOS 27 nothing changes.
+
+## Where the fold comes from
+
+`WindowShapeReader.swift` adds `.readsWindowShape()`, applied once in `AppShellView` so overlays and full-screen covers inherit it. A geometry reader in a background measures the window, safe areas included. On iOS 27.1 it also asks `GeometryProxy.reservedRegions(kind: .division)` for the active fold. Older systems report no fold. It also sets `\.isHalfFolded`, true while an active fold exists.
+
+It never changes the content's identity, so folding mid-set or mid-line keeps view state. Layout code changes values that place content and never branches a stateful view on the shape.
+
+## Probing
+
+With a Debug build running, send the bridge's `fold` command (see `docs/agent-testing.md`):
+
+```bash
+scripts/agent/app.sh <sim-id|device|udid> send '{"command":"fold"}'
+```
+
+It reports the window, safe area, fold regions (active and not), hinge state and angle, gravity, camera angles and preview pictures. Send it twice: motion and hinge updates arrive after the first reply. Compare the fold rectangle with the table above.

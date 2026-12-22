@@ -1,0 +1,56 @@
+import SwiftUI
+
+private struct IsHalfFoldedKey: EnvironmentKey {
+    static let defaultValue = false
+}
+
+extension EnvironmentValues {
+    /// True while the phone is partly folded: the system reports an active fold across the window.
+    var isHalfFolded: Bool {
+        get { self[IsHalfFoldedKey.self] }
+        set { self[IsHalfFoldedKey.self] = newValue }
+    }
+}
+
+/// What the window looks like right now: its size with safe areas, and the active fold, if any.
+struct WindowShapeSnapshot: Equatable {
+    var size: CGSize
+    var fold: CGRect?
+
+    var shape: WindowShape { WindowShape.resolve(size: size, fold: fold) }
+}
+
+private struct WindowShapeReader: ViewModifier {
+    @State private var snapshot = WindowShapeSnapshot(size: .zero, fold: nil)
+
+    func body(content: Content) -> some View {
+        content
+            .environment(\.windowShape, snapshot.shape)
+            .environment(\.isHalfFolded, snapshot.fold != nil)
+            // In a background, so the content keeps its identity and its layout; ordinary iPhones only ever see `.phone`.
+            .background {
+                GeometryReader { proxy in
+                    Color.clear
+                        .onChange(of: Self.snapshot(of: proxy), initial: true) { _, new in snapshot = new }
+                }
+                .ignoresSafeArea()
+                .allowsHitTesting(false)
+            }
+    }
+
+    private static func snapshot(of proxy: GeometryProxy) -> WindowShapeSnapshot {
+        var fold: CGRect?
+        #if compiler(>=6.4)
+        if #available(iOS 27.1, *) {
+            // Only an active division counts: a closed or flat phone has none.
+            fold = proxy.reservedRegions(kind: .division).first { $0.isActive }?.frame
+        }
+        #endif
+        return WindowShapeSnapshot(size: proxy.size, fold: fold)
+    }
+}
+
+extension View {
+    /// Sets `\.windowShape` and `\.isHalfFolded` for everything below. Apply it once, at the top of the app.
+    func readsWindowShape() -> some View { modifier(WindowShapeReader()) }
+}
