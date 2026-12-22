@@ -1,5 +1,5 @@
 {
-  "order": ["first-run", "wipe-first", "wipe-again", "daily", "day-7", "camera-demo"],
+  "order": ["first-run", "wipe-first", "wipe-again", "daily", "day-7", "camera-demo", "day-3"],
   "grades": [
     {"letter": "S", "minimumScore": 7},
     {"letter": "A", "minimumScore": 4},

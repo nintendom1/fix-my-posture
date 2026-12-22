@@ -283,7 +283,7 @@ enum RepositoryFiles {
 }
 
 final class ScreenplayLibraryTests: XCTestCase {
-    private let ids = ["first-run", "wipe-first", "wipe-again", "daily", "day-7", "camera-demo"]
+    private let ids = ["first-run", "wipe-first", "wipe-again", "daily", "day-7", "camera-demo", "day-3"]
 
     func testTheLibraryLoadsScreenplayScenesWithNoProblems() throws {
         var data: [String: Data] = [:]
@@ -291,7 +291,7 @@ final class ScreenplayLibraryTests: XCTestCase {
         let story = try Data(contentsOf: RepositoryFiles.scenes.deletingLastPathComponent().appendingPathComponent("story.json"))
         let result = SceneLibrary.load(sceneDataByName: data, storyData: story)
         XCTAssertEqual(result.problems, [])
-        XCTAssertEqual(result.library.scenes.map(\.id.rawValue), ["first-run", "wipe-first", "wipe-again", "daily", "day-7", "camera-demo"])
+        XCTAssertEqual(result.library.scenes.map(\.id.rawValue), ids)
 
         data["day-7.scene"] = Data("[wait soon]".utf8)
         XCTAssertTrue(SceneLibrary.load(sceneDataByName: data, storyData: story).hasErrors)

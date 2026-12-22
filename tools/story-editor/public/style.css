@@ -61,6 +61,13 @@ main { flex: 1; display: flex; min-height: 0; }
 #music p { margin: 2px 0; color: var(--muted); overflow-wrap: anywhere; }
 #music button, #music select { font-size: 12px; margin-right: 4px; padding: 1px 8px; }
 #musicHere { font-weight: 600; }
+#faces { width: 320px; overflow-y: auto; border-left: 1px solid var(--line); padding: 10px; }
+#faceHere { font-weight: 600; margin: 2px 0 8px; }
+.faceGrid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 10px; }
+.faceCard { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 4px; }
+.faceCard[aria-current=true] { border: 2px solid var(--accent); padding: 3px; }
+.faceThumb { position: relative; display: block; width: 100%; aspect-ratio: 1; overflow: hidden; }
+.faceThumb img { position: absolute; max-width: none; }
 dialog { border: 1px solid var(--line); border-radius: 12px; }
 dialog label { display: block; margin: 6px 0; }
 dialog fieldset { border: 0; padding: 0; margin: 0 0 10px; }

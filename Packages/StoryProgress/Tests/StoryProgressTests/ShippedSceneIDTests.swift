@@ -4,7 +4,10 @@ import XCTest
 
 /// The scene files the app ships must be named for the ids the selection rules use.
 final class ShippedSceneIDTests: XCTestCase {
-    func testEveryShippedSceneMatchesAStorySceneIDExceptTheDeveloperDemo() throws {
+    /// Written, but no selection rule plays it yet.
+    private let unplayed: Set<String> = ["day-3"]
+
+    func testEveryShippedSceneMatchesAStorySceneIDExceptTheDeveloperDemoAndUnplayedOnes() throws {
         let root = URL(fileURLWithPath: #filePath)
             .deletingLastPathComponent() // StoryProgressTests
             .deletingLastPathComponent() // Tests
@@ -17,7 +20,7 @@ final class ShippedSceneIDTests: XCTestCase {
         let files = try FileManager.default.contentsOfDirectory(atPath: story.appendingPathComponent("scenes").path)
             .filter { $0.hasSuffix(".scene") }
             .map { String($0.dropLast(".scene".count)) }
-        XCTAssertEqual(Set(files).subtracting(known), ["camera-demo"], "Every other scene file must be named for a StorySceneID")
+        XCTAssertEqual(Set(files).subtracting(known), unplayed.union(["camera-demo"]), "Every other scene file must be named for a StorySceneID")
         XCTAssertTrue(known.isSubset(of: Set(files)), "A StorySceneID has no scene file")
 
         let data = try Data(contentsOf: story.appendingPathComponent("story.json"))

@@ -1,3 +1,4 @@
+import { checkedFaceEdit, drawFaces } from "./faces.mjs";
 import { highlight } from "./highlight.mjs";
 import { cutEdit, lineAt, pasteEdit, SceneDocument } from "./lines.mjs";
 import { checkedMusicEdit, drawMusic, suggestMoodName } from "./music.mjs";
@@ -32,6 +33,7 @@ let renderTimer;
 let shownLine = null;
 let music = null;
 let auditioning = null;
+let shownFace = null;
 
 async function api(path, method = "GET", body) {
   const response = await fetch(path, {
@@ -306,6 +308,8 @@ async function render({ play = settings.playMode === "play" } = {}) {
     }
     shownLine = line;
     $("#boxInfo").textContent = `Line ${box.line} · ${box.kind} · ${box.mood ?? "no music"}`;
+    shownFace = box.expression ?? box.stage.sprite.expression;
+    markFace();
     sound.music(assets.moods[box.mood] ?? null, assets.moodGains[box.mood]);
     const track = music?.tracks.find((item) => item.file === music.moods[box.mood]);
     $("#musicHere").textContent = `At the cursor: ${box.mood ?? "no music"}${track ? ` (${track.key})` : ""}`;
@@ -463,6 +467,35 @@ $("#newScene").addEventListener("close", async (event) => {
   } catch (error) { report(error); }
 });
 
+// MARK: Faces
+
+function markFace() {
+  $("#faceHere").textContent = `At the cursor: ${shownFace ?? "not rendered yet"}`;
+  for (const card of $("#faceList").querySelectorAll("[data-face]")) {
+    card.setAttribute("aria-current", String(card.dataset.face === shownFace));
+  }
+}
+
+/** Writes the face through the browser's editing, so Cmd-Z takes it back and the line keeps its id. */
+async function useFace(name) {
+  if (current === null) return;
+  const id = current;
+  const shown = source.value;
+  const cursor = source.selectionStart;
+  let edit;
+  try {
+    edit = await checkedFaceEdit(shown, cursor, name,
+      (text) => api("/api/parse", "POST", { text }).then((result) => result.nodeLines));
+  } catch (error) { return report(error); }
+  if (id !== current || source.value !== shown) return report(new Error("The face was not set: the text changed meanwhile."));
+  // The cursor stays on the same character, or at the end of the new face if it was inside what changed.
+  const delta = edit.text.length - (edit.end - edit.start);
+  const caret = cursor >= edit.end ? cursor + delta : cursor <= edit.start ? cursor : edit.start + edit.text.length;
+  if (edit.text !== shown.slice(edit.start, edit.end)) replace({ ...edit, caret });
+  await render();
+  status(name === null ? "Face removed. Save with Cmd-S." : `(${name}) set on line ${edit.line}. Save with Cmd-S.`);
+}
+
 // MARK: Music
 
 const showMusic = () => drawMusic($("#musicList"), music, auditioning, { use: useMood, assign, addMood, audition });
@@ -547,7 +580,7 @@ async function addMood(track) {
 
 function togglePanel(panel, toggle) {
   const show = panel.hidden;
-  for (const [other, button] of [["#syntax", "#syntaxToggle"], ["#music", "#musicToggle"]]) {
+  for (const [other, button] of [["#syntax", "#syntaxToggle"], ["#music", "#musicToggle"], ["#faces", "#facesToggle"]]) {
     $(other).hidden = true;
     $(button).setAttribute("aria-pressed", "false");
   }
@@ -647,6 +680,7 @@ $("#mute").addEventListener("click", () => {
   showMute();
 });
 $("#syntaxToggle").addEventListener("click", () => togglePanel($("#syntax"), $("#syntaxToggle")));
+$("#facesToggle").addEventListener("click", () => togglePanel($("#faces"), $("#facesToggle")));
 $("#musicToggle").addEventListener("click", () => {
   togglePanel($("#music"), $("#musicToggle"));
   if (!$("#music").hidden) loadMusic().catch(report);
@@ -669,6 +703,7 @@ async function start() {
     assets = await api("/api/assets");
     sound = new Sound(assets.presentation.music.crossfadeSeconds, settings.muted);
     preview = new Preview($("#screen"), assets);
+    drawFaces($("#faceList"), assets.sprites.full, assets.presentation.sprite.faceAnchor, useFace);
     fitPhone();
   } catch (error) { report(error); }
   api("/api/syntax").then(fillSyntax).catch(report);

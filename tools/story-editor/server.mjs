@@ -26,7 +26,7 @@ const MAX_BODY_BYTES = 1024 * 1024;
 const STATIC = {
   "/": "index.html", "/app.js": "app.js", "/style.css": "style.css", "/lines.mjs": "lines.mjs",
   "/highlight.mjs": "highlight.mjs", "/layout.mjs": "layout.mjs", "/preview.mjs": "preview.mjs",
-  "/audio.mjs": "audio.mjs", "/music.mjs": "music.mjs",
+  "/audio.mjs": "audio.mjs", "/music.mjs": "music.mjs", "/faces.mjs": "faces.mjs",
 };
 const TYPES = {
   ".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8",
@@ -111,6 +111,20 @@ export function createServer({ root = REPOSITORY_ROOT, tool }) {
     }));
   }
 
+  /** The first `order` no scene of this kind has. Two scenes of one kind with the same order are an error in the app. */
+  async function freeOrder(kind) {
+    const taken = new Set();
+    for (const entry of await fs.readdir(scenesDirectory, { withFileTypes: true })) {
+      if (!entry.isFile() || !entry.name.endsWith(".scene")) continue;
+      const text = await fs.readFile(path.join(scenesDirectory, entry.name), "utf8");
+      if (/^scene\s+\S+\s+\((\w+)\)/m.exec(text)?.[1] !== kind) continue;
+      taken.add(Number(/^order\s+(-?\d+)\s*$/m.exec(text)?.[1] ?? 0));
+    }
+    let order = 0;
+    while (taken.has(order)) order += 1;
+    return order;
+  }
+
   async function createScene({ id, kind, title }) {
     if (typeof id !== "string" || !SCENE_ID.test(id)) {
       throw new HTTPError(400, "A scene id is lower-case letters, digits and hyphens.");
@@ -124,8 +138,10 @@ export function createServer({ root = REPOSITORY_ROOT, tool }) {
     const used = new Set();
     const prefix = usualPrefix([], id);
     const tag = () => { const node = makeID(prefix, used); used.add(node); return `  #${node}`; };
+    const order = await freeOrder(kind);
     const text = [
       `scene ${id} (${kind}) "${title.trim()}"`,
+      ...(order ? [`order ${order}`] : []),
       "note: New scene, not played yet",
       "",
       `[gym shown focus 1; her shown normal]${tag()}`,
@@ -140,12 +156,12 @@ export function createServer({ root = REPOSITORY_ROOT, tool }) {
       throw error;
     }
     if (!story.order?.includes(id)) {
-      const order = [...(story.order ?? []), id];
-      const list = `"order": [${order.map((item) => JSON.stringify(item)).join(", ")}]`;
+      const sceneOrder = [...(story.order ?? []), id];
+      const list = `"order": [${sceneOrder.map((item) => JSON.stringify(item)).join(", ")}]`;
       // Only the order is rewritten, so the rest of story.json keeps its layout.
       const next = /"order"\s*:\s*\[[^\]]*\]/.test(storyText)
         ? storyText.replace(/"order"\s*:\s*\[[^\]]*\]/, () => list)
-        : `${JSON.stringify({ ...story, order }, null, 2)}\n`;
+        : `${JSON.stringify({ ...story, order: sceneOrder }, null, 2)}\n`;
       try {
         await writeAtomic(storyFile, next);
       } catch (error) {
