@@ -36,9 +36,16 @@ final class DuoAuditTests: XCTestCase {
 
     private static func sizeName(_ size: DynamicTypeSize) -> String { size == .large ? "large" : "ax5" }
 
+    /// An iPhone SE shows a sheet in a Duo-sized window as a narrow card, which no Duo does.
+    private static var drawsSheetsAsCards: Bool { UIScreen.main.bounds.width < 390 }
+
     /// Renders every cell, compares its violations with the ledger, then checks every ledger entry was used.
-    private func runMatrix(_ states: [ScreenState], family: String,
+    private func runMatrix(_ allStates: [ScreenState], family: String,
                            fixtures: [PostureFixture] = DuoPostureFixtures.all) throws {
+        let states = allStates.filter { !Self.drawsSheetsAsCards || $0.screen != "sheet" }
+        if states.count < allStates.count {
+            print("DuoAudit \(family): sheets not audited, because this narrow iPhone draws them as cards")
+        }
         let started = Date()
         var failures: [String] = []
         var findings: [String] = []
