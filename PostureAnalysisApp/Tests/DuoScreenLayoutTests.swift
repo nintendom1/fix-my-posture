@@ -168,9 +168,9 @@ final class DuoScreenLayoutTests: XCTestCase {
         assertEqual(layout.stage, upright, "stage")
         assertEqual(layout.panel, CGRect(x: 0, y: 313.5, width: 669, height: 142), "sheet")
         assertEqual(layout.text, CGRect(x: 18, y: 325.5, width: 633, height: 110), "text")
-        // On the sheet's top edge as on a phone, starting 8 pt past the lens at (22, 230, 40, 62).
-        assertEqual(layout.controls, CGRect(x: 70, y: 261.5, width: 581, height: 44), "controls")
-        assertEqual(layout.pad, CGRect(x: 18, y: 515.5, width: 633, height: 393.5), "pad")
+        // On the flat half, 20 pt below the fold: a tap on the upright half rocks the phone.
+        assertEqual(layout.controls, CGRect(x: 18, y: 515.5, width: 633, height: 44), "controls")
+        assertEqual(layout.pad, CGRect(x: 18, y: 567.5, width: 633, height: 341.5), "pad")
         XCTAssertGreaterThanOrEqual(layout.spriteSafeTop, 82, "clear of the clock and battery block")
         let sprite = layout.spriteFrame(aspect: 0.7)
         XCTAssertGreaterThan(sprite.height, 200, "her head and shoulders fill the space above the text")

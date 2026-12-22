@@ -113,9 +113,9 @@ final class StoryLayoutTests: XCTestCase {
                         let button = layout.place(control, over: sheet, atMenu: true)
                         XCTAssertFalse(button.intersects(sheet), "\(label) \(control)")
                         XCTAssertFalse(button.intersects(box), "\(label) \(control)")
-                        if layout.controlsAxis == .vertical {
+                        if layout.controlsAxis == .vertical || layout.keepsTextAtMenu {
                             XCTAssertEqual(button, layout.place(control, over: layout.panel, atMenu: false),
-                                           "\(label): the column never moves")
+                                           "\(label): the column and a laptop's row never move")
                         } else {
                             XCTAssertEqual(button.maxY, sheet.minY - 8, accuracy: 0.01, "\(label): the row rides the edge")
                         }
@@ -133,6 +133,103 @@ final class StoryLayoutTests: XCTestCase {
         assertEqual(layout.choices(height: 5000), CGRect(x: 18, y: 712.475, width: 633, height: 196.525), "capped")
         assertEqual(layout.choices(height: 178), CGRect(x: 18, y: 731, width: 633, height: 178), "as tall as its content")
         assertEqual(layout.panel(choicesHeight: 178), layout.panel, "the line's sheet stays")
+    }
+
+    /// A laptop's buttons are on the flat half, at the same places while reading and at the chooser.
+    func testTheLaptopsButtonsStayPutOnTheFlatHalf() {
+        let layout = story(DuoPostures.laptop, 170)
+        let slots: [(StoryControl, CGFloat)] = [(.close, 18), (.auto, 445), (.speed, 499), (.history, 553), (.skip, 607)]
+        for (control, x) in slots {
+            for (sheet, atMenu) in [(layout.panel, false), (layout.panel(choicesHeight: 5000), true)] {
+                assertEqual(layout.place(control, over: sheet, atMenu: atMenu), CGRect(x: x, y: 515.5, width: 44, height: 44),
+                            "\(control) \(atMenu)")
+            }
+            XCTAssertFalse(layout.place(control, over: layout.panel, atMenu: true).intersects(layout.choices(height: 5000)))
+            XCTAssertFalse(layout.place(control, over: layout.panel, atMenu: false).intersects(layout.pad))
+        }
+    }
+
+    // MARK: Her chin
+
+    private let aspect: CGFloat = 1011.0 / 1145
+
+    private func rise(_ entry: DuoPostures.Entry, box: CGFloat) -> CGFloat {
+        let layout = story(entry, 170)
+        return layout.spriteRise(aspect: aspect, over: layout.panel(choicesHeight: box))
+    }
+
+    /// Where the grown sheet would cover her chin she rises by what it covers and 8 pt; elsewhere she stays.
+    func testSheRisesJustEnoughToClearHerChin() {
+        XCTAssertEqual(rise(DuoPostures.closed, box: 310), 23.4, accuracy: 0.1, "chin 329.4 over a sheet at 314")
+        for entry in [DuoPostures.splitFlat, DuoPostures.splitBook, DuoPostures.splitLeft, DuoPostures.splitLeftBook] {
+            XCTAssertEqual(rise(entry, box: 310), 28.45, accuracy: 0.1, "\(entry.name): chin 325.45 over a sheet at 305")
+        }
+        for entry in [DuoPostures.tentRight, DuoPostures.tentLeft, DuoPostures.flat, DuoPostures.book, DuoPostures.laptop] {
+            XCTAssertEqual(rise(entry, box: 5000), 0, "\(entry.name): her chin is clear at any height")
+        }
+        XCTAssertEqual(rise(DuoPostures.tall, box: 310), 0, "tall: clear of the first page")
+        for entry in DuoPostures.all { XCTAssertEqual(rise(entry, box: 0), 0, "\(entry.name): not while reading") }
+    }
+
+    /// Ordinary iPhones: with the chooser at its usual height (the goldens' sheet) she does not move.
+    func testOrdinaryIPhonesDoNotMoveHer() {
+        for (size, top, bottom, sheet) in [(CGSize(width: 375, height: 667), CGFloat(20), CGFloat(0), CGFloat(324.67)),
+                                           (CGSize(width: 393, height: 852), 59, 34, 487.67),
+                                           (CGSize(width: 430, height: 932), 59, 34, 567.67)] {
+            let layout = StoryLayout.make(container: size, safeInsets: .init(top: top, leading: 0, bottom: bottom, trailing: 0),
+                                          scaledDialogueHeight: 170)
+            let grown = layout.panel(choicesHeight: 310.33)
+            XCTAssertEqual(grown.minY, sheet, accuracy: 0.01)
+            XCTAssertEqual(layout.spriteRise(aspect: aspect, over: grown), 0, "\(size)")
+        }
+    }
+
+    /// With too little room the lens over her head stops her: her hair goes no higher than 8 pt below it.
+    func testHerRiseStopsBelowTheLens() {
+        let layout = story(DuoPostures.splitFlat, 170)
+        let sheet = CGRect(x: 0, y: 270, width: 385, height: 399)
+        XCTAssertEqual(layout.spriteHighest, 70, "the lens ends at 62")
+        let rise = layout.spriteRise(aspect: aspect, over: sheet)
+        XCTAssertEqual(rise, 38.65, accuracy: 0.1)
+        XCTAssertEqual(layout.spriteFrame(aspect: aspect).minY - rise + 0.113 * 441.54, 70, accuracy: 0.01)
+    }
+
+    /// In every posture, text size and chooser height her chin is clear or she is as high as she may go, and the sheet
+    /// has risen at least as far as she has, so her cut edge stays behind it.
+    func testHerChinIsClearAndHerCutEdgeCoveredEverywhere() {
+        for entry in DuoPostures.all {
+            for scaled in [CGFloat(130), 170, 400, 900] {
+                let layout = story(entry, scaled)
+                let frame = layout.spriteFrame(aspect: aspect)
+                var last: CGFloat = 0
+                for height in stride(from: CGFloat(0), through: 600, by: 2) {
+                    let sheet = layout.panel(choicesHeight: height)
+                    let rise = layout.spriteRise(aspect: aspect, over: sheet)
+                    let label = "\(entry.name) \(scaled) \(height)"
+                    XCTAssertGreaterThanOrEqual(rise, last, label)
+                    XCTAssertLessThanOrEqual(rise - last, 4.01, "\(label): she never jumps")
+                    XCTAssertLessThanOrEqual(rise, layout.panel.minY - sheet.minY + 0.01, "\(label): the cut edge")
+                    last = rise
+                    guard rise > 0 else { continue }
+                    let chin = frame.minY + StoryLayout.chinShare * frame.height - rise
+                    let hair = frame.minY + StoryLayout.hairShare * frame.height - rise
+                    XCTAssertTrue(chin <= sheet.minY + 0.01 || abs(hair - layout.spriteHighest) < 0.01, label)
+                    XCTAssertGreaterThanOrEqual(hair, layout.spriteHighest - 0.01, label)
+                }
+            }
+        }
+    }
+
+    // MARK: A cut list
+
+    /// A list that does not fit ends between a quarter and three quarters of a row, never on a row's edge or in a gap.
+    func testACutListEndsPartWayThroughARow() {
+        let rows: [ClosedRange<CGFloat>] = [0...56, 66...122, 132...188, 198...254]
+        for (room, height) in [(CGFloat(226), CGFloat(226)), (188, 174), (196, 174), (210, 174), (212, 212), (240, 240),
+                               (250, 240), (122, 108), (70, 42), (10, 10)] {
+            XCTAssertEqual(CappedHeight.cut(rows, room: room), height, accuracy: 0.01, "\(room)")
+        }
+        XCTAssertEqual(CappedHeight.cut([], room: 90), 90, "no rows known")
     }
 
     private func story(_ entry: DuoPostures.Entry, _ scaled: CGFloat) -> StoryLayout {

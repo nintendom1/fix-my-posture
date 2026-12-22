@@ -247,6 +247,72 @@ final class StoryPlayerViewTests: XCTestCase {
         }
     }
 
+    /// In every posture and text size, a chooser page that is cut is cut part way through a row, and the sheet hugs it.
+    func testACutChooserAlwaysShowsPartOfARow() throws {
+        var cutPages = 0
+        for fixture in DuoPostureFixtures.all {
+            for size in [DynamicTypeSize.large, .accessibility5] {
+                for page in [StoryWorkoutChooser.Page.root, .quickStart] {
+                    let model = try DuoAuditManifest.storyModel(state: "chooserRoot", long: false)
+                    let result = try SnapshotHost.render(
+                        GeometryReader { proxy in
+                            StoryPlayerView(model: model, safeInsets: proxy.safeAreaInsets, onClose: {}) {
+                                DuoAuditManifest.chooser(page: page, longName: true, count: 12)
+                            }
+                            .ignoresSafeArea()
+                            .environment(\.reduceMotionRequest, true)
+                        },
+                        frameId: "story-cut-\(fixture.name)", dynamicTypeSize: size, chrome: fixture.chrome, imageScale: 1)
+                    let label = "\(fixture.name) \(size) \(page)"
+                    let probe = try XCTUnwrap(result.scrolls["story.choices"], label)
+                    let box = try XCTUnwrap(result.records["story.choices"], label).frame
+                    XCTAssertEqual(try XCTUnwrap(result.snapshotMeasuredAnchors["story.workout"], label), box, label)
+                    if page == .quickStart {
+                        XCTAssertGreaterThan(probe.content.height, probe.viewport.height + 20, "\(label): twelve do not fit")
+                    }
+                    guard probe.content.height > probe.viewport.height + 1 else { continue }
+                    cutPages += 1
+                    let shares = result.records.values
+                        .filter { $0.role == .control && $0.scroll == "story.choices" }
+                        .map { (probe.viewport.maxY - $0.frame.minY) / $0.frame.height }
+                    XCTAssertTrue(shares.contains { $0 > 0.24 && $0 < 0.76 }, "\(label): \(shares.sorted())")
+                    if size == .accessibility5 {
+                        XCTAssertEqual(probe.viewport.maxY + 16, box.maxY, accuracy: 1, "\(label): no blank under the cut")
+                    }
+                }
+            }
+        }
+        XCTAssertGreaterThan(cutPages, DuoPostureFixtures.all.count)
+    }
+
+    /// A laptop's scene that fails before its first line leaves nothing on the upright half: no box, no bare sheet.
+    func testAFailedLaptopSceneLeavesTheUprightHalfEmpty() throws {
+        let chrome = try XCTUnwrap(DuoPostureFixtures.named("laptop")).chrome
+        let model = try DuoAuditManifest.storyModel(state: "failed", long: false)
+        let result = try SnapshotHost.render(
+            GeometryReader { proxy in
+                StoryPlayerView(model: model, safeInsets: proxy.safeAreaInsets, onClose: {}) { EmptyView() }
+                    .ignoresSafeArea()
+            },
+            frameId: "story-failed-laptop", colorScheme: .light, chrome: chrome, imageScale: 1)
+        XCTAssertNil(result.records["story.dialogue"])
+        // The sheet's top edge at y 313.5 would show as a step against the scene's soft ground.
+        let bytes = try pixels(result.image)
+        func brightness(_ y: Int) -> Int { (0..<3).reduce(0) { $0 + Int(bytes.data[(y * bytes.width + 60) * 4 + $1]) } }
+        XCTAssertLessThan(abs(brightness(310) - brightness(318)), 6, "nothing begins at the sheet's top edge")
+    }
+
+    private func pixels(_ image: UIImage) throws -> (data: [UInt8], width: Int) {
+        let cgImage = try XCTUnwrap(image.cgImage)
+        var data = [UInt8](repeating: 0, count: cgImage.width * cgImage.height * 4)
+        let context = try XCTUnwrap(CGContext(data: &data, width: cgImage.width, height: cgImage.height,
+                                              bitsPerComponent: 8, bytesPerRow: cgImage.width * 4,
+                                              space: CGColorSpaceCreateDeviceRGB(),
+                                              bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue))
+        context.draw(cgImage, in: CGRect(x: 0, y: 0, width: cgImage.width, height: cgImage.height))
+        return (data, cgImage.width)
+    }
+
     func testLargestTextKeepsEverythingOnScreen() throws {
         for (name, node) in [("narration", "n03"), ("speech", "n06"), ("me", "n11")] {
             let model = try makeModel(at:node)

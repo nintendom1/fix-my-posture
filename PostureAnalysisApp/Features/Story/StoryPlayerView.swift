@@ -233,15 +233,19 @@ struct StoryPlayerView<WorkoutStep: View>: View {
         GeometryReader { proxy in
             ZStack(alignment: .topLeading) {
                 let layout = layout(in: proxy.size)
-                flatHalf(layout)
-                stage(layout)
-                    .frame(width: layout.backdrop.width, height: layout.backdrop.height)
-                    .clipped()
-                    .contentShape(Rectangle())
-                    .onTapGesture(perform: tapStory)
-                    .accessibilityHidden(true)
-                tapPad(layout)
-                pane(layout)
+                // Behind the pane, and laid out after it: she rises with the height the chooser turns out to have.
+                pane(layout).backgroundPreferenceValue(ChooserHeightKey.self, alignment: .topLeading) { height in
+                    ZStack(alignment: .topLeading) {
+                        flatHalf(layout)
+                        stage(layout, sheet: isAtMenu ? layout.panel(choicesHeight: height) : layout.panel)
+                            .frame(width: layout.backdrop.width, height: layout.backdrop.height)
+                            .clipped()
+                            .contentShape(Rectangle())
+                            .onTapGesture(perform: tapStory)
+                            .accessibilityHidden(true)
+                        tapPad(layout)
+                    }
+                }
                 let _ = DesignAudit.publish("story", layout, enabled: designAuditEnabled)
             }
             .frame(width: proxy.size.width, height: proxy.size.height, alignment: .topLeading)
@@ -307,7 +311,7 @@ struct StoryPlayerView<WorkoutStep: View>: View {
                                 chrome: windowChrome.fitted(size: size, safeInsets: safeInsets, shape: windowShape))
     }
 
-    private func stage(_ layout: StoryLayout) -> some View {
+    private func stage(_ layout: StoryLayout, sheet: CGRect) -> some View {
         let focus = StoryStagingMath.effectiveFocus(shown.backdrop)
         let zoom = StoryStagingMath.zoom(shown.sprite, effect: shown.effect, reduceMotion: reduceMotion)
         return ZStack {
@@ -320,7 +324,7 @@ struct StoryPlayerView<WorkoutStep: View>: View {
             .frame(width: layout.backdrop.width, height: layout.backdrop.height)
             .opacity(entrance.backdropOpacity)
             // She rides the transition's own values, so she fades in with it rather than appearing at its end.
-            sprite(layout, zoom: zoom)
+            sprite(layout, sheet: sheet, zoom: zoom)
             RePhaseSheenView(flareOpacity: flare)
                 .allowsHitTesting(false)
                 .opacity(entrance.backdropOpacity)
@@ -338,10 +342,11 @@ struct StoryPlayerView<WorkoutStep: View>: View {
         }
     }
 
-    private func sprite(_ layout: StoryLayout, zoom: CGFloat) -> some View {
+    private func sprite(_ layout: StoryLayout, sheet: CGRect, zoom: CGFloat) -> some View {
         let art: RePhaseArt.SpriteArt = shown.sprite.art == .chibi ? .chibi : .full
         let base = RePhaseArt.image(at: RePhaseArt.spriteBaseURL(art))
-        let frame = layout.spriteFrame(aspect: base.map { $0.size.width / $0.size.height } ?? 1)
+        let aspect = base.map { $0.size.width / $0.size.height } ?? 1
+        let frame = layout.spriteFrame(aspect: aspect)
         let present = StoryStagingMath.isPresent(shown.sprite) && !isLeaving
         let place = StoryStagingMath.placement(shown.sprite, reduceMotion: reduceMotion, in: layout.stage.size)
         let shift = StoryStagingMath.presenceShift(isPresent: present, reduceMotion: reduceMotion)
@@ -364,6 +369,9 @@ struct StoryPlayerView<WorkoutStep: View>: View {
                 .opacity(entrance.companionOpacity)
                 .padding(.leading, frame.minX)
                 .padding(.top, frame.minY)
+                .offset(y: -layout.spriteRise(aspect: aspect, over: sheet))
+                // With the sheet, which hides her cut edge all the way. With Reduce Motion both are there at once.
+                .animation(reduceMotion ? nil : fade, value: isAtMenu)
             }
     }
 
@@ -410,11 +418,14 @@ struct StoryPlayerView<WorkoutStep: View>: View {
     private func pane(_ layout: StoryLayout) -> some View {
         StoryPane(layout: layout, isAtMenu: isAtMenu) {
             controls
-            sheet.layoutValue(key: StoryPane.PartKey.self, value: .sheet)
+            sheet(layout).layoutValue(key: StoryPane.PartKey.self, value: .sheet)
             text(layout).layoutValue(key: StoryPane.PartKey.self, value: .text)
             if isAtMenu {
                 menu
                     .designAnchor("story.choices", role: .panel)
+                    .background(GeometryReader { proxy in
+                        Color.clear.preference(key: ChooserHeightKey.self, value: proxy.size.height)
+                    })
                     .offset(y: entrance.dialogueYOffset)
                     .opacity(entrance.dialogueOpacity)
                     .layoutValue(key: StoryPane.PartKey.self, value: .choices)
@@ -432,16 +443,23 @@ struct StoryPlayerView<WorkoutStep: View>: View {
     }
 
     /// The opaque porcelain everything is read on. It hides where her art is cut.
-    private var sheet: some View {
+    private func sheet(_ layout: StoryLayout) -> some View {
         UnevenRoundedRectangle(topLeadingRadius: 22, topTrailingRadius: 22, style: .continuous)
             .fill(RePhaseColors.porcelain)
             // The goldens know it by its first name.
             .designAnchor("story.floor")
             .designAnchor("story.panel", role: .panel)
-            // In place as soon as she starts to fade in, ahead of the words.
-            .opacity(max(entrance.dialogueOpacity, min(1, entrance.companionOpacity * 4)))
+            // In place as soon as she starts to fade in, ahead of the words. A laptop's scene that failed before its first
+            // line has nothing to put on it and nobody to hide.
+            .opacity(isSheetEmpty(layout) ? 0 : max(entrance.dialogueOpacity, min(1, entrance.companionOpacity * 4)))
             .onTapGesture(perform: tapStory)
             .accessibilityHidden(true)
+    }
+
+    /// True where the chooser stands elsewhere, no line was ever shown and she is not on stage.
+    private func isSheetEmpty(_ layout: StoryLayout) -> Bool {
+        isAtMenu && layout.keepsTextAtMenu && model.line == nil && model.history.isEmpty
+            && !StoryStagingMath.isPresent(shown.sprite)
     }
 
     /// The line being read, or nothing between lines. The last line stays behind the chooser: a laptop still shows it,
@@ -679,6 +697,12 @@ struct StoryTypedText: View {
     }
 }
 
+/// The height of the chooser's box as drawn; 0 while reading.
+private struct ChooserHeightKey: SwiftUI.PreferenceKey {
+    static let defaultValue: CGFloat = 0
+    static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) { value = max(value, nextValue()) }
+}
+
 /// Places the player's parts at the rectangles `StoryLayout` plans, in the container's own coordinates. Only the
 /// chooser's height comes from its content; the layout caps it and grows the sheet to hold it.
 private struct StoryPane: Layout {
@@ -694,7 +718,9 @@ private struct StoryPane: Layout {
         var choices = layout.choices(height: 0)
         for subview in subviews {
             guard case .choices = subview[PartKey.self] else { continue }
-            choices = layout.choices(height: subview.sizeThatFits(.init(width: choices.width, height: nil)).height)
+            let whole = layout.choices(height: subview.sizeThatFits(.init(width: choices.width, height: nil)).height)
+            // At the cap the content may settle for less, so that its list is cut part way through a row.
+            choices = layout.choices(height: subview.sizeThatFits(.init(whole.size)).height)
         }
         let sheet = isAtMenu ? layout.panel(choicesHeight: choices.height) : layout.panel
         for subview in subviews {

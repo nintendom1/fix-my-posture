@@ -112,13 +112,13 @@ enum DuoAuditManifest {
     static let routines = (0..<3).map { StoryWorkoutEntry(title: "Routine \($0 + 1)", option: .routine(UUID())) }
 
     @MainActor
-    static func chooser(page: StoryWorkoutChooser.Page, longName: Bool) -> StoryWorkoutChooser {
+    static func chooser(page: StoryWorkoutChooser.Page, longName: Bool, count: Int = 3) -> StoryWorkoutChooser {
         let exercises = (longName ? [longestExercise.displayName] : [])
-            + ["Shoulder Press", "Hammer Curl", "Air Squat"]
+            + ["Shoulder Press", "Hammer Curl", "Air Squat"] + (4...12).map { "Exercise \($0)" }
         return StoryWorkoutChooser(
             today: StoryWorkoutEntry(title: "Today's Session", option: .todaySession),
             routines: routines,
-            exercises: exercises.prefix(3).map { StoryWorkoutEntry(title: $0, option: .routine(UUID())) },
+            exercises: exercises.prefix(count).map { StoryWorkoutEntry(title: $0, option: .routine(UUID())) },
             page: page, onLaunch: { _ in }, onNotToday: {})
     }
 
@@ -141,6 +141,8 @@ enum DuoAuditManifest {
                                     chooser(page: page, longName: variant == "longName")
                                 }
                                 .ignoresSafeArea()
+                                // The sheet at its height at once, never on its way there.
+                                .environment(\.reduceMotionRequest, true)
                             }
                         })
                     },
@@ -150,9 +152,10 @@ enum DuoAuditManifest {
         return states
     }
 
-    /// The controls' slots, from `controls` itself: a column top down, where each keeps its place at the chooser, or a
-    /// row on `sheet`'s top edge with Close first and the rest against its trailing end.
-    static func storyControlSlots(_ layout: StoryLayout, sheet: CGRect, ids: [String]) -> [String: CGRect] {
+    /// The controls' slots: a column top down or a laptop's row 20 pt below the fold, where each keeps its place at the
+    /// chooser; or a row on `sheet`'s top edge with Close first and the rest against its trailing end.
+    static func storyControlSlots(_ layout: StoryLayout, sheet: CGRect, fold: CGRect?,
+                                  ids: [String]) -> [String: CGRect] {
         let all = ["story.close", "story.auto", "story.speed", "story.history", "story.skip"]
         let box = layout.controls, side = StoryLayout.controlsHeight
         var result: [String: CGRect] = [:]
@@ -162,9 +165,9 @@ enum DuoAuditManifest {
                                     width: side, height: side)
             }
         } else {
-            let y = sheet.minY - 8 - side
-            result[ids[0]] = CGRect(x: box.minX, y: y, width: side, height: side)
-            for (index, id) in ids.dropFirst().reversed().enumerated() {
+            let y = fold.map { $0.maxY + 20 } ?? sheet.minY - 8 - side
+            result[all[0]] = CGRect(x: box.minX, y: y, width: side, height: side)
+            for (index, id) in (fold == nil ? ids : all).dropFirst().reversed().enumerated() where ids.contains(id) {
                 result[id] = CGRect(x: box.maxX - side - CGFloat(index) * (side + 10), y: y, width: side, height: side)
             }
         }
@@ -199,12 +202,20 @@ enum DuoAuditManifest {
                                          bottomSurface: storySheetSpan(chrome), bottomEdge: fold?.minY))
         let ids = reads ? ["story.close", "story.auto", "story.speed", "story.history", "story.skip"]
                         : ["story.close", "story.history"]
-        let slots = storyControlSlots(layout, sheet: sheet, ids: ids)
+        let slots = storyControlSlots(layout, sheet: sheet, fold: fold, ids: ids)
         for id in ids {
             required.append(AuditRequirement(id: id, role: .control, planned: slots[id].map(window), dock: true,
                                              clearOf: ["story.panel"] + (reads ? [] : ["story.choices"])))
         }
-        required.append(AuditRequirement(id: "story.sprite", role: .art, optional: state == "failed"))
+        // She is hidden, and lowered, in a scene that failed before it began.
+        var sprite: CGRect?
+        if state != "failed", let art = RePhaseArt.image(at: RePhaseArt.spriteBaseURL(.full))?.size {
+            let aspect = art.width / art.height
+            sprite = layout.spriteFrame(aspect: aspect)
+                .offsetBy(dx: 0, dy: -layout.spriteRise(aspect: aspect, over: sheet))
+        }
+        required.append(AuditRequirement(id: "story.sprite", role: .art, planned: sprite.map(window),
+                                         optional: state == "failed"))
         // A laptop's last line stays up beside the chooser.
         if reads || fold != nil {
             // A scene that failed before its first line has none to keep.
