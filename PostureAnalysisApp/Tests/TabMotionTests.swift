@@ -32,6 +32,17 @@ final class TabMotionTests: XCTestCase {
         }
     }
 
+    func testReduceMotionTurnedOnWhileATabWaitsStopsItsSlideAndBlur() {
+        var arrival = TabArrival()
+        arrival.arrive(offset: 12, blur: 12)
+        XCTAssertEqual(arrival.following(.full), arrival)
+        let reduced = arrival.following(.reduced)
+        XCTAssertEqual(reduced.offset, 0)
+        XCTAssertEqual(reduced.blur, 0)
+        XCTAssertFalse(reduced.isShown, "It still waits, then fades")
+        XCTAssertGreaterThanOrEqual(ShellMotion.waitingOpacity, 0.02, "UIKit ignores touches under 0.01")
+    }
+
     func testANewSelectionMidWayStartsAgainAndTheOldWaitStartsNothing() {
         var arrival = TabArrival()
         arrival.arrive(offset: 12, blur: 12)

@@ -294,7 +294,7 @@ struct TabChangeModifier: ViewModifier {
     @State private var arrival = TabArrival()
 
     func body(content: Content) -> some View {
-        let now = arrival
+        let now = arrival.following(motionPolicy)
         content
             .modifier(TabMotionEffect(progress: now.isShown ? 1 : 0, offset: now.offset, blur: now.blur))
             .onChange(of: selected) { old, new in

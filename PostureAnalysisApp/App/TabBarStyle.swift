@@ -78,8 +78,9 @@ struct TabBarStyle: Equatable {
 enum ShellMotion {
     static let tabChangeDuration = Motion.tabChangeDuration
     static let tabChangeOffset = Motion.tabChangeOffset
-    /// Not zero, so the screen and its blur are really drawn once before the motion starts.
-    static let waitingOpacity = 0.01
+    /// Not zero, so the screen and its blur are really drawn once before the motion starts, and above the 0.01 under
+    /// which UIKit ignores touches.
+    static let waitingOpacity = 0.02
 
     /// The horizontal start offset of the incoming tab: it slides in from the side the chosen tab sits on, so
     /// choosing a tab to the right brings the screen in from the right. Zero with Reduce Motion, or when nothing changes.
@@ -134,6 +135,15 @@ struct TabArrival: Equatable {
     mutating func leave() {
         isShown = false
         generation += 1
+    }
+
+    /// The same change without its slide and blur when Reduce Motion was turned on after the selection.
+    func following(_ policy: MotionPolicy) -> TabArrival {
+        guard policy == .reduced else { return self }
+        var still = self
+        still.offset = 0
+        still.blur = 0
+        return still
     }
 
     mutating func screenWasDrawn(_ drawn: Int) {
