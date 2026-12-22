@@ -310,6 +310,35 @@ final class StoryModeTests: XCTestCase {
         XCTAssertGreaterThan(replans, 0)
     }
 
+    func testHighlightsAfterResetStoryLeaveOutTheSameDaysEarlierWorkouts() throws {
+        let keeper = makeKeeper()
+        func begin() {
+            keeper.apply(.visitStarted(sceneID: "first-run"))
+            keeper.apply(.visitWorkoutReached)
+        }
+        func save(_ record: WorkoutRecord) {
+            history.records.append(record)
+            keeper.workoutSaved(StoryWorkoutFacts(record: record))
+        }
+        let target = AirSquatExercise.definition().targetReps.lowerBound
+        begin()
+        save(record(startedAt: clock.date))
+        var press = record(startedAt: clock.date)
+        press.entries[0].exerciseID = .shoulderPress
+        save(press)
+
+        // Reset four hours later, then train again the same day.
+        clock.date = clock.date.addingTimeInterval(4 * 3600)
+        keeper.resetStory()
+        begin()
+        clock.date = clock.date.addingTimeInterval(3600)
+        save(record(startedAt: clock.date, reps: target + 5))
+
+        let highlights = try XCTUnwrap(keeper.rating(cycleNumber: 1)).highlights
+        XCTAssertEqual(highlights.map(\.exerciseID), [ExerciseID.airSquat.rawValue], "the press was before the reset")
+        XCTAssertEqual(highlights.map(\.kind), [.record], "the morning's sets are still what it beats")
+    }
+
     func testAWeeksHighlightsAfterNextDayAreItsOwnWorkouts() {
         let keeper = makeKeeper()
         keeper.apply(.visitStarted(sceneID: "first-run"))
