@@ -125,7 +125,7 @@ final class WorkoutHUDLayoutTests: XCTestCase {
         XCTAssertEqual(layout.cardsTop, 0)
         XCTAssertFalse(layout.pinsToolbar)
         XCTAssertNil(layout.slots(in: CGSize(width: 393, height: 852)))
-        XCTAssertEqual(layout.topBarOffset(.close, in: CGSize(width: 393, height: 852)), .zero)
+        XCTAssertNil(layout.dockedControlCenter(.close, in: CGSize(width: 393, height: 852)), "the bar keeps it")
         // "Too hard?" stays at the bottom leading corner, 20 pt in and 196 pt up.
         let place = layout.tooHardPlacement(in: CGSize(width: 393, height: 852))
         XCTAssertEqual(place.alignment, .bottomLeading)
@@ -223,7 +223,7 @@ final class WorkoutHUDLayoutTests: XCTestCase {
         XCTAssertEqual(layout.cardsTop, 433.5)
         XCTAssertEqual(layout.primarySize, 110)
         XCTAssertTrue(layout.pinsToolbar)
-        XCTAssertEqual(layout.topBarOffset(.microphone, in: Duo.local), .zero)
+        XCTAssertNil(layout.dockedControlCenter(.microphone, in: Duo.local), "a split's row keeps it")
         XCTAssertEqual(layout.bottomScrimHeight, 0, "no scrim darkens the control half")
         XCTAssertEqual(layout.topScrimHeight, 106, "only the clock's top")
     }
@@ -465,7 +465,6 @@ final class WorkoutHUDLayoutTests: XCTestCase {
         XCTAssertEqual(layout.dockedControlCenter(.speaker, in: Duo.dockLocal), CGPoint(x: 909, y: 210))
         XCTAssertEqual(layout.dockedControlCenter(.microphone, in: Duo.dockLocal), CGPoint(x: 909, y: 264))
         XCTAssertEqual(layout.toolbarCenter(in: Duo.dockLocal, isVisible: false), CGPoint(x: 909, y: 426))
-        XCTAssertEqual(layout.topBarOffset(.close, in: Duo.dockLocal), CGSize(width: 632.5, height: 48))
         // Closed, below the closed one (174 pt).
         XCTAssertEqual(Posture.closed.layout.regions(in: Duo.closedLocal).dock,
                        CGRect(x: 382, y: 174, width: 84, height: 504))

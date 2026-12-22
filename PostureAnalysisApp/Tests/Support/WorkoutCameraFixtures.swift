@@ -18,20 +18,24 @@ enum WorkoutCameraFixtures {
     /// `picture` is the camera's applied picture, as production hands it to the stage; its synthetic pose is made in the
     /// same aspect so overlays and picture agree.
     static func screen(frameID: String, shape: WindowShape, insets: EdgeInsets,
-                       picture: CameraPictureShape = .standard) -> some View {
-        WorkoutCameraDesignFixture(frameID: frameID, shape: shape, insets: insets, picture: picture)
+                       picture: CameraPictureShape = .standard, lead: ExerciseDefinition? = nil,
+                       reps: Int = 6) -> some View {
+        WorkoutCameraDesignFixture(frameID: frameID, shape: shape, insets: insets, picture: picture,
+                                   lead: lead, reps: reps)
     }
 
     /// The screen in a posture's window, laid out from its chrome as `WorkoutCoachView` does. `lead` replaces the
     /// first exercise and `reps` the six reference reps (the audit's long-name and three-digit variants).
     /// `tooHardOfferIsOpen` is set where the audit draws that offer, whose card replaces the button, and
-    /// `questionCardIsOpen` where it draws the effort or bonus card.
+    /// `questionCardIsOpen` where it draws the effort or bonus card. `direction` is what the screen inherits; the
+    /// window it sits in stays as the hardware has it.
     @MainActor
     static func screen(frameID: String, chrome: WindowChrome, lead: ExerciseDefinition? = nil,
-                       reps: Int = 6, tooHardOfferIsOpen: Bool = false, questionCardIsOpen: Bool = false) -> some View {
+                       reps: Int = 6, tooHardOfferIsOpen: Bool = false, questionCardIsOpen: Bool = false,
+                       direction: LayoutDirection = .leftToRight) -> some View {
         WorkoutCameraDesignFixture(frameID: frameID, shape: chrome.shape, insets: chrome.safeInsets, chrome: chrome,
                                    lead: lead, reps: reps, tooHardOfferIsOpen: tooHardOfferIsOpen,
-                                   questionCardIsOpen: questionCardIsOpen)
+                                   questionCardIsOpen: questionCardIsOpen, direction: direction)
     }
 
     static func viewState(frameID: String, shape: WindowShape = .phone, lead: ExerciseDefinition? = nil,
@@ -170,6 +174,7 @@ private struct WorkoutCameraDesignFixture: View {
     var reps = 6
     var tooHardOfferIsOpen = false
     var questionCardIsOpen = false
+    var direction = LayoutDirection.leftToRight
 
     @State private var hudRects: [CGRect] = []
 
@@ -245,6 +250,7 @@ private struct WorkoutCameraDesignFixture: View {
                                 layout: layout,
                                 questionCardIsOpen: questionCardIsOpen,
                                 onIntent: { _ in })
+                .environment(\.layoutDirection, direction)
         }
         .coordinateSpace(name: WorkoutCoachView.coordinateSpace)
         .onPreferenceChange(WorkoutHUDRects.self) { hudRects = $0 }

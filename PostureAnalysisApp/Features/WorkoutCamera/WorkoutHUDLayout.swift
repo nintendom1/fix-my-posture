@@ -261,6 +261,12 @@ struct WorkoutHUDLayout: Equatable {
     /// The size of the rep count's digits: what fills the free space of a split or a book.
     var countFontSize: CGFloat { kind == .split ? 150 : 130 }
 
+    /// The slim bar's digits. A tent is read from 2-3 m, so its digits are as tall as the bar holds.
+    var slimCountSize: CGFloat { isTent ? 72 : 40 }
+
+    /// The title's box. A tent's leaves at least 10 pt around the 202 pt text.
+    var titleBox: CGSize { isTent ? CGSize(width: 226, height: 56) : CGSize(width: 202, height: 44) }
+
     /// A split's tooHard rect and toolbar etc. are slots; this is how "Too hard?" is placed on every shape.
     struct TooHardPlacement {
         var alignment: Alignment
@@ -406,15 +412,6 @@ struct WorkoutHUDLayout: Equatable {
     enum TopBarControl: CaseIterable {
         case close, speaker, microphone
 
-        /// Position in the bar's centred row of Close, a 202 pt title, sound and mic, 8 pt apart.
-        var barOffset: CGFloat {
-            switch self {
-            case .close: return 22
-            case .speaker: return 44 + 8 + 202 + 8 + 22
-            case .microphone: return 44 + 8 + 202 + 8 + 44 + 8 + 22
-            }
-        }
-
         var dockSlot: Int {
             switch self {
             case .close: return 0
@@ -422,14 +419,6 @@ struct WorkoutHUDLayout: Equatable {
             case .microphone: return 2
             }
         }
-    }
-
-    /// How far a top-bar control moves from where the bar puts it.
-    func topBarOffset(_ control: TopBarControl, in size: CGSize) -> CGSize {
-        guard let target = dockedControlCenter(control, in: size) else { return .zero }
-        let rowWidth: CGFloat = 358
-        let naturalX = (size.width - rowWidth) / 2 + control.barOffset
-        return CGSize(width: target.x - naturalX, height: target.y - (topInset + 22))
     }
 
     // MARK: Split and book slots

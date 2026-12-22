@@ -166,6 +166,16 @@ final class TentModeTests: XCTestCase {
         XCTAssertEqual(Tent.layout.tooHardPlacement(in: Tent.local).alignment, .trailing)
     }
 
+    func testATentDrawsItsCountLargeAndGivesTheTitleRoom() {
+        XCTAssertEqual(Tent.layout.slimCountSize, 72)
+        XCTAssertEqual(Tent.leftLayout.slimCountSize, 72)
+        XCTAssertEqual(Tent.layout.titleBox, CGSize(width: 226, height: 56))
+        let flat = WorkoutHUDLayout.make(size: CGSize(width: 678, height: 500), safeInsets: Tent.insets,
+                                         shape: .wide(gutter: nil))
+        XCTAssertEqual(flat.slimCountSize, 40)
+        XCTAssertEqual(flat.titleBox, CGSize(width: 202, height: 44))
+    }
+
     func testAStripTooShortForTheButtonsKeepsThemOffIt() {
         let tall = WindowChrome.Occlusion(kind: .clock,
                                           region: .init(frame: CGRect(x: 594, y: 0, width: 84, height: 220)),
@@ -362,6 +372,74 @@ final class TentModeRenderTests: XCTestCase {
                 let pause = try XCTUnwrap(anchors["camera.primary"])
                 XCTAssertEqual(pause.midX < Tent.window.width / 2, turn == "tent-left",
                                "\(turn) \(name): Pause is on the strip's side \(pause)")
+            }
+        }
+    }
+
+    func testTheLargeCountFitsTheBarWithoutGrowingIt() throws {
+        var hold = ShoulderPressExercise.definition()
+        hold.doseUnit = .seconds
+        hold.targetReps = 600...600
+        // A target past the count keeps the set running.
+        var press = ShoulderPressExercise.definition()
+        press.targetReps = 150...150
+        var curl = HammerCurlExercise.definition()
+        curl.targetReps = 150...150
+        let cases: [(String, String, ExerciseDefinition?, Int)] = [
+            ("count", "camera-active", nil, 6), ("count105", "camera-active", press, 105),
+            ("sides", "camera-active", curl, 105),
+            ("hold", "camera-ready", hold, 6), ("restLarge", "camera-rest-coach-muted", nil, 6),
+        ]
+        for (turn, insets) in [("tent", Tent.insets), ("tent-left", Tent.leftInsets)] {
+            for (name, frame, lead, reps) in cases {
+                let view = WorkoutCameraFixtures.screen(frameID: frame, shape: .shortWide, insets: insets,
+                                                        picture: .wide, lead: lead, reps: reps)
+                let result = try SnapshotHost.render(view, frameId: "\(turn)-\(name)", size: Tent.window)
+                save(result.image, turn == "tent" ? name : "left-\(name)")
+                let anchors = result.snapshotMeasuredAnchors
+                let bar = try XCTUnwrap(anchors["camera.setSummary"])
+                let count = try XCTUnwrap(anchors["camera.repCount"])
+                let line = try XCTUnwrap(anchors["camera.progressBar"])
+                let pause = try XCTUnwrap(anchors["camera.primary"])
+                let resting = frame == "camera-rest-coach-muted"
+                XCTAssertEqual(bar.height, resting ? 104 : 80, accuracy: 0.5, "\(turn) \(name)")
+                XCTAssertGreaterThanOrEqual(count.height, 80 * 0.9, "\(turn) \(name): 72 pt digits \(count)")
+                XCTAssertGreaterThanOrEqual(line.width, 120, "\(turn) \(name): \(line)")
+                XCTAssertEqual(pause.width, 56, accuracy: 0.5, "\(turn) \(name)")
+                XCTAssertTrue(bar.insetBy(dx: -0.5, dy: -3.5).contains(count), "\(turn) \(name): \(count) \(bar)")
+                XCTAssertFalse(count.intersects(line), "\(turn) \(name): \(count) \(line)")
+                XCTAssertFalse(count.intersects(pause), "\(turn) \(name): \(count) \(pause)")
+                XCTAssertEqual(count.midX > line.midX, turn == "tent-left", "\(turn) \(name): mirrored")
+            }
+        }
+    }
+
+    /// The strip is a side of the hardware, so a right-to-left language must not move the dock's buttons.
+    func testTheDocksButtonsKeepTheirPlacesRightToLeft() throws {
+        let controls: [(String, WorkoutHUDLayout.TopBarControl)] = [
+            ("camera.close", .close), ("camera.speaker", .speaker), ("camera.mic", .microphone),
+        ]
+        let tools = ["camera.tool.exerciseGuide", "camera.tool.restartSet", "camera.tool.nextSet",
+                     "camera.tool.changeExercise", "camera.tool.showMeasurements"]
+        for posture in [DuoPostures.tentRight, DuoPostures.tentLeft, DuoPostures.closed] {
+            let chrome = posture.chrome
+            let layout = WorkoutHUDLayout.make(chrome: chrome)
+            let local = chrome.content.size
+            let strip = try XCTUnwrap(layout.regions(in: local).dock, posture.name)
+            let origin = CGPoint(x: chrome.safeInsets.leading, y: chrome.safeInsets.top)
+            let view = WorkoutCameraFixtures.screen(frameID: "camera-active", chrome: chrome, direction: .rightToLeft)
+            let result = try SnapshotHost.render(view, frameId: "rtl-\(posture.name)", chrome: chrome)
+            save(result.image, "rtl-\(posture.name)")
+            let anchors = result.snapshotMeasuredAnchors
+            for (id, control) in controls {
+                let drawn = try XCTUnwrap(anchors[id], "\(posture.name): \(id)")
+                let planned = try XCTUnwrap(layout.dockedControlCenter(control, in: local), id)
+                XCTAssertEqual(drawn.midX, origin.x + planned.x, accuracy: 1, "\(posture.name): \(id) \(drawn)")
+                XCTAssertEqual(drawn.midY, origin.y + planned.y, accuracy: 1, "\(posture.name): \(id) \(drawn)")
+            }
+            for id in tools {
+                let drawn = try XCTUnwrap(anchors[id], "\(posture.name): \(id)")
+                XCTAssertEqual(drawn.midX, origin.x + strip.midX, accuracy: 1, "\(posture.name): \(id) \(drawn)")
             }
         }
     }

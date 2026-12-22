@@ -103,21 +103,7 @@ struct WorkoutCameraScreen: View {
                     // column is positioned in.
                     .frame(width: layout.kind == .dock ? geometry.size.width : nil)
 
-                    if !hidesToolbar {
-                        EdgeToolbar(isVisible: toolbarVisibility.isVisible || layout.pinsToolbar,
-                                    canRestartSet: state.presentation.isSetInProgress,
-                                    canAdvanceSet: state.presentation.canAdvanceSet,
-                                    canSkipExercise: state.isFollowingPlan,
-                                    canChangeExercise: state.exerciseOptions.count > 1,
-                                    showsMeasurements: state.showsMeasurements,
-                                    spacing: layout.dockGap(in: geometry.size),
-                                    onAction: sendControl,
-                                    onReveal: { toolbarVisibility.interact() })
-                            .designAnchor("camera.toolbar", role: .other)
-                            .position(layout.toolbarCenter(in: geometry.size,
-                                                            isVisible: toolbarVisibility.isVisible || layout.pinsToolbar))
-                            .animation(reduceMotion ? nil : .easeInOut(duration: 0.18), value: toolbarVisibility.isVisible)
-                    }
+                    dockColumn(in: geometry.size)
                 }
 
                 // Only while a set is under way; the offer's card takes its place once it is open.
@@ -215,7 +201,7 @@ struct WorkoutCameraScreen: View {
 
     private func topGroup(in size: CGSize) -> some View {
         VStack(spacing: 0) {
-            topBar(in: size)
+            topBar
 
             chipsRow
                 .frame(maxWidth: .infinity, alignment: .trailing)
@@ -275,22 +261,60 @@ struct WorkoutCameraScreen: View {
         }
     }
 
-    private func topBar(in size: CGSize) -> some View {
+    private var topBar: some View {
         HStack(spacing: 8) {
-            closeButton
-                .offset(layout.topBarOffset(.close, in: size))
-
-            titleArea
-
-            speakerButton
-                .offset(layout.topBarOffset(.speaker, in: size))
-
-            micButton
-                .offset(layout.topBarOffset(.microphone, in: size))
+            // A dock's strip takes these three; the bar keeps their room, so the title stays where it was.
+            if layout.kind == .dock {
+                Color.clear.frame(width: 44, height: 44).allowsHitTesting(false)
+                titleArea
+                Color.clear.frame(width: 96, height: 44).allowsHitTesting(false)
+            } else {
+                closeButton
+                titleArea
+                speakerButton
+                micButton
+            }
         }
         .frame(height: 44)
         .frame(maxWidth: .infinity)
         .padding(.horizontal, 16)
+    }
+
+    /// The edge toolbar and, in a dock, Close, sound and mic above it. A dock's strip is a side of the hardware, and
+    /// `position` mirrors in a right-to-left language, so a dock places them left-to-right.
+    private func dockColumn(in size: CGSize) -> some View {
+        ZStack {
+            stripTopControls(in: size)
+
+            if !hidesToolbar {
+                EdgeToolbar(isVisible: toolbarVisibility.isVisible || layout.pinsToolbar,
+                            canRestartSet: state.presentation.isSetInProgress,
+                            canAdvanceSet: state.presentation.canAdvanceSet,
+                            canSkipExercise: state.isFollowingPlan,
+                            canChangeExercise: state.exerciseOptions.count > 1,
+                            showsMeasurements: state.showsMeasurements,
+                            spacing: layout.dockGap(in: size),
+                            onAction: sendControl,
+                            onReveal: { toolbarVisibility.interact() })
+                    .environment(\.layoutDirection, layoutDirection)
+                    .designAnchor("camera.toolbar", role: .other)
+                    .position(layout.toolbarCenter(in: size,
+                                                    isVisible: toolbarVisibility.isVisible || layout.pinsToolbar))
+                    .animation(reduceMotion ? nil : .easeInOut(duration: 0.18), value: toolbarVisibility.isVisible)
+            }
+        }
+        .environment(\.layoutDirection, layout.kind == .dock ? .leftToRight : layoutDirection)
+    }
+
+    /// Close, sound and mic at their places in the strip, on a layout that has one.
+    @ViewBuilder private func stripTopControls(in size: CGSize) -> some View {
+        if let close = layout.dockedControlCenter(.close, in: size),
+           let speaker = layout.dockedControlCenter(.speaker, in: size),
+           let mic = layout.dockedControlCenter(.microphone, in: size) {
+            closeButton.environment(\.layoutDirection, layoutDirection).position(close)
+            speakerButton.environment(\.layoutDirection, layoutDirection).position(speaker)
+            micButton.environment(\.layoutDirection, layoutDirection).position(mic)
+        }
     }
 
     private var closeButton: some View {
@@ -390,7 +414,7 @@ struct WorkoutCameraScreen: View {
                     .frame(width: 202)
             }
         }
-        .frame(width: 202, height: 44)
+        .frame(width: layout.titleBox.width, height: layout.titleBox.height)
         .cameraGlass(in: RoundedRectangle(cornerRadius: 16, style: .continuous))
     }
 
@@ -601,13 +625,8 @@ struct WorkoutCameraScreen: View {
                 .placed(in: slots.buttons)
 
             // A book with a side strip keeps these three in it rather than in its panel.
-            if let close = layout.dockedControlCenter(.close, in: size),
-               let speaker = layout.dockedControlCenter(.speaker, in: size),
-               let mic = layout.dockedControlCenter(.microphone, in: size) {
-                closeButton.position(close)
-                speakerButton.position(speaker)
-                micButton.position(mic)
-            }
+            ZStack { stripTopControls(in: size) }
+                .environment(\.layoutDirection, .leftToRight)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
@@ -819,16 +838,20 @@ struct WorkoutCameraScreen: View {
     }
 
     private var slimCount: some View {
-        VStack(alignment: .leading, spacing: 0) {
+        let size = layout.slimCountSize
+        // A tent's digits leave no room for a second line, so the side counts stand beside them.
+        let stack = layout.isTent ? AnyLayout(HStackLayout(alignment: .lastTextBaseline, spacing: 8))
+                                  : AnyLayout(VStackLayout(alignment: .leading, spacing: 0))
+        return stack {
             HStack(alignment: .firstTextBaseline, spacing: 3) {
                 Text(state.presentation.counterText)
-                    .font(.system(size: 40, weight: .heavy, design: .rounded))
+                    .font(.system(size: size, weight: .heavy, design: .rounded))
                     .monospacedDigit()
                     .foregroundStyle(CameraGlass.ink)
                     .contentTransition(.numericText())
                     .designAnchor("camera.repCount", role: .text,
                                   reference: Text(state.presentation.counterText)
-                                      .font(.system(size: 40, weight: .heavy, design: .rounded))
+                                      .font(.system(size: size, weight: .heavy, design: .rounded))
                                       .monospacedDigit(),
                                   singleLine: true, minimumScale: 0.7)
                     .accessibilityLabel(isResting ? "Rest countdown \(state.presentation.counterText)"
@@ -849,7 +872,9 @@ struct WorkoutCameraScreen: View {
                     .lineLimit(1)
             }
         }
-        .fixedSize(horizontal: true, vertical: false)
+        .fixedSize(horizontal: true, vertical: layout.isTent)
+        // A tent's line box is taller than the row and reaches into the bar's padding, so the bar keeps its height.
+        .frame(height: layout.isTent ? WorkoutHUDLayout.slimPrimarySize : nil)
         .accessibilityElement(children: .combine)
     }
 
