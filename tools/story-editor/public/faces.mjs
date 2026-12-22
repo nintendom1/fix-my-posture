@@ -3,9 +3,11 @@
 
 const HEADER = /^(scene\s|order\s+-?\d+$|note:|when\s)/;
 const NOT_A_LINE = /^($|\/\/|\[|== |-> |(if|elif)\s.*:$|else:?$)/;
+/** Empty lines and comments, which the parser skips wherever they stand. */
+const NO_STATEMENT = /^($|\/\/)/;
 const SPEECH = /^(Her|Me)( \([A-Za-z0-9_]+\))?:(?= |$)/;
 const RANDOM = /^(random(?: +(?:Her|Me)(?=[ :]))?)(?: +\([^()]+\))? *:$/;
-const NARRATION = /^\([A-Za-z0-9_]+\) +(?=\S)/;
+const NARRATION = /^\([A-Za-z0-9_]+\) \s*(?=\S)/;
 /** The line without its indentation, a typed `#id` and trailing spaces. */
 const codeOf = (line) => line.trim().replace(/\s{2,}#\S+$/, "");
 const indentOf = (line) => /^[ \t]*/.exec(line)[0];
@@ -15,7 +17,7 @@ const depthOf = (line) => indentOf(line).replaceAll("\t", "  ").length;
 /** The `random` line whose block holds line `at`, or -1. */
 function randomAbove(lines, at) {
   for (let i = at - 1, depth = depthOf(lines[at]); i >= 0 && depth > 0; i -= 1) {
-    if (!codeOf(lines[i]) || depthOf(lines[i]) >= depth) continue;
+    if (NO_STATEMENT.test(codeOf(lines[i])) || depthOf(lines[i]) >= depth) continue;
     depth = depthOf(lines[i]);
     if (RANDOM.test(codeOf(lines[i]))) return i;
   }
@@ -31,7 +33,7 @@ export function faceEdit(source, cursor, name) {
   const lines = source.split("\n");
   let at = source.slice(0, cursor).split("\n").length - 1;
   // Not a text, wherever it stands: a comment among a random block's texts must not change the block.
-  if (/^($|\/\/)/.test(codeOf(lines[at]))) return null;
+  if (NO_STATEMENT.test(codeOf(lines[at]))) return null;
   const block = randomAbove(lines, at);
   if (block >= 0) at = block;
   const indent = indentOf(lines[at]);

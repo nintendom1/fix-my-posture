@@ -90,6 +90,8 @@ test("a face changes only that, whatever the line says without it", { skip, time
     ["random Her   (sad):\n  O|ne.\n  Two.", "smile", "random Her (smile):\n  One.\n  Two."],
     ["random  Her (sad) :|\n  One.", null, "random  Her:\n  One."],
     ["random Her   (sad) :\n  O|ne.", "sad", "random Her   (sad) :\n  One."],
+    ["random Her:\n  One.\n// note\n  T|wo.", "sad", "random Her (sad):\n  One.\n// note\n  Two."],
+    ["(sad) \tHel|lo.", null, "Hello."],
     // A tab is two columns, so the last line is outside the block.
     ["if rough:\n\trandom Her:\n\t\tOne.\n  O|h.", "sad", "if rough:\n\trandom Her:\n\t\tOne.\n  (sad) Oh."],
     ["if rough:\n  O|h.\nelse:\n  Hi.", "sad", "if rough:\n  (sad) Oh.\nelse:\n  Hi."],
