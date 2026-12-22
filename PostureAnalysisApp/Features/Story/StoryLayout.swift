@@ -83,16 +83,6 @@ struct StoryLayout: Equatable {
     /// The highest the top of her hair may be raised: below the clock, a lens or the safe area over her.
     let spriteHighest: CGFloat
 
-    /// The old signature, through `WindowChrome.legacy`.
-    /// - Parameters:
-    ///   - shape: the window's shape; every ordinary iPhone is `.phone`.
-    ///   - clock: where the system reports the clock and battery block; nil uses `DuoPostures`.
-    static func make(container: CGSize, safeInsets: EdgeInsets, scaledDialogueHeight: CGFloat,
-                     shape: WindowShape = .phone, clock: CGRect? = nil) -> StoryLayout {
-        make(container: container, safeInsets: safeInsets, scaledDialogueHeight: scaledDialogueHeight,
-             chrome: .legacy(size: container, safeInsets: safeInsets, shape: shape, clock: clock))
-    }
-
     /// - Parameters:
     ///   - scaledDialogueHeight: the text box's height at the current text size.
     ///   - chrome: the window's hardware, fitted to `container`; its shape picks the rectangles.
@@ -323,17 +313,11 @@ struct StoryRatingLayout: Equatable {
     /// The continue button in the view's own coordinates; empty unless the phone is a laptop.
     let continueButton: CGRect
 
-    /// The old signature: only the shape is read.
-    static func make(frame: CGRect, shape: WindowShape) -> StoryRatingLayout {
-        make(frame: frame, chrome: .legacy(size: CGSize(width: frame.maxX, height: frame.maxY),
-                                           safeInsets: EdgeInsets(), shape: shape))
-    }
-
     /// - Parameters:
     ///   - frame: the view's rectangle in the window.
-    ///   - chrome: the window's hardware; only its shape is read.
-    static func make(frame: CGRect, chrome: WindowChrome) -> StoryRatingLayout {
-        switch chrome.shape {
+    ///   - shape: the window's shape, which picks the card's place.
+    static func make(frame: CGRect, shape: WindowShape) -> StoryRatingLayout {
+        switch shape {
         case .phone, .tall, .short, .shortWide:
             return StoryRatingLayout(maxContentWidth: nil, leadingReserve: 0, bottomReserve: 0, continueButton: .zero)
         case .wide(let gutter):

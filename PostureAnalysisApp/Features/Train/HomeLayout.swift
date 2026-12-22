@@ -9,8 +9,6 @@ struct HomeWindow: Equatable {
     /// left of where the scroll content starts.
     var safeLeading: CGFloat = 0
 
-    static let unknown = HomeWindow(size: .zero, safeTop: 0)
-
     /// What Home reads of the window's chrome.
     init(chrome: WindowChrome) {
         self.init(size: chrome.size, safeTop: chrome.safeInsets.top, safeLeading: chrome.safeInsets.leading)
@@ -85,15 +83,6 @@ struct HomeLayout: Equatable {
 
     /// The middle of Continue Story, up from the hero's bottom edge.
     static var behindContinue: CGFloat { HomeHeroActions.bottomPadding + HomeStyle.continueButtonHeight / 2 }
-
-    /// The old signature, through `WindowChrome.legacy`.
-    static func make(shape: WindowShape = .phone, isAccessibilitySize: Bool, window: HomeWindow = .unknown) -> HomeLayout {
-        make(chrome: .legacy(size: window.size,
-                             safeInsets: EdgeInsets(top: window.safeTop, leading: window.safeLeading, bottom: 0,
-                                                    trailing: 0),
-                             shape: shape),
-             isAccessibilitySize: isAccessibilitySize)
-    }
 
     /// - Parameter chrome: the window's hardware, fitted to Home's window; unknown (zero size) is the phone.
     static func make(chrome: WindowChrome, isAccessibilitySize: Bool) -> HomeLayout {

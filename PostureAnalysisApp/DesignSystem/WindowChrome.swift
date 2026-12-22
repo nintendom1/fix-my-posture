@@ -60,7 +60,7 @@ struct WindowChrome: Equatable, Sendable {
 
     var size: CGSize
     var safeInsets: EdgeInsets
-    /// `WindowShape.resolve(size:fold:)`, unless a caller overrides it (an injected `\.windowShape`).
+    /// `WindowShape.resolve(size:fold:)`; `fitted` keeps the window's for a view's container.
     var shape: WindowShape
     var divisions: [Division]
     var occlusions: [Occlusion]
@@ -100,13 +100,6 @@ struct WindowChrome: Equatable, Sendable {
 
     var clock: CGRect? { occlusions.first { $0.kind == .clock }?.frame }
     var cutout: CGRect? { occlusions.first { $0.kind == .cutout }?.frame }
-
-    /// The clock when it stands against a side edge, as a dock strip's does; nil for the upright screen's wide block.
-    var dockClock: CGRect? {
-        guard let clock, clock.width <= 120,
-              clock.minX <= 0.5 || clock.maxX >= size.width - 0.5 else { return nil }
-        return clock
-    }
 
     /// The safe-area rectangle: the window less every inset.
     var content: CGRect {
@@ -154,14 +147,13 @@ struct WindowChrome: Equatable, Sendable {
     // MARK: Fallback
 
     /// The chrome from what the system reported, with every category it left out filled in from the matching
-    /// `DuoPostures` entry. `shape` overrides the resolved shape (an injected `\.windowShape`).
+    /// `DuoPostures` entry. `shape` overrides the resolved shape. An entry's clock is left out unless its strip is on
+    /// this window's side.
     /// - Parameters:
-    ///   - lenient: for `fitted` and `legacy`, which honour an injected shape: when no entry matches the strip, take
-    ///     the shape's first entry. Either way an entry's clock is left out unless its strip is on this window's side.
     ///   - preferring: the entry a fitted chrome came from; kept while its shape still fits, so a split's fixture
     ///     stays a split rather than becoming the closed screen once its filled-in division is set aside.
     static func resolved(size: CGSize, safeInsets: EdgeInsets, divisions: [Division], occlusions: [Occlusion],
-                         shape: WindowShape? = nil, lenient: Bool = false, preferring: String? = nil) -> WindowChrome {
+                         shape: WindowShape? = nil, preferring: String? = nil) -> WindowChrome {
         let reported = !divisions.isEmpty || !occlusions.isEmpty
         var chrome = WindowChrome(size: size, safeInsets: safeInsets, divisions: divisions, occlusions: occlusions,
                                   source: reported ? .system : .none)
@@ -169,12 +161,9 @@ struct WindowChrome: Equatable, Sendable {
         let hasDivision = !divisions.isEmpty
         // A kept entry must still fit: a strip that moved to the other side (tent turned over) is another posture.
         let hasStrip = chrome.strip != nil
-        var entry = preferring.flatMap { DuoPostures.entry(named: $0, shape: chrome.shape, hasStrip: hasStrip) }
+        let entry = preferring.flatMap { DuoPostures.entry(named: $0, shape: chrome.shape, hasStrip: hasStrip) }
             .flatMap { chrome.strip == nil || $0.stripSide == chrome.strip?.side ? $0 : nil }
             ?? DuoPostures.entry(shape: chrome.shape, stripSide: chrome.strip?.side, hasDivision: hasDivision)
-        if entry == nil, lenient {
-            entry = DuoPostures.entry(shape: chrome.shape, hasStrip: hasStrip, hasDivision: hasDivision)
-        }
         guard let entry else { return chrome }
         let keepsClock = entry.stripSide == chrome.strip?.side
         var filled = false
@@ -193,14 +182,12 @@ struct WindowChrome: Equatable, Sendable {
         return chrome
     }
 
-    /// The same chrome for a view's measured container, keeping what the system reported and filling the rest in
-    /// again for this shape. `shape` honours an injected `\.windowShape`; like the old signatures, a shape whose
-    /// strip is missing still gets its entry's cutout (see `resolved`'s `lenient`).
+    /// The same chrome for a view's measured container, keeping the window's shape and what the system reported, and
+    /// filling the rest in again.
     /// The entry it came from is kept while it fits the shape, so fitting unchanged geometry changes nothing.
-    func fitted(size: CGSize, safeInsets: EdgeInsets, shape: WindowShape) -> WindowChrome {
+    func fitted(size: CGSize, safeInsets: EdgeInsets) -> WindowChrome {
         Self.resolved(size: size, safeInsets: safeInsets, divisions: divisions.filter { !$0.isFallback },
-                      occlusions: occlusions.filter { !$0.isFallback }, shape: shape, lenient: true,
-                      preferring: entryName)
+                      occlusions: occlusions.filter { !$0.isFallback }, shape: shape, preferring: entryName)
     }
 
     /// The `DuoPostures` entry some of these fields came from; nil when none did.
@@ -209,21 +196,6 @@ struct WindowChrome: Equatable, Sendable {
         case .mixed(let name), .fallback(let name): return name
         case .system, .none: return nil
         }
-    }
-
-    /// The old signatures' bridge: chrome from a size, insets and shape, the shape's fold as the reported division, a
-    /// reported clock if any, and everything else from `DuoPostures`.
-    static func legacy(size: CGSize, safeInsets: EdgeInsets, shape: WindowShape, clock: CGRect? = nil) -> WindowChrome {
-        var divisions: [Division] = []
-        switch shape {
-        case .laptop(let fold), .wide(gutter: .some(let fold)):
-            divisions = [Division(region: Region(frame: fold), isActive: true, isFallback: false)]
-        case .phone, .short, .tall, .wide(gutter: nil), .shortWide:
-            break
-        }
-        let occlusions = clock.map { [Occlusion(kind: .clock, region: Region(frame: $0), isFallback: false)] } ?? []
-        return resolved(size: size, safeInsets: safeInsets, divisions: divisions, occlusions: occlusions,
-                        shape: shape, lenient: true)
     }
 }
 
@@ -416,11 +388,6 @@ enum DuoPostures {
         rows(shape: shape, hasStrip: hasStrip).first { $0.name == name }
     }
 
-    /// The shape's entry whatever side its strip is on; for `fitted` and `legacy` only.
-    static func entry(shape: WindowShape, hasStrip: Bool, hasDivision: Bool) -> Entry? {
-        pick(rows(shape: shape, hasStrip: hasStrip), hasDivision: hasDivision)
-    }
-
     /// The shape's rows. Where they come both with and without a strip (the short windows), a window never gets the
     /// other sort; where every row has a strip, an injected shape without one still finds its hardware.
     private static func rows(shape: WindowShape, hasStrip: Bool) -> [Entry] {
@@ -515,12 +482,11 @@ extension EnvironmentValues {
 }
 
 extension View {
-    /// Sets `\.windowChrome` and the three values derived from it, `\.windowShape`, `\.isHalfFolded` and
-    /// `\.dockClock`, so they never disagree.
+    /// Sets `\.windowChrome` and the two values derived from it, `\.windowShape` and `\.isHalfFolded`, so they never
+    /// disagree.
     func windowChrome(_ chrome: WindowChrome) -> some View {
         environment(\.windowChrome, chrome)
             .environment(\.windowShape, chrome.shape)
             .environment(\.isHalfFolded, chrome.fold != nil)
-            .environment(\.dockClock, chrome.dockClock)
     }
 }

@@ -7,7 +7,6 @@ struct TrainHomeScreen: View {
 
     @Environment(\.motionPolicy) private var motionPolicy
     @Environment(\.dynamicTypeSize) var dynamicTypeSize
-    @Environment(\.windowShape) var windowShape
     @Environment(\.windowChrome) private var windowChrome
     @State private var tabRootScrollOffset: CGFloat = 0
     @State private var tabRootTitleFrame: CGRect = .zero
@@ -16,7 +15,7 @@ struct TrainHomeScreen: View {
 
     /// Where Home's parts stand for this window's shape and text size.
     var homeLayout: HomeLayout {
-        HomeLayout.make(chrome: windowChrome.fitted(size: window.size, safeInsets: window.insets, shape: windowShape),
+        HomeLayout.make(chrome: windowChrome.fitted(size: window.size, safeInsets: window.insets),
                         isAccessibilitySize: dynamicTypeSize.isAccessibilitySize)
     }
 

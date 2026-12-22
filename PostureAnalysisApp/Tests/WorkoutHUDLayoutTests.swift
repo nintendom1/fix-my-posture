@@ -64,6 +64,12 @@ final class WorkoutHUDLayoutTests: XCTestCase {
         let size = CGSize(width: 393, height: 852)
         XCTAssertFalse(WorkoutHUDLayout.make(chrome: DuoPostureFixtures.chrome(size, phone, shape: .phone)).slimBar)
         XCTAssertFalse(WorkoutHUDLayout.classic.slimBar)
+        // A window too narrow for the slim bar, beside a side strip.
+        let narrow = WorkoutHUDLayout.make(chrome: DuoPostureFixtures.chrome(
+            CGSize(width: 350, height: 678), EdgeInsets(top: 0, leading: 0, bottom: 34, trailing: 84), shape: .phone))
+        XCTAssertEqual(narrow.kind, .dock)
+        XCTAssertFalse(narrow.slimBar)
+        XCTAssertEqual(narrow.primarySize, 96)
         for shape in [WindowShape.short, .tall, .wide(gutter: nil)] {
             XCTAssertTrue(WorkoutHUDLayout.make(chrome: DuoPostureFixtures.chrome(size, phone, shape: shape)).slimBar, "\(shape)")
         }
@@ -119,7 +125,6 @@ final class WorkoutHUDLayoutTests: XCTestCase {
         XCTAssertEqual(layout.topScrimHeight, 220)
         XCTAssertEqual(layout.bottomScrimHeight, 330)
         XCTAssertEqual(layout.primarySize, 84)
-        XCTAssertEqual(layout.repCardTrailingReserve, 0)
         XCTAssertEqual(layout.cardsTop, 0)
         XCTAssertFalse(layout.pinsToolbar)
         XCTAssertNil(layout.slots(in: CGSize(width: 393, height: 852)))

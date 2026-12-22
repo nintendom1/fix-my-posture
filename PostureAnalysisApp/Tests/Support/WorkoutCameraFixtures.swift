@@ -220,7 +220,7 @@ private struct WorkoutCameraDesignFixture: View {
     private func stage(in size: CGSize, insets: EdgeInsets, window: CGSize?) -> some View {
         let full = window ?? CGSize(width: size.width + insets.leading + insets.trailing,
                                     height: size.height + insets.top + insets.bottom)
-        let layout = chrome.map { WorkoutHUDLayout.make(chrome: $0.fitted(size: full, safeInsets: insets, shape: shape)) }
+        let layout = chrome.map { WorkoutHUDLayout.make(chrome: $0.fitted(size: full, safeInsets: insets)) }
             ?? WorkoutHUDLayout.make(chrome: DuoPostureFixtures.chrome(full, insets, shape: shape))
         let region = layout.regions(in: size).stage
         return ZStack {

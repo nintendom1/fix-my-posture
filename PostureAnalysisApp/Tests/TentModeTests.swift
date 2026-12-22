@@ -200,9 +200,10 @@ final class TentModeTests: XCTestCase {
     func testCompleteMirrorsWithTheStripOnTheLeft() {
         // Turned right the frame starts after the strip: the results beside it, the buttons on the other side.
         let frame = DuoPostures.tentLeft.chrome.content
-        let layout = WorkoutCompleteLayout.make(frame: frame, shape: .shortWide, rowCount: 3, offersHistory: true)
+        let layout = WorkoutCompleteLayout.make(frame: frame, shape: .shortWide, isMirrored: true, rowCount: 3,
+                                                offersHistory: true)
         let right = WorkoutCompleteLayout.make(frame: DuoPostures.tentRight.chrome.content, shape: .shortWide,
-                                               rowCount: 3, offersHistory: true)
+                                               isMirrored: false, rowCount: 3, offersHistory: true)
         XCTAssertEqual(layout.results.width, right.results.width, accuracy: 0.001)
         XCTAssertEqual(layout.done.width, right.done.width, accuracy: 0.001)
         XCTAssertEqual(layout.done.height, right.done.height, accuracy: 0.001)
@@ -215,7 +216,8 @@ final class TentModeTests: XCTestCase {
 
     func testCompleteUsesTheBookPage() throws {
         let frame = DuoPostures.tentRight.chrome.content
-        let layout = WorkoutCompleteLayout.make(frame: frame, shape: .shortWide, rowCount: 3, offersHistory: true)
+        let layout = WorkoutCompleteLayout.make(frame: frame, shape: .shortWide, isMirrored: false, rowCount: 3,
+                                                offersHistory: true)
         XCTAssertTrue(layout.isSplit)
         // Buttons on the left, results on the right of a line 38% across, with an 8 pt gap.
         let line = 594 * WorkoutCompleteLayout.tentButtonsShare
@@ -227,8 +229,8 @@ final class TentModeTests: XCTestCase {
         XCTAssertGreaterThanOrEqual(layout.history.height, 44)
         XCTAssertEqual(layout.results.height, 432)
         // The ordinary wide window keeps its single page.
-        XCTAssertFalse(WorkoutCompleteLayout.make(frame: frame, shape: .wide(gutter: nil), rowCount: 3,
-                                                  offersHistory: true).isSplit)
+        XCTAssertFalse(WorkoutCompleteLayout.make(frame: frame, shape: .wide(gutter: nil), isMirrored: false,
+                                                  rowCount: 3, offersHistory: true).isSplit)
     }
 
     // MARK: Story and Home
@@ -504,5 +506,23 @@ final class TentModeRenderTests: XCTestCase {
             XCTAssertGreaterThanOrEqual(frame.minX, 594 * 0.38 + 8 - 0.5, "\(id) is right of the line")
             XCTAssertLessThanOrEqual(frame.maxX, 594 + 0.5, "\(id) clears the dock strip")
         }
+    }
+
+    /// Turned the other way, the screen itself sees that its frame starts after the strip and swaps the sides.
+    func testTheFinishPageMirrorsWithTheStripOnTheLeft() throws {
+        let posture = DuoPostures.tentLeft
+        let model = WorkoutCompleteViewModel(record: WorkoutCompleteFixtures.record, router: AppRouter())
+        let result = try SnapshotHost.render(
+            WorkoutCompleteScreen(viewModel: model, onDone: {})
+                .safeAreaPadding(.bottom, posture.safeInsets.bottom)
+                .safeAreaPadding(.leading, posture.safeInsets.leading)
+                .ignoresSafeArea()
+                .windowChrome(posture.chrome),
+            frameId: "tent-left-finish", testCase: self, size: posture.size, colorScheme: .light)
+        save(result.image, "left-finish")
+        let done = try XCTUnwrap(result.snapshotMeasuredAnchors["complete.done"])
+        let title = try XCTUnwrap(result.snapshotMeasuredAnchors["complete.title"])
+        XCTAssertLessThan(title.maxX, done.minX, "the results are on the strip's side, the buttons on the other")
+        XCTAssertGreaterThanOrEqual(title.minX, posture.safeInsets.leading - 0.5, "clear of the strip")
     }
 }

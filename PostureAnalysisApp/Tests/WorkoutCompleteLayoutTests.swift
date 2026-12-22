@@ -19,7 +19,7 @@ final class WorkoutCompleteLayoutTests: XCTestCase {
         for posture in [DuoPostures.tentRight, DuoPostures.book, DuoPostures.laptop] {
             let size = posture.chrome.content.size
             let shape = posture.shape
-            let layout = WorkoutCompleteLayout.make(frame: CGRect(origin: .zero, size: size), shape: shape,
+            let layout = WorkoutCompleteLayout.make(frame: CGRect(origin: .zero, size: size), shape: shape, isMirrored: false,
                                                     rowCount: 3, offersHistory: true)
             XCTAssertEqual(layout.close.size, CGSize(width: 44, height: 44))
             XCTAssertFalse(layout.close.intersects(layout.done))
@@ -30,7 +30,7 @@ final class WorkoutCompleteLayoutTests: XCTestCase {
     func testOrdinaryShapesKeepTodaysPage() {
         let frame = CGRect(x: 0, y: 0, width: 393, height: 852)
         for shape in [WindowShape.phone, .short, .tall, .wide(gutter: nil)] {
-            let layout = WorkoutCompleteLayout.make(frame: frame, shape: shape, rowCount: 4, offersHistory: true)
+            let layout = WorkoutCompleteLayout.make(frame: frame, shape: shape, isMirrored: false, rowCount: 4, offersHistory: true)
             XCTAssertFalse(layout.isSplit)
             XCTAssertEqual(layout.results, CGRect(x: 0, y: 0, width: 393, height: 852))
             XCTAssertEqual(layout.checkSize, 120)
@@ -38,7 +38,7 @@ final class WorkoutCompleteLayoutTests: XCTestCase {
     }
 
     func testLaptopPutsResultsAboveTheFoldAndTheButtonsBelow() {
-        let layout = WorkoutCompleteLayout.make(frame: laptopFrame, shape: .laptop(fold: fold), rowCount: 2,
+        let layout = WorkoutCompleteLayout.make(frame: laptopFrame, shape: .laptop(fold: fold), isMirrored: false, rowCount: 2,
                                                 offersHistory: true)
         XCTAssertTrue(layout.isSplit)
         // Window y: results end 20 above the fold (455.5 - 20 = 435.5); buttons start 20 below it (495.5 + 20).
@@ -62,7 +62,7 @@ final class WorkoutCompleteLayoutTests: XCTestCase {
     }
 
     func testBookPutsResultsRightOfTheFoldAndTheButtonsLeft() {
-        let layout = WorkoutCompleteLayout.make(frame: bookFrame, shape: .wide(gutter: gutter), rowCount: 2,
+        let layout = WorkoutCompleteLayout.make(frame: bookFrame, shape: .wide(gutter: gutter), isMirrored: false, rowCount: 2,
                                                 offersHistory: true)
         XCTAssertTrue(layout.isSplit)
         XCTAssertGreaterThanOrEqual(layout.results.minX, 475.5, "20 right of the fold")
@@ -73,7 +73,7 @@ final class WorkoutCompleteLayoutTests: XCTestCase {
     }
 
     func testWithoutHistoryDoneFillsTheSpace() {
-        let layout = WorkoutCompleteLayout.make(frame: laptopFrame, shape: .laptop(fold: fold), rowCount: 2,
+        let layout = WorkoutCompleteLayout.make(frame: laptopFrame, shape: .laptop(fold: fold), isMirrored: false, rowCount: 2,
                                                 offersHistory: false)
         XCTAssertEqual(layout.history, .zero)
         XCTAssertEqual(layout.done.maxY, laptopFrame.height - 12, accuracy: 0.01)

@@ -151,16 +151,16 @@ final class DuoScreenLayoutTests: XCTestCase {
     func testTheClockBlockIsTheNarrowRegionAgainstASideEdge() {
         let clock = CGRect(x: 867, y: 0, width: 84, height: 124)
         let cutout = CGRect(x: 659, y: 22, width: 62, height: 40)
-        func dockClock(_ frames: [CGRect], _ size: CGSize) -> CGRect? {
+        func clockBlock(_ frames: [CGRect], _ size: CGSize) -> CGRect? {
             WindowChrome(size: size, safeInsets: EdgeInsets(), divisions: [],
                          occlusions: WindowChrome.classify(frames.map { .init(frame: $0) }, size: size),
-                         source: .system).dockClock
+                         source: .system).clock
         }
-        XCTAssertEqual(dockClock([cutout, clock], wideSize), clock)
-        XCTAssertEqual(dockClock([CGRect(x: 0, y: 0, width: 84, height: 82)], CGSize(width: 678, height: 466)),
+        XCTAssertEqual(clockBlock([cutout, clock], wideSize), clock)
+        XCTAssertEqual(clockBlock([CGRect(x: 0, y: 0, width: 84, height: 82)], CGSize(width: 678, height: 466)),
                        CGRect(x: 0, y: 0, width: 84, height: 82))
-        XCTAssertNil(dockClock([cutout], wideSize), "a cutout in the middle is not the strip")
-        XCTAssertNil(dockClock([], wideSize))
+        XCTAssertNil(clockBlock([cutout], wideSize), "a cutout in the middle is not the strip")
+        XCTAssertNil(clockBlock([], wideSize))
     }
 
     // MARK: Story, laptop

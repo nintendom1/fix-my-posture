@@ -384,8 +384,7 @@ enum DuoAuditManifest {
                                                                   tooHardOfferIsOpen: state == "tooHard",
                                                                   questionCardIsOpen: ["effort", "bonus"].contains(state))
                         let layout = WorkoutHUDLayout.make(chrome: chrome.fitted(size: chrome.size,
-                                                                                 safeInsets: chrome.safeInsets,
-                                                                                 shape: chrome.shape))
+                                                                                 safeInsets: chrome.safeInsets))
                         guard let card = card(state, layout: layout) else { return AnyView(screen) }
                         return AnyView(ZStack { screen; inWindow(card, chrome: chrome) })
                     },

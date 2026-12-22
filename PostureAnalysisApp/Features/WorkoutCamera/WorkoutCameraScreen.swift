@@ -701,8 +701,6 @@ struct WorkoutCameraScreen: View {
             Color.clear.preference(key: WorkoutHUDRects.self,
                                    value: [proxy.frame(in: .named(WorkoutCoachView.coordinateSpace))])
         })
-        // After the panel and the rect, so both end before the toolbar column instead of stretching under it.
-        .padding(.trailing, layout.repCardTrailingReserve)
     }
 
     // MARK: Split and book

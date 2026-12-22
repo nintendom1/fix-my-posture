@@ -235,21 +235,17 @@ final class WindowChromeTests: XCTestCase {
         XCTAssertEqual(chrome.divisions.map(\.frame), [CGRect(x: 455.5, y: 0, width: 13.5, height: 669)])
         XCTAssertEqual(chrome.divisions.map(\.isActive), [false])
         for entry in DuoPostures.all {
-            for lenient in [false, true] {
-                for preferring in DuoPostures.all.map(\.name) {
-                    let found = WindowChrome.resolved(size: entry.size, safeInsets: entry.safeInsets, divisions: [],
-                                                      occlusions: [], shape: .short, lenient: lenient,
-                                                      preferring: preferring)
-                    guard let name = found.entryName,
-                          let row = DuoPostures.all.first(where: { $0.name == name }) else { continue }
-                    XCTAssertEqual(row.stripSide == nil, found.strip == nil,
-                                   "\(entry.name) \(preferring) \(lenient): got \(name)")
-                }
+            for preferring in DuoPostures.all.map(\.name) {
+                let found = WindowChrome.resolved(size: entry.size, safeInsets: entry.safeInsets, divisions: [],
+                                                  occlusions: [], shape: .short, preferring: preferring)
+                guard let name = found.entryName,
+                      let row = DuoPostures.all.first(where: { $0.name == name }) else { continue }
+                XCTAssertEqual(row.stripSide == nil, found.strip == nil, "\(entry.name) \(preferring): got \(name)")
             }
         }
         for (index, entry) in phones.enumerated() {
             XCTAssertNil(WindowChrome.resolved(size: entry.size, safeInsets: entry.insets, divisions: [],
-                                               occlusions: [], lenient: true).entryName, "\(index) \(entry.name)")
+                                               occlusions: []).entryName, "\(index) \(entry.name)")
         }
     }
 
@@ -303,10 +299,11 @@ final class WindowChromeTests: XCTestCase {
             let frame = CGRect(origin: CGPoint(x: 0, y: entry.insets.top),
                                size: CGSize(width: entry.size.width,
                                             height: entry.size.height - entry.insets.top - entry.insets.bottom))
-            XCTAssertEqual(WorkoutCompleteLayout.make(frame: frame, chrome: reported, rowCount: 3, offersHistory: true),
-                           WorkoutCompleteLayout.make(frame: frame, shape: .phone, rowCount: 3, offersHistory: true),
-                           entry.name)
-            XCTAssertEqual(StoryRatingLayout.make(frame: frame, chrome: reported),
+            XCTAssertEqual(WorkoutCompleteLayout.make(frame: frame, shape: reported.shape, isMirrored: reported.isMirrored,
+                                                      rowCount: 3, offersHistory: true),
+                           WorkoutCompleteLayout.make(frame: frame, shape: .phone, isMirrored: false, rowCount: 3,
+                                                      offersHistory: true), entry.name)
+            XCTAssertEqual(StoryRatingLayout.make(frame: frame, shape: reported.shape),
                            StoryRatingLayout.make(frame: frame, shape: .phone), entry.name)
         }
     }
@@ -317,7 +314,7 @@ final class WindowChromeTests: XCTestCase {
     func testFittingAnEntrysOwnGeometryChangesNothing() {
         for entry in DuoPostures.all {
             let chrome = entry.chrome
-            XCTAssertEqual(chrome.fitted(size: chrome.size, safeInsets: chrome.safeInsets, shape: chrome.shape), chrome,
+            XCTAssertEqual(chrome.fitted(size: chrome.size, safeInsets: chrome.safeInsets), chrome,
                            entry.name)
         }
     }
@@ -326,7 +323,7 @@ final class WindowChromeTests: XCTestCase {
     func testASplitFixtureKeepsItsEntryThroughTheFittingPath() {
         for entry in [DuoPostures.splitFlat, DuoPostures.splitBook] {
             let chrome = entry.chrome
-            let fitted = chrome.fitted(size: entry.size, safeInsets: entry.safeInsets, shape: chrome.shape)
+            let fitted = chrome.fitted(size: entry.size, safeInsets: entry.safeInsets)
             let story = StoryLayout.make(container: entry.size, safeInsets: entry.safeInsets, scaledDialogueHeight: 170,
                                          chrome: fitted)
             XCTAssertEqual(story.controls.minY, 136, accuracy: 0.5, "below the 124 pt clock, \(entry.name)")
@@ -336,7 +333,7 @@ final class WindowChromeTests: XCTestCase {
             XCTAssertEqual(workout.cutout, entry.cutout, entry.name)
             // A slightly different container keeps the entry, its geometry re-anchored.
             let shorter = CGSize(width: entry.size.width, height: entry.size.height - 20)
-            let adapted = chrome.fitted(size: shorter, safeInsets: entry.safeInsets, shape: chrome.shape)
+            let adapted = chrome.fitted(size: shorter, safeInsets: entry.safeInsets)
             XCTAssertEqual(adapted.source, .fallback(entry.name))
             XCTAssertEqual(adapted.clock, entry.clock, entry.name)
             XCTAssertEqual(adapted.cutout, entry.cutout, entry.name)
@@ -344,7 +341,7 @@ final class WindowChromeTests: XCTestCase {
         // The closed screen is still what a split's size alone resolves to.
         let bare = WindowChrome.resolved(size: DuoPostures.splitFlat.size, safeInsets: DuoPostures.splitFlat.safeInsets,
                                          divisions: [], occlusions: [])
-        XCTAssertEqual(bare.fitted(size: bare.size, safeInsets: bare.safeInsets, shape: bare.shape), bare)
+        XCTAssertEqual(bare.fitted(size: bare.size, safeInsets: bare.safeInsets), bare)
     }
 
     // MARK: Live reader
@@ -407,7 +404,7 @@ final class WindowChromeTests: XCTestCase {
     /// Sol P1 confirm F3: turning the tent over must select the other strip's hardware, not keep the old entry.
     func testTurningTheTentOverSelectsTheOtherEntry() {
         for (from, to) in [(DuoPostures.tentRight, DuoPostures.tentLeft), (DuoPostures.tentLeft, DuoPostures.tentRight)] {
-            let turned = from.chrome.fitted(size: to.size, safeInsets: to.safeInsets, shape: to.shape)
+            let turned = from.chrome.fitted(size: to.size, safeInsets: to.safeInsets)
             XCTAssertEqual(turned.source, .fallback(to.name), "\(from.name) -> \(to.name)")
             XCTAssertEqual(turned.clock, to.clock, "\(from.name) -> \(to.name)")
             XCTAssertEqual(turned.cutout, to.cutout, "\(from.name) -> \(to.name)")
