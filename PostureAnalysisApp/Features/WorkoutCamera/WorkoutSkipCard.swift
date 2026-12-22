@@ -378,7 +378,7 @@ struct WorkoutSkipCard: View {
     static func title(_ choice: WorkoutCameraControl) -> String {
         switch choice {
         case .nextSet: return "Next set"
-        case .skipExercise: return "Skip to Next Exercise"
+        case .skipExercise: return "Skip to next exercise"
         case .changeExercise: return "Switch exercise"
         case .restartSet, .primary, .exerciseGuide, .coachMute, .microphone, .voiceCommands, .endWorkout:
             return "Restart set"
