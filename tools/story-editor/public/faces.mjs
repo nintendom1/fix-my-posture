@@ -9,12 +9,14 @@ const NARRATION = /^\([A-Za-z0-9_]+\) +(?=\S)/;
 /** The line without its indentation, a typed `#id` and trailing spaces. */
 const codeOf = (line) => line.trim().replace(/\s{2,}#\S+$/, "");
 const indentOf = (line) => /^[ \t]*/.exec(line)[0];
+/** How deep a line stands, counted as the parser counts: a tab is two columns. */
+const depthOf = (line) => indentOf(line).replaceAll("\t", "  ").length;
 
 /** The `random` line whose block holds line `at`, or -1. */
 function randomAbove(lines, at) {
-  for (let i = at - 1, depth = indentOf(lines[at]).length; i >= 0 && depth > 0; i -= 1) {
-    if (!codeOf(lines[i]) || indentOf(lines[i]).length >= depth) continue;
-    depth = indentOf(lines[i]).length;
+  for (let i = at - 1, depth = depthOf(lines[at]); i >= 0 && depth > 0; i -= 1) {
+    if (!codeOf(lines[i]) || depthOf(lines[i]) >= depth) continue;
+    depth = depthOf(lines[i]);
     if (RANDOM.test(codeOf(lines[i]))) return i;
   }
   return -1;
@@ -75,6 +77,8 @@ export async function checkedFaceEdit(source, cursor, name, sceneOf) {
   for (const text of name === null && edit.text === "" ? ["", "\\"] : [edit.text]) {
     const after = await sceneOf(source.slice(0, edit.start) + text + source.slice(edit.end));
     const node = after && onlyFaceChanged(before, after);
+    // The line already has this face, only written with other spacing, which stays.
+    if (node === null) return { ...edit, text: source.slice(edit.start, edit.end) };
     if (!node || (node.expression ?? null) !== name) continue;
     if (node.speaker === "me" && name !== null) {
       throw new Error(`The player has no face. To change hers here, put [her ${name}] on a line above.`);

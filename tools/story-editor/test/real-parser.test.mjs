@@ -89,6 +89,9 @@ test("a face changes only that, whatever the line says without it", { skip, time
     ['Her: "Hel|lo."', "sad", 'Her (sad): "Hello."'],
     ["random Her   (sad):\n  O|ne.\n  Two.", "smile", "random Her (smile):\n  One.\n  Two."],
     ["random  Her (sad) :|\n  One.", null, "random  Her:\n  One."],
+    ["random Her   (sad) :\n  O|ne.", "sad", "random Her   (sad) :\n  One."],
+    // A tab is two columns, so the last line is outside the block.
+    ["if rough:\n\trandom Her:\n\t\tOne.\n  O|h.", "sad", "if rough:\n\trandom Her:\n\t\tOne.\n  (sad) Oh."],
     ["if rough:\n  O|h.\nelse:\n  Hi.", "sad", "if rough:\n  (sad) Oh.\nelse:\n  Hi."],
   ]) assert.equal(await set(marked, name), expected, marked);
   // The app refuses the whole story when the player's line has a face.
