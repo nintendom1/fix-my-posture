@@ -81,7 +81,6 @@ struct StoryPlayerView<WorkoutStep: View>: View {
                     let height = chooser.height
                     let choices = ChoicesHeight(layout: layout, page: chooser.page, height: height)
                     // Her size is chosen for the tallest page so far, so going between pages never makes her pump.
-                    let _ = tallestChoices.show(choices)
                     let tallest = tallestChoices.height(atLeast: choices)
                     ZStack(alignment: .topLeading) {
                         flatHalf(layout)
@@ -94,6 +93,7 @@ struct StoryPlayerView<WorkoutStep: View>: View {
                             .accessibilityHidden(true)
                         tapPad(layout)
                     }
+                    .onChange(of: choices, initial: true) { _, choices in tallestChoices.show(choices) }
                     .task(id: choices) { await remember(choices) }
                 }
                 let _ = DesignAudit.publish("story", layout, enabled: designAuditEnabled)
@@ -582,17 +582,26 @@ private final class TallestChoices {
     /// The last height a page had is its final one, so leaving it, for another page or for good, remembers that however
     /// short the visit was.
     func show(_ now: ChoicesHeight) {
-        if let shown, shown.height > 0, shown.page != now.page || now.height == 0 { remember(shown) }
+        settled = settled(by: now)
         shown = now
     }
 
-    func remember(_ choices: ChoicesHeight) {
-        settled = ChoicesHeight(layout: choices.layout, page: choices.page, height: height(atLeast: choices))
+    func remember(_ choices: ChoicesHeight) { settled = merged(choices) }
+
+    /// Counts a page being left just now, so the drawing that leaves it is right before `show` is told.
+    func height(atLeast now: ChoicesHeight) -> CGFloat {
+        guard let settled = settled(by: now), settled.layout == now.layout else { return now.height }
+        return max(settled.height, now.height)
     }
 
-    func height(atLeast now: ChoicesHeight) -> CGFloat {
-        guard let settled, settled.layout == now.layout else { return now.height }
-        return max(settled.height, now.height)
+    private func settled(by now: ChoicesHeight) -> ChoicesHeight? {
+        guard let shown, shown.height > 0, shown.page != now.page || now.height == 0 else { return settled }
+        return merged(shown)
+    }
+
+    private func merged(_ choices: ChoicesHeight) -> ChoicesHeight {
+        guard let settled, settled.layout == choices.layout, settled.height > choices.height else { return choices }
+        return settled
     }
 }
 
