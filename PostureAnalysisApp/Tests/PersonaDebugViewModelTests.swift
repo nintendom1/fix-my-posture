@@ -43,6 +43,7 @@ final class PersonaDebugViewModelTests: XCTestCase {
         XCTAssertEqual(label(active: false, style: .plain), "Style is Plain")
         XCTAssertEqual(label(reminders: false, style: .plain), "Reminders are off", "reminders come first")
         XCTAssertEqual(label(authorization: .denied), "Notifications not allowed in iOS Settings")
+        XCTAssertEqual(label(authorization: .notDetermined), "Notification permission not requested yet")
         XCTAssertEqual(label(authorization: nil), "Active", "an unknown permission is not blamed")
         XCTAssertEqual(label(active: false), "Inactive")
         XCTAssertEqual(label(loadFailed: true), "Content unavailable")

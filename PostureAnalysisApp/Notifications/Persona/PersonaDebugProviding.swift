@@ -45,6 +45,7 @@ struct PersonaStatus: Equatable {
         if !remindersEnabled { return "Reminders are off" }
         if style != .character { return "Style is Plain" }
         if authorization == .denied { return "Notifications not allowed in iOS Settings" }
+        if authorization == .notDetermined { return "Notification permission not requested yet" }
         return isActive ? "Active" : "Inactive"
     }
 
