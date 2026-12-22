@@ -49,7 +49,7 @@ enum IconMap {
         "screen_rotation": "rotate.right",
         "search": "magnifyingglass",
         "self_improvement": "figure.mind.and.body",
-        "settings": "gearshape.fill",
+        "settings": "gearshape",
         "signal_cellular_alt": "antenna.radiowaves.left.and.right",
         "skip_next": "forward.end.fill",
         "straighten": "ruler",

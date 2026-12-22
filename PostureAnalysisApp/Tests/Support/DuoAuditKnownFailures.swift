@@ -46,24 +46,25 @@ extension ViolationID {
 enum DuoAuditKnownFailures {
     static let all: [KnownFailure] = listed + systemTabBar
 
-    /// The system decides where its tab bar's buttons go and how tall they are. Both bars cross the fold in book. The
-    /// flat bar of iOS 18 also spreads them onto the split's edges and the tent's hardware; the floating glass bar
-    /// avoids those, but is compact in a tent.
-    private static let systemTabBar: [KnownFailure] = ["home", "posture", "progress", "routines"].flatMap { screen in
+    /// The system decides where its tab bar's buttons go and how tall they are. Both bars put the middle
+    /// one on the fold in book, and the last one beside the tent's clock. The flat bar of iOS 18 also spreads them onto
+    /// the split's edges and the tent's camera; the floating glass bar avoids those, but is compact in a tent. Only a
+    /// test's window shows any of this: on a real Duo the bar stands in the strip.
+    private static let systemTabBar: [KnownFailure] = ["home", "posture", "progress", "routines", "settings"].flatMap { screen in
         func crossing(_ tab: String, _ counterpart: String, _ posture: String, maximumOS: Int? = nil) -> KnownFailure {
             KnownFailure(screen: screen, states: ["root"], postures: [posture], id: .r("R1", tab, counterpart),
                          maximumOS: maximumOS, note: "The system draws this tab bar button there")
         }
-        let compact = (0..<4).map { index in
+        let compact = AppTab.allCases.indices.map { index in
             KnownFailure(screen: screen, states: ["root"], postures: ["tentRight", "tentLeft"],
                          id: .r("R2", "tabBar.tab\(index)", "size"), minimumOS: 26,
                          note: "The system's compact tab bar buttons are 36 pt tall")
         }
-        return [crossing("tabBar.tab1", "division", "book"), crossing("tabBar.tab2", "division", "book"),
+        return [crossing("tabBar.tab2", "division", "book"),
                 crossing("tabBar.tab0", "division", "splitBook", maximumOS: 25),
-                crossing("tabBar.tab3", "division", "splitLeftBook", maximumOS: 25),
-                crossing("tabBar.tab3", "clock", "tentRight", maximumOS: 25),
-                crossing("tabBar.tab3", "cutout", "tentRight", maximumOS: 25)] + compact
+                crossing("tabBar.tab4", "division", "splitLeftBook", maximumOS: 25),
+                crossing("tabBar.tab4", "clock", "tentRight"),
+                crossing("tabBar.tab4", "cutout", "tentRight", maximumOS: 25)] + compact
     }
 
     private static let listed: [KnownFailure] = [

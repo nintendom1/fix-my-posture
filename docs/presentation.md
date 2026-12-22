@@ -9,6 +9,7 @@ Package 6 of the Re:Phase run (#204). Home, the cold-launch opening and the Cont
 - Surfaces: translucent white glass (`homeGlass`, 60% for adaptive training, 45% for Quick Start tiles and the last workout) with a fine white edge, over the gradient. The seven-day record and heading have no card at all.
 - `ColorTokens.palette()` defaults to `.dark`, so screens pass `.light` explicitly (`lightMenuScreen()` gives a menu screen Home's look). The live camera overlay keeps `.dark`.
 - The tab bar uses the light style (`TabBarStyle.design`): the selected item is ink on a mint plate, filled where the symbol has a filled form, and bounces once (`TabBarBounce`, not with Reduce Motion); the others are faded muted ink. The visible title of `AppTab.train` is "Home". The internal name stays `train`.
+- Settings is the last tab, with no Done or Back at its root. It keeps its page while another tab is shown; choosing it again returns to its root. A calibration inside it hides the tab bar, as the routine editor does, and is left only by its own close button.
 - Views read `\.effectiveReduceMotion`, never `\.accessibilityReduceMotion`, so the DEBUG bridge's request reaches them.
 
 ## Tab changes
@@ -19,7 +20,7 @@ Package 6 of the Re:Phase run (#204). Home, the cold-launch opening and the Cont
 
 Top to bottom (scrolling; Quick Start may fall below the fold):
 
-1. The story hero, 285 pt, edge to edge, with the gym running up behind the status bar. The date, "Home" and Settings sit on a soft gradient at the top left, away from her face. At the bottom: `Day M` with the seven dots, then Continue Story (near full width, 54 pt). Today's dot is ringed and never filled unless that day is also complete; completed days are filled mint with a check.
+1. The story hero, 285 pt, edge to edge, with the gym running up behind the status bar. The date and "Home" sit on a soft gradient at the top left, away from her face. At the bottom: `Day M` with the seven dots, then Continue Story (near full width, 54 pt). Today's dot is ringed and never filled unless that day is also complete; completed days are filled mint with a check.
 2. Adaptive training: eyebrow, heading ("Find your starting point" when calibrating), a line of body text, one full-width 50 pt button ("Start Calibration" when calibrating, "Start" otherwise; its accessibility label stays the full title), and the alternative ("Or start <routine>") on its own row, at least 44 pt.
 3. Quick Start with All Exercises, the tiles (88 pt thumbnails), the last workout.
 
@@ -29,11 +30,11 @@ At accessibility text sizes the hero stacks: heading, then the picture, then the
 
 **Companion presence and the day.** Home reads `StoryHomeState` from `StoryHomeStateProviding`, which the app backs with the saved story (`StoryProgressHomeStateProvider`). Week numbers are never shown. `isCompanionPresent` decides whether the sprite stands in the gym (the rule is in [narrative.md](narrative.md#story-progress-rules-packagesstoryprogress)). When she is away the gym is shown alone with an even wash, and the text, dots and button keep their places, so nothing leans toward an empty side.
 
-The heading and Settings wear `openingLayer(0)`, the hero picture and Continue Story layer 1, training layer 2, the day record layer 3, the Quick Start title layer 4 and the tiles layer 5. Layer 6 is the tab bar, which is UIKit, so a cover rectangle fades it in during the opening.
+The heading wears `openingLayer(0)`, the hero picture and Continue Story layer 1, training layer 2, the day record layer 3, the Quick Start title layer 4 and the tiles layer 5. Layer 6 is the tab bar, which is UIKit, so a cover rectangle fades it in during the opening.
 
 **Foldable shapes.** `HomeLayout` also takes the measured window (`HomeWindow`) and the `WindowShape`; it is a pure value with literal-number tests in `DuoScreenLayoutTests` and `TentModeTests`, and it keeps her head above the middle. Short scales the hero to 33% of the height. Wide pins the gym and the girl on the left, with the heading, day record, Continue Story, Today's Session and Quick Start scrolling in a column on the right. There is no empty hero there: the heading, Day strip and Continue Story are one compact group (`hugsHero`) at the top of the column, so Today's Session shows without scrolling, and the pinned picture's sprite is 0.95 of the window's height; with a gutter, the column starts past it and the picture ends before it. With the top inset at 0 the camera cutout sits in the content, so the heading starts 70 pt down. Laptop keeps the phone arrangement, ends the hero 20 pt above the fold, and starts the sections 20 pt below it, so no button sits on the fold at the top scroll position. The picture stays put through `visualEffect`, so the scroll view keeps one tree. The window's safe top is measured inside the safe area, so the laptop hero ends a margin above the fold whatever the inset. The 84 pt dock strip is a safe area the scroll view already honours. A tent (`.shortWide`) takes the phone arrangement scaled to the window: the hero across the top takes about 55% of the height (`HomeLayout.tentHeroShare`), the sections scroll below, and the content stays inside the strip's safe area on either side.
 
-**No transform after the opening.** `openingLayer` wraps a layer in the moving `TimelineView` only while the opening plays (`OpeningLayerWrapping.wraps`). Settled, skipped or never played, the content is returned bare. Leaving the wrapper in place kept the touch area each control had mid-slide, so Settings did not answer a touch until a scroll re-laid the screen out. `storyDissolve` wraps the scrolled content the same way, only while Continue Story opens.
+**No transform after the opening.** `openingLayer` wraps a layer in the moving `TimelineView` only while the opening plays (`OpeningLayerWrapping.wraps`). Settled, skipped or never played, the content is returned bare. Leaving the wrapper in place kept the touch area each control had mid-slide, so a button did not answer a touch until a scroll re-laid the screen out. `storyDissolve` wraps the scrolled content the same way, only while Continue Story opens.
 
 ## Timelines
 
@@ -75,6 +76,6 @@ Sound: Home uses the home music area; Continue Story uses the story area. `Synth
 
 ## Device check
 
-The unit tests cannot dispatch a real touch to SwiftUI buttons. `HomeLayoutTests` proves the controls return to their resting frames after the opening (skip and natural completion) and that a hit-test there finds a view; it does not prove Settings, Continue Story or Start fire. Its fixture also leaves out the production `TabChangeModifier`. On the phone, after skipping the opening, after it finishes on its own, and after a tab change and back, tap Settings, Continue Story and Start and confirm each responds without scrolling first.
+The unit tests cannot dispatch a real touch to SwiftUI buttons. `HomeLayoutTests` proves the controls return to their resting frames after the opening (skip and natural completion) and that a hit-test there finds a view; it does not prove Continue Story or Start fire. Its fixture also leaves out the production `TabChangeModifier`. On the phone, after skipping the opening, after it finishes on its own, and after a tab change and back, tap Continue Story and Start and confirm each responds without scrolling first.
 
 Bridge (DEBUG only): routes `continueStory`, `closeStory`, `home`; actions `continueStory`, `closeStory`, `skipOpening`; `state` reports `storyOpen`, `opening`, `openingActive`.

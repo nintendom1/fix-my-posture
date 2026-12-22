@@ -8,7 +8,7 @@ The installed app is **Re:Mamoritai** (`Branding`); the bundle ID, Xcode project
 
 ```text
 PostureAnalysisApp/
-  App/                         Composition root, routing, four-tab shell
+  App/                         Composition root, routing, five-tab shell
   AdaptiveTraining/            Adapters to the progression package
   Models/ Preferences/          Domain models and preference stores
   DesignSystem/                 Tokens and shared components

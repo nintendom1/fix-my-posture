@@ -29,7 +29,11 @@ enum SettingsHomeSection: Hashable {
 @MainActor
 @Observable
 final class SettingsViewModel {
-    var path: [SettingsDestination] = []
+    /// Kept by the router, so choosing the selected tab again can return Settings to its root.
+    var path: [SettingsDestination] {
+        get { router.settingsPath }
+        set { router.settingsPath = newValue }
+    }
 
     var spokenCoachingEnabled: Bool {
         didSet { preferences.workoutCoachCoachMuted = !spokenCoachingEnabled }
@@ -124,7 +128,9 @@ final class SettingsViewModel {
     /// Where the story is after the last "Next day".
     private(set) var storyDayNote: String?
 
-    let latestAssessmentID: UUID?
+    /// Asked each time: Settings lasts as long as the app, and assessments come and go meanwhile.
+    private let latestAssessment: @MainActor () -> UUID?
+    var latestAssessmentID: UUID? { latestAssessment() }
     /// The developer notification preview, when it could be built.
     let notificationPreview: NotificationPreviewViewModel?
     /// The developer persona diagnostics page, when its dependencies are available.
@@ -161,7 +167,7 @@ final class SettingsViewModel {
         preferences: any AppPreferencesStoring,
         router: AppRouter,
         reminderManager: (any WorkoutReminderManaging)? = nil,
-        latestAssessmentID: UUID? = nil,
+        latestAssessmentID: @escaping @MainActor () -> UUID? = { nil },
         notificationPreview: NotificationPreviewViewModel? = nil,
         personaDebug: PersonaDebugViewModel? = nil,
         adaptiveDebug: AdaptiveDebugViewModel? = nil,
@@ -176,7 +182,7 @@ final class SettingsViewModel {
         self.preferences = preferences
         self.router = router
         self.reminderManager = reminderManager
-        self.latestAssessmentID = latestAssessmentID
+        latestAssessment = latestAssessmentID
         self.notificationPreview = notificationPreview
         self.personaDebug = personaDebug
         self.adaptiveDebug = adaptiveDebug
@@ -207,6 +213,20 @@ final class SettingsViewModel {
         extraPersonableEnabled = preferences.extraPersonableEnabled
     }
 
+    /// Reads again what a workout or the posture camera can change while Settings is out of sight.
+    func refreshPreferences() {
+        func update<Value: Equatable>(_ keyPath: ReferenceWritableKeyPath<SettingsViewModel, Value>, to value: Value) {
+            if self[keyPath: keyPath] != value { self[keyPath: keyPath] = value }
+        }
+        update(\.spokenCoachingEnabled, to: !preferences.workoutCoachCoachMuted)
+        update(\.voiceCommandsEnabled, to: !preferences.workoutCoachMicMuted)
+        update(\.cameraTiltCompensationEnabled, to: preferences.cameraTiltCompensationEnabled)
+        update(\.showHorizonLine, to: preferences.showHorizonLine)
+        update(\.showAlignmentTargets, to: preferences.showAlignmentTargets)
+        update(\.feedbackRefreshRate, to: preferences.feedbackRefreshRate)
+        storyDayNote = nil
+    }
+
     var workoutRemindersEnabled: Bool {
         get { workoutReminderSettings.enabled }
         set { updateReminderSettings { $0.enabled = newValue } }
@@ -234,7 +254,7 @@ final class SettingsViewModel {
     }
 
     func openCalibration(kind: CalibrationKind) {
-        guard calibration == nil else { return }
+        guard !path.contains(.calibration) else { return }
         guard let makeCalibration else {
             adaptiveTraining?.showCalibrationUnavailableNotice()
             return
@@ -244,15 +264,12 @@ final class SettingsViewModel {
             return
         }
         calibration = model
-        router.isCalibratingInSettings = true
-        while path.last == .calibration { path.removeLast() }
         path.append(.calibration)
     }
 
     private func finishCalibration() {
         while path.last == .calibration { path.removeLast() }
         calibration = nil
-        router.isCalibratingInSettings = false
         adaptiveTraining?.refresh()
     }
 
@@ -261,13 +278,8 @@ final class SettingsViewModel {
         path.removeLast()
     }
 
-    func done() {
-        router.dismissFullScreen()
-    }
-
     func openLatestAssessment() {
         guard let latestAssessmentID else { return }
-        router.dismissFullScreen()
         router.open(.assessment(id: latestAssessmentID))
     }
 

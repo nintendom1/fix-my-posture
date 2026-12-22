@@ -59,8 +59,8 @@ struct TabBarStyle: Equatable {
         hairlineColor: TabBarColor(hex: RePhaseColors.Hex.mutedInk, alpha: 0.18),
         selectedColor: TabBarColor(hex: RePhaseColors.Hex.ink),
         inactiveColor: TabBarColor(hex: RePhaseColors.Hex.mutedInk, alpha: 0.45),
-        // Fits inside one of four items on the narrowest phone (375 pt) and inside the 49 pt bar.
-        selectionPlate: TabBarSelectionPlate(color: TabBarColor(hex: RePhaseColors.Hex.mint), width: 76, height: 46),
+        // Fits inside one of five items on the narrowest phone (375 pt) and inside the 49 pt bar.
+        selectionPlate: TabBarSelectionPlate(color: TabBarColor(hex: RePhaseColors.Hex.mint), width: 72, height: 46),
         titleFont: TabBarTitleFont(pointSize: 11, weight: .medium, rounded: true),
         selectedTitleFont: TabBarTitleFont(pointSize: 11, weight: .semibold, rounded: true)
     )

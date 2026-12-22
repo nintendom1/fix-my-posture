@@ -148,6 +148,27 @@ final class AdaptiveInvitationPolicyTests: XCTestCase {
         XCTAssertFalse(model.isPresented)
     }
 
+    /// Settings used to cover the whole app, and the invitation still never appears over it.
+    func testNothingShowsOverSettingsAndOpeningItHidesTheInvitation() {
+        let router = AppRouter(selectedTab: .settings)
+        let fixedNow = now
+        let model = AdaptiveInvitationModel(preferences: InMemoryPreferences(),
+                                            provider: FakeInvitationProvider(status: .needsCalibration),
+                                            router: router, now: { fixedNow })
+        model.evaluate(now: now)
+        XCTAssertFalse(model.isPresented)
+
+        router.select(.routines)
+        model.evaluate(now: now)
+        XCTAssertTrue(model.isPresented)
+        model.selectedTabDidChange(to: .progress)
+        XCTAssertTrue(model.isPresented, "another tab leaves it up")
+
+        router.select(.settings)
+        model.selectedTabDidChange(to: .settings)
+        XCTAssertFalse(model.isPresented)
+    }
+
     func testInvitationCopyListAndWordingScanCoverTheSheetStrings() throws {
         XCTAssertEqual(AdaptiveInvitationCopy.all, [
             "Adaptive Training",

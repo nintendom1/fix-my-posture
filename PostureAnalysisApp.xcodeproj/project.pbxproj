@@ -693,6 +693,7 @@
 		A10000012B00000000013109 /* StoryText.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000012B00000000013109 /* StoryText.swift */; };
 		A10000012B00000000013110 /* StoryPane.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000012B00000000013110 /* StoryPane.swift */; };
 		A10000012B00000000013111 /* StoryHistoryView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000012B00000000013111 /* StoryHistoryView.swift */; };
+		A10000012B00000000013112 /* SettingsTabTests.swift in TestSources */ = {isa = PBXBuildFile; fileRef = B10000012B00000000013112 /* SettingsTabTests.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -1394,6 +1395,7 @@
 		B10000012B00000000013109 /* StoryText.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StoryText.swift; sourceTree = "<group>"; };
 		B10000012B00000000013110 /* StoryPane.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StoryPane.swift; sourceTree = "<group>"; };
 		B10000012B00000000013111 /* StoryHistoryView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StoryHistoryView.swift; sourceTree = "<group>"; };
+		B10000012B00000000013112 /* SettingsTabTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsTabTests.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -1778,6 +1780,7 @@
 				B10000012B00000000013096 /* WorkoutButtonsTests.swift */,
 				B10000012B00000000013097 /* StoryChooserBackTests.swift */,
 				B10000012B00000000013100 /* WorkoutSkipCardTests.swift */,
+				B10000012B00000000013112 /* SettingsTabTests.swift */,
 			);
 			path = Tests;
 			sourceTree = "<group>";
@@ -3520,6 +3523,7 @@
 				A10000012B00000000013097 /* StoryChooserBackTests.swift in TestSources */,
 				A10000012B00000000013098 /* FingerTap.swift in TestSources */,
 				A10000012B00000000013100 /* WorkoutSkipCardTests.swift in TestSources */,
+				A10000012B00000000013112 /* SettingsTabTests.swift in TestSources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

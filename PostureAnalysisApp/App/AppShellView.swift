@@ -54,21 +54,18 @@ struct AppShellView: View {
     private var tabView: some View {
         TabView(selection: selectionBinding) {
             ForEach(AppTab.allCases) { tab in
-                NavigationStack(path: pathBinding(for: tab)) {
-                    tabRoot(tab)
-                        .navigationDestination(for: AppRoute.self, destination: destination(for:))
-                }
-                .modifier(TabChangeModifier(tab: tab, selected: router.selectedTab))
-                .tabItem {
-                    Label {
-                        Text(tab.title)
-                    } icon: {
-                        // The tab bar fills every symbol by default; only the selected one should be filled.
-                        Image(material: tab.materialIcon)
-                            .environment(\.symbolVariants, tab == router.selectedTab ? .fill : .none)
+                tabStack(tab)
+                    .modifier(TabChangeModifier(tab: tab, selected: router.selectedTab))
+                    .tabItem {
+                        Label {
+                            Text(tab.title)
+                        } icon: {
+                            // The tab bar fills every symbol by default; only the selected one should be filled.
+                            Image(material: tab.materialIcon)
+                                .environment(\.symbolVariants, tab == router.selectedTab ? .fill : .none)
+                        }
                     }
-                }
-                .tag(tab)
+                    .tag(tab)
             }
         }
         .tint(Color(hex: TabBarStyle.design.tintHex(for: router.selectedTab)))
@@ -103,6 +100,7 @@ struct AppShellView: View {
             environment.audioDirector.setArea(area)
         }
         .onChange(of: router.selectedTab) { _, tab in
+            environment.adaptiveInvitation.selectedTabDidChange(to: tab)
             guard !reduceMotion, let index = AppTab.allCases.firstIndex(of: tab) else { return }
             // After this update, so the bar already shows the filled symbol.
             Task { @MainActor in TabBarBounce.bounceItem(at: index) }
@@ -120,6 +118,19 @@ struct AppShellView: View {
         .onChange(of: router.presentedFullScreenRoute) { _, route in
             environment.adaptiveInvitation.fullScreenRouteDidChange(to: route)
             if route == nil { environment.story.workoutFlowDidClose() }
+        }
+    }
+
+    /// A tab's navigation stack. Settings brings its own, because its pages are not app routes.
+    @ViewBuilder
+    private func tabStack(_ tab: AppTab) -> some View {
+        if tab == .settings {
+            SettingsTab(environment: environment)
+        } else {
+            NavigationStack(path: pathBinding(for: tab)) {
+                tabRoot(tab)
+                    .navigationDestination(for: AppRoute.self, destination: destination(for:))
+            }
         }
     }
 
@@ -152,6 +163,9 @@ struct AppShellView: View {
                 state: environment.postureHomeViewModel.state,
                 send: environment.postureHomeViewModel.send
             )
+        case .settings:
+            // `tabStack` shows it.
+            EmptyView()
         }
     }
 
@@ -200,15 +214,13 @@ struct AppShellView: View {
         case .importPosturePhoto(let view):
             PhotoAssessmentFlowScreen(initialView: view, launchSource: .library)
         case .settings:
-            settingsScreen
+            screen(for: .settings)
         }
     }
 
     @ViewBuilder
     private func fullScreenDestination(for route: AppRoute) -> some View {
         switch route {
-        case .settings:
-            settingsScreen
         case .workout(let exerciseID, let routineID):
             WorkoutCoachView(model: environment.workoutCoachFactory.makeWorkout(
                 exerciseID: exerciseID,
@@ -229,34 +241,6 @@ struct AppShellView: View {
         default:
             EmptyView()
         }
-    }
-
-    private var settingsScreen: some View {
-        let environment = self.environment
-        let viewModel = SettingsViewModel(
-            preferences: environment.preferences,
-            router: router,
-            reminderManager: environment.workoutReminderCoordinator,
-            latestAssessmentID: environment.postureHomeViewModel.state.assessments.first?.id,
-            notificationPreview: environment.makeNotificationPreviewViewModel(),
-            personaDebug: environment.makePersonaDebugViewModel(),
-            adaptiveDebug: environment.makeAdaptiveDebugViewModel(),
-            workoutRecordings: environment.makeWorkoutRecordingsViewModel(),
-            soundDidChange: { [weak environment] in environment?.audioDirector.preferencesChanged() },
-            endStoryWeek: { [weak environment] in environment?.storyKeeper.resetWeek() },
-            advanceStoryDay: { [weak environment] in environment?.storyKeeper.advanceDay() ?? "" },
-            restartStory: { [weak environment] in environment?.storyKeeper.resetStory() },
-            makeCalibration: { [weak environment] kind, onFinish in
-                environment?.makeCalibrationViewModel(kind: kind, onFinish: onFinish)
-            }
-        )
-        if let coordinator = environment.adaptiveCoordinator {
-            viewModel.adaptiveTraining = AdaptiveTrainingSettingsViewModel(
-                provider: coordinator,
-                openCalibration: { [weak viewModel] kind in viewModel?.openCalibration(kind: kind) }
-            )
-        }
-        return SettingsScreen(viewModel: viewModel)
     }
 
     private var selectionBinding: Binding<AppTab> {
@@ -356,6 +340,13 @@ private struct ShellMotionModifier: ViewModifier {
     func body(content: Content) -> some View {
         content.environment(\.motionPolicy, MotionPolicy.resolve(reduceMotion: reduceMotion))
     }
+}
+
+/// The Settings tab. A view of its own, so its view model is not made before the tab is first shown.
+private struct SettingsTab: View {
+    let environment: AppEnvironment
+
+    var body: some View { SettingsScreen(viewModel: environment.settingsViewModel) }
 }
 
 private struct ProgressRouteView: View {

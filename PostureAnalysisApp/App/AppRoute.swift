@@ -31,7 +31,7 @@ enum AppRoute: Codable, Hashable, Identifiable {
 
     var owningTab: AppTab {
         switch self {
-        case .train, .library, .exercise, .workout, .todaySession, .calibration, .workoutComplete, .settings:
+        case .train, .library, .exercise, .workout, .todaySession, .calibration, .workoutComplete:
             return .train
         case .routines, .routine, .routineEditor:
             return .routines
@@ -40,12 +40,14 @@ enum AppRoute: Codable, Hashable, Identifiable {
         case .posture, .postureHistory, .assessment, .livePostureCheck, .photoAssessment,
              .capturePosturePhoto, .importPosturePhoto:
             return .posture
+        case .settings:
+            return .settings
         }
     }
 
     var isPresentedFullScreen: Bool {
         switch self {
-        case .settings, .workout, .todaySession, .calibration, .livePostureCheck:
+        case .workout, .todaySession, .calibration, .livePostureCheck:
             return true
         default:
             return false
@@ -58,6 +60,7 @@ enum AppTab: String, CaseIterable, Identifiable {
     case routines
     case progress
     case posture
+    case settings
 
     var id: Self { self }
 
@@ -67,6 +70,7 @@ enum AppTab: String, CaseIterable, Identifiable {
         case .routines: return "Routines"
         case .progress: return "Progress"
         case .posture: return "Posture"
+        case .settings: return "Settings"
         }
     }
 
@@ -76,6 +80,7 @@ enum AppTab: String, CaseIterable, Identifiable {
         case .routines: return "format_list_numbered"
         case .progress: return "monitoring"
         case .posture: return "accessibility_new"
+        case .settings: return "settings"
         }
     }
 }

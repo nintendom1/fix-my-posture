@@ -108,15 +108,6 @@ final class TrainHomeViewModelTests: XCTestCase {
         XCTAssertEqual(router.presentedFullScreenRoute, .workout(exerciseID: .airSquat, routineID: nil))
     }
 
-    func testGearOpensSettings() {
-        let router = AppRouter()
-        let viewModel = makeViewModel(routines: MemoryRoutineRepository(entries: []), router: router)
-
-        viewModel.send(.openSettings)
-
-        XCTAssertEqual(router.presentedFullScreenRoute, .settings)
-    }
-
     func testPersonaIntroAppearsWhenEnabledAndDismissalPersists() {
         let preferences = InMemoryPreferences()
         preferences.workoutReminderSettings = WorkoutReminderSettings(enabled: true, style: .character)

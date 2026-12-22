@@ -94,13 +94,11 @@ final class TrainHomeViewModel: TrainHomeViewModeling {
             router.open(.workout(exerciseID: id, routineID: nil))
         case .createRoutine:
             router.open(.routineEditor(id: nil))
-        case .openSettings:
-            router.open(.settings)
         case .dismissPersonaIntro:
             preferences.personaIntroCardDismissed = true
             state.showsPersonaIntro = false
         case .openPersonaSettings:
-            router.present(.settings)
+            router.open(.settings)
         case .openLibrary:
             router.open(.library)
         case .openHistory:

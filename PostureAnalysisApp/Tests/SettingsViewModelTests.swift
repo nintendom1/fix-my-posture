@@ -72,30 +72,43 @@ final class SettingsViewModelTests: XCTestCase {
         XCTAssertEqual(try store.loadFacts().calibrations.count, 1)
     }
 
-    func testDismissingSettingsResetsTheCalibrationFlag() {
-        let router = AppRouter()
-        router.present(.settings)
-        router.isCalibratingInSettings = true
+    /// Settings lasts as long as the app, so a calibration that left its page some other way must not block the next.
+    func testACalibrationCanStartAgainAfterItsPageIsGone() {
+        let engine = AdaptiveTrainingEngine(store: InMemoryAdaptiveTrainingStore(), builtExerciseIDs: [],
+                                            calendar: Calendar(identifier: .gregorian))
+        let coordinator = AdaptiveTrainingCoordinator(engine: engine, bridge: ExerciseVariantBridge())
+        let settings = SettingsViewModel(
+            preferences: InMemoryPreferences(), router: AppRouter(),
+            makeCalibration: { CalibrationViewModel(coordinator: coordinator, kind: $0, onFinish: $1) }
+        )
+        settings.openCalibration(kind: .initial)
+        settings.path = []
 
-        router.dismissFullScreen()
+        settings.openCalibration(kind: .addFamily)
 
-        XCTAssertFalse(router.isCalibratingInSettings)
+        XCTAssertEqual(settings.path, [.calibration])
+        XCTAssertEqual(settings.calibration?.kind, .addFamily)
     }
 
-    func testReplacingSettingsWithAnotherFullScreenRouteResetsTheCalibrationFlag() {
-        let router = AppRouter()
-        router.present(.settings)
-        router.isCalibratingInSettings = true
-        router.present(.settings)
-        XCTAssertTrue(router.isCalibratingInSettings, "Presenting Settings again keeps its calibration.")
+    func testReturningToSettingsShowsWhatChangedMeanwhile() {
+        let preferences = InMemoryPreferences()
+        let settings = makeViewModel(preferences: preferences)
+        // In a workout, then in the posture camera.
+        preferences.workoutCoachCoachMuted = true
+        preferences.workoutCoachMicMuted = true
+        preferences.cameraTiltCompensationEnabled.toggle()
+        preferences.showHorizonLine.toggle()
+        preferences.showAlignmentTargets.toggle()
+        preferences.feedbackRefreshRate = 10
 
-        router.open(.livePostureCheck)
-        XCTAssertFalse(router.isCalibratingInSettings)
+        settings.refreshPreferences()
 
-        router.present(.settings)
-        router.isCalibratingInSettings = true
-        router.present(.workout(exerciseID: nil, routineID: nil))
-        XCTAssertFalse(router.isCalibratingInSettings)
+        XCTAssertFalse(settings.spokenCoachingEnabled)
+        XCTAssertFalse(settings.voiceCommandsEnabled)
+        XCTAssertEqual(settings.cameraTiltCompensationEnabled, preferences.cameraTiltCompensationEnabled)
+        XCTAssertEqual(settings.showHorizonLine, preferences.showHorizonLine)
+        XCTAssertEqual(settings.showAlignmentTargets, preferences.showAlignmentTargets)
+        XCTAssertEqual(settings.feedbackRefreshRate, 10)
     }
 
     func testMissingCalibrationFactoryShowsNoticeWithoutPushing() {
@@ -343,21 +356,24 @@ final class SettingsViewModelTests: XCTestCase {
         XCTAssertEqual(viewModel.path, destinations)
     }
 
-    func testLatestAssessmentDiagnosticsLinkDismissesSettingsAndOpensAssessment() {
+    func testLatestAssessmentDiagnosticsLinkOpensTheNewestAssessmentOfTheMoment() {
         let router = AppRouter()
-        let assessmentID = UUID()
+        var assessmentID: UUID?
         router.open(.settings)
         let viewModel = SettingsViewModel(
             preferences: InMemoryPreferences(),
             router: router,
-            latestAssessmentID: assessmentID
+            latestAssessmentID: { assessmentID }
         )
+        XCTAssertNil(viewModel.latestAssessmentID)
+        let saved = UUID()
+        assessmentID = saved
 
         viewModel.openLatestAssessment()
 
         XCTAssertNil(router.presentedFullScreenRoute)
         XCTAssertEqual(router.selectedTab, .posture)
-        XCTAssertEqual(router.path(for: .posture), [.assessment(id: assessmentID)])
+        XCTAssertEqual(router.path(for: .posture), [.assessment(id: saved)])
     }
 
     func testTiltWarningsDefaultOnAndPersistThroughUserDefaults() {

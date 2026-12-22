@@ -329,20 +329,21 @@ final class WorkoutRemindersTests: XCTestCase {
 
     func testNotificationTapDuringSettingsCalibrationLeavesSettingsOpen() {
         let router = AppRouter()
-        router.present(.settings)
-        router.isCalibratingInSettings = true
+        router.open(.settings)
+        router.settingsPath = [.adaptiveTraining, .calibration]
         let coordinator = makeCoordinator(router: router)
 
         coordinator.handleTap(.exercise(.airSquat))
 
-        XCTAssertEqual(router.presentedFullScreenRoute, .settings)
-        XCTAssertEqual(router.selectedTab, .train)
-        XCTAssertEqual(router.path(for: .train), [])
+        XCTAssertNil(router.presentedFullScreenRoute)
+        XCTAssertEqual(router.selectedTab, .settings)
+        XCTAssertEqual(router.settingsPath, [.adaptiveTraining, .calibration])
     }
 
     func testNotificationTapInSettingsWithoutCalibrationStillStartsTheTarget() {
         let router = AppRouter()
-        router.present(.settings)
+        router.open(.settings)
+        router.settingsPath = [.workoutReminders]
         let coordinator = makeCoordinator(router: router)
 
         coordinator.handleTap(.exercise(.airSquat))

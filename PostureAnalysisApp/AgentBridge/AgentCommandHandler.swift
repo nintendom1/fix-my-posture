@@ -97,6 +97,7 @@ final class AgentCommandHandler {
         for tab in AppTab.allCases {
             paths[tab.rawValue] = .array(router.path(for: tab).map { .string(String(describing: $0)) })
         }
+        paths[AppTab.settings.rawValue] = .array(router.settingsPath.map { .string(String(describing: $0)) })
         var data: [String: AgentJSON] = [
             "sandbox": .bool(config.sandbox),
             "tab": .string(router.selectedTab.rawValue),
@@ -237,7 +238,7 @@ final class AgentCommandHandler {
         case .tab(let tab):
             router.dismissFullScreen()
             router.selectedTab = tab
-            router.setPath([], for: tab)
+            router.popToRoot(tab)
         case .route(let route): router.open(route)
         case .root: router.showTrainRoot()
         case .dismiss: router.dismissFullScreen()
@@ -255,14 +256,14 @@ final class AgentCommandHandler {
         switch command.action {
         case "selectTab":
             guard let raw = command.argument, let tab = AppTab(rawValue: raw) else {
-                return .failure(n: n, command: "action", "selectTab needs an argument: train, routines, progress or posture.")
+                return .failure(n: n, command: "action", "selectTab needs an argument: train, routines, progress, posture or settings.")
             }
             router.select(tab)
         case "popToRoot":
             guard let raw = command.argument, let tab = AppTab(rawValue: raw) else {
                 return .failure(n: n, command: "action", "popToRoot needs a tab argument.")
             }
-            router.setPath([], for: tab)
+            router.popToRoot(tab)
         case "dismissFullScreen":
             router.dismissFullScreen()
         case "continueStory":

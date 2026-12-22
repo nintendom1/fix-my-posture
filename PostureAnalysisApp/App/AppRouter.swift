@@ -11,18 +11,17 @@ enum StoryRequest: Equatable {
     case rating(Int)
 }
 
-/// Navigation state shared by the four tab stacks. This type has no SwiftUI dependency.
+/// Navigation state shared by the tab stacks. This type has no SwiftUI dependency.
 @MainActor
 @Observable
 final class AppRouter {
     var selectedTab: AppTab
     private(set) var paths: [AppTab: [AppRoute]]
-    private(set) var presentedFullScreenRoute: AppRoute? {
-        // Leaving Settings, by dismissal or by another full-screen route replacing it, ends its calibration.
-        didSet { if presentedFullScreenRoute != .settings { isCalibratingInSettings = false } }
-    }
-    /// True while Settings owns a pushed calibration, so reminder taps leave that flow in place.
-    var isCalibratingInSettings = false
+    private(set) var presentedFullScreenRoute: AppRoute?
+    /// The pages open in the Settings tab, which have their own type and so are not in `paths`.
+    var settingsPath: [SettingsDestination] = []
+    /// True while Settings has a calibration open, so reminder taps leave that flow in place.
+    var isCalibratingInSettings: Bool { settingsPath.contains(.calibration) }
     /// True while the Continue Story overlay is up. It sits above the tab view, not in a stack or a cover, so Home
     /// can dissolve underneath it.
     private(set) var isStoryOpen = false
@@ -56,21 +55,31 @@ final class AppRouter {
             selectedTab = tab
             return
         }
-        paths[tab] = []
+        popToRoot(tab)
     }
 
-    /// Pushes into the route's owning stack, or presents settings and the workout camera full screen.
+    /// Empties a tab's stack. A calibration open in Settings stays: it has its own way out, which asks first.
+    func popToRoot(_ tab: AppTab) {
+        paths[tab] = []
+        if tab == .settings, !isCalibratingInSettings { settingsPath = [] }
+    }
+
+    /// Pushes into the route's owning stack, or presents the workout camera and the other full-screen routes. Settings
+    /// is a tab's root, so opening it goes there.
     func open(_ route: AppRoute) {
         closeStory()
         selectedTab = route.owningTab
-        if route.isPresentedFullScreen {
+        if route == .settings {
+            presentedFullScreenRoute = nil
+            popToRoot(.settings)
+        } else if route.isPresentedFullScreen {
             presentedFullScreenRoute = route
         } else {
             paths[route.owningTab, default: []].append(route)
         }
     }
 
-    /// Presents a full-screen route (settings or the workout camera) over the current tab without switching tabs.
+    /// Presents a full-screen route (such as the workout camera) over the current tab without switching tabs.
     func present(_ route: AppRoute) {
         guard route.isPresentedFullScreen else { return open(route) }
         closeStory()
@@ -78,7 +87,7 @@ final class AppRouter {
     }
 
     /// Opens the Continue Story overlay from Home. Direct Training never goes through it, and a full-screen route
-    /// (a workout, Settings) keeps the screen, so the overlay does not open over one.
+    /// (such as a workout) keeps the screen, so the overlay does not open over one.
     func openStory(at date: Date = Date(), scene: String? = nil) {
         openStory(at: date, request: scene.map(StoryRequest.developer))
     }

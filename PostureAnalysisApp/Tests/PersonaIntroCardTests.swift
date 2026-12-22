@@ -51,17 +51,17 @@ final class PersonaIntroCardTests: XCTestCase {
     }
 
     @MainActor
-    func testOpenPersonaSettingsPresentsSettingsWithoutSwitchingTabs() {
+    func testOpenPersonaSettingsGoesToTheSettingsTab() {
         let preferences = InMemoryPreferences()
         let trainRouter = AppRouter()
         makeTrainViewModel(preferences: preferences, router: trainRouter).send(.openPersonaSettings)
-        XCTAssertEqual(trainRouter.selectedTab, .train)
-        XCTAssertEqual(trainRouter.presentedFullScreenRoute, .settings)
+        XCTAssertEqual(trainRouter.selectedTab, .settings)
+        XCTAssertNil(trainRouter.presentedFullScreenRoute)
 
         let postureRouter = AppRouter(selectedTab: .posture)
         makePostureViewModel(preferences: preferences, router: postureRouter).send(.openPersonaSettings)
-        XCTAssertEqual(postureRouter.selectedTab, .posture, "closing Settings returns to the Posture tab")
-        XCTAssertEqual(postureRouter.presentedFullScreenRoute, .settings)
+        XCTAssertEqual(postureRouter.selectedTab, .settings)
+        XCTAssertNil(postureRouter.presentedFullScreenRoute)
     }
 
     @MainActor

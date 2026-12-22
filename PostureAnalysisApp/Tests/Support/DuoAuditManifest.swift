@@ -297,7 +297,7 @@ enum DuoAuditManifest {
 
     // MARK: Tab bar
 
-    /// The four native buttons of the shell's tab bar, which every tab root draws.
+    /// The native buttons of the shell's tab bar, which every tab root draws.
     static var tabBar: [AuditRequirement] {
         AppTab.allCases.indices.map { index in
             var requirement = AuditRequirement(id: "tabBar.tab\(index)", role: .control)
@@ -323,7 +323,7 @@ enum DuoAuditManifest {
             let optional = ["train.hero.cta", "train.hero.primary", "train.hero.alternative", "train.hero.pickAnother",
                             "train.hero.create", "train.lastWorkout"]
                 + (0..<TrainHomeFixtures.designWithToday.exercises.count).map { "train.quickStart.tile\($0)" }
-            let controls = ["train.settings", "train.hero.continue", "train.quickStart.all"]
+            let controls = ["train.hero.continue", "train.quickStart.all"]
             return controls.map { AuditRequirement(id: $0, role: .control) }
                 + optional.map { AuditRequirement(id: $0, role: .control, optional: true) }
                 + [AuditRequirement(id: "train.container", role: .container),
@@ -544,7 +544,7 @@ enum DuoAuditManifest {
                     "Workout reminders", "Camera & framing",
                     "Tilt warnings", "Posture display", "Privacy", "About & medical notice", "Acknowledgements",
                     "Developer diagnostics"]
-        let settings = ["settings.done", "settings.slider.settingsMusicVolume",
+        let settings = ["settings.slider.settingsMusicVolume",
                         "settings.slider.settingsEffectsVolume"] + rows.map { "settings.row.\($0)" }
         let switches = ["Spoken coaching", "Voice commands", "Music", "Effects", "Start by holding position",
                         "Joint angles", "Tilt warnings"].map { rowSwitch in
@@ -558,13 +558,12 @@ enum DuoAuditManifest {
              { AnyView(RoutinesFixtures.designTabView) }),
             ("progress", progress, { AnyView(ProgressFixtures.designTabView()) }),
             ("posture", posture, { AnyView(PostureFixtures.designTabView()) }),
-            ("settings", settings, { AnyView(SettingsFixtures.screen()) })
+            ("settings", settings, { AnyView(SettingsFixtures.tabView()) })
         ]
         return roots.map { screen, controls, make in
             ScreenState(screen: screen, state: "root", variant: "base", sizes: large, make: { _, _ in make() },
                         required: { _ in
-                // Settings is presented over the tabs.
-                (screen == "settings" ? [] : tabBar)
+                tabBar
                     + [AuditRequirement(id: "\(screen).title", role: .text)]
                     + (screen == "settings" ? switches : [])
                     + controls.map { id in

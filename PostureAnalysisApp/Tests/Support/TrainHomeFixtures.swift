@@ -42,7 +42,7 @@ enum TrainHomeFixtures {
         return state
     }
 
-    /// Home in the four-tab shell for any state, optionally with an opening (held at a time by the caller).
+    /// Home in the tab shell for any state, optionally with an opening (held at a time by the caller).
     @MainActor
     static func tabView(_ state: TrainHomeState, opening: OpeningModel? = nil) -> some View {
         TabView(selection: .constant(AppTab.train)) {
@@ -65,6 +65,9 @@ enum TrainHomeFixtures {
             NavigationStack { Color.clear }
                 .tabItem { Label(AppTab.posture.title, systemImage: "figure.stand") }
                 .tag(AppTab.posture)
+            NavigationStack { Color.clear }
+                .tabItem { Label(AppTab.settings.title, systemImage: "gearshape.fill") }
+                .tag(AppTab.settings)
         }
         .tint(Color(hex: TabBarStyle.design.tintHex(for: .train)))
         .environment(\.openingModel, opening)
@@ -91,6 +94,9 @@ enum TrainHomeFixtures {
             NavigationStack { Color.clear }
                 .tabItem { Label(AppTab.posture.title, systemImage: "figure.stand") }
                 .tag(AppTab.posture)
+            NavigationStack { Color.clear }
+                .tabItem { Label(AppTab.settings.title, systemImage: "gearshape.fill") }
+                .tag(AppTab.settings)
         }
         .tint(Color(hex: TabBarStyle.design.tintHex(for: .train)))
     }
@@ -116,6 +122,9 @@ enum TrainHomeFixtures {
             NavigationStack { Color.clear }
                 .tabItem { Label(AppTab.posture.title, systemImage: "figure.stand") }
                 .tag(AppTab.posture)
+            NavigationStack { Color.clear }
+                .tabItem { Label(AppTab.settings.title, systemImage: "gearshape.fill") }
+                .tag(AppTab.settings)
         }
         .tint(Color(hex: TabBarStyle.design.tintHex(for: .train)))
     }
