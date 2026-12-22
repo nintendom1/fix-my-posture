@@ -52,13 +52,7 @@ extension TrainHomeScreen {
     }
 
     private var tileColumns: [GridItem] {
-        if dynamicTypeSize.isAccessibilitySize {
-            return [GridItem(.flexible())]
-        }
-        return [
-            GridItem(.flexible(), spacing: HomeStyle.tightSpacing),
-            GridItem(.flexible(), spacing: HomeStyle.tightSpacing)
-        ]
+        Array(repeating: GridItem(.flexible(), spacing: HomeStyle.tightSpacing), count: homeLayout.tileColumns)
     }
 }
 

@@ -9,7 +9,14 @@ enum WorkoutCameraFixtures {
 
     @MainActor
     static func screen(frameID: String) -> some View {
-        WorkoutCameraDesignFixture(frameID: frameID)
+        WorkoutCameraDesignFixture(frameID: frameID, shape: .phone, insets: nil)
+    }
+
+    /// The same screen on a window of another shape. `insets` stands in for the window's safe area, which the whole
+    /// window is drawn under, so the test names it rather than reading the simulator's.
+    @MainActor
+    static func screen(frameID: String, shape: WindowShape, insets: EdgeInsets) -> some View {
+        WorkoutCameraDesignFixture(frameID: frameID, shape: shape, insets: insets)
     }
 
     static func viewState(frameID: String) -> WorkoutHUDViewState {
@@ -132,6 +139,9 @@ enum WorkoutCameraFixtures {
 @MainActor
 private struct WorkoutCameraDesignFixture: View {
     let frameID: String
+    let shape: WindowShape
+    /// Nil keeps the window's own safe area; set, the fixture draws under it and applies these instead.
+    let insets: EdgeInsets?
 
     @State private var hudRects: [CGRect] = []
 
@@ -142,48 +152,61 @@ private struct WorkoutCameraDesignFixture: View {
     private var coachingTip: CoachingTip? { frameID == "camera-tip" ? WorkoutCameraFixtures.tip() : nil }
 
     var body: some View {
-        GeometryReader { geometry in
-            ZStack {
-                CameraPreviewPattern().ignoresSafeArea()
-
-                if state.visual.overlay == .ghostDemo {
-                    WorkoutGhostOverlayView(liveOverlay: overlay,
-                                            fitOverlay: overlay,
-                                            metrics: metrics,
-                                            motion: exercise.guide.motion,
-                                            cameraView: exercise.cameraView)
-                        .frame(width: geometry.size.width, height: geometry.size.height)
-                }
-                if state.visual.overlay == .repThresholds {
-                    RepThresholdOverlayView(thresholds: state.thresholds, imageSize: overlay.imageSize)
-                        .frame(width: geometry.size.width, height: geometry.size.height)
-                }
-
-                WorkoutJointOverlayView(overlay: overlay, visualState: state.visual)
-                    .frame(width: geometry.size.width, height: geometry.size.height)
-                    .opacity(state.visual.primary == .lost ? 0.2 : 1)
-
-                WorkoutTipOverlayView(tip: coachingTip,
-                                      protectedRects: WorkoutTipLayout.protectedRects(
-                                        pose: overlay.pose,
-                                        envelope: WorkoutTipLayout.envelopeRect(exercise.motionEnvelope,
-                                                                               overlay: overlay,
-                                                                               metrics: metrics,
-                                                                               containerSize: geometry.size),
-                                        containerSize: geometry.size),
-                                      hudRects: hudRects,
-                                      borderTint: coachingTip == nil ? nil : CameraGlass.warning)
-                    .frame(width: geometry.size.width, height: geometry.size.height)
-
-                WorkoutCameraScreen(state: state,
-                                    scheduler: ManualScheduler(clock: ManualClock()),
-                                    isVoiceOverRunning: { false },
-                                    onIntent: { _ in })
+        if let insets {
+            GeometryReader { window in
+                let local = CGSize(width: window.size.width - insets.leading - insets.trailing,
+                                   height: window.size.height - insets.top - insets.bottom)
+                stage(in: local, insets: insets, window: window.size)
+                    .frame(width: local.width, height: local.height)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+                    .offset(x: insets.leading, y: insets.top)
             }
-            .coordinateSpace(name: WorkoutCoachView.coordinateSpace)
-            .onPreferenceChange(WorkoutHUDRects.self) { hudRects = $0 }
+            .ignoresSafeArea()
+            .environment(\.motionPolicy, .reduced)
+        } else {
+            GeometryReader { geometry in
+                stage(in: geometry.size, insets: geometry.safeAreaInsets, window: nil)
+            }
+            .environment(\.motionPolicy, .reduced)
         }
-        .environment(\.motionPolicy, .reduced)
+    }
+
+    private func stage(in size: CGSize, insets: EdgeInsets, window: CGSize?) -> some View {
+        let full = window ?? CGSize(width: size.width + insets.leading + insets.trailing,
+                                    height: size.height + insets.top + insets.bottom)
+        let layout = WorkoutHUDLayout.make(size: full, safeInsets: insets, shape: shape)
+        let region = layout.regions(in: size).stage
+        return ZStack {
+            WorkoutStageView(visual: state.visual,
+                             exercise: exercise,
+                             overlay: overlay,
+                             ghostFitOverlay: overlay,
+                             guideMetrics: metrics,
+                             thresholds: state.thresholds,
+                             holdProgress: { nil },
+                             tip: coachingTip,
+                             hudRects: hudRects,
+                             tipProtectedRects: { size in
+                                 WorkoutTipLayout.protectedRects(
+                                     pose: overlay.pose,
+                                     envelope: WorkoutTipLayout.envelopeRect(exercise.motionEnvelope,
+                                                                            overlay: overlay,
+                                                                            metrics: metrics,
+                                                                            containerSize: size),
+                                     containerSize: size)
+                             }) {
+                CameraPreviewPattern().ignoresSafeArea()
+            }
+            .placed(in: region)
+
+            WorkoutCameraScreen(state: state,
+                                scheduler: ManualScheduler(clock: ManualClock()),
+                                isVoiceOverRunning: { false },
+                                layout: layout,
+                                onIntent: { _ in })
+        }
+        .coordinateSpace(name: WorkoutCoachView.coordinateSpace)
+        .onPreferenceChange(WorkoutHUDRects.self) { hudRects = $0 }
     }
 }
 

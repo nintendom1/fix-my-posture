@@ -24,19 +24,13 @@ struct TooHardOfferView: View {
     let onEasierVersion: () -> Void
     let onDismiss: () -> Void
 
+    var layout: WorkoutHUDLayout = .classic
+
     private let palette = ColorTokens.palette(for: .light)
 
     var body: some View {
-        VStack(spacing: 0) {
-            Spacer(minLength: 0)
-                .allowsHitTesting(false)
-            card
-            // The bottom controls (Done, Pause, rest) stay reachable.
-            Spacer()
-                .frame(height: 196)
-                .allowsHitTesting(false)
-        }
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        card.designAnchor("camera.tooHardCard")
+            .modifier(WorkoutCardPlacement(layout: layout, classicTop: 0, hugsBottom: true))
     }
 
     private var card: some View {
@@ -76,7 +70,7 @@ struct TooHardOfferView: View {
         .padding(.horizontal, 16)
         .padding(.bottom, 14)
         .padding(.top, 6)
-        .frame(maxWidth: 360)
+        .frame(maxWidth: layout.kind == .split ? 580 : 360)
         .cameraCard(in: RoundedRectangle(cornerRadius: 24, style: .continuous))
         .padding(.horizontal, 24)
         .environment(\.colorScheme, .light)
@@ -106,7 +100,7 @@ struct TooHardOfferView: View {
                     .multilineTextAlignment(.center)
             }
             .frame(maxWidth: .infinity, minHeight: 64)
-            .padding(.horizontal, 6)
+            .padding(.horizontal, layout.kind == .split ? 16 : 6)
             .background(tint.opacity(CameraGlass.choiceFillOpacity), in: RoundedRectangle(cornerRadius: 18, style: .continuous))
             .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous).strokeBorder(tint, lineWidth: 2))
             .contentShape(RoundedRectangle(cornerRadius: 18, style: .continuous))

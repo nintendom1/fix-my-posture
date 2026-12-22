@@ -1,0 +1,296 @@
+import Observation
+import StoryProgress
+import SwiftUI
+import UIKit
+import XCTest
+@testable import PostureAnalysisApp
+
+@Observable
+final class ShapeBox {
+    var shape: WindowShape = .phone
+}
+
+final class Probe {
+    var tokens: Set<UUID> = []
+}
+
+struct ProbeView: View {
+    let probe: Probe
+    @State var token = UUID()
+    var body: some View {
+        Color.clear.frame(height: 30).onAppear { probe.tokens.insert(token) }
+    }
+}
+
+struct Host: View {
+    let box: ShapeBox
+    let model: StoryPlayerModel
+    let probe: Probe
+    var body: some View {
+        StoryPlayerView(model: model, safeInsets: EdgeInsets(top: 82, leading: 0, bottom: 34, trailing: 0),
+                        onClose: {}) { ProbeView(probe: probe) }
+            .ignoresSafeArea()
+            .environment(\.windowShape, box.shape)
+    }
+}
+
+
+/// Home, the story and the rating screen drawn in each foldable shape. The anchors keep clear of the fold, the gutter
+/// and the dock strip, and folding mid-line or at the chooser keeps what the person was doing.
+@MainActor
+final class DuoScreenRenderTests: XCTestCase {
+    private let shortSize = CGSize(width: 466, height: 678)
+    private let wideSize = CGSize(width: 951, height: 669)
+    private let uprightSize = CGSize(width: 669, height: 951)
+    private let fold = CGRect(x: 0, y: 455.5, width: 669, height: 40)
+    private let gutter = CGRect(x: 455.5, y: 0, width: 40, height: 669)
+
+    private var shapes: [(name: String, shape: WindowShape, size: CGSize, insets: EdgeInsets)] {
+        [("short", .short, shortSize, EdgeInsets(top: 0, leading: 0, bottom: 34, trailing: 84)),
+         ("wide", .wide(gutter: nil), wideSize, EdgeInsets(top: 0, leading: 0, bottom: 34, trailing: 84)),
+         ("book", .wide(gutter: gutter), wideSize, EdgeInsets(top: 0, leading: 0, bottom: 34, trailing: 84)),
+         ("laptop", .laptop(fold: fold), uprightSize, EdgeInsets(top: 82, leading: 0, bottom: 34, trailing: 0))]
+    }
+
+    private func save(_ image: UIImage, _ name: String) {
+        let url = URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+            .appendingPathComponent("build/design/duo", isDirectory: true)
+        try? FileManager.default.createDirectory(at: url, withIntermediateDirectories: true)
+        try? image.pngData()?.write(to: url.appendingPathComponent("\(name).png"), options: .atomic)
+    }
+
+    /// A scene where she stands the whole way, with a line before the workout step.
+    private static let sceneJSON = #"""
+    {
+      "id": "duo", "kind": "intro", "order": 0, "title": "Duo", "entry": "d1",
+      "nodes": [
+        {"type": "stage", "id": "d1", "backdrop": {"visible": true, "focus": 1, "scale": 1.05},
+         "sprite": {"visible": true, "expression": "smile", "scale": 1}},
+        {"type": "line", "id": "d2", "speaker": "companion", "expression": "smile", "text": "“Hi there.”"},
+        {"type": "line", "id": "d3", "speaker": "companion", "text": "“Go on.”"},
+        {"type": "workout", "id": "d4"},
+        {"type": "end", "id": "d5"}
+      ]
+    }
+    """#
+
+    private func storyModel(at node: String) throws -> StoryPlayerModel {
+        let content = try XCTUnwrap(StoryContent.make(
+            sceneData: ["duo.json": Data(Self.sceneJSON.utf8)],
+            storyData: Data(#"{"order": ["duo"], "grades": [{"letter": "S", "minimumScore": 7}], "placeholder": true, "speakerNames": {"me": "Me", "companion": null}}"#.utf8)))
+        let model = StoryPlayerModel(script: content.script, speakerNames: content.speakerNames, storyWorkouts: 5, seed: 3)
+        model.revealsInstantly = true
+        if node == "n13" {
+            // Reached by playing the line before it, so that line is the last one said.
+            model.resume(scene: "duo", node: "d3", picks: [:], result: nil)
+            model.revealAll()
+            _ = model.tap()
+        } else {
+            model.resume(scene: "duo", node: "d2", picks: [:], result: nil)
+            model.revealAll()
+        }
+        return model
+    }
+
+    private func chooser() -> some View {
+        StoryWorkoutChooser(today: StoryWorkoutEntry(title: "Today's Session", option: .todaySession),
+                            routines: [StoryWorkoutEntry(title: "Upper Body", option: .routine(UUID()))],
+                            onLaunch: { _ in }, onNotToday: {})
+    }
+
+    // MARK: Home
+
+    func testHomeInEachShape() throws {
+        // She is present from day 3, so her size in each shape can be judged.
+        var present = TrainHomeFixtures.designWithToday
+        present.story = StoryHomeState(cycle: 1, day: 3, filledDays: 2)
+        for item in shapes {
+            let result = try SnapshotHost.render(
+                ZStack {
+                    HomeBackground()
+                    TrainHomeScreen(state: present, send: { _ in })
+                }
+                // The dock strip on the right is a safe area on the phone.
+                .safeAreaPadding(.trailing, item.insets.trailing)
+                .environment(\.windowShape, item.shape),
+                frameId: "duo-home-\(item.name)", testCase: self, size: item.size, motionPolicy: .reduced,
+                settleSeconds: 0.3)
+            save(result.image, "home-\(item.name)")
+            let anchors = result.snapshotMeasuredAnchors
+            let buttons = ["train.hero.continue", "train.hero.primary", "train.hero.alternative", "train.settings"]
+            switch item.shape {
+            case .wide(let gap):
+                let columnX = gap?.maxX ?? item.size.width / 2
+                for name in buttons + ["train.adaptive", "train.quickStart.title"] {
+                    guard let frame = anchors[name] else { continue }
+                    XCTAssertGreaterThanOrEqual(frame.minX, columnX - 0.5, "\(item.name): \(name) is in the right column")
+                    XCTAssertLessThanOrEqual(frame.maxX, item.size.width - 84 + 0.5, "\(item.name): \(name) clears the dock")
+                }
+                XCTAssertNotNil(anchors["train.hero.continue"], item.name)
+            case .laptop(let band):
+                if let hero = anchors["train.hero"] {
+                    XCTAssertLessThanOrEqual(hero.maxY, band.minY - StoryLayout.foldMargin + 0.5,
+                                             "the hero ends a margin above the fold: \(hero)")
+                }
+                for name in buttons {
+                    guard let frame = anchors[name] else { continue }
+                    XCTAssertFalse(frame.insetBy(dx: 0, dy: -StoryLayout.foldMargin + 0.5).intersects(band),
+                                   "\(item.name): \(name) \(frame) is within a margin of the fold")
+                    XCTAssertGreaterThanOrEqual(frame.height, 44 - 0.5, "\(name) is a touch target")
+                }
+                if let adaptive = anchors["train.adaptive"] {
+                    XCTAssertGreaterThanOrEqual(adaptive.minY, band.maxY, "training starts below the fold")
+                }
+            default:
+                for name in buttons {
+                    guard let frame = anchors[name] else { continue }
+                    XCTAssertLessThanOrEqual(frame.maxX, item.size.width - 84 + 0.5, "\(item.name): \(name) clears the dock")
+                }
+            }
+        }
+    }
+
+    // MARK: Story
+
+    func testStoryInEachShape() throws {
+        for item in shapes {
+            for (name, node) in [("line", "n06"), ("workout", "n13")] {
+                let model = try storyModel(at: node)
+                let result = try SnapshotHost.render(
+                    ZStack {
+                        RePhaseColors.porcelain.ignoresSafeArea()
+                        StoryPlayerView(model: model, safeInsets: item.insets, onClose: {}) { self.chooser() }
+                            .ignoresSafeArea()
+                    }
+                    .environment(\.windowShape, item.shape),
+                    frameId: "duo-story-\(item.name)-\(name)", testCase: self, size: item.size,
+                    motionPolicy: .reduced, colorScheme: .light)
+                save(result.image, "story-\(item.name)-\(name)")
+                let anchors = result.snapshotMeasuredAnchors
+                let controls = ["story.close", "story.history", "story.auto", "story.speed", "story.skip"]
+                let blocks = controls + ["story.dialogue", "story.workout"]
+                for id in blocks {
+                    guard let frame = anchors[id] else { continue }
+                    if case .laptop(let band) = item.shape {
+                        XCTAssertFalse(frame.intersects(band), "\(item.name) \(name): \(id) \(frame) crosses the fold")
+                    }
+                    if case .wide(let gap?) = item.shape {
+                        XCTAssertFalse(frame.intersects(gap), "\(item.name) \(name): \(id) crosses the gutter")
+                    }
+                    if case .laptop = item.shape {} else {
+                        XCTAssertLessThanOrEqual(frame.maxX, item.size.width - item.insets.trailing + 0.5,
+                                                 "\(item.name) \(name): \(id) clears the dock")
+                    }
+                }
+                for id in controls {
+                    if let frame = anchors[id] {
+                        XCTAssertGreaterThanOrEqual(frame.width, 44 - 0.5, id)
+                        XCTAssertGreaterThanOrEqual(frame.height, 44 - 0.5, id)
+                    }
+                }
+                if case .laptop(let band) = item.shape {
+                    if name == "workout" {
+                        XCTAssertEqual(model.phase, .awaitingWorkout)
+                        let dialogue = try XCTUnwrap(anchors["story.dialogue"], "the last line stays up at the chooser")
+                        XCTAssertLessThan(dialogue.maxY, band.minY, "the line is in the upright half")
+                        let panel = try XCTUnwrap(anchors["story.workout"])
+                        XCTAssertGreaterThanOrEqual(panel.minY, band.maxY, "the chooser is on the flat half")
+                    } else if let dialogue = anchors["story.dialogue"] {
+                        XCTAssertLessThan(dialogue.maxY, band.minY, "the line stays above the fold")
+                        XCTAssertLessThanOrEqual(dialogue.height, 110 + 0.5, "the box leaves her the room")
+                    }
+                }
+                if case .wide = item.shape, name == "workout" {
+                    XCTAssertNotNil(anchors["story.sprite"], "she stays on the left at the chooser")
+                }
+            }
+        }
+    }
+
+    func testRatingInEachShape() throws {
+        let keys = (1...7).map { "2026-11-0\($0)" }
+        let week = ArchivedCycle(number: 1, dayKeys: keys, creditedDayKeys: Array(keys.prefix(5)), score: 5, grade: "B")
+        let rating = try XCTUnwrap(StoryProgress.weekRating(
+            cycleNumber: 1, state: StoryState(archivedCycles: [week]), now: Date(timeIntervalSince1970: 1_800_000_000),
+            calendar: Calendar(identifier: .gregorian), config: .placeholderDefault))
+        let highlights = [StoryHighlight(exerciseID: "a", exerciseName: "Plank Hold", setSummary: "45 s", kind: .record)]
+        for item in shapes {
+            let result = try SnapshotHost.render(
+                StoryRatingView(rating: rating, highlights: highlights) {}
+                    // As the overlay lays it out: through the safe area, the gym filling the window.
+                    .safeAreaPadding(.top, item.insets.top)
+                    .safeAreaPadding(.bottom, item.insets.bottom)
+                    .safeAreaPadding(.trailing, item.insets.trailing)
+                    .ignoresSafeArea()
+                    .environment(\.reduceMotionRequest, true)
+                    .environment(\.windowShape, item.shape),
+                frameId: "duo-rating-\(item.name)", testCase: self, size: item.size, colorScheme: .light)
+            save(result.image, "rating-\(item.name)")
+            if case .wide(let gap) = item.shape, let days = result.snapshotMeasuredAnchors["rating.days"] {
+                let left = gap?.maxX ?? 0
+                let right = item.size.width - item.insets.trailing
+                XCTAssertEqual(days.midX, (left + right) / 2, accuracy: 1, "centred left of the dock, right of any gutter")
+                XCTAssertGreaterThanOrEqual(days.minX, left)
+                XCTAssertLessThanOrEqual(days.maxX, right)
+            }
+            if case .laptop(let band) = item.shape {
+                for id in ["rating.days", "rating.letter"] {
+                    if let frame = result.snapshotMeasuredAnchors[id] {
+                        XCTAssertLessThan(frame.maxY, band.minY, "\(id) stays above the fold")
+                    }
+                }
+            }
+        }
+    }
+
+    // MARK: Folding mid-line and at the chooser
+
+    private func settle() async { try? await Task.sleep(for: .milliseconds(300)) }
+
+    private func hosted(_ model: StoryPlayerModel, _ box: ShapeBox, _ probe: Probe) -> UIWindow {
+        let window = UIWindow(frame: CGRect(origin: .zero, size: uprightSize))
+        window.rootViewController = UIHostingController(rootView: Host(box: box, model: model, probe: probe))
+        window.makeKeyAndVisible()
+        return window
+    }
+
+    func testFoldingMidLineKeepsTheLineAndItsProgress() async throws {
+        let model = try StoryTestFixtures.model(seed: 3)
+        model.resume(scene: "fixture", node: "n06", picks: ["n07": 0], result: nil)
+        let box = ShapeBox()
+        let window = hosted(model, box, Probe())
+        await settle()
+        let line = model.line?.id
+        let typed = model.revealedCount
+        for shape: WindowShape in [.laptop(fold: fold), .wide(gutter: nil), .short, .phone] {
+            box.shape = shape
+            await settle()
+            XCTAssertEqual(model.line?.id, line, "\(shape)")
+            XCTAssertGreaterThanOrEqual(model.revealedCount, typed, "\(shape): typing is not reset")
+        }
+        window.isHidden = true
+    }
+
+    func testFoldingAtTheChooserKeepsTheChooserAndTheLine() async throws {
+        let model = try StoryTestFixtures.model(seed: 3)
+        model.revealsInstantly = true
+        model.resume(scene: "fixture", node: "n13", picks: ["n07": 0], result: nil)
+        model.revealAll()
+        let box = ShapeBox()
+        let probe = Probe()
+        let window = hosted(model, box, probe)
+        await settle()
+        XCTAssertEqual(model.phase, .awaitingWorkout)
+        let line = model.line?.id
+        XCTAssertEqual(probe.tokens.count, 1)
+        for shape: WindowShape in [.laptop(fold: fold), .phone, .wide(gutter: gutter), .short] {
+            box.shape = shape
+            await settle()
+            XCTAssertEqual(probe.tokens.count, 1, "\(shape): the chooser is the same view, so its page stays")
+            XCTAssertEqual(model.line?.id, line, "\(shape)")
+            XCTAssertEqual(model.phase, .awaitingWorkout)
+        }
+        window.isHidden = true
+    }
+}

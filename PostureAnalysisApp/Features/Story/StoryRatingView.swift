@@ -76,6 +76,7 @@ struct StoryRatingView: View {
     }
 
     @Environment(\.effectiveReduceMotion) private var reduceMotion
+    @Environment(\.windowShape) private var windowShape
     @ScaledMetric(relativeTo: .largeTitle) private var letterSize: CGFloat = 96
     @State private var reveal = StoryRatingReveal()
     @State private var playedFanfare = false
@@ -91,15 +92,23 @@ struct StoryRatingView: View {
 
     var body: some View {
         GeometryReader { proxy in
-            ScrollView {
-                content
-                    .padding(.horizontal, HomeStyle.margin)
-                    .padding(.vertical, HomeStyle.sectionSpacing)
-                    .frame(maxWidth: .infinity, minHeight: proxy.size.height)
-                    .contentShape(Rectangle())
-                    .onTapGesture { advance() }
+            let layout = StoryRatingLayout.make(frame: proxy.frame(in: .global), shape: windowShape)
+            ZStack(alignment: .topLeading) {
+                ScrollView {
+                    content
+                        .frame(maxWidth: layout.maxContentWidth)
+                        .padding(.horizontal, HomeStyle.margin)
+                        .padding(.vertical, HomeStyle.sectionSpacing)
+                        .padding(.leading, layout.leadingReserve)
+                        .frame(maxWidth: .infinity, minHeight: max(0, proxy.size.height - layout.bottomReserve))
+                        .contentShape(Rectangle())
+                        .onTapGesture { advance() }
+                }
+                .scrollBounceBehavior(.basedOnSize)
+                // Keeps the card on the upright half of a laptop.
+                .frame(height: max(0, proxy.size.height - layout.bottomReserve))
+                continueButton(layout.continueButton)
             }
-            .scrollBounceBehavior(.basedOnSize)
         }
         .background { GymBackdrop(focus: 0).ignoresSafeArea() }
         .accessibilityElement(children: .ignore)
@@ -116,6 +125,20 @@ struct StoryRatingView: View {
             audio?.playFanfare(.gradeReveal)
         }
         .task { await play() }
+    }
+
+    /// On a laptop's flat half, under the card. Empty elsewhere; VoiceOver has the whole screen's own action.
+    private func continueButton(_ rect: CGRect) -> some View {
+        TapButton(cue: .menuSelect, action: advance) {
+            Text("Continue")
+                .frame(maxWidth: .infinity, minHeight: rect.height)
+        }
+        .buttonStyle(.rePhasePrimary)
+        .frame(width: rect.width, height: rect.height)
+        .offset(x: rect.minX, y: rect.minY)
+        .opacity(rect.isEmpty ? 0 : 1)
+        .allowsHitTesting(!rect.isEmpty)
+        .accessibilityHidden(true)
     }
 
     private var content: some View {

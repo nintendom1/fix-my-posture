@@ -7,7 +7,8 @@ extension TrainHomeScreen {
         HomeCompanionHeroView(
             story: state.story,
             header: tabRootHeader(compact: false).openingLayer(0),
-            onContinue: { send(.continueStory) }
+            onContinue: { send(.continueStory) },
+            layout: homeLayout
         )
         .designAnchor("train.hero")
     }

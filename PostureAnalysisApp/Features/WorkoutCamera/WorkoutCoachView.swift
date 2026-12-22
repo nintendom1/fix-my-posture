@@ -74,6 +74,8 @@ struct WorkoutCoachView: View {
     @Environment(\.workoutReminderReconciliation) private var workoutReminderReconciliation
     @Environment(\.appNow) private var appNow
     @Environment(\.storyWorkoutSink) private var storyWorkoutSink
+    @Environment(\.windowShape) private var windowShape
+    @Environment(\.isHalfFolded) private var isHalfFolded
     @State private var model: any WorkoutCoachViewModeling
     /// Open the Voice Commands help once the guide finishes dismissing.
     @State private var showVoiceCommandsAfterGuide = false
@@ -121,6 +123,7 @@ struct WorkoutCoachView: View {
                 )
             }
         }
+        .onChange(of: isHalfFolded, initial: true) { _, folded in model.isHalfFolded = folded }
         .onAppear {
             if !startStamped {
                 startStamped = true
@@ -201,47 +204,32 @@ struct WorkoutCoachView: View {
 
     private var workoutContent: some View {
         GeometryReader { geo in
+            let layout = hudLayout(for: geo)
+            let stage = layout.regions(in: geo.size).stage
             ZStack {
-                if let captureSession = model.captureSession {
-                    RealtimeCameraPreview(session: captureSession, isMirrored: true)
-                        .frame(width: geo.size.width, height: geo.size.height)
-                        .allowsHitTesting(false)
-                        .clipped()
-                }
-
-                if model.hud.visual.overlay == .ghostDemo, let exercise = model.session.exercise {
-                    WorkoutGhostOverlayView(liveOverlay: model.overlay,
-                                            fitOverlay: model.ghostFitOverlay,
-                                            metrics: model.guideMetrics,
-                                            motion: exercise.guide.motion,
-                                            cameraView: exercise.cameraView)
-                        .id(exercise.id)
-                        .frame(width: geo.size.width, height: geo.size.height)
-                }
-                if model.hud.visual.overlay == .repThresholds, let overlay = model.overlay {
-                    RepThresholdOverlayView(thresholds: model.hud.thresholds, imageSize: overlay.imageSize)
-                        .frame(width: geo.size.width, height: geo.size.height)
-                }
-
-                if let overlay = model.overlay, model.hud.visual.showsLiveSkeleton {
-                WorkoutJointOverlayView(overlay: overlay, visualState: model.hud.visual)
-                        .frame(width: geo.size.width, height: geo.size.height)
-                        .opacity(model.hud.visual.primary == .lost ? 0.2 : 1)
-                    if model.startHoldProgress() != nil {
-                        HoldProgressRingView(overlay: overlay, progress: { model.startHoldProgress() })
-                            .frame(width: geo.size.width, height: geo.size.height)
+                WorkoutStageView(visual: model.hud.visual,
+                                 exercise: model.session.exercise,
+                                 overlay: model.overlay,
+                                 ghostFitOverlay: model.ghostFitOverlay,
+                                 guideMetrics: model.guideMetrics,
+                                 thresholds: model.hud.thresholds,
+                                 holdProgress: { model.startHoldProgress() },
+                                 tip: model.activeTip,
+                                 hudRects: hudRects,
+                                 tipProtectedRects: { tipProtectedRects(in: $0) }) {
+                    if let captureSession = model.captureSession {
+                        RealtimeCameraPreview(session: captureSession, isMirrored: true)
+                            .frame(width: stage.width, height: stage.height)
+                            .allowsHitTesting(false)
+                            .clipped()
                     }
                 }
-
-                WorkoutTipOverlayView(tip: model.activeTip,
-                                      protectedRects: tipProtectedRects(in: geo.size),
-                                      hudRects: hudRects,
-                                      borderTint: model.hud.visual.primary == .tip ? CameraGlass.warning : nil)
-                    .frame(width: geo.size.width, height: geo.size.height)
+                .placed(in: stage)
 
                 WorkoutCameraScreen(state: model.hud,
                                     endNotice: WorkoutEndNotice.message(for: model.session, savesHistory: savesHistory,
                                                                         hasOpenQuestion: model.effortCard != nil),
+                                    layout: layout,
                                     onIntent: sendHUDIntent)
 
                 // Over the camera but clear of the bottom controls, so the next set can start while it is open.
@@ -250,7 +238,8 @@ struct WorkoutCoachView: View {
                     EffortCardView(state: card, showsVoiceHint: model.micStatus.isUsable,
                                    onAdjust: { model.adjustEffortAmount(by: $0) },
                                    onRate: { model.rateEffort($0) },
-                                   onSkip: { model.skipEffort() })
+                                   onSkip: { model.skipEffort() },
+                                   layout: layout)
                         .transition(.opacity)
                 }
 
@@ -258,7 +247,8 @@ struct WorkoutCoachView: View {
                 if let offer = model.bonusOffer {
                     BonusOfferView(state: offer, showsVoiceHint: model.micStatus.isUsable,
                                    onAccept: { model.acceptBonus() },
-                                   onDecline: { model.declineBonus() })
+                                   onDecline: { model.declineBonus() },
+                                   layout: layout)
                         .transition(.opacity)
                 }
 
@@ -267,7 +257,8 @@ struct WorkoutCoachView: View {
                     TooHardOfferView(state: offer,
                                      onStopHere: { model.stopHere() },
                                      onEasierVersion: { model.takeEasierVersion() },
-                                     onDismiss: { model.dismissTooHardOffer() })
+                                     onDismiss: { model.dismissTooHardOffer() },
+                                     layout: layout)
                         .transition(.opacity)
                 }
 
@@ -301,6 +292,14 @@ struct WorkoutCoachView: View {
             .animation(reduceMotion ? nil : .easeInOut(duration: 0.2), value: model.bonusOffer?.id)
             .animation(reduceMotion ? nil : .easeInOut(duration: 0.2), value: model.tooHardOffer?.id)
         }
+    }
+
+    /// The window's safe area is outside `geo`, so the whole window is its size plus that.
+    private func hudLayout(for geo: GeometryProxy) -> WorkoutHUDLayout {
+        let insets = geo.safeAreaInsets
+        let window = CGSize(width: geo.size.width + insets.leading + insets.trailing,
+                            height: geo.size.height + insets.top + insets.bottom)
+        return WorkoutHUDLayout.make(size: window, safeInsets: insets, shape: windowShape)
     }
 
     /// The body and the exercise's motion envelope, computed only while a tip is up.

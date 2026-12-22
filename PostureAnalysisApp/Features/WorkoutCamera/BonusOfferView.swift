@@ -22,24 +22,65 @@ struct BonusOfferView: View {
     let onAccept: () -> Void
     let onDecline: () -> Void
 
+    var layout: WorkoutHUDLayout = .classic
+
     private let palette = ColorTokens.palette(for: .light)
 
     var body: some View {
-        VStack(spacing: 0) {
-            Spacer(minLength: 96)
-                .allowsHitTesting(false)
-            card
-            Spacer(minLength: 0)
-                .allowsHitTesting(false)
-            // The bottom controls (Start, Done, rest) stay reachable.
-            Spacer()
-                .frame(height: 196)
-                .allowsHitTesting(false)
-        }
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        card.designAnchor("camera.bonusCard")
+            .modifier(WorkoutCardPlacement(layout: layout, classicTop: 96, hugsBottom: false))
     }
 
-    private var card: some View {
+    @ViewBuilder private var card: some View {
+        if layout.kind == .split {
+            wideCard
+        } else {
+            tallCard
+        }
+    }
+
+    /// For a split's flat half: the wording shares a row with the voice hint, so the card stays short.
+    private var wideCard: some View {
+        VStack(spacing: 10) {
+            Text("That felt easy. Want one more?")
+                .font(.system(size: 24, weight: .black, design: .rounded))
+                .foregroundStyle(palette.textPrimary)
+                .lineLimit(1)
+                .minimumScaleFactor(0.7)
+                .accessibilityAddTraits(.isHeader)
+            HStack(spacing: 12) {
+                Text("+\(state.amountLabel), just if you like")
+                    .font(.system(size: 15, weight: .heavy, design: .rounded))
+                    .foregroundStyle(palette.textSecondary)
+                    .accessibilityLabel("An optional extra \(state.amountLabel)")
+                if showsVoiceHint {
+                    Spacer(minLength: 0)
+                    Text("Or say \u{201C}one more\u{201D} or \u{201C}I\u{2019}m done\u{201D}.")
+                        .font(.system(size: 13, weight: .semibold, design: .rounded))
+                        .foregroundStyle(palette.textMuted)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.7)
+                }
+            }
+            HStack(spacing: 10) {
+                answerButton("One more", tint: palette.success, action: onAccept,
+                             hint: "Do \(state.amountLabel) more as an optional extra.",
+                             identifier: "bonusAcceptButton")
+                answerButton("I\u{2019}m done", tint: palette.tabActive, action: onDecline,
+                             hint: "Finish here. What you did already counts in full.",
+                             identifier: "bonusDeclineButton")
+            }
+        }
+        .padding(16)
+        .frame(maxWidth: 580)
+        .cameraCard(in: RoundedRectangle(cornerRadius: 28, style: .continuous))
+        .padding(.horizontal, 16)
+        .environment(\.colorScheme, .light)
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("bonusOfferCard")
+    }
+
+    private var tallCard: some View {
         VStack(spacing: 14) {
             Text("That felt easy. Want one more?")
                 .font(.system(size: 24, weight: .black, design: .rounded))

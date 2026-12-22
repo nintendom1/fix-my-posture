@@ -7,8 +7,15 @@ struct TrainHomeScreen: View {
 
     @Environment(\.motionPolicy) private var motionPolicy
     @Environment(\.dynamicTypeSize) var dynamicTypeSize
+    @Environment(\.windowShape) var windowShape
     @State private var tabRootScrollOffset: CGFloat = 0
     @State private var tabRootTitleFrame: CGRect = .zero
+    @State private var window = HomeWindow.unknown
+
+    /// Where Home's parts stand for this window's shape and text size.
+    var homeLayout: HomeLayout {
+        HomeLayout.make(shape: windowShape, isAccessibilitySize: dynamicTypeSize.isAccessibilitySize, window: window)
+    }
 
     /// The seven opening layers, in order: heading, hero, training, cycle, Quick Start title, exercises, tab bar.
     /// The heading (0), hero picture and button (1) and cycle record (3) now live in the hero; the tab bar (layer 6)
@@ -19,6 +26,20 @@ struct TrainHomeScreen: View {
         .onPreferenceChange(TabRootTitleFramePreferenceKey.self) { tabRootTitleFrame = $0 }
         .animation(motionPolicy == .reduced ? nil : .easeInOut(duration: 0.18), value: isTabRootHeaderCollapsed)
         .toolbar(.hidden, for: .navigationBar)
+        // Measured in a background, so Home keeps its identity and its layout; only a foldable reads it.
+        .background {
+            // Inside the safe area, so its insets are real; the window is its size plus them.
+            GeometryReader { proxy in
+                let insets = proxy.safeAreaInsets
+                let size = CGSize(width: proxy.size.width + insets.leading + insets.trailing,
+                                  height: proxy.size.height + insets.top + insets.bottom)
+                Color.clear
+                    .onChange(of: HomeWindow(size: size, safeTop: insets.top), initial: true) { _, new in
+                        window = new
+                    }
+            }
+            .allowsHitTesting(false)
+        }
         .sheet(isPresented: routinePickerBinding) {
             routinePickerSheet
         }
@@ -52,7 +73,8 @@ struct TrainHomeScreen: View {
                         .openingLayer(5)
                     }
                     .padding(.horizontal, HomeStyle.margin)
-                    .padding(.top, HomeStyle.sectionSpacing)
+                    .padding(.leading, homeLayout.columnLeading)
+                    .padding(.top, HomeStyle.sectionSpacing + homeLayout.contentTopGap)
                     .padding(.bottom, 20)
                 }
                 .storyDissolve()
@@ -72,6 +94,7 @@ struct TrainHomeScreen: View {
 
             if isTabRootHeaderCollapsed {
                 tabRootHeader(compact: true)
+                    .padding(.leading, homeLayout.columnLeading)
                     .transition(.blurFade)
                     .zIndex(1)
             }

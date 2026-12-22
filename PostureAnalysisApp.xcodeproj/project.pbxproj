@@ -645,6 +645,14 @@
 		A10000012B00000000013061 /* CameraRotation.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000012B00000000013061 /* CameraRotation.swift */; };
 		A10000012B00000000013062 /* WindowMotionBinder.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000012B00000000013062 /* WindowMotionBinder.swift */; };
 		A10000012B00000000013063 /* CameraRotationTests.swift in TestSources */ = {isa = PBXBuildFile; fileRef = B10000012B00000000013063 /* CameraRotationTests.swift */; };
+		A10000012B00000000013064 /* WorkoutHUDLayout.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000012B00000000013064 /* WorkoutHUDLayout.swift */; };
+		A10000012B00000000013065 /* WorkoutStageView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000012B00000000013065 /* WorkoutStageView.swift */; };
+		A10000012B00000000013066 /* WorkoutHUDLayoutTests.swift in TestSources */ = {isa = PBXBuildFile; fileRef = B10000012B00000000013066 /* WorkoutHUDLayoutTests.swift */; };
+		A10000012B00000000013067 /* StoryLayout.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000012B00000000013067 /* StoryLayout.swift */; };
+		A10000012B00000000013068 /* HomeLayout.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000012B00000000013068 /* HomeLayout.swift */; };
+		A10000012B00000000013069 /* StoryLayoutTests.swift in TestSources */ = {isa = PBXBuildFile; fileRef = B10000012B00000000013069 /* StoryLayoutTests.swift */; };
+		A10000012B00000000013070 /* DuoScreenLayoutTests.swift in TestSources */ = {isa = PBXBuildFile; fileRef = B10000012B00000000013070 /* DuoScreenLayoutTests.swift */; };
+		A10000012B00000000013071 /* DuoScreenRenderTests.swift in TestSources */ = {isa = PBXBuildFile; fileRef = B10000012B00000000013071 /* DuoScreenRenderTests.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -1298,6 +1306,14 @@
 		B10000012B00000000013061 /* CameraRotation.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CameraRotation.swift; sourceTree = "<group>"; };
 		B10000012B00000000013062 /* WindowMotionBinder.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WindowMotionBinder.swift; sourceTree = "<group>"; };
 		B10000012B00000000013063 /* CameraRotationTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CameraRotationTests.swift; sourceTree = "<group>"; };
+		B10000012B00000000013064 /* WorkoutHUDLayout.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WorkoutHUDLayout.swift; sourceTree = "<group>"; };
+		B10000012B00000000013065 /* WorkoutStageView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WorkoutStageView.swift; sourceTree = "<group>"; };
+		B10000012B00000000013066 /* WorkoutHUDLayoutTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WorkoutHUDLayoutTests.swift; sourceTree = "<group>"; };
+		B10000012B00000000013067 /* StoryLayout.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StoryLayout.swift; sourceTree = "<group>"; };
+		B10000012B00000000013068 /* HomeLayout.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HomeLayout.swift; sourceTree = "<group>"; };
+		B10000012B00000000013069 /* StoryLayoutTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StoryLayoutTests.swift; sourceTree = "<group>"; };
+		B10000012B00000000013070 /* DuoScreenLayoutTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DuoScreenLayoutTests.swift; sourceTree = "<group>"; };
+		B10000012B00000000013071 /* DuoScreenRenderTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DuoScreenRenderTests.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -1663,6 +1679,10 @@
 				B10000012B00000000013056 /* CameraOrientationTests.swift */,
 				B10000012B00000000013060 /* WindowShapeTests.swift */,
 				B10000012B00000000013063 /* CameraRotationTests.swift */,
+				B10000012B00000000013066 /* WorkoutHUDLayoutTests.swift */,
+				B10000012B00000000013069 /* StoryLayoutTests.swift */,
+				B10000012B00000000013070 /* DuoScreenLayoutTests.swift */,
+				B10000012B00000000013071 /* DuoScreenRenderTests.swift */,
 			);
 			path = Tests;
 			sourceTree = "<group>";
@@ -2103,6 +2123,7 @@
 				B10000012B00000000000585 /* HomeCycleRecord.swift */,
 				B10000012B00000000000586 /* OpeningOverlay.swift */,
 				B10000012B00000000000587 /* ContinueStoryOverlay.swift */,
+				B10000012B00000000013068 /* HomeLayout.swift */,
 			);
 			path = Train;
 			sourceTree = "<group>";
@@ -2170,6 +2191,8 @@
 				B10000012B00000000000465 /* EffortCardView.swift */,
 				B10000012B00000000000470 /* BonusOfferView.swift */,
 				B10000012B00000000000472 /* TooHardOfferView.swift */,
+				B10000012B00000000013064 /* WorkoutHUDLayout.swift */,
+				B10000012B00000000013065 /* WorkoutStageView.swift */,
 			);
 			path = WorkoutCamera;
 			sourceTree = "<group>";
@@ -2577,6 +2600,7 @@
 				B10000012B00000000013043 /* StoryVoiceProviding.swift */,
 				B10000012B00000000013048 /* StoryExtraFacts.swift */,
 				B10000012B00000000013052 /* StoryPresentation.swift */,
+				B10000012B00000000013067 /* StoryLayout.swift */,
 			);
 			path = Story;
 			sourceTree = "<group>";
@@ -3088,6 +3112,10 @@
 				A10000012B00000000013059 /* WindowShapeReader.swift in Sources */,
 				A10000012B00000000013061 /* CameraRotation.swift in Sources */,
 				A10000012B00000000013062 /* WindowMotionBinder.swift in Sources */,
+				A10000012B00000000013064 /* WorkoutHUDLayout.swift in Sources */,
+				A10000012B00000000013065 /* WorkoutStageView.swift in Sources */,
+				A10000012B00000000013067 /* StoryLayout.swift in Sources */,
+				A10000012B00000000013068 /* HomeLayout.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -3328,6 +3356,10 @@
 				A10000012B00000000013056 /* CameraOrientationTests.swift in TestSources */,
 				A10000012B00000000013060 /* WindowShapeTests.swift in TestSources */,
 				A10000012B00000000013063 /* CameraRotationTests.swift in TestSources */,
+				A10000012B00000000013066 /* WorkoutHUDLayoutTests.swift in TestSources */,
+				A10000012B00000000013069 /* StoryLayoutTests.swift in TestSources */,
+				A10000012B00000000013070 /* DuoScreenLayoutTests.swift in TestSources */,
+				A10000012B00000000013071 /* DuoScreenRenderTests.swift in TestSources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

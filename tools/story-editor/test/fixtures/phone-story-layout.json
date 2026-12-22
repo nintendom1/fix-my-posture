@@ -1,0 +1,113 @@
+{
+ "note": "Expected phone story layout. Read by StoryLayoutTests.swift and layout.test.mjs; margin 18 and controls 44 pt tall 8 pt above the ground are the player view constants.",
+ "margin": 18,
+ "controlsHeight": 44,
+ "controlsGap": 8,
+ "cases": [
+  {
+   "name": "393x852",
+   "width": 393,
+   "height": 852,
+   "safeTop": 59,
+   "safeBottom": 34,
+   "scaledDialogueHeight": 170,
+   "dialogueHeight": 170,
+   "floorTop": 628,
+   "ground": {
+    "x": 0,
+    "y": 628,
+    "width": 393,
+    "height": 224
+   },
+   "text": {
+    "x": 18,
+    "y": 640,
+    "width": 357,
+    "height": 170
+   },
+   "controls": {
+    "x": 18,
+    "y": 576,
+    "width": 357,
+    "height": 44
+   },
+   "spriteAspect": 0.5,
+   "sprite": {
+    "x": 57.684,
+    "y": 104.737,
+    "width": 277.632,
+    "height": 555.263
+   }
+  },
+  {
+   "name": "375x667",
+   "width": 375,
+   "height": 667,
+   "safeTop": 20,
+   "safeBottom": 0,
+   "scaledDialogueHeight": 170,
+   "dialogueHeight": 170,
+   "floorTop": 465,
+   "ground": {
+    "x": 0,
+    "y": 465,
+    "width": 375,
+    "height": 202
+   },
+   "text": {
+    "x": 18,
+    "y": 477,
+    "width": 339,
+    "height": 170
+   },
+   "controls": {
+    "x": 18,
+    "y": 413,
+    "width": 339,
+    "height": 44
+   },
+   "spriteAspect": 0.5,
+   "sprite": {
+    "x": 77.445,
+    "y": 56.78,
+    "width": 220.11,
+    "height": 440.22
+   }
+  },
+  {
+   "name": "430x932",
+   "width": 430,
+   "height": 932,
+   "safeTop": 59,
+   "safeBottom": 34,
+   "scaledDialogueHeight": 170,
+   "dialogueHeight": 170,
+   "floorTop": 708,
+   "ground": {
+    "x": 0,
+    "y": 708,
+    "width": 430,
+    "height": 224
+   },
+   "text": {
+    "x": 18,
+    "y": 720,
+    "width": 394,
+    "height": 170
+   },
+   "controls": {
+    "x": 18,
+    "y": 656,
+    "width": 394,
+    "height": 44
+   },
+   "spriteAspect": 0.5,
+   "sprite": {
+    "x": 61.22,
+    "y": 124.88,
+    "width": 307.56,
+    "height": 615.12
+   }
+  }
+ ]
+}
