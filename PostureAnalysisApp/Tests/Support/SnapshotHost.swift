@@ -15,6 +15,8 @@ struct SnapshotResult {
     var records: [String: DesignAnchorRecord] = [:]
     var scrolls: [String: DesignScrollProbe] = [:]
     var layouts: [String: Any] = [:]
+    /// Where each control can be tapped, anchored or not; only with `chrome`.
+    var tapTargets: [CGRect] = []
 
     var magentaMarkerFrame: CGRect? {
         guard let cgImage = image.cgImage else { return nil }
@@ -161,6 +163,7 @@ enum SnapshotHost {
         let recordsAtCapture = DesignAnchorRegistry.shared.records
         let scrollsAtCapture = DesignAnchorRegistry.shared.scrolls
         let layoutsAtCapture = DesignAnchorRegistry.shared.layouts
+        let targetsAtCapture = DesignAnchorRegistry.shared.tapTargets
         let hostSafeAreaInsets = controller.view.safeAreaInsets
         let hostFrameInWindow = controller.view.convert(controller.view.bounds, to: window)
         let format = UIGraphicsImageRendererFormat()
@@ -189,6 +192,7 @@ enum SnapshotHost {
             result.records = recordsAtCapture
             result.scrolls = scrollsAtCapture
             result.layouts = layoutsAtCapture
+            result.tapTargets = targetsAtCapture
         }
 
         if let directory = snapshotDirectory {

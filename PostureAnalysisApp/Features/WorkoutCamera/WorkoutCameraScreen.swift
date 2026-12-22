@@ -100,7 +100,7 @@ struct WorkoutCameraScreen: View {
                                 showsMeasurements: state.showsMeasurements,
                                 onAction: sendControl,
                                 onReveal: { toolbarVisibility.interact() })
-                        .designAnchor("camera.toolbar", role: .control)
+                        .designAnchor("camera.toolbar", role: .other)
                         .position(layout.toolbarCenter(in: geometry.size,
                                                         isVisible: toolbarVisibility.isVisible || layout.pinsToolbar))
                         .animation(reduceMotion ? nil : .easeInOut(duration: 0.18), value: toolbarVisibility.isVisible)
@@ -335,6 +335,7 @@ struct WorkoutCameraScreen: View {
                     titleLabel
                 }
                 .buttonStyle(.tap(.control))
+                .designAnchor("camera.viewPicker", role: .control)
                 .accessibilityAction(named: Text("Change camera view")) {
                     showingCameraViewPicker = true
                 }
@@ -433,6 +434,7 @@ struct WorkoutCameraScreen: View {
         .buttonStyle(.tap(.icon))
         .accessibilityLabel(recording.confirmation ?? "Recording. Mark this moment")
         .accessibilityIdentifier("workoutRecordingChip")
+        .designAnchor("camera.recording", role: .control)
     }
 
     private func cameraMicChip(title: String, icon: String, tint: Color) -> some View {
@@ -610,7 +612,8 @@ struct WorkoutCameraScreen: View {
                 .lineLimit(1)
                 .minimumScaleFactor(0.2)
                 .contentTransition(.numericText())
-                .designAnchor("camera.repCount", role: .text)
+                .designAnchor("camera.repCount", role: .text,
+                              reference: (digits + target).monospacedDigit(), singleLine: true, minimumScale: 0.2)
                 .accessibilityLabel(isResting ? "Rest countdown \(state.presentation.counterText)"
                                               : "\(state.presentation.counterText) reps")
         }
@@ -655,6 +658,10 @@ struct WorkoutCameraScreen: View {
             .lineLimit(1)
             .minimumScaleFactor(fixed ? 1 : scale)
             .fixedSize(horizontal: fixed, vertical: false)
+            .designAnchor("camera.setLine.summary", role: .text,
+                          reference: Text(state.presentation.setSummary ?? "")
+                              .font(.system(size: 13, weight: .heavy, design: .rounded)),
+                          singleLine: true, minimumScale: fixed ? 1 : scale)
     }
 
     @ViewBuilder private func sideAndWeightParts(_ secondary: Color) -> some View {
@@ -683,6 +690,9 @@ struct WorkoutCameraScreen: View {
                 .minimumScaleFactor(fixed ? 1 : scale)
                 .fixedSize(horizontal: fixed, vertical: false)
                 .multilineTextAlignment(.trailing)
+                .designAnchor("camera.setLine.next", role: .text,
+                              reference: Text(nextLine).font(.system(size: 13, weight: .heavy, design: .rounded)),
+                              singleLine: true, minimumScale: fixed ? 1 : scale)
         }
     }
 
@@ -707,7 +717,8 @@ struct WorkoutCameraScreen: View {
                         Label("Skip to Next Exercise", systemImage: "forward.fill")
                     }
                 }
-            }),
+            }
+            .designAnchor("camera.tool.nextSet", role: .control)),
             AnyView(toolbarButton("swap_horiz", label: "Change exercise", control: .changeExercise,
                                   enabled: state.exerciseOptions.count > 1)),
             AnyView(toolbarButton("straighten",
@@ -738,6 +749,7 @@ struct WorkoutCameraScreen: View {
                       accessibilityIdentifier: "workoutToolbar.\(label.lowercased().replacingOccurrences(of: " ", with: "_"))") {
             sendControl(control)
         }
+        .designAnchor("camera.tool.\(control)", role: .control)
     }
 
     // MARK: Slim bar
@@ -786,7 +798,11 @@ struct WorkoutCameraScreen: View {
                     .monospacedDigit()
                     .foregroundStyle(CameraGlass.ink)
                     .contentTransition(.numericText())
-                    .designAnchor("camera.repCount", role: .text)
+                    .designAnchor("camera.repCount", role: .text,
+                                  reference: Text(state.presentation.counterText)
+                                      .font(.system(size: 40, weight: .heavy, design: .rounded))
+                                      .monospacedDigit(),
+                                  singleLine: true, minimumScale: 0.7)
                     .accessibilityLabel(isResting ? "Rest countdown \(state.presentation.counterText)"
                                                   : "\(state.presentation.counterText) reps")
                 if let target = state.presentation.counterTargetText {

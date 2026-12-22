@@ -619,6 +619,7 @@ struct StoryPlayerView<WorkoutStep: View>: View {
                 .foregroundStyle(HomeStyle.muted)
             TapButton(cue: .menuBack, action: onClose) { Text(HomeAccessibility.closeStory) }
                 .buttonStyle(.rePhasePrimary)
+                .designAnchor("story.problem.close", role: .control)
         }
         .padding(16)
         .frame(maxWidth: .infinity, alignment: .leading)

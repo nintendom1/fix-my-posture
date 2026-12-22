@@ -139,6 +139,8 @@ struct StoryRatingView: View {
         }
         .buttonStyle(.rePhasePrimary)
         .frame(width: rect.width, height: rect.height)
+        .designAnchor("rating.continue", role: .control)
+        .environment(\.designAuditIgnoresControls, rect.isEmpty)
         .offset(x: rect.minX, y: rect.minY)
         .opacity(rect.isEmpty ? 0 : 1)
         .allowsHitTesting(!rect.isEmpty)
@@ -154,12 +156,14 @@ struct StoryRatingView: View {
                     .foregroundStyle(HomeStyle.ink)
                     .multilineTextAlignment(.center)
                     .fixedSize(horizontal: false, vertical: true)
-                    .designAnchor("rating.days", role: .text)
+                    .designAnchor("rating.days", role: .text,
+                                  reference: Text(StoryRatingText.days(rating.score)).font(HomeStyle.sectionHeading))
                 if let grade = rating.grade {
                     Text(grade)
                         .font(.system(size: letterSize, design: .serif))
                         .foregroundStyle(HomeStyle.ink)
-                        .designAnchor("rating.letter", role: .text)
+                        .designAnchor("rating.letter", role: .text,
+                                      reference: Text(grade).font(.system(size: letterSize, design: .serif)))
                         .opacity(shown.showsLetter ? 1 : 0)
                         .scaleEffect(shown.showsLetter ? 1 : 1.25)
                 }
@@ -171,7 +175,7 @@ struct StoryRatingView: View {
             if !highlights.isEmpty {
                 VStack(spacing: HomeStyle.tightSpacing) {
                     ForEach(Array(highlights.prefix(3).enumerated()), id: \.offset) { index, highlight in
-                        row(highlight).designAnchor("rating.row.\(index)", role: .text)
+                        row(highlight, index: index).designAnchor("rating.row.\(index)", role: .text)
                     }
                 }
                 .opacity(shown.showsHighlights ? 1 : 0)
@@ -192,17 +196,23 @@ struct StoryRatingView: View {
         .designAnchor("rating.dots", role: .art)
     }
 
-    private func row(_ highlight: StoryHighlight) -> some View {
+    private func row(_ highlight: StoryHighlight, index: Int) -> some View {
         VStack(alignment: .leading, spacing: 4) {
             Text(StoryRatingText.kind(highlight.kind))
                 .font(HomeStyle.caption)
                 .foregroundStyle(HomeStyle.muted)
+                .designAnchor("rating.row.\(index).kind", role: .text,
+                              reference: Text(StoryRatingText.kind(highlight.kind)).font(HomeStyle.caption))
             Text(highlight.exerciseName)
                 .font(HomeStyle.serif(.title3))
                 .foregroundStyle(HomeStyle.ink)
+                .designAnchor("rating.row.\(index).name", role: .text,
+                              reference: Text(highlight.exerciseName).font(HomeStyle.serif(.title3)))
             Text(highlight.setSummary)
                 .font(HomeStyle.body)
                 .foregroundStyle(HomeStyle.ink)
+                .designAnchor("rating.row.\(index).summary", role: .text,
+                              reference: Text(highlight.setSummary).font(HomeStyle.body))
         }
         .fixedSize(horizontal: false, vertical: true)
         .padding(14)

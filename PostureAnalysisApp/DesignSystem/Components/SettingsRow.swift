@@ -24,11 +24,14 @@ struct SettingsRow: View {
                 }
                 .toggleStyle(.switch)
                 .tint(palette.brand)
+                .designAuditTapTarget()
+                .designAnchor("settings.row.\(title)", role: .control)
             } else if let action, !isDisabled {
                 TapButton(action: action) {
                     rowContent
                 }
                 .buttonStyle(.tap(.card))
+                .designAnchor("settings.row.\(title)", role: .control)
             } else {
                 rowContent
             }

@@ -42,6 +42,7 @@ struct EdgeToolbar: View {
                 }
                 .buttonStyle(.tap(.icon))
                 .accessibilityLabel("Show workout controls")
+                .designAnchor("camera.tool.reveal", role: .control)
                 .transition(.opacity)
             }
         }
@@ -58,6 +59,7 @@ struct EdgeToolbar: View {
                       accessibilityIdentifier: "workoutToolbar.\(label.lowercased().replacingOccurrences(of: " ", with: "_"))") {
             onAction(control)
         }
+        .designAnchor("camera.tool.\(control)", role: .control)
     }
 
     private var nextSetItem: some View {
@@ -74,5 +76,6 @@ struct EdgeToolbar: View {
                 }
             }
         }
+        .designAnchor("camera.tool.nextSet", role: .control)
     }
 }
