@@ -20,13 +20,14 @@ struct StoryWorkoutChooser: View {
     @State private var page = Page.root
     @Environment(\.effectiveReduceMotion) private var reduceMotion
     @Environment(\.dynamicTypeSize) private var typeSize
+    /// Where the choices and ways out stand in the scrolling content, for cutting it part way through one.
+    @State private var rows: [ClosedRange<CGFloat>] = []
     /// Three choices stand side by side only where each gets this much, more at larger text.
     @ScaledMetric(relativeTo: .body) private var minimumColumn: CGFloat = 160
 
     static let choiceHeight: CGFloat = 56
     static let gap: CGFloat = 10
-    /// A list shows three and a half rows, about as tall as the first page, and stops part way through one, so it reads
-    /// as scrolling.
+    /// A list shows at most three and a half rows, about as tall as the first page.
     private static let listHeight = 3.5 * choiceHeight + 3 * gap
 
     init(today: StoryWorkoutEntry? = nil, routines: [StoryWorkoutEntry] = [], exercises: [StoryWorkoutEntry] = [],
@@ -50,13 +51,14 @@ struct StoryWorkoutChooser: View {
         let scrollsAll = typeSize.isAccessibilitySize
         VStack(alignment: .leading, spacing: Self.gap) {
             if !scrollsAll { header }
-            CappedHeight(maximum: page == .root || scrollsAll ? .infinity : Self.listHeight) {
+            CappedHeight(maximum: page == .root || scrollsAll ? .infinity : Self.listHeight, rows: rows) {
                 ScrollView {
                     VStack(alignment: .leading, spacing: Self.gap) {
                         if scrollsAll { header }
                         ChoiceRows(minimumColumn: minimumColumn) { choices }
                         if scrollsAll { footer }
                     }
+                    .coordinateSpace(.named(RowsKey.space))
                     .designAuditScrollContent("story.choices")
                 }
                 .scrollBounceBehavior(.basedOnSize)
@@ -64,10 +66,14 @@ struct StoryWorkoutChooser: View {
             }
             // Each page starts from its top.
             .id(page)
+            // Measured in the same frame the page appears in, so the sheet still grows in one movement.
+            .onPreferenceChange(RowsKey.self) { found in
+                withAnimation(growth) { rows = found.sorted { $0.lowerBound < $1.lowerBound } }
+            }
             if !scrollsAll { footer }
         }
         .padding(16)
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        .modifier(ChooserBox())
         .rePhasePanel()
         .designAnchor("story.workout")
         .accessibilityElement(children: .contain)
@@ -121,10 +127,10 @@ struct StoryWorkoutChooser: View {
     }
 
     /// The sheet grows or shrinks to the page.
-    private func open(_ next: Page) {
-        withAnimation(reduceMotion ? nil : .easeInOut(duration: StoryLayout.growSeconds).freezingWhenInactive) {
-            page = next
-        }
+    private func open(_ next: Page) { withAnimation(growth) { page = next } }
+
+    private var growth: Animation? {
+        reduceMotion ? nil : .easeInOut(duration: StoryLayout.growSeconds).freezingWhenInactive
     }
 
     private var title: String {
@@ -178,6 +184,10 @@ struct StoryWorkoutChooser: View {
                        maxHeight: .infinity)
         }
         .buttonStyle(.rePhasePrimary)
+        .background(GeometryReader { proxy in
+            let frame = proxy.frame(in: .named(RowsKey.space))
+            Color.clear.preference(key: RowsKey.self, value: [frame.minY...max(frame.minY, frame.maxY)])
+        })
         .accessibilityIdentifier("story.workout.\(id)")
         .designAnchor("story.workout.\(id)", role: .control)
     }
@@ -218,15 +228,56 @@ private struct ChoiceRows: Layout {
     }
 }
 
-/// As tall as its content, up to `maximum`: a scroll view in it only scrolls when there is more than that.
+/// The rows of a page, in its content's own coordinates.
+private struct RowsKey: SwiftUI.PreferenceKey {
+    static let space = "story.choices.rows"
+    static let defaultValue: [ClosedRange<CGFloat>] = []
+    static func reduce(value: inout [ClosedRange<CGFloat>], nextValue: () -> [ClosedRange<CGFloat>]) {
+        value += nextValue()
+    }
+}
+
+/// Fills the height it is offered, unless its content is cut: then only as tall as that content settles for.
+private struct ChooserBox: ViewModifier {
+    func body(content: Content) -> some View { Box { content } }
+
+    private struct Box: Layout {
+        func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+            guard let subview = subviews.first else { return .zero }
+            let whole = subview.sizeThatFits(ProposedViewSize(width: proposal.width, height: nil))
+            let width = proposal.width ?? whole.width
+            guard let height = proposal.height else { return CGSize(width: width, height: whole.height) }
+            guard whole.height > height + 0.01 else { return CGSize(width: width, height: height) }
+            return CGSize(width: width, height: min(height, subview.sizeThatFits(proposal).height))
+        }
+
+        func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+            subviews.first?.place(at: bounds.origin, proposal: ProposedViewSize(bounds.size))
+        }
+    }
+}
+
+/// As tall as its content, up to `maximum`: a scroll view in it only scrolls when there is more than that. Content that
+/// is cut is cut part way through one of its `rows`, so it reads as scrolling.
 struct CappedHeight: Layout {
     var maximum: CGFloat = .infinity
+    var rows: [ClosedRange<CGFloat>] = []
 
     func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
         guard let subview = subviews.first else { return .zero }
         let ideal = subview.sizeThatFits(ProposedViewSize(width: proposal.width, height: nil))
+        let room = min(maximum, proposal.height ?? maximum)
         return CGSize(width: proposal.width ?? ideal.width,
-                      height: min(ideal.height, maximum, proposal.height ?? maximum))
+                      height: ideal.height <= room + 0.01 ? ideal.height : Self.cut(rows, room: room))
+    }
+
+    /// The most of `room` whose end shows between a quarter and three quarters of a row.
+    static func cut(_ rows: [ClosedRange<CGFloat>], room: CGFloat) -> CGFloat {
+        func depth(_ row: ClosedRange<CGFloat>, _ share: CGFloat) -> CGFloat {
+            row.lowerBound + share * (row.upperBound - row.lowerBound)
+        }
+        guard let row = rows.last(where: { depth($0, 0.25) <= room }) else { return max(0, room) }
+        return min(room, depth(row, 0.75))
     }
 
     func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {

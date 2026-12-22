@@ -535,6 +535,9 @@ final class DuoAuditTests: XCTestCase {
         for _ in 0..<6 {
             window.setNeedsLayout()
             window.layoutIfNeeded()
+            // Only the hosting view's own layout moves UIKit's views, such as a scroll view, to the new frames.
+            window.rootViewController?.view.setNeedsLayout()
+            window.rootViewController?.view.layoutIfNeeded()
             _ = RunLoop.main.run(mode: .default, before: Date(timeIntervalSinceNow: 0.01))
         }
     }
@@ -551,38 +554,86 @@ final class DuoAuditTests: XCTestCase {
         ((view as? UIScrollView).map { [$0] } ?? []) + view.subviews.flatMap(scrollViews)
     }
 
-    func testStoryKeepsTheLineAndTheChooserThroughEveryPostureChange() throws {
+    func testStoryKeepsTheLineThroughEveryPostureChange() throws {
         let walk = Self.everyChange
         XCTAssertEqual(walk.count, 111, "110 changes")
-        for state in ["line", "chooserList"] {
-            let model = try DuoAuditManifest.storyModel(state: state, long: true)
-            let box = ChromeBox(chrome: DuoPostureFixtures.duo[walk[0]].chrome)
-            let probe = Probe()
-            let window = host(ChromeStoryHost(box: box, model: model, probe: probe))
-            defer { window.isHidden = true }
-            let line = model.line?.id
-            let phase = model.phase
-            var scroll = scrollViews(window).first
-            scroll?.contentOffset.y = 20
-            for index in walk.dropFirst() {
-                let fixture = DuoPostureFixtures.duo[index]
-                box.chrome = fixture.chrome
-                settle(window)
-                XCTAssertEqual(model.line?.id, line, "\(state) \(fixture.name)")
-                XCTAssertEqual(model.phase, phase, "\(state) \(fixture.name)")
-                if state == "chooserList" {
-                    XCTAssertEqual(probe.tokens.count, 1, "\(fixture.name): the chooser is the same view, so its page stays")
-                }
-                let now = scrollViews(window).first
-                XCTAssertTrue(now === scroll, "\(state) \(fixture.name): the same scroll view")
-                if let now, now.contentSize.height > now.bounds.height + 20 {
-                    XCTAssertEqual(now.contentOffset.y, 20, accuracy: 1, "\(state) \(fixture.name): the scroll offset")
-                } else {
-                    // Everything fits here, so the offset rightly returns to the top; set it again for the next.
-                    now?.contentOffset.y = 20
-                }
-                scroll = now
+        let model = try DuoAuditManifest.storyModel(state: "line", long: true)
+        let box = ChromeBox(chrome: DuoPostureFixtures.duo[walk[0]].chrome)
+        let window = host(ChromeStoryHost(box: box, model: model))
+        defer { window.isHidden = true }
+        let line = try XCTUnwrap(model.line?.id)
+        let scroll = try XCTUnwrap(scrollViews(window).first)
+        scroll.contentOffset.y = 20
+        for index in walk.dropFirst() {
+            let fixture = DuoPostureFixtures.duo[index]
+            box.chrome = fixture.chrome
+            settle(window)
+            XCTAssertEqual(model.line?.id, line, fixture.name)
+            XCTAssertTrue(scrollViews(window).first === scroll, "\(fixture.name): the same scroll view")
+            if scroll.contentSize.height > scroll.bounds.height + 20 {
+                XCTAssertEqual(scroll.contentOffset.y, 20, accuracy: 1, "\(fixture.name): the scroll offset")
+            } else {
+                // Everything fits here, so the offset rightly returns to the top; set it again for the next.
+                scroll.contentOffset.y = 20
             }
+        }
+    }
+
+    /// The chooser's own scroll view, found by the frame its probe reports (the hidden last line has one too), keeps its
+    /// identity, offset and page through every fold and turn.
+    func testStoryKeepsTheChooserThroughEveryPostureChange() throws {
+        let walk = Self.everyChange
+        let registry = DesignAnchorRegistry.shared
+        registry.reset()
+        registry.activeScope = 90_210
+        defer {
+            registry.activeScope = 0
+            registry.reset()
+        }
+        let model = try DuoAuditManifest.storyModel(state: "chooserRoot", long: true)
+        let box = ChromeBox(chrome: DuoPostureFixtures.duo[walk[0]].chrome)
+        let window = host(ChromeStoryHost(box: box, model: model)
+            .environment(\.designAuditEnabled, true)
+            .environment(\.designAnchorScope, registry.activeScope))
+        defer { window.isHidden = true }
+        // The first page is read once, when the chooser is made. From here a chooser made anew opens the first page.
+        box.page = .root
+        settle(window)
+
+        func chooserScroll(_ label: String) throws -> UIScrollView {
+            // The list may settle on another height, cut part way through a row, once its rows are measured again.
+            for _ in 0..<20 {
+                let viewport = try XCTUnwrap(registry.scrolls["story.choices"], label).viewport
+                let matches = scrollViews(window).filter {
+                    let frame = $0.convert($0.bounds, to: nil)
+                    return abs(frame.minX - viewport.minX) < 1 && abs(frame.minY - viewport.minY) < 1
+                        && abs(frame.width - viewport.width) < 1 && abs(frame.height - viewport.height) < 1
+                }
+                if let match = matches.first, matches.count == 1 { return match }
+                settle(window)
+            }
+            XCTFail("\(label): no scroll view stands where the chooser's list is drawn")
+            return try XCTUnwrap(nil, label)
+        }
+        func checkPage(_ label: String) {
+            XCTAssertNotNil(registry.records["story.workout.entry11"], "\(label): still Quick Start's twelve")
+            XCTAssertNil(registry.records["story.workout.today"], "\(label): not the first page")
+        }
+
+        let scroll = try chooserScroll("start")
+        XCTAssertFalse(scroll === scrollViews(window).first, "the hidden line's scroll view comes first")
+        checkPage("start")
+        scroll.contentOffset.y = 20
+        for index in walk.dropFirst() {
+            let fixture = DuoPostureFixtures.duo[index]
+            box.chrome = fixture.chrome
+            settle(window)
+            XCTAssertEqual(model.phase, .awaitingWorkout, fixture.name)
+            checkPage(fixture.name)
+            let now = try chooserScroll(fixture.name)
+            XCTAssertTrue(now === scroll, "\(fixture.name): the same scroll view")
+            XCTAssertGreaterThan(now.contentSize.height, now.bounds.height + 20, "\(fixture.name): the list scrolls")
+            XCTAssertEqual(now.contentOffset.y, 20, accuracy: 1, "\(fixture.name): the scroll offset")
         }
     }
 
@@ -618,26 +669,26 @@ final class DuoAuditTests: XCTestCase {
 @Observable
 final class ChromeBox {
     var chrome: WindowChrome
+    /// The page a chooser made from now on would open.
+    var page = StoryWorkoutChooser.Page.quickStart
     init(chrome: WindowChrome) { self.chrome = chrome }
 }
 
 private struct ChromeStoryHost: View {
     let box: ChromeBox
     let model: StoryPlayerModel
-    let probe: Probe
 
     var body: some View {
         let chrome = box.chrome
         ZStack(alignment: .topLeading) {
             StoryPlayerView(model: model, safeInsets: chrome.safeInsets, onClose: {}) {
-                VStack(spacing: 0) {
-                    ProbeView(probe: probe)
-                    DuoAuditManifest.chooser(page: .routines, longName: false)
-                }
+                DuoAuditManifest.chooser(page: box.page, longName: false, count: 12)
             }
         }
         .frame(width: chrome.size.width, height: chrome.size.height)
         .windowChrome(chrome)
+        // Rectangles are read right after each change, so nothing may still be on its way.
+        .environment(\.reduceMotionRequest, true)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .ignoresSafeArea()
     }
