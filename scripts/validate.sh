@@ -26,7 +26,7 @@ if [[ -z "$DESTINATION" ]]; then
     # An app built with an older SDK is drawn in the older style on a newer iOS (tab bar, sheets), which no phone the app
     # is installed on shows. So prefer a simulator whose iOS this Xcode knows; CI has both kinds.
     SIMULATOR="$(xcrun simctl list devices available -j | SDK_VERSION="$SDK_VERSION" python3 -c '
-import json, os, sys
+import json, os, re, sys
 sdk_major = int(os.environ["SDK_VERSION"].split(".")[0])
 inventory = json.load(sys.stdin)["devices"]
 candidates = []
@@ -41,10 +41,13 @@ for runtime, devices in inventory.items():
         if "Duo" in device["name"]:
             continue
         if device.get("isAvailable") and device["name"].startswith("iPhone"):
-            candidates.append((version[0] <= sdk_major, device["name"] == "iPhone 15 Pro", version, device["name"], device["udid"]))
+            name = device["name"]
+            # Next best is a plain Pro, the closest to it: an iPhone SE narrows the sheet of a large window.
+            is_pro = re.fullmatch(r"iPhone \d+ Pro", name) is not None
+            candidates.append((version[0] <= sdk_major, name == "iPhone 15 Pro", is_pro, version, name, device["udid"]))
 if not candidates:
     sys.exit("No available iPhone simulator with iOS 17+. Install an iOS runtime in Xcode Settings > Components and create an iPhone simulator in Devices and Simulators.")
-_, _, version, name, udid = max(candidates)
+_, _, _, version, name, udid = max(candidates)
 print(udid, name, "(iOS", ".".join(map(str, version)) + ")")
 ')" || fail "Could not select an iOS simulator. Check the diagnostic above."
     echo "Simulator: ${SIMULATOR#* }, built with the iOS $SDK_VERSION SDK"
