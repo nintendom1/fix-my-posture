@@ -6,9 +6,8 @@ set -uo pipefail
 target="${1:?usage: launch-tool.sh <make-target> <window-title>}"
 title="${2:-$target}"
 
-# Finder starts a double-clicked file in $HOME, and its shell may not have Homebrew on PATH.
+# Finder starts a double-clicked file in $HOME.
 cd "$(dirname "${BASH_SOURCE[0]}")/.." || exit 1
-export PATH="/opt/homebrew/bin:/usr/local/bin:$PATH"
 
 printf '\033]0;%s\007' "$title"
 
@@ -19,9 +18,17 @@ pause_then_exit() {
     exit 1
 }
 
-command -v node >/dev/null 2>&1 || pause_then_exit "Node 20 or later is required (brew install node)."
-node_major="$(node -p 'process.versions.node.split(".")[0]')"
-[[ "$node_major" -ge 20 ]] || pause_then_exit "Node 20 or later is required; found $(node -v)."
+has_node() {
+    command -v node >/dev/null 2>&1 && [[ "$(node -p 'process.versions.node.split(".")[0]' 2>/dev/null)" -ge 20 ]]
+}
+
+# The shell's own Node wins. Homebrew's places are tried only when that one is missing or too old.
+login_path="$PATH"
+for place in "" /opt/homebrew/bin: /usr/local/bin:; do
+    export PATH="$place$login_path"
+    has_node && break
+done
+has_node || pause_then_exit "Node 20 or later is required (brew install node)."
 
 make "$target"
 status=$?
