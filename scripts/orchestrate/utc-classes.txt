@@ -96,6 +96,7 @@ WeeklyHighlightsTests
 WeeklyStatsTests
 WindowChromeTests
 WorkoutCoachModelRecordingTests
+WorkoutCoachModelTests
 WorkoutCompleteLayoutTests
 WorkoutCompleteViewModelTests
 WorkoutCompletionStatsTests

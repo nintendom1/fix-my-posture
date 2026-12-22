@@ -296,3 +296,21 @@ extension XCTestCase {
         try XCTSkipUnless(requested == "1", "Picture-only test; run scripts/orchestrate/pictures.sh to write the pictures.")
     }
 }
+
+/// The short run draws a sample of the slow matrices; the deep run (`FMP_DEEP=1`) draws all of them.
+enum TestTier {
+    static let isDeep = ["FMP_DEEP", "TEST_RUNNER_FMP_DEEP"].contains { ProcessInfo.processInfo.environment[$0] == "1" }
+
+    static func cases<T>(_ all: [T], short: [T], in test: String = #function) -> [T] {
+        let drawn = isDeep ? all : short
+        print("\(test): \(isDeep ? "deep" : "short"), \(drawn.count) of \(all.count)")
+        return drawn
+    }
+}
+
+extension XCTestCase {
+    /// For a test that only repeats what a short-run test already covers.
+    func skipUnlessDeep() throws {
+        try XCTSkipUnless(TestTier.isDeep, "deep-only")
+    }
+}

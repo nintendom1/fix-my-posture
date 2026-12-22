@@ -664,6 +664,7 @@ final class WorkoutHUDLayoutTests: XCTestCase {
     /// Every posture in every state. Set TEST_RUNNER_FMP_SNAPSHOT_DIR to write the PNGs.
     @MainActor
     func testSnapshotsOfEveryPostureAndState() throws {
+        try skipUnlessDeep()
         let exercises = [ShoulderPressExercise.definition(), HammerCurlExercise.definition()]
         var session = WorkoutSession(exercises: exercises, initialExercise: nil,
                                      plan: WorkoutPlan(name: "Upper Body", items: exercises.map {

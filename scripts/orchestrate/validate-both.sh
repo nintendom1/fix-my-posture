@@ -44,6 +44,7 @@ fi
 sim=""
 only=""
 serial=0
+deep=0
 while (($#)); do
     case "$1" in
         --sim)
@@ -61,12 +62,18 @@ while (($#)); do
             serial=1
             shift
             ;;
+        --deep)
+            # Everything, not the short run's sample; before a stack's PRs and after a layout or workout fix.
+            deep=1
+            shift
+            ;;
         *)
             echo "Error: unexpected argument: $1" >&2
             exit 2
             ;;
     esac
 done
+[[ "$deep" -eq 0 ]] || export FMP_DEEP=1
 if [[ -n "$only" && "$only" != "local" && "$only" != "utc" ]]; then
     echo "Error: --only must be local or utc." >&2
     exit 2

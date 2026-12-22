@@ -16,6 +16,7 @@ final class WorkoutSkipCardTests: XCTestCase {
         var alone = false
         var voiceOver = false
         var switchControl = false
+        var cardWait = WorkoutCameraScreen.skipCardSeconds
         @ObservationIgnored var intents: [WorkoutIntent] = []
         @ObservationIgnored var cues = 0
     }
@@ -29,6 +30,7 @@ final class WorkoutSkipCardTests: XCTestCase {
                                              tooHardOfferIsOpen: inputs.tooHard, questionCardIsOpen: inputs.card,
                                              isVoiceOverRunning: { inputs.voiceOver },
                                              isSwitchControlRunning: { inputs.switchControl }, alone: inputs.alone,
+                                             skipCardWaitSeconds: inputs.cardWait,
                                              onIntent: { inputs.intents.append($0) })
                     .environment(\.windowChrome, chrome)
                     .environment(\.playCue, PlayCueAction { _ in inputs.cues += 1 })
@@ -38,7 +40,8 @@ final class WorkoutSkipCardTests: XCTestCase {
 
     func testAQuickTapOpensEverythingThatAppliesNearestFirst() throws {
         try hosting { inputs, root, change in
-            for posture in ["pro", "se", "closed", "tentLeft", "tentRight", "flat", "book", "laptop"] {
+            for posture in TestTier.cases(["pro", "se", "closed", "tentLeft", "tentRight", "flat", "book", "laptop"],
+                                          short: ["closed", "tentLeft", "laptop"]) {
                 change { inputs.posture = posture }
                 let button = try self.button(root)
                 XCTAssertEqual(button.accessibilityValue, "Collapsed", posture)
@@ -86,7 +89,7 @@ final class WorkoutSkipCardTests: XCTestCase {
     /// No touch and hold and no rotor: the card is the one way in. The mic keeps its own menu.
     func testTheButtonHasNoMenuAndNoCustomActions() throws {
         try hosting { inputs, root, change in
-            for posture in ["pro", "closed", "laptop"] {
+            for posture in TestTier.cases(["pro", "closed", "laptop"], short: ["closed"]) {
                 change { inputs.posture = posture }
                 let window = try XCTUnwrap((root as? UIView)?.window)
                 let button = try self.button(root)
@@ -103,7 +106,8 @@ final class WorkoutSkipCardTests: XCTestCase {
     /// button with the outline of both.
     func testTheButtonKeepsItsOwnOutlineAfterTheCardClosesAndTheWindowChanges() throws {
         try hosting { inputs, root, change in
-            for posture in ["pro", "closed", "tentLeft", "laptop", "book", "pro"] {
+            for posture in TestTier.cases(["pro", "closed", "tentLeft", "laptop", "book", "pro"],
+                                          short: ["closed", "laptop"]) {
                 change { inputs.posture = posture }
                 for _ in 0..<2 {
                     let button = try self.button(root)
@@ -118,7 +122,7 @@ final class WorkoutSkipCardTests: XCTestCase {
     func testAChoiceRunsItAndClosesTheCard() throws {
         try hosting { inputs, root, change in
             let intents: [WorkoutIntent] = [.nextSet, .nextExercise, .changeExercise, .restartSet]
-            for posture in ["pro", "laptop"] {
+            for posture in TestTier.cases(["pro", "laptop"], short: ["laptop"]) {
                 change { inputs.posture = posture }
                 for (label, intent) in zip(Self.labels, intents) {
                     let button = try self.button(root)
@@ -160,7 +164,7 @@ final class WorkoutSkipCardTests: XCTestCase {
         let finger = try FingerTap()
         try hosting { inputs, root, change in
             let window = try XCTUnwrap((root as? UIView)?.window)
-            for posture in ["pro", "closed", "tentLeft"] {
+            for posture in TestTier.cases(["pro", "closed", "tentLeft"], short: ["tentLeft"]) {
                 change { inputs.posture = posture }
                 @MainActor func middle(_ label: String) throws -> CGPoint {
                     let frame = try XCTUnwrap(self.element(label, in: root), "\(posture) \(label)").accessibilityFrame
@@ -184,7 +188,7 @@ final class WorkoutSkipCardTests: XCTestCase {
 
     /// The buttons' strip stays where the hardware is, so the card does too; only its rows read the other way.
     func testTheCardStaysBesideItsButtonInARightToLeftLanguage() throws {
-        for posture in ["closed", "tentLeft", "tentRight", "flat", "book"] {
+        for posture in TestTier.cases(["closed", "tentLeft", "tentRight", "flat", "book"], short: ["tentLeft"]) {
             let chrome = try XCTUnwrap(DuoPostureFixtures.named(posture)).chrome
             @MainActor func records(_ direction: LayoutDirection) throws -> [String: DesignAnchorRecord] {
                 try SnapshotHost.render(
@@ -262,7 +266,7 @@ final class WorkoutSkipCardTests: XCTestCase {
             change { inputs.tooHard = true }
             XCTAssertEqual(self.offered(root), [], "the Too hard offer")
             change { inputs.tooHard = false }
-            for (before, after) in [("closed", "flat"), ("flat", "book"), ("tentLeft", "tentRight")] {
+            for (before, after) in TestTier.cases([("closed", "flat"), ("flat", "book"), ("tentLeft", "tentRight")], short: [("flat", "book")]) {
                 change { inputs.posture = before }
                 try open(before)
                 change { inputs.posture = after }
@@ -272,12 +276,14 @@ final class WorkoutSkipCardTests: XCTestCase {
     }
 
     func testItClosesByItselfAfterSixSeconds() throws {
+        XCTAssertEqual(WorkoutCameraScreen.skipCardSeconds, 6)
         try hosting { inputs, root, change in
+            change { inputs.cardWait = 1.5 }
             let button = try self.button(root)
             change { _ = button.accessibilityActivate() }
-            self.run(4)
-            XCTAssertEqual(self.offered(root), Self.labels, "still open at four seconds")
-            self.run(3)
+            self.run(0.7)
+            XCTAssertEqual(self.offered(root), Self.labels, "still open before the wait is over")
+            self.run(1.5)
             XCTAssertEqual(self.offered(root), [])
             XCTAssertEqual(inputs.intents, [])
         }
@@ -285,11 +291,12 @@ final class WorkoutSkipCardTests: XCTestCase {
 
     func testItStaysOpenForVoiceOverAndSwitchControl() throws {
         try hosting { inputs, root, change in
+            change { inputs.cardWait = 0.5 }
             for voiceOver in [true, false] {
                 change { inputs.voiceOver = voiceOver; inputs.switchControl = !voiceOver }
                 let button = try self.button(root)
                 change { _ = button.accessibilityActivate() }
-                self.run(7)
+                self.run(1)
                 XCTAssertEqual(self.offered(root), Self.labels, voiceOver ? "VoiceOver" : "Switch Control")
                 // Turned off with the card still open, it closes by itself again.
                 change {
@@ -298,7 +305,7 @@ final class WorkoutSkipCardTests: XCTestCase {
                     NotificationCenter.default.post(name: voiceOver ? UIAccessibility.voiceOverStatusDidChangeNotification
                                                         : UIAccessibility.switchControlStatusDidChangeNotification, object: nil)
                 }
-                self.run(7)
+                self.run(1)
                 XCTAssertEqual(self.offered(root), [], voiceOver ? "VoiceOver off" : "Switch Control off")
                 if !self.offered(root).isEmpty { change { _ = button.accessibilityActivate() } }
             }
@@ -348,7 +355,7 @@ final class WorkoutSkipCardTests: XCTestCase {
             ("camera-rest-coach-muted", false, ["nextSet", "skipExercise", "changeExercise"]),
             ("camera-active", false, Self.choiceNames)
         ]
-        for posture in ["pro", "closed", "tentLeft", "laptop"] {
+        for posture in TestTier.cases(["pro", "closed", "tentLeft", "laptop"], short: ["closed"]) {
             for item in cases {
                 let records = try render(posture, frameID: item.frameID, alone: item.alone).records
                 let label = "\(posture) \(item.rows.count) choices"
@@ -368,7 +375,7 @@ final class WorkoutSkipCardTests: XCTestCase {
     /// `camera.skipCard` is the card without its pointer, whose tip reaches out from one edge.
     func testThePointerAimsAtTheButtonInEveryWindow() throws {
         let inset = WorkoutSkipCardOutline.pointerInset, length = WorkoutSkipCardOutline.pointerLength
-        for fixture in DuoPostureFixtures.all {
+        for fixture in DuoPostureFixtures.tiered() {
             let records = try render(fixture.name).records
             let card = try XCTUnwrap(records["camera.skipCard"], fixture.name).frame
             let button = try XCTUnwrap(records["camera.tool.nextSet"], fixture.name).frame
@@ -430,7 +437,7 @@ final class WorkoutSkipCardTests: XCTestCase {
     private static let others = ["camera.close", "camera.speaker", "camera.mic", "camera.tool.exerciseGuide"]
 
     func testTheOtherButtonsFadeOnlyWhileTheCardIsOpen() throws {
-        for posture in ["pro", "closed", "tentLeft", "laptop"] {
+        for posture in TestTier.cases(["pro", "closed", "tentLeft", "laptop"], short: ["closed"]) {
             let closed = try render(posture, open: false), open = try render(posture)
             for id in Self.others + ["camera.tool.nextSet"] {
                 let before = try brightness(closed, at: XCTUnwrap(closed.records[id], posture).frame)
@@ -447,7 +454,7 @@ final class WorkoutSkipCardTests: XCTestCase {
     func testVoiceOverCannotReachTheFadedButtons() throws {
         let labels = ["End workout", "Coach voice on", "Listening for voice commands", "Exercise guide"]
         try hosting { inputs, root, change in
-            for posture in ["pro", "closed", "laptop"] {
+            for posture in TestTier.cases(["pro", "closed", "laptop"], short: ["closed"]) {
                 change { inputs.posture = posture }
                 @MainActor func reachable() -> [String] { labels.filter { self.element($0, in: root) != nil } }
                 XCTAssertEqual(reachable(), labels, posture)
@@ -509,8 +516,9 @@ final class WorkoutSkipCardTests: XCTestCase {
             try DuoHardwareOverlay.compose(result.image, chrome: chrome).pngData()?
                 .write(to: folder.appendingPathComponent("\(name).png"), options: .atomic)
         }
-        for fixture in DuoPostureFixtures.all {
-            for size in [DynamicTypeSize.large, .accessibility5] {
+        for fixture in DuoPostureFixtures.tiered() {
+            for size in [DynamicTypeSize.large, .accessibility5] where TestTier.isDeep || size == .large
+                || fixture.name == "closed" {
                 try write("skip-card-\(fixture.name)-\(size.isAccessibilitySize ? "ax5" : "large")", fixture.name,
                           frameID: "camera-active", size: size, rows: Self.choiceNames)
             }

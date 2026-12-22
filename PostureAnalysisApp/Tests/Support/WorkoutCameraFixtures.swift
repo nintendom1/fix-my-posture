@@ -26,6 +26,7 @@ enum WorkoutCameraFixtures {
                        isVoiceOverRunning: @escaping () -> Bool = { false },
                        isSwitchControlRunning: @escaping () -> Bool = { false }, alone: Bool = false,
                        skipCardStartsOpen: Bool = false,
+                       skipCardWaitSeconds: Double = WorkoutCameraScreen.skipCardSeconds,
                        onIntent: @escaping (WorkoutIntent) -> Void = { _ in }) -> some View {
         WorkoutCameraDesignFixture(frameID: frameID, shape: chrome.shape, insets: chrome.safeInsets,
                                    picture: picture, chrome: chrome, lead: lead, reps: reps, tooHardOfferIsOpen: tooHardOfferIsOpen,
@@ -33,6 +34,7 @@ enum WorkoutCameraFixtures {
                                    isVoiceOverRunning: isVoiceOverRunning,
                                    isSwitchControlRunning: isSwitchControlRunning, alone: alone,
                                    skipCardStartsOpen: skipCardStartsOpen,
+                                   skipCardWaitSeconds: skipCardWaitSeconds,
                                    onIntent: onIntent)
     }
 
@@ -179,6 +181,7 @@ private struct WorkoutCameraDesignFixture: View {
     /// One exercise and no plan.
     var alone = false
     var skipCardStartsOpen = false
+    var skipCardWaitSeconds = WorkoutCameraScreen.skipCardSeconds
     var onIntent: (WorkoutIntent) -> Void = { _ in }
 
     @State private var hudRects: [CGRect] = []
@@ -257,6 +260,7 @@ private struct WorkoutCameraDesignFixture: View {
                                 layout: layout,
                                 questionCardIsOpen: questionCardIsOpen,
                                 skipCardStartsOpen: skipCardStartsOpen,
+                                skipCardWaitSeconds: skipCardWaitSeconds,
                                 onIntent: onIntent)
                 .environment(\.layoutDirection, direction)
         }

@@ -14,6 +14,9 @@ import re
 import sys
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from select_tests import GROUPS  # noqa: E402
+
 ROOT = Path(__file__).resolve().parents[2]
 TESTS = ROOT / "PostureAnalysisApp" / "Tests"
 SOURCES = ROOT / "PostureAnalysisApp"
@@ -93,13 +96,18 @@ def suggest_utc(tests: Path = TESTS, sources: Path = SOURCES) -> list[str]:
     return sorted(chosen)
 
 
+def utc_skips() -> list[str]:
+    """The slow drawn and Movement Lab tests show the same in any time zone, so the UTC pass leaves them out."""
+    return [f"-skip-testing:{BUNDLE}/{test}" for tests in GROUPS.values() for test in tests]
+
+
 def selection_args(kind: str) -> list[str]:
     classes = test_classes()
     half = read_list(HALF_A)
     if kind in ("utc-a", "utc-b"):
         # The UTC list, cut along the same line as the two halves, so both simulators share the UTC pass too.
         names = [name for name in read_list(UTC_LIST) if (name in half) == (kind == "utc-a")]
-        return [f"-only-testing:{BUNDLE}/{name}" for name in names]
+        return [f"-only-testing:{BUNDLE}/{name}" for name in names] + utc_skips()
     if kind == "a":
         return [f"-only-testing:{BUNDLE}/{name}" for name in half]
     return [f"-skip-testing:{BUNDLE}/{name}" for name in half]
@@ -118,7 +126,9 @@ def expected_count(enumeration: dict, mode: str) -> int:
     identifiers = enumerated_tests(enumeration)
     if mode == "utc":
         listed = set(read_list(UTC_LIST))
-        identifiers = [item for item in identifiers if item.split("/")[1] in listed]
+        skipped = [arg.split(":", 1)[1] for arg in utc_skips()]
+        identifiers = [item for item in identifiers if item.split("/")[1] in listed
+                       and not any(item == skip or item.startswith(skip + "/") for skip in skipped)]
     return len(identifiers)
 
 

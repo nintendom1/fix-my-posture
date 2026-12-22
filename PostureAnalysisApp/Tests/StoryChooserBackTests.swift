@@ -26,7 +26,7 @@ final class StoryChooserBackTests: XCTestCase {
     /// Flat and half open like a book she stands beside the chooser, so it is as tall as its content, up to 8 pt under
     /// the camera, and only a page longer than that scrolls. She stays exactly as while reading.
     func testBesideHerTheChooserIsAsTallAsItsContent() throws {
-        for posture in wide {
+        for posture in TestTier.cases(wide, short: Array(wide.prefix(1))) {
             let chrome = try XCTUnwrap(DuoPostureFixtures.named(posture)).chrome
             let fold = try XCTUnwrap(chrome.divisions.first).frame, clock = try XCTUnwrap(chrome.clock)
             let strip = try XCTUnwrap(chrome.strip).rect, cutout = try XCTUnwrap(chrome.cutout)
@@ -75,7 +75,7 @@ final class StoryChooserBackTests: XCTestCase {
     /// nothing new without a strip.
     func testTheStripHasABackOnTheListPages() throws {
         var strips = 0
-        for fixture in DuoPostureFixtures.all {
+        for fixture in DuoPostureFixtures.tiered() {
             XCTAssertNil(try render(fixture.name, .root).records["story.back"], "\(fixture.name): not on the first page")
             guard fixture.chrome.strip != nil else {
                 XCTAssertNil(try render(fixture.name, .routines).records["story.back"], "\(fixture.name): no strip")
@@ -97,7 +97,7 @@ final class StoryChooserBackTests: XCTestCase {
                 }
             }
         }
-        XCTAssertEqual(strips, 7, "closed, both tents, flat, book and both right splits")
+        XCTAssertEqual(strips, TestTier.isDeep ? 7 : 3, "closed, both tents, flat, book and both right splits")
     }
 
     // MARK: Pressing them
@@ -176,7 +176,7 @@ final class StoryChooserBackTests: XCTestCase {
     /// the tall chooser start nothing else.
     func testEitherBackGoesBackOnce() throws {
         let finger = try FingerTap()
-        for posture in ["flat", "closed", "tentLeft"] {
+        for posture in TestTier.cases(["flat", "closed", "tentLeft"], short: ["tentLeft"]) {
             for id in ["story.back", "story.workout.back"] {
                 try open(posture) { window, _, running in
                     let label = "\(posture) \(id)"

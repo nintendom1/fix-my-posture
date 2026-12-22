@@ -31,8 +31,8 @@ class RealListsTests(unittest.TestCase):
 
     def test_utc_halves_partition_the_utc_list(self) -> None:
         utc = set(split.read_list(split.UTC_LIST))
-        a = {arg.split("/", 1)[1] for arg in split.selection_args("utc-a")}
-        b = {arg.split("/", 1)[1] for arg in split.selection_args("utc-b")}
+        a = {arg.split("/", 1)[1] for arg in split.selection_args("utc-a") if arg.startswith("-only")}
+        b = {arg.split("/", 1)[1] for arg in split.selection_args("utc-b") if arg.startswith("-only")}
         self.assertEqual(a | b, utc)
         self.assertEqual(a & b, set())
 

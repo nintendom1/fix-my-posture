@@ -155,7 +155,8 @@ run_half() { # run_half <mode> <half> <sim> <bundle> <log> <selection kind>
     local args=()
     while IFS= read -r line; do args+=("$line"); done < <(python3 "$SPLIT" args "$kind")
     local env_args=()
-    if [[ "$mode" == "utc" ]]; then env_args+=(TEST_RUNNER_TZ=UTC); fi
+    if [[ "$mode" == "utc" ]]; then env_args+=(TEST_RUNNER_TZ=UTC)
+    elif [[ "${FMP_DEEP:-}" == 1 ]]; then env_args+=(TEST_RUNNER_FMP_DEEP=1); fi
     rm -rf "$bundle"
     # exec: the background pid must be the helper, not a subshell around it.
     exec env "${env_args[@]+"${env_args[@]}"}" "${BOUNDED[@]}" --timeout "$HALF_TIMEOUT" -- xcodebuild test-without-building \
@@ -230,6 +231,10 @@ run_pass() { # run_pass <mode>; prints the combined line, returns 0 when both ha
     local combined=0
     line="$(python3 "$SPLIT" combine --expected "$expected" "${headers[@]}")" || combined=1
     printf '%s: %s logs=%s,%s\n' "$mode" "$line" "$LOGS/validation-$mode-a.log" "$LOGS/validation-$mode-b.log"
+    local tier=short deep_only
+    [[ "$mode" != "local" || "${FMP_DEEP:-}" != 1 ]] || tier=deep
+    deep_only="$(cat "$log_a" "$log_b" | grep -c 'Test skipped - deep-only' || true)"
+    printf '%s: %s run, %s deep-only skipped\n' "$mode" "$tier" "$deep_only"
     [[ "$failed" -eq 0 && "$combined" -eq 0 ]]
 }
 

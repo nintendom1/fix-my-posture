@@ -31,10 +31,16 @@ jobs:
     steps:
       - name: Checkout Code
         uses: actions/checkout@v4
+        with:
+          # The pull request's own base (it may be the branch below in a stack) is compared with, so fetch history.
+          fetch-depth: 0
 
       - name: Select Xcode Version
         run: sudo xcode-select -s /Applications/Xcode_16.4.app/Contents/Developer
 
       # SIMULATOR_DESTINATION is unset, so validate.sh picks an installed iPhone simulator (an iPhone 15 Pro when there is one).
       - name: Run Validation Script
+        # Empty on a push to main, which runs the whole short run.
+        env:
+          FMP_BASE_REF: ${{ github.event.pull_request.base.sha }}
         run: ./scripts/validate.sh

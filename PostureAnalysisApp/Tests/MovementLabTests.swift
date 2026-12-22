@@ -299,6 +299,7 @@ final class MovementLabTests: XCTestCase {
     }
 
     func testBatchOfTwentyScenariosRunsTogether() throws {
+        try skipUnlessDeep()
         let source = try canonicalScenario()
         let scenarios = (1...20).map { number -> MovementScenario in
             var scenario = source

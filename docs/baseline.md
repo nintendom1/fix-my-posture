@@ -15,13 +15,25 @@ This file records current behaviour and coverage for behaviour-preserving change
 
 `SIMULATOR_DESTINATION` must start with `platform=iOS Simulator,` and name an installed simulator. When unset, the script selects an iPhone 15 Pro on the newest iOS 17+ runtime that has one, because the layout references are measured on it; without one it takes an iPhone SE, then any other iPhone, never a foldable. It prefers a simulator whose iOS is no newer than the selected Xcode's SDK: an app built with an older SDK draws older tab bars on a newer iOS, which the Duo audit would report. GitHub's Mac uses the iPhone SE: drawing the Duo audit on an iPhone 16 Pro (three pixels a point) ran out of its graphics memory. An SE shows a Duo-sized window's sheet as a narrow card, so the audit leaves sheets out there; the iPhone 15 Pro run covers them. `WorkoutSessionReplayTests.testLocalRecordingsReplayToWhatThePhoneCounted` skips unless `FMP_SESSION_DIR` or `TEST_RUNNER_FMP_SESSION_DIR` names a recordings folder. CI uses Xcode 16.4 on `macos-15` and skips markdown-only changes. GitHub's runners use UTC, so date-string tests must pin a time zone; reproduce locally with `TEST_RUNNER_TZ=UTC ./scripts/validate.sh` (xcodebuild passes `TEST_RUNNER_`-prefixed variables to the test process without the prefix).
 
+### Short and deep runs
+
+The short run is the default, locally and on GitHub. It draws a sample of the slow matrices. The deep run (`validate-both.sh --deep`, or `FMP_DEEP=1`) draws all of them, in local time, plus the UTC classes.
+
+Run the deep run on the top of a stack before its PRs open, and after a fix to layout or workout code.
+
+A test says which tier it is in: `TestTier.cases(all, short:)` for a matrix, `skipUnlessDeep()` for a repeat. Both are in `Tests/Support/SnapshotHost.swift`. The Duo audit's short windows are `DuoPostureFixtures.sample`.
+
+### Selection by change
+
+`scripts/orchestrate/select_tests.py --base <ref>` compares with where the branch left `<ref>`. The quick tests always run. The slow groups run only for the paths it maps to them. A shared or unmapped path selects everything. A change to docs, tools or unrelated scripts needs no Xcode. GitHub compares a pull request with its own base; a push to `main` runs the whole short run. A run with fewer tests than selected fails.
+
 ### Fast local run
 
 `scripts/orchestrate/validate-both.sh` is the orchestrator's local run (CI keeps using `./scripts/validate.sh`; `validate-both.sh --serial` runs it the CI way, one simulator, whole suite, once per time zone). It does the same checks faster:
 
 1. The Python, Node, `pbxproj` and package checks run while `xcodebuild build-for-testing` builds once.
 2. The tests run twice at once with `test-without-building`, on two iPhone 15 Pro simulators of the same runtime (the second is created as `FMP 15 Pro B` when missing). Half A names its classes in `scripts/orchestrate/test-halves.txt`; half B skips exactly those, so a new class lands in B without anyone listing it. The halves are balanced by measured time (`scripts/orchestrate/test_split.py balance`). A calm half holds the load-sensitive classes if one only fails when both run together.
-3. The UTC pass runs only the classes in `scripts/orchestrate/utc-classes.txt` (CI runs everything in UTC). `python3 scripts/orchestrate/test_split.py check`, run by the Python tests, fails when a test file that uses `Date`, `Calendar`, `TimeZone`, `DateFormatter`, `DateComponents` or `ISO8601DateFormatter` has a class missing from the list. When in doubt, add the class.
+3. The UTC pass runs only the classes in `scripts/orchestrate/utc-classes.txt`, without the slow groups of `select_tests.py` (CI runs in UTC). `python3 scripts/orchestrate/test_split.py check`, run by the Python tests, fails when a test file that uses `Date`, `Calendar`, `TimeZone`, `DateFormatter`, `DateComponents` or `ISO8601DateFormatter` has a class missing from the list. When in doubt, add the class.
 4. The totals of both halves are added and compared with the number of tests the bundle holds (`xcodebuild -enumerate-tests`); fewer tests, a failed half or a half without a summary fails the whole run.
 
 The picture-only snapshot classes (`MenuReskinSnapshotTests`, `SettingsResultsSnapshotTests`, `CameraGlassSnapshotTests`, `LightMenuSnapshotTests`; 21 tests that write PNGs and assert only that they rendered) skip unless `FMP_PICTURES=1`. `scripts/orchestrate/pictures.sh` runs just them and writes the pictures under `build/agents/p07`, `p08`, `p09` and `p18`. `EveryScreenOpensTests` renders each main screen once from its fixture, so a crash or a layout that never settles is still caught in the normal run. CI skips them as well, because `validate.sh` leaves the flag unset; run the script when you want the pictures.

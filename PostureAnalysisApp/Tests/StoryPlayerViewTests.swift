@@ -250,7 +250,7 @@ final class StoryPlayerViewTests: XCTestCase {
     /// In every posture and text size, a chooser page that is cut is cut part way through a row, and the sheet hugs it.
     func testACutChooserAlwaysShowsPartOfARow() throws {
         var cutPages = 0
-        for fixture in DuoPostureFixtures.all {
+        for fixture in DuoPostureFixtures.tiered() {
             for size in [DynamicTypeSize.large, .accessibility5] {
                 for page in [StoryWorkoutChooser.Page.root, .quickStart] {
                     let model = try DuoAuditManifest.storyModel(state: "chooserRoot", long: false)
@@ -282,7 +282,7 @@ final class StoryPlayerViewTests: XCTestCase {
                 }
             }
         }
-        XCTAssertGreaterThan(cutPages, DuoPostureFixtures.all.count)
+        XCTAssertGreaterThan(cutPages, TestTier.isDeep ? DuoPostureFixtures.all.count : DuoPostureFixtures.sample.count)
     }
 
     // MARK: The first run's close-up
@@ -361,7 +361,7 @@ final class StoryPlayerViewTests: XCTestCase {
             .accessibility5: ["closed": 1.32, "splitFlat": 1.03, "splitBook": 1.03, "splitLeft": 1.30, "splitLeftBook": 1.30,
                              "tall": 1.57]]
         for size in [DynamicTypeSize.large, .accessibility5] {
-            for fixture in DuoPostureFixtures.all {
+            for fixture in DuoPostureFixtures.tiered() {
                 let result = try renderFirstRun(at: fixture, size: size)
                 let label = "\(fixture.name) \(size)"
                 if size == .large { StorySnapshotOutput.write(result.image, name: "firstrun-\(fixture.name)") }
@@ -393,7 +393,7 @@ final class StoryPlayerViewTests: XCTestCase {
     /// under a fade; and one that fits has neither.
     func testCutTextAlwaysShowsThereIsMore() throws {
         var cut = 0, faded: Set<String> = []
-        for fixture in DuoPostureFixtures.all {
+        for fixture in DuoPostureFixtures.tiered() {
             for (state, long) in [("line", true), ("narration", true), ("line", false), ("failed", false)] {
                 let model = try DuoAuditManifest.storyModel(state: state, long: long)
                 let result = try SnapshotHost.render(
@@ -439,8 +439,10 @@ final class StoryPlayerViewTests: XCTestCase {
                 XCTAssertTrue(share > 0.45 && share < 0.72, "\(label): ends \(share) of the way down a line")
             }
         }
-        XCTAssertGreaterThan(cut, 20)
-        XCTAssertEqual(faded, ["laptop line true", "laptop narration true", "tentRight failed false", "tentLeft failed false"], "only where one whole line fits")
+        XCTAssertGreaterThan(cut, TestTier.isDeep ? 20 : 8)
+        let oneLine: Set = ["laptop line true", "laptop narration true", "tentRight failed false", "tentLeft failed false"]
+        XCTAssertEqual(faded, TestTier.isDeep ? oneLine : oneLine.subtracting(["tentRight failed false"]),
+                       "only where one whole line fits")
     }
 
     /// A row left empty by two line separators is no place to end: the text ends at the line above it, which fades.

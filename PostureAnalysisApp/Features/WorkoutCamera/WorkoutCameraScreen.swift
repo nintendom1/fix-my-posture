@@ -26,7 +26,8 @@ struct WorkoutCameraScreen: View {
     @State var offeredNow: [WorkoutCameraControl] = []
     @AccessibilityFocusState var skipCardFocus: WorkoutSkipCardFocus?
     /// How long the skip card stays open untouched, in active time.
-    private static let skipCardSeconds: Double = 6
+    static let skipCardSeconds: Double = 6
+    private let skipCardWaitSeconds: Double
     @State var toolbarVisibility: EdgeToolbarVisibilityController
     @State var confirmingEnd = false
     @State var showingCameraViewPicker = false
@@ -40,7 +41,9 @@ struct WorkoutCameraScreen: View {
          questionCardIsOpen: Bool = false,
          openOverlays: Set<String> = [],
          skipCardStartsOpen: Bool = false,
+         skipCardWaitSeconds: Double = WorkoutCameraScreen.skipCardSeconds,
          onIntent: @escaping (WorkoutIntent) -> Void) {
+        self.skipCardWaitSeconds = skipCardWaitSeconds
         self.state = state
         self.endNotice = endNotice
         self.layout = layout
@@ -159,7 +162,7 @@ struct WorkoutCameraScreen: View {
             }
             .task(id: SkipCardWait(isOpen: isSkipCardOpen, assistiveChanges: assistiveChanges)) {
                 guard isSkipCardOpen, !skipCardWaitsForAChoice else { return }
-                do { try await ActiveSleep.sleep(seconds: Self.skipCardSeconds) } catch { return }
+                do { try await ActiveSleep.sleep(seconds: skipCardWaitSeconds) } catch { return }
                 if !skipCardWaitsForAChoice { closeSkipCard() }
             }
             // The view the layout was made for: its regions and slots are relative to this.
