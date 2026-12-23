@@ -40,9 +40,11 @@ struct ProgressScreen: View {
                         )
                     }
                 }
+                .designAuditScrollContent("progress")
             }
             .coordinateSpace(name: "progress.scroll")
             .scrollIndicators(.hidden)
+            .designAuditScrollViewport("progress")
 
             if isHeaderCollapsed {
                 tabRootHeader(compact: true)
@@ -76,7 +78,7 @@ struct ProgressScreen: View {
                     .foregroundStyle(palette.textPrimary)
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .frame(minHeight: 40, alignment: .center)
-                    .designAnchor("progress.title")
+                    .designAnchor("progress.title", role: .text, reference: Text("Progress").font(HomeStyle.homeTitle))
                     .padding(.top, 20)
                     .padding(.bottom, 4)
                     .tabRootTitleFrame(in: "progress.content")
@@ -247,6 +249,7 @@ struct ProgressScreen: View {
                     .font(HomeStyle.button)
                     .foregroundStyle(palette.tabActive)
                     .buttonStyle(.tap(.control))
+                    .designAnchor("progress.seeAll", role: .control)
             }
             ForEach(Array(viewModel.state.recentWorkouts.enumerated()), id: \.element.id) { index, workout in
                 TapButton(action: { viewModel.send(.openHistory) }) {
@@ -276,7 +279,8 @@ struct ProgressScreen: View {
                     .contentShape(RePhasePanelShape())
                 }
                 .buttonStyle(.tap(.card))
-                .designAnchor(index == 0 ? "progress.workout.upperBody" : index == 1 ? "progress.workout.quickStrength" : "progress.workout.recent\(index)")
+                .designAnchor(index == 0 ? "progress.workout.upperBody" : index == 1 ? "progress.workout.quickStrength" : "progress.workout.recent\(index)",
+                              role: .control)
             }
         }
     }
@@ -319,6 +323,7 @@ struct ProgressScreen: View {
             .contentShape(RePhasePanelShape())
         }
         .buttonStyle(.tap(.card))
+        .designAnchor("progress.posture", role: .control)
     }
 
     /// Past weeks' grades and the scenes already seen. Each row opens a replay, which changes nothing.
@@ -366,6 +371,7 @@ struct ProgressScreen: View {
         }
         .buttonStyle(.tap(.card))
         .accessibilityIdentifier(id)
+        .designAnchor(id, role: .control)
     }
 }
 

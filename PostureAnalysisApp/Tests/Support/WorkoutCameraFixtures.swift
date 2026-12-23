@@ -22,8 +22,19 @@ enum WorkoutCameraFixtures {
         WorkoutCameraDesignFixture(frameID: frameID, shape: shape, insets: insets, picture: picture)
     }
 
-    static func viewState(frameID: String, shape: WindowShape = .phone) -> WorkoutHUDViewState {
-        let press = ShoulderPressExercise.definition()
+    /// The screen in a posture's window, laid out from its chrome as `WorkoutCoachView` does. `lead` replaces the
+    /// first exercise and `reps` the six reference reps (the audit's long-name and three-digit variants).
+    /// `tooHardOfferIsOpen` is set where the audit draws that offer, whose card replaces the button.
+    @MainActor
+    static func screen(frameID: String, chrome: WindowChrome, lead: ExerciseDefinition? = nil,
+                       reps: Int = 6, tooHardOfferIsOpen: Bool = false) -> some View {
+        WorkoutCameraDesignFixture(frameID: frameID, shape: chrome.shape, insets: chrome.safeInsets, chrome: chrome,
+                                   lead: lead, reps: reps, tooHardOfferIsOpen: tooHardOfferIsOpen)
+    }
+
+    static func viewState(frameID: String, shape: WindowShape = .phone, lead: ExerciseDefinition? = nil,
+                          reps: Int = 6) -> WorkoutHUDViewState {
+        let press = lead ?? ShoulderPressExercise.definition()
         let row = DumbbellRowExercise.definition()
         let curl = HammerCurlExercise.definition()
         let triceps = TricepsExtensionExercise.definition()
@@ -43,11 +54,11 @@ enum WorkoutCameraFixtures {
             _ = session.handle(.command(.nextSet), at: 3)
         case "camera-paused":
             _ = session.handle(.command(.start), at: 2)
-            addReferenceReps(to: &session)
+            addReferenceReps(to: &session, count: reps)
             _ = session.handle(.command(.pause), at: 3)
         default:
             _ = session.handle(.command(.start), at: 2)
-            if frameID != "camera-ready" { addReferenceReps(to: &session) }
+            if frameID != "camera-ready" { addReferenceReps(to: &session, count: reps) }
         }
 
         let now: TimeInterval = frameID == "camera-rest-coach-muted" ? 35 : 4
@@ -92,9 +103,9 @@ enum WorkoutCameraFixtures {
         )
     }
 
-    private static func addReferenceReps(to session: inout WorkoutSession) {
-        for rep in 1...6 {
-            let time = 2 + Double(rep) * 0.1
+    private static func addReferenceReps(to session: inout WorkoutSession, count: Int = 6) {
+        for rep in 1...max(1, count) {
+            let time = 2 + Double(rep) * (count > 6 ? 0.005 : 0.1)
             _ = session.handle(.repCompleted(RepEvent(epoch: session.analyzerEpoch,
                                                        timestamp: time,
                                                        sides: [.left, .right])), at: time)
@@ -151,11 +162,20 @@ private struct WorkoutCameraDesignFixture: View {
     /// Nil keeps the window's own safe area; set, the fixture draws under it and applies these instead.
     let insets: EdgeInsets?
     var picture: CameraPictureShape = .standard
+    /// Set, the layout comes from this chrome fitted to the window, as in the app.
+    var chrome: WindowChrome?
+    var lead: ExerciseDefinition?
+    var reps = 6
+    var tooHardOfferIsOpen = false
 
     @State private var hudRects: [CGRect] = []
 
-    private var state: WorkoutHUDViewState { WorkoutCameraFixtures.viewState(frameID: frameID, shape: shape) }
-    private var exercise: ExerciseDefinition { ShoulderPressExercise.definition() }
+    private var state: WorkoutHUDViewState {
+        var state = WorkoutCameraFixtures.viewState(frameID: frameID, shape: shape, lead: lead, reps: reps)
+        state.tooHardOfferIsOpen = tooHardOfferIsOpen
+        return state
+    }
+    private var exercise: ExerciseDefinition { lead ?? ShoulderPressExercise.definition() }
     private var overlay: WorkoutOverlayState { WorkoutCameraFixtures.overlay(picture: picture) }
     private var metrics: GuideMetrics { GuideMetrics(upperArm: 82, forearm: 72) }
     /// Held back until the HUD's measured rects have arrived, so the tip is always placed against the real exclusions
@@ -187,7 +207,8 @@ private struct WorkoutCameraDesignFixture: View {
     private func stage(in size: CGSize, insets: EdgeInsets, window: CGSize?) -> some View {
         let full = window ?? CGSize(width: size.width + insets.leading + insets.trailing,
                                     height: size.height + insets.top + insets.bottom)
-        let layout = WorkoutHUDLayout.make(size: full, safeInsets: insets, shape: shape)
+        let layout = chrome.map { WorkoutHUDLayout.make(chrome: $0.fitted(size: full, safeInsets: insets, shape: shape)) }
+            ?? WorkoutHUDLayout.make(size: full, safeInsets: insets, shape: shape)
         let region = layout.regions(in: size).stage
         return ZStack {
             WorkoutStageView(visual: state.visual,

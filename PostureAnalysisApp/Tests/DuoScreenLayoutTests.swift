@@ -63,10 +63,10 @@ final class DuoScreenLayoutTests: XCTestCase {
                 XCTAssertLessThanOrEqual(layout.menu.maxX, 382, label)
             }
         }
-        // With no clock reported the closed entry's clock, 196 pt as measured on the phone, is used.
+        // With no clock reported the closed entry's clock, 174 pt as measured on the phone, is used.
         let fallback = StoryLayout.make(container: shortSize, safeInsets: docked, scaledDialogueHeight: 170,
                                         shape: .phone)
-        assertEqual(fallback.controls, CGRect(x: 402, y: 208, width: 44, height: 268), "fallback")
+        assertEqual(fallback.controls, CGRect(x: 402, y: 186, width: 44, height: 268), "fallback")
         assertEqual(fallback.controls, DuoPostures.closed.chrome.dockColumn(count: 5) ?? .zero, "the chrome's column")
     }
 

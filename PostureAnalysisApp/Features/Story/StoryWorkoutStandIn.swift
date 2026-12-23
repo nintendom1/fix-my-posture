@@ -86,7 +86,7 @@ struct StoryWorkoutChooser: View {
                         }
                         .buttonStyle(.tap(.control))
                         .accessibilityIdentifier("story.workout.back")
-                        .designAnchor("story.workout.back")
+                        .designAnchor("story.workout.back", role: .control)
                     }
                     Text(title)
                         .font(HomeStyle.sectionHeading)
@@ -97,8 +97,9 @@ struct StoryWorkoutChooser: View {
             // One scroll view in every style, so changing shape keeps its scroll position; only values differ.
             // Big: the box has a height of its own, the root page is centred in it and a list takes all the room.
             CappedHeight(maximum: choicesMaximum) {
-                ScrollView { choices }
+                ScrollView { choices.designAuditScrollContent("story.choices") }
                     .scrollBounceBehavior(.basedOnSize)
+                    .designAuditScrollViewport("story.choices")
             }
             // Each page starts from its top.
             .id(page)
@@ -204,11 +205,12 @@ struct StoryWorkoutChooser: View {
         return TapButton(cue: id == "neverMind" ? .menuBack : .menuSelect, action: action) {
             Text(label)
                 .multilineTextAlignment(.center)
+                .designAnchor("story.workout.\(id).label", role: .text, reference: Text(label))
                 .frame(maxWidth: .infinity, minHeight: height)
         }
         .buttonStyle(.rePhasePrimary)
         .accessibilityIdentifier("story.workout.\(id)")
-        .designAnchor("story.workout.\(id)")
+        .designAnchor("story.workout.\(id)", role: .control)
     }
 }
 

@@ -667,6 +667,13 @@
 		A10000012B00000000013083 /* FullWidthSheetTests.swift in TestSources */ = {isa = PBXBuildFile; fileRef = B10000012B00000000013083 /* FullWidthSheetTests.swift */; };
 		A10000012B00000000013084 /* WindowChrome.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000012B00000000013084 /* WindowChrome.swift */; };
 		A10000012B00000000013085 /* WindowChromeTests.swift in TestSources */ = {isa = PBXBuildFile; fileRef = B10000012B00000000013085 /* WindowChromeTests.swift */; };
+		A10000012B00000000013086 /* DuoPostureFixtures.swift in TestSources */ = {isa = PBXBuildFile; fileRef = B10000012B00000000013086 /* DuoPostureFixtures.swift */; };
+		A10000012B00000000013087 /* DuoAudit.swift in TestSources */ = {isa = PBXBuildFile; fileRef = B10000012B00000000013087 /* DuoAudit.swift */; };
+		A10000012B00000000013088 /* DuoAuditManifest.swift in TestSources */ = {isa = PBXBuildFile; fileRef = B10000012B00000000013088 /* DuoAuditManifest.swift */; };
+		A10000012B00000000013089 /* DuoAuditKnownFailures.swift in TestSources */ = {isa = PBXBuildFile; fileRef = B10000012B00000000013089 /* DuoAuditKnownFailures.swift */; };
+		A10000012B00000000013090 /* DuoAuditPhoneBaseline.swift in TestSources */ = {isa = PBXBuildFile; fileRef = B10000012B00000000013090 /* DuoAuditPhoneBaseline.swift */; };
+		A10000012B00000000013091 /* DuoHardwareOverlay.swift in TestSources */ = {isa = PBXBuildFile; fileRef = B10000012B00000000013091 /* DuoHardwareOverlay.swift */; };
+		A10000012B00000000013092 /* DuoAuditTests.swift in TestSources */ = {isa = PBXBuildFile; fileRef = B10000012B00000000013092 /* DuoAuditTests.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -1342,6 +1349,13 @@
 		B10000012B00000000013083 /* FullWidthSheetTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FullWidthSheetTests.swift; sourceTree = "<group>"; };
 		B10000012B00000000013084 /* WindowChrome.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WindowChrome.swift; sourceTree = "<group>"; };
 		B10000012B00000000013085 /* WindowChromeTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WindowChromeTests.swift; sourceTree = "<group>"; };
+		B10000012B00000000013086 /* DuoPostureFixtures.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DuoPostureFixtures.swift; sourceTree = "<group>"; };
+		B10000012B00000000013087 /* DuoAudit.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DuoAudit.swift; sourceTree = "<group>"; };
+		B10000012B00000000013088 /* DuoAuditManifest.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DuoAuditManifest.swift; sourceTree = "<group>"; };
+		B10000012B00000000013089 /* DuoAuditKnownFailures.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DuoAuditKnownFailures.swift; sourceTree = "<group>"; };
+		B10000012B00000000013090 /* DuoAuditPhoneBaseline.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DuoAuditPhoneBaseline.swift; sourceTree = "<group>"; };
+		B10000012B00000000013091 /* DuoHardwareOverlay.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DuoHardwareOverlay.swift; sourceTree = "<group>"; };
+		B10000012B00000000013092 /* DuoAuditTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DuoAuditTests.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -1720,6 +1734,7 @@
 				B10000012B00000000013081 /* HomeLargestTextTests.swift */,
 				B10000012B00000000013083 /* FullWidthSheetTests.swift */,
 				B10000012B00000000013085 /* WindowChromeTests.swift */,
+				B10000012B00000000013092 /* DuoAuditTests.swift */,
 			);
 			path = Tests;
 			sourceTree = "<group>";
@@ -1996,6 +2011,12 @@
 				B10000012B00000000000484 /* WorkoutGoldenTraces.swift */,
 				B10000012B00000000000490 /* SpeechActivityGoldenTraces.swift */,
 				H10000012B00000000000074 /* MovementLab */,
+				B10000012B00000000013086 /* DuoPostureFixtures.swift */,
+				B10000012B00000000013087 /* DuoAudit.swift */,
+				B10000012B00000000013088 /* DuoAuditManifest.swift */,
+				B10000012B00000000013089 /* DuoAuditKnownFailures.swift */,
+				B10000012B00000000013090 /* DuoAuditPhoneBaseline.swift */,
+				B10000012B00000000013091 /* DuoHardwareOverlay.swift */,
 			);
 			path = Support;
 			sourceTree = "<group>";
@@ -3416,6 +3437,13 @@
 				A10000012B00000000013081 /* HomeLargestTextTests.swift in TestSources */,
 				A10000012B00000000013083 /* FullWidthSheetTests.swift in TestSources */,
 				A10000012B00000000013085 /* WindowChromeTests.swift in TestSources */,
+				A10000012B00000000013086 /* DuoPostureFixtures.swift in TestSources */,
+				A10000012B00000000013087 /* DuoAudit.swift in TestSources */,
+				A10000012B00000000013088 /* DuoAuditManifest.swift in TestSources */,
+				A10000012B00000000013089 /* DuoAuditKnownFailures.swift in TestSources */,
+				A10000012B00000000013090 /* DuoAuditPhoneBaseline.swift in TestSources */,
+				A10000012B00000000013091 /* DuoHardwareOverlay.swift in TestSources */,
+				A10000012B00000000013092 /* DuoAuditTests.swift in TestSources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

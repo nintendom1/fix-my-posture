@@ -11,6 +11,12 @@ struct SnapshotResult {
     let window: UIWindow
     let hostSafeAreaInsets: UIEdgeInsets
     let hostFrameInWindow: CGRect
+    /// Anchors that declared a role, their scroll probes and the layouts views published; only with `chrome`.
+    var records: [String: DesignAnchorRecord] = [:]
+    var scrolls: [String: DesignScrollProbe] = [:]
+    var layouts: [String: Any] = [:]
+    /// Where each control can be tapped, anchored or not; only with `chrome`.
+    var tapTargets: [CGRect] = []
 
     var magentaMarkerFrame: CGRect? {
         guard let cgImage = image.cgImage else { return nil }
@@ -74,8 +80,15 @@ enum SnapshotHost {
         motionPolicy: MotionPolicy = .reduced,
         settleSeconds: TimeInterval = 0,
         colorScheme: ColorScheme = .dark,
-        pinsSafeArea: Bool = false
+        pinsSafeArea: Bool = false,
+        chrome: WindowChrome? = nil,
+        hidesArt: Bool = false,
+        imageScale: CGFloat = 3
     ) throws -> SnapshotResult {
+        // With a chrome the window is that posture's: its size, its safe area, and its hardware in the environment,
+        // and the audit's probes run.
+        let size = chrome?.size ?? size
+        let pinsSafeArea = pinsSafeArea || chrome != nil
         UIView.setAnimationsEnabled(false)
         CATransaction.setDisableActions(true)
         // Frames from the app's own window, or an earlier render, must not land in this one.
@@ -92,8 +105,13 @@ enum SnapshotHost {
             .environment(\.designAnchorMarkerName, markerAnchor)
             .environment(\.designAnchorScope, scope)
             .preferredColorScheme(colorScheme)
+            .modifier(AuditChrome(chrome: chrome, hidesArt: hidesArt))
         let controller = UIHostingController(rootView: hostedContent)
-        let window = DesignWindow(size: size)
+        let safeArea = chrome.map {
+            UIEdgeInsets(top: $0.safeInsets.top, left: $0.safeInsets.leading, bottom: $0.safeInsets.bottom,
+                         right: $0.safeInsets.trailing)
+        }
+        let window = DesignWindow(size: size, safeArea: safeArea)
         window.overrideUserInterfaceStyle = colorScheme == .dark ? .dark : .light
         let previousKeyWindow = UIApplication.shared.windows.first(where: \.isKeyWindow)
         window.rootViewController = controller
@@ -142,10 +160,14 @@ enum SnapshotHost {
             }
         }
         let anchorsAtCapture = DesignAnchorRegistry.shared.frames
+        let recordsAtCapture = DesignAnchorRegistry.shared.records
+        let scrollsAtCapture = DesignAnchorRegistry.shared.scrolls
+        let layoutsAtCapture = DesignAnchorRegistry.shared.layouts
+        let targetsAtCapture = DesignAnchorRegistry.shared.tapTargets
         let hostSafeAreaInsets = controller.view.safeAreaInsets
         let hostFrameInWindow = controller.view.convert(controller.view.bounds, to: window)
         let format = UIGraphicsImageRendererFormat()
-        format.scale = 3
+        format.scale = imageScale
         format.opaque = true
         let renderer = UIGraphicsImageRenderer(size: size, format: format)
         let image = renderer.image { _ in
@@ -158,7 +180,7 @@ enum SnapshotHost {
             controller.view.layoutIfNeeded()
             _ = RunLoop.main.run(mode: .default, before: Date(timeIntervalSinceNow: 0.002))
         }
-        let result = SnapshotResult(
+        var result = SnapshotResult(
             image: image,
             anchors: anchorsAtCapture,
             snapshotMeasuredAnchors: DesignAnchorRegistry.shared.frames,
@@ -166,6 +188,12 @@ enum SnapshotHost {
             hostSafeAreaInsets: hostSafeAreaInsets,
             hostFrameInWindow: hostFrameInWindow
         )
+        if chrome != nil {
+            result.records = recordsAtCapture
+            result.scrolls = scrollsAtCapture
+            result.layouts = layoutsAtCapture
+            result.tapTargets = targetsAtCapture
+        }
 
         if let directory = snapshotDirectory {
             try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
@@ -179,6 +207,8 @@ enum SnapshotHost {
             testCase.add(attachment)
         }
 
+        // A presented sheet goes with its window.
+        controller.presentedViewController?.dismiss(animated: false)
         window.isHidden = true
         previousKeyWindow?.makeKey()
         return result
@@ -189,5 +219,22 @@ enum SnapshotHost {
         guard let path = environment["FMP_SNAPSHOT_DIR"] ?? environment["TEST_RUNNER_FMP_SNAPSHOT_DIR"],
               !path.isEmpty else { return nil }
         return URL(fileURLWithPath: path, isDirectory: true)
+    }
+}
+
+/// The posture's hardware and the audit's switches, only when a chrome is given.
+private struct AuditChrome: ViewModifier {
+    let chrome: WindowChrome?
+    let hidesArt: Bool
+
+    func body(content: Content) -> some View {
+        if let chrome {
+            content
+                .windowChrome(chrome)
+                .environment(\.designAuditEnabled, true)
+                .environment(\.designAuditHidesArt, hidesArt)
+        } else {
+            content
+        }
     }
 }

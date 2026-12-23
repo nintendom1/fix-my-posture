@@ -7,9 +7,12 @@ final class DesignWindow: UIWindow {
     static let compactSize = CGSize(width: 375, height: 667)
 
     private let windowSize: CGSize
+    /// A window's measured safe area (the Duo audit's fixtures); nil keeps the ordinary iPhone's.
+    private let safeArea: UIEdgeInsets?
 
-    init(size: CGSize = DesignWindow.fixedSize) {
+    init(size: CGSize = DesignWindow.fixedSize, safeArea: UIEdgeInsets? = nil) {
         windowSize = size
+        self.safeArea = safeArea
         let foregroundScene = UIApplication.shared.connectedScenes
             .compactMap { $0 as? UIWindowScene }
             .first { $0.activationState == .foregroundActive }
@@ -26,7 +29,8 @@ final class DesignWindow: UIWindow {
     }
 
     override var safeAreaInsets: UIEdgeInsets {
-        windowSize == Self.compactSize
+        if let safeArea { return safeArea }
+        return windowSize == Self.compactSize
             ? UIEdgeInsets(top: 20, left: 0, bottom: 0, right: 0)
             : UIEdgeInsets(top: 59, left: 0, bottom: 34, right: 0)
     }

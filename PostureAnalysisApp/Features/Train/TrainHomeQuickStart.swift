@@ -16,7 +16,7 @@ extension TrainHomeScreen {
                 .foregroundStyle(RePhaseColors.navSelected)
                 .frame(minHeight: 44)
                 .contentShape(Rectangle())
-                .designAnchor("train.quickStart.all")
+                .designAnchor("train.quickStart.all", role: .control)
         }
         .buttonStyle(.tap(.control))
         .accessibilityLabel(HomeAccessibility.allExercises)
@@ -46,7 +46,7 @@ extension TrainHomeScreen {
                 }
                 .buttonStyle(.tap(.card))
                 .accessibilityLabel(HomeAccessibility.exerciseTile(name: exercise.name, target: exercise.target))
-                .designAnchor("train.quickStart.tile\(index)")
+                .designAnchor("train.quickStart.tile\(index)", role: .control)
             }
         }
     }

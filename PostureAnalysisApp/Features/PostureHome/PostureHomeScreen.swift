@@ -48,9 +48,11 @@ struct PostureHomeScreen: View {
                         )
                     }
                 }
+                .designAuditScrollContent("posture")
             }
             .coordinateSpace(name: "posture.scroll")
             .scrollIndicators(.hidden)
+            .designAuditScrollViewport("posture")
 
             if isHeaderCollapsed {
                 tabRootHeader(compact: true)
@@ -84,7 +86,7 @@ struct PostureHomeScreen: View {
                     .foregroundStyle(palette.textPrimary)
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .frame(minHeight: 40, alignment: .center)
-                    .designAnchor("posture.title")
+                    .designAnchor("posture.title", role: .text, reference: Text("Posture").font(HomeStyle.homeTitle))
                     .padding(.top, 20)
                     .padding(.bottom, 4)
                     .tabRootTitleFrame(in: "posture.content")
@@ -120,7 +122,7 @@ struct PostureHomeScreen: View {
                 .frame(minHeight: HomeStyle.primaryButtonHeight)
             }
             .buttonStyle(.rePhasePrimary)
-            .designAnchor("posture.liveCTA")
+            .designAnchor("posture.liveCTA", role: .control)
             .padding(.top, 6)
 
             Text("Not recorded. Processed on this iPhone.")
@@ -201,7 +203,7 @@ struct PostureHomeScreen: View {
             .frame(maxWidth: .infinity, minHeight: 109, maxHeight: .infinity, alignment: .topLeading)
             .homeGlass(opacity: 0.6)
             .contentShape(RePhasePanelShape())
-            .designAnchor(anchor)
+            .designAnchor(anchor, role: .control)
         }
         .buttonStyle(.tap(.card))
     }
@@ -219,6 +221,7 @@ struct PostureHomeScreen: View {
                     .foregroundStyle(palette.tabPostureActive)
                     .buttonStyle(.tap(.control))
                     .accessibilityIdentifier("postureSeeAllButton")
+                    .designAnchor("posture.seeAll", role: .control)
             }
 
             if state.assessments.isEmpty {
@@ -316,7 +319,7 @@ private struct OptionalPostureAnchor: ViewModifier {
 
     @ViewBuilder
     func body(content: Content) -> some View {
-        if let name { content.designAnchor(name) }
+        if let name { content.designAnchor(name, role: .control) }
         else { content }
     }
 }

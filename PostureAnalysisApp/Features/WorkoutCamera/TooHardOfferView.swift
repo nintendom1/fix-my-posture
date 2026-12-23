@@ -29,7 +29,7 @@ struct TooHardOfferView: View {
     private let palette = ColorTokens.palette(for: .light)
 
     var body: some View {
-        card.designAnchor("camera.tooHardCard")
+        card.designAnchor("camera.tooHardCard", role: .card)
             .modifier(WorkoutCardPlacement(layout: layout, classicTop: 0, hugsBottom: true))
     }
 
@@ -52,6 +52,7 @@ struct TooHardOfferView: View {
                 .accessibilityLabel("Close")
                 .accessibilityHint("Closes this offer. Your set keeps going.")
                 .accessibilityIdentifier("tooHardDismissButton")
+                .designAnchor("camera.tooHardDismissButton", role: .control)
             }
 
             HStack(spacing: 10) {
@@ -110,5 +111,6 @@ struct TooHardOfferView: View {
         .accessibilityLabel(title)
         .accessibilityHint(hint)
         .accessibilityIdentifier(identifier)
+        .designAnchor("camera.\(identifier)", role: .control)
     }
 }

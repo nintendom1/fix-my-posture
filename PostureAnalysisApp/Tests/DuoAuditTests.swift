@@ -1,0 +1,668 @@
+import Observation
+import StoryProgress
+import SwiftUI
+import UIKit
+import XCTest
+@testable import PostureAnalysisApp
+
+/// The Duo audit: every screen state in every posture and text size, checked against rules R1–R6 and R9 from its
+/// anchors, with the known-failure ledger (Duo postures) and the frozen phone baseline (ordinary iPhones). Set
+/// DUO_AUDIT_PICTURES=1 to save each cell, with the hardware drawn over it, to build/design/duo/.
+@MainActor
+final class DuoAuditTests: XCTestCase {
+    // MARK: Matrix
+
+    func testStoryMatrix() throws { try runMatrix(DuoAuditManifest.story(), family: "story") }
+    func testWorkoutMatrix() throws { try runMatrix(DuoAuditManifest.workout(), family: "workout") }
+    func testOtherScreensMatrix() throws {
+        try runMatrix(DuoAuditManifest.rating() + DuoAuditManifest.home() + DuoAuditManifest.complete()
+                      + DuoAuditManifest.roots() + DuoAuditManifest.sheet(), family: "other")
+    }
+
+    /// A cell: one state, posture and text size.
+    private struct Cell: Hashable {
+        let screen, state, variant, posture: String
+        let size: DynamicTypeSize
+    }
+
+    private static var repositoryRoot: URL {
+        URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+    }
+
+    private static var savesPictures: Bool {
+        let environment = ProcessInfo.processInfo.environment
+        return (environment["DUO_AUDIT_PICTURES"] ?? environment["TEST_RUNNER_DUO_AUDIT_PICTURES"]) == "1"
+    }
+
+    private static func sizeName(_ size: DynamicTypeSize) -> String { size == .large ? "large" : "ax5" }
+
+    /// Renders every cell, compares its violations with the ledger, then checks every ledger entry was used.
+    private func runMatrix(_ states: [ScreenState], family: String,
+                           fixtures: [PostureFixture] = DuoPostureFixtures.all) throws {
+        let started = Date()
+        var failures: [String] = []
+        var findings: [String] = []
+        // Which (state, posture) pairs each entry was seen in.
+        var used: [KnownFailure: Set<String>] = [:]
+        var renders = 0
+        for state in states {
+            for fixture in fixtures {
+                for size in state.sizes {
+                    let cell = Cell(screen: state.screen, state: state.state, variant: state.variant,
+                                    posture: fixture.name, size: size)
+                    let (found, count) = try audit(state, fixture: fixture, size: size)
+                    renders += count
+                    let ledger = fixture.isDuo ? DuoAuditKnownFailures.all : DuoAuditPhoneBaseline.all
+                    let entries = ledger.filter {
+                        $0.matches(screen: cell.screen, state: cell.state, variant: cell.variant, posture: cell.posture,
+                                   size: size)
+                    }
+                    let allowed = Set(entries.map(\.id))
+                    let actual = Set(found.map(\.id))
+                    for entry in entries where actual.contains(entry.id) {
+                        used[entry, default: []].insert("\(cell.state)|\(cell.posture)")
+                    }
+                    let name = "\(cell.screen)-\(cell.state)-\(cell.variant)-\(cell.posture)-\(Self.sizeName(size))"
+                    for violation in found.sorted(by: { $0.id < $1.id }) {
+                        findings.append("\(name) \(violation.id) \(violation.detail)")
+                    }
+                    for new in actual.subtracting(allowed).sorted() {
+                        let detail = found.first { $0.id == new }?.detail ?? ""
+                        failures.append("\(name): new \(new) — \(detail)")
+                    }
+                    for fixed in allowed.subtracting(actual).sorted() {
+                        failures.append("\(name): fixed \(fixed) — remove its entry for this cell")
+                    }
+                }
+            }
+        }
+        // Hygiene: every entry for these screens matched, in every state and posture it lists.
+        let screens = Set(states.map(\.screen))
+        for entry in DuoAuditKnownFailures.all + DuoAuditPhoneBaseline.all
+        where screens.contains(entry.screen) && entry.appliesHere {
+            for state in entry.states {
+                for posture in entry.postures where !(used[entry]?.contains("\(state)|\(posture)") ?? false) {
+                    failures.append("unused entry \(entry.screen) \(state) \(posture) \(entry.id)")
+                }
+            }
+        }
+        writeFindings(findings, family: family)
+        let seconds = Date().timeIntervalSince(started)
+        print("DuoAudit \(family): \(renders) renders in \(String(format: "%.1f", seconds)) s, \(findings.count) findings")
+        XCTAssertTrue(failures.isEmpty, "\(failures.count) audit mismatches:\n" + failures.joined(separator: "\n"))
+    }
+
+    /// One cell's violations; a second render without her art when her cut edge is inside the window.
+    private func audit(_ state: ScreenState, fixture: PostureFixture,
+                       size: DynamicTypeSize) throws -> ([DuoViolation], Int) {
+        let chrome = fixture.chrome
+        let pictures = Self.savesPictures
+        let key = "\(state.key)-\(fixture.name)-\(Self.sizeName(size))"
+        let result = try SnapshotHost.render(try state.make(fixture, size), frameId: "duo-audit-\(key)",
+                                             dynamicTypeSize: size, settleSeconds: state.settleSeconds,
+                                             colorScheme: state.colorScheme, chrome: chrome, imageScale: 1)
+        let context = AuditContext(fixture: fixture, records: result.records, layouts: result.layouts)
+        var violations = DuoAudit.violations(records: result.records, scrolls: result.scrolls,
+                                             required: state.required(context), chrome: chrome,
+                                             isHandheld: fixture.isHandheld,
+                                             isAccessibilitySize: size.isAccessibilitySize,
+                                             tapTargets: result.tapTargets)
+        var renders = 1
+        if size == .large, let art = state.art, let frame = result.records[art]?.frame,
+           let mask = Self.cutEdgeMask(art: frame, window: chrome.size) {
+            let hidden = try SnapshotHost.render(try state.make(fixture, size), frameId: "duo-audit-\(key)-hidden",
+                                                 dynamicTypeSize: size, settleSeconds: state.settleSeconds,
+                                                 colorScheme: state.colorScheme, chrome: chrome, hidesArt: true,
+                                                 imageScale: 1)
+            renders += 1
+            let changed = Self.differingPixels(result.image, hidden.image, in: mask)
+            if changed.count > max(4, changed.total / 500) {
+                violations.append(DuoViolation(id: ViolationID("R5", art, "cutEdge"),
+                                                detail: "\(changed.count) of \(changed.total) pixels show her in \(mask)"))
+            }
+        }
+        if pictures {
+            let url = Self.repositoryRoot.appendingPathComponent("build/design/duo", isDirectory: true)
+            try FileManager.default.createDirectory(at: url, withIntermediateDirectories: true)
+            // The audit judges pixels at scale 1 on every run; the picture is a render of its own, at 2.
+            let sharp = try SnapshotHost.render(try state.make(fixture, size), frameId: "duo-audit-\(key)-picture",
+                                                dynamicTypeSize: size, settleSeconds: state.settleSeconds,
+                                                colorScheme: state.colorScheme, chrome: chrome, imageScale: 2)
+            let image = DuoHardwareOverlay.compose(sharp.image, chrome: chrome)
+            try image.pngData()?.write(to: url.appendingPathComponent("\(key).png"), options: .atomic)
+        }
+        return (violations, renders)
+    }
+
+    /// The last 12 pt of her picture above its cut edge, inside the window: it must be covered (rule R5). Nil when
+    /// the window's own edge cuts her.
+    static func cutEdgeMask(art: CGRect, window: CGSize) -> CGRect? {
+        let band: CGFloat = 12
+        guard art.maxY < window.height - 0.5 else { return nil }
+        let rect = CGRect(x: art.minX, y: art.maxY - band, width: art.width, height: band)
+            .intersection(CGRect(origin: .zero, size: window))
+        return rect.isNull || rect.width < 1 || rect.height < 1 ? nil : rect
+    }
+
+    static func differingPixels(_ first: UIImage, _ second: UIImage, in rect: CGRect) -> (count: Int, total: Int) {
+        guard let a = pixels(first), let b = pixels(second), a.width == b.width, a.height == b.height else {
+            return (0, 0)
+        }
+        let scale = first.scale
+        let minX = max(0, Int(rect.minX * scale)), maxX = min(a.width, Int(rect.maxX * scale))
+        let minY = max(0, Int(rect.minY * scale)), maxY = min(a.height, Int(rect.maxY * scale))
+        var count = 0, total = 0
+        for y in minY..<max(minY, maxY) {
+            for x in minX..<max(minX, maxX) {
+                let offset = (y * a.width + x) * 4
+                total += 1
+                let difference = (0..<3).map { abs(Int(a.bytes[offset + $0]) - Int(b.bytes[offset + $0])) }.max() ?? 0
+                if difference > 24 { count += 1 }
+            }
+        }
+        return (count, total)
+    }
+
+    private static func pixels(_ image: UIImage) -> (bytes: [UInt8], width: Int, height: Int)? {
+        guard let cgImage = image.cgImage else { return nil }
+        let width = cgImage.width, height = cgImage.height
+        var bytes = [UInt8](repeating: 0, count: width * height * 4)
+        let info = CGBitmapInfo.byteOrder32Big.union(CGBitmapInfo(rawValue: CGImageAlphaInfo.premultipliedLast.rawValue))
+        guard let context = CGContext(data: &bytes, width: width, height: height, bitsPerComponent: 8,
+                                      bytesPerRow: width * 4, space: CGColorSpaceCreateDeviceRGB(),
+                                      bitmapInfo: info.rawValue) else { return nil }
+        context.draw(cgImage, in: CGRect(x: 0, y: 0, width: width, height: height))
+        return (bytes, width, height)
+    }
+
+    private func writeFindings(_ findings: [String], family: String) {
+        let url = Self.repositoryRoot.appendingPathComponent("build/design/duo", isDirectory: true)
+        try? FileManager.default.createDirectory(at: url, withIntermediateDirectories: true)
+        try? (findings.joined(separator: "\n") + "\n").write(
+            to: url.appendingPathComponent("audit-findings-\(family).txt"), atomically: true, encoding: .utf8)
+    }
+
+    // MARK: The rules' own proofs
+
+    /// R6: a 44 pt box clipping its text fails even inside tall scroll content.
+    func testClippedTextInsideTallScrollContentFails() throws {
+        let fixture = try XCTUnwrap(DuoPostureFixtures.named("pro"))
+        let long = String(repeating: "A long line that wraps over several rows. ", count: 6)
+        let view = ScrollView {
+            VStack(spacing: 0) {
+                Text(long)
+                    .frame(height: 44)
+                    .clipped()
+                    .designAnchor("proof.text", role: .text, reference: Text(long))
+                Color.clear.frame(height: 2000)
+            }
+            .designAuditScrollContent("proof")
+        }
+        .designAuditScrollViewport("proof")
+        let result = try SnapshotHost.render(view, frameId: "duo-proof-r6-clip", chrome: fixture.chrome, imageScale: 1)
+        let ids = DuoAudit.violations(records: result.records, scrolls: result.scrolls,
+                                      required: [AuditRequirement(id: "proof.text", role: .text)],
+                                      chrome: fixture.chrome, isHandheld: false, isAccessibilitySize: false).map(\.id)
+        XCTAssertTrue(ids.contains(ViolationID("R6", "proof.text", "height")), "\(ids)")
+    }
+
+    /// R6: text below the viewport that the content does not reach (content framed to the viewport) fails; the same
+    /// text in content that reaches it passes.
+    func testTextTheScrollCannotReachFails() throws {
+        let fixture = try XCTUnwrap(DuoPostureFixtures.named("pro"))
+        func view(framesContent: Bool) -> some View {
+            ScrollView {
+                VStack(spacing: 0) {
+                    Color.clear.frame(height: 1200)
+                    Text("Past the fold").designAnchor("proof.text", role: .text, reference: Text("Past the fold"))
+                }
+                .frame(height: framesContent ? 400 : nil, alignment: .top)
+                .designAuditScrollContent("proof")
+            }
+            .frame(height: 400)
+            .designAuditScrollViewport("proof")
+        }
+        for framesContent in [false, true] {
+            let result = try SnapshotHost.render(view(framesContent: framesContent), frameId: "duo-proof-r6-reach",
+                                                 chrome: fixture.chrome, imageScale: 1)
+            let ids = DuoAudit.violations(records: result.records, scrolls: result.scrolls,
+                                          required: [AuditRequirement(id: "proof.text", role: .text)],
+                                          chrome: fixture.chrome, isHandheld: false, isAccessibilitySize: false)
+                .map(\.id)
+            XCTAssertEqual(ids.contains(ViolationID("R6", "proof.text", "clip")), framesContent, "\(ids)")
+        }
+    }
+
+    /// R5's pixel check: an opaque panel over her cut edge passes; a side gap, a translucent panel and art drawn over
+    /// the panel each fail.
+    func testCutEdgeCheckPassesOnlyAnOpaquePanelInFront() throws {
+        let fixture = try XCTUnwrap(DuoPostureFixtures.named("pro"))
+        let size = fixture.chrome.size
+        func scene(gap: CGFloat, opacity: Double, artInFront: Bool) -> some View {
+            ZStack(alignment: .topLeading) {
+                Color.blue
+                Color.red
+                    .frame(width: 300, height: 600)
+                    .designAnchor("proof.art", role: .art)
+                    .offset(x: 40, y: 0)
+                    .zIndex(artInFront ? 2 : 0)
+                Color.white.opacity(opacity)
+                    .frame(width: size.width - gap, height: size.height - 560)
+                    .offset(x: gap, y: 560)
+                    .zIndex(1)
+            }
+            .frame(width: size.width, height: size.height, alignment: .topLeading)
+            .ignoresSafeArea()
+        }
+        let cases: [(String, CGFloat, Double, Bool, Bool)] = [("opaque", 0, 1, false, false), ("gap", 60, 1, false, true),
+                                                              ("translucent", 0, 0.6, false, true),
+                                                              ("artInFront", 0, 1, true, true)]
+        for (name, gap, opacity, front, fails) in cases {
+            let shown = try SnapshotHost.render(scene(gap: gap, opacity: opacity, artInFront: front),
+                                                frameId: "duo-proof-r5-\(name)", chrome: fixture.chrome, imageScale: 1)
+            let hidden = try SnapshotHost.render(scene(gap: gap, opacity: opacity, artInFront: front),
+                                                 frameId: "duo-proof-r5-\(name)-hidden", chrome: fixture.chrome,
+                                                 hidesArt: true, imageScale: 1)
+            let art = try XCTUnwrap(shown.records["proof.art"]?.frame)
+            let mask = try XCTUnwrap(Self.cutEdgeMask(art: art, window: size))
+            let changed = Self.differingPixels(shown.image, hidden.image, in: mask)
+            XCTAssertEqual(changed.count > max(4, changed.total / 500), fails, "\(name): \(changed)")
+        }
+    }
+
+    /// The pure rules on literal frames: each one fires on a planted defect and stays quiet on a clean frame.
+    func testEachRuleFiresOnAPlantedDefect() throws {
+        let chrome = try XCTUnwrap(DuoPostureFixtures.named("closed")).chrome
+        func record(_ frame: CGRect, _ role: DesignAnchorRole, count: Int = 1,
+                    text: DesignTextProbe? = nil) -> DesignAnchorRecord {
+            DesignAnchorRecord(frame: frame, role: role, planned: nil, count: count, text: text, scroll: nil)
+        }
+        let column = try XCTUnwrap(chrome.dockColumn(count: 1))
+        let records: [String: DesignAnchorRecord] = [
+            "clean": record(column, .control),
+            "onCutout": record(CGRect(x: 400, y: 29, width: 44, height: 44), .control),
+            "small": record(CGRect(x: 20, y: 300, width: 40, height: 40), .control),
+            "overlapA": record(CGRect(x: 20, y: 400, width: 44, height: 44), .control),
+            "overlapB": record(CGRect(x: 30, y: 410, width: 44, height: 44), .control),
+            "moved": record(column.offsetBy(dx: 0, dy: 120), .control),
+            "underStrip": record(CGRect(x: 300, y: 300, width: 120, height: 30), .text),
+            "short": record(CGRect(x: 0, y: 500, width: 382, height: 160), .panel),
+            "truncated": record(CGRect(x: 20, y: 200, width: 100, height: 20), .text,
+                                text: DesignTextProbe(wrappedHeight: 20, idealWidth: 180, singleLine: true)),
+            "farSide": record(CGRect(x: 20, y: 250, width: 44, height: 44), .control),
+            "twice": record(CGRect(x: 100, y: 100, width: 10, height: 10), .other, count: 2)
+        ]
+        let required = [
+            AuditRequirement(id: "clean", role: .control, planned: column, dock: true),
+            AuditRequirement(id: "onCutout", role: .control),
+            AuditRequirement(id: "small", role: .control),
+            AuditRequirement(id: "overlapA", role: .control),
+            AuditRequirement(id: "overlapB", role: .control),
+            AuditRequirement(id: "moved", role: .control, planned: column.offsetBy(dx: 0, dy: 90)),
+            AuditRequirement(id: "underStrip", role: .text, composite: true),
+            AuditRequirement(id: "short", role: .panel, bottomSurface: 0...382),
+            AuditRequirement(id: "truncated", role: .text),
+            AuditRequirement(id: "farSide", role: .control, dock: true),
+            AuditRequirement(id: "twice", role: .other),
+            AuditRequirement(id: "absent", role: .text)
+        ]
+        let ids = Set(DuoAudit.violations(records: records, scrolls: [:], required: required, chrome: chrome,
+                                          isHandheld: true, isAccessibilitySize: false).map(\.id))
+        let expected: Set<ViolationID> = [
+            ViolationID("R1", "onCutout", "cutout"), ViolationID("R1", "onCutout", "clock"),
+            ViolationID("R2", "small", "size"), ViolationID("R2", "overlapA", "overlapB"),
+            ViolationID("R3", "moved", "planned"), ViolationID("R4", "underStrip", "strip"),
+            ViolationID("R5", "short", "bottom"), ViolationID("R6", "truncated", "width"),
+            ViolationID("R4", "farSide", "strip"), ViolationID("R9", "farSide", "strip"),
+            ViolationID("M", "twice", "duplicate"), ViolationID("M", "absent", "missing")
+        ]
+        XCTAssertEqual(ids, expected)
+    }
+
+    /// What the audit used to miss: a control nothing requires, a small target's waiver hiding that it left the window,
+    /// a target its scroll view can never show, and text with nothing to measure it by.
+    func testTheAuditCatchesDefectsItUsedToMiss() throws {
+        let chrome = try XCTUnwrap(DuoPostureFixtures.named("pro")).chrome
+        func record(_ frame: CGRect, _ role: DesignAnchorRole, scroll: String? = nil) -> DesignAnchorRecord {
+            DesignAnchorRecord(frame: frame, role: role, planned: nil, count: 1, text: nil, scroll: scroll)
+        }
+        let records: [String: DesignAnchorRecord] = [
+            "unlisted": record(CGRect(x: 20, y: 100, width: 44, height: 44), .control),
+            "gone": record(CGRect(x: 500, y: 200, width: 40, height: 40), .control),
+            "sideways": record(CGRect(x: 250, y: 300, width: 44, height: 44), .control, scroll: "list"),
+            "below": record(CGRect(x: 100, y: 900, width: 44, height: 44), .control, scroll: "list"),
+            "framed": record(CGRect(x: 20, y: 400, width: 100, height: 44), .control),
+            "counter": record(CGRect(x: 20, y: 500, width: 30, height: 40), .text)
+        ]
+        let scroll = DesignScrollProbe(viewport: CGRect(x: 20, y: 0, width: 200, height: 800),
+                                       content: CGRect(x: 20, y: 0, width: 300, height: 1200))
+        let ids = Set(DuoAudit.violations(
+            records: records, scrolls: ["list": scroll],
+            required: ["gone", "sideways", "below", "framed"].map { AuditRequirement(id: $0, role: .control) }
+                + [AuditRequirement(id: "counter", role: .text)],
+            chrome: chrome, isHandheld: false, isAccessibilitySize: false,
+            // A 20 pt button in a 44 pt frame, and a button with no anchor at all.
+            tapTargets: [CGRect(x: 20, y: 412, width: 100, height: 20), CGRect(x: 20, y: 600, width: 44, height: 44)]
+        ).map(\.id))
+        let expected: Set<ViolationID> = [
+            ViolationID("M", "unlisted", "unlisted"), ViolationID("M", "tapTarget", "unanchored"),
+            ViolationID("R2", "gone", "size"), ViolationID("R2", "gone", "window"),
+            ViolationID("R2", "sideways", "scroll"), ViolationID("R2", "framed", "size"),
+            ViolationID("M", "counter", "probe")
+        ]
+        XCTAssertEqual(ids, expected)
+    }
+
+    /// The probe is real: a drawn `TapButton` without an anchor is found, and an anchored one is not reported.
+    func testADrawnTapButtonWithoutAnAnchorIsFound() throws {
+        let fixture = try XCTUnwrap(DuoPostureFixtures.named("pro"))
+        let view = VStack(spacing: 40) {
+            TapButton("Anchored") {}.frame(width: 120, height: 44).designAnchor("proof.button", role: .control)
+            TapButton(action: {}) { Color.red.frame(width: 80, height: 50) }
+        }
+        let result = try SnapshotHost.render(view, frameId: "duo-proof-tap-target", chrome: fixture.chrome,
+                                             imageScale: 1)
+        XCTAssertEqual(result.tapTargets.count, 2)
+        let (claimed, unanchored) = DuoAudit.claim(result.tapTargets,
+                                                   by: result.records.filter { $0.value.role == .control })
+        XCTAssertEqual(Array(claimed.keys), ["proof.button"])
+        XCTAssertEqual(unanchored.map(\.size), [CGSize(width: 80, height: 50)])
+    }
+
+    /// A ledger entry matches its own cells and no other, and a variant-less entry matches every variant.
+    func testLedgerMatchingIsPerCell() {
+        let entry = KnownFailure(screen: "story", states: ["line"], postures: ["tentRight"], sizes: [.large],
+                                 id: ViolationID("R1", "story.skip", "cutout"), note: "test")
+        XCTAssertTrue(entry.matches(screen: "story", state: "line", variant: "long", posture: "tentRight", size: .large))
+        XCTAssertFalse(entry.matches(screen: "story", state: "line", variant: "base", posture: "tentLeft", size: .large))
+        XCTAssertFalse(entry.matches(screen: "story", state: "line", variant: "base", posture: "tentRight",
+                                     size: .accessibility5))
+        var scoped = entry
+        scoped.variant = "long"
+        XCTAssertFalse(scoped.matches(screen: "story", state: "line", variant: "base", posture: "tentRight", size: .large))
+    }
+
+    // MARK: Fuzz
+
+    /// Random windows within ±12 % of each posture, the clock at either end of the strip and 60...220 pt tall, the
+    /// cutout moved up to 20 pt, and each of clock, cutout and division dropped from the report at random: every
+    /// layout stays finite and inside the window, and its planned controls keep R1 and R2.
+    func testLayoutsHoldOnRandomWindows() {
+        let seed = UInt64(ProcessInfo.processInfo.environment["DUO_FUZZ_SEED"] ?? "") ?? 0x5EED_D0_0
+        var random = AuditRandom(seed: seed)
+        // Each finding is "<posture>: <layout> <element> <check>", numbers left out, with its first example.
+        var found: [String: String] = [:]
+        for entry in DuoPostures.all {
+            for caseIndex in 0..<200 {
+                let size = CGSize(width: (entry.size.width * random.next(in: 0.88...1.12)).rounded(),
+                                  height: (entry.size.height * random.next(in: 0.88...1.12)).rounded())
+                var occlusions: [WindowChrome.Occlusion] = []
+                // A posture without a clock or cutout (the left split) is fuzzed for size and division only.
+                if let measuredClock = entry.clock, let measuredCutout = entry.cutout {
+                    var clock = DuoPostures.reanchor(measuredClock, from: entry.size, to: size)
+                    clock.size.height = random.next(in: 60...220)
+                    clock.origin.y = random.next(in: 0...1) < 0.5 ? 0 : size.height - clock.height
+                    var cutout = DuoPostures.reanchor(measuredCutout, from: entry.size, to: size)
+                    cutout.origin.x += random.next(in: -20...20)
+                    cutout.origin.y = max(0, cutout.origin.y + random.next(in: -20...20))
+                    if random.next(in: 0...1) < 0.7 {
+                        occlusions.append(.init(kind: .clock, region: .init(frame: clock), isFallback: false))
+                    }
+                    if random.next(in: 0...1) < 0.7 {
+                        occlusions.append(.init(kind: .cutout, region: .init(frame: cutout), isFallback: false))
+                    }
+                }
+                var divisions: [WindowChrome.Division] = []
+                if let division = entry.division, random.next(in: 0...1) < 0.7 {
+                    divisions = [.init(region: .init(frame: DuoPostures.reanchor(division.frame, from: entry.size,
+                                                                                 to: size),
+                                                     margins: division.region.margins),
+                                       isActive: division.isActive, isFallback: false)]
+                }
+                let chrome = WindowChrome.resolved(size: size, safeInsets: entry.safeInsets, divisions: divisions,
+                                                   occlusions: occlusions)
+                for (category, detail) in Self.fuzzChecks(chrome) where found["\(entry.name): \(category)"] == nil {
+                    found["\(entry.name): \(category)"] = "#\(caseIndex) \(size) \(detail)"
+                }
+            }
+        }
+        let known = Dictionary(uniqueKeysWithValues: DuoAuditKnownFailures.fuzz.map { ($0.finding, $0.note) })
+        let new = Set(found.keys).subtracting(known.keys).sorted()
+        let fixed = Set(known.keys).subtracting(found.keys).sorted()
+        writeFindings(found.keys.sorted().map { "\($0) — \(found[$0] ?? "")" }, family: "fuzz")
+        XCTAssertTrue(new.isEmpty, "seed \(seed): new fuzz findings:\n"
+                      + new.map { "\($0) — \(found[$0] ?? "")" }.joined(separator: "\n"))
+        XCTAssertTrue(fixed.isEmpty, "seed \(seed): fixed, remove from the ledger:\n" + fixed.joined(separator: "\n"))
+    }
+
+    /// Findings as (category without numbers, detail).
+    static func fuzzChecks(_ chrome: WindowChrome) -> [(String, String)] {
+        var failures: [(String, String)] = []
+        let window = CGRect(origin: .zero, size: chrome.size)
+        func finite(_ value: Any, _ name: String) {
+            for child in Mirror(reflecting: value).children {
+                let field = "\(name).\(child.label ?? "?")"
+                if let rect = child.value as? CGRect {
+                    if !rect.isNull, ![rect.minX, rect.minY, rect.width, rect.height].allSatisfy(\.isFinite)
+                        || rect.width < -0.001 || rect.height < -0.001 {
+                        failures.append(("\(field) not finite", "\(rect)"))
+                    }
+                } else if let number = child.value as? CGFloat, !number.isFinite {
+                    failures.append(("\(field) not finite", "\(number)"))
+                }
+            }
+        }
+        func targets(_ rects: [(String, CGRect)], _ name: String) {
+            for (index, (id, rect)) in rects.enumerated() {
+                if !window.insetBy(dx: -0.5, dy: -0.5).contains(rect) {
+                    failures.append(("\(name) \(id) leaves the window", "\(rect)"))
+                }
+                if rect.width < 43.5 || rect.height < 43.5 { failures.append(("\(name) \(id) under 44 pt", "\(rect)")) }
+                if !chrome.clear(rect) {
+                    failures.append(("\(name) \(id) meets an occlusion (R1)", "\(rect) \(chrome.occlusions.map(\.frame))"))
+                }
+                for (other, second) in rects[(index + 1)...] where rect.intersection(second).width > 2
+                    && rect.intersection(second).height > 2 {
+                    failures.append(("\(name) \(id) overlaps \(other)", "\(rect) \(second)"))
+                }
+            }
+        }
+        for dialogue in [CGFloat(118), 200, 400] {
+            let story = StoryLayout.make(container: chrome.size, safeInsets: chrome.safeInsets,
+                                         scaledDialogueHeight: dialogue, chrome: chrome)
+            finite(story, "story")
+            if story.controlsAxis == .vertical {
+                let ids = ["close", "auto", "speed", "history", "skip"]
+                targets(DuoAuditManifest.storyControlSlots(story, ids: ids).map { ($0.key, $0.value) }
+                    .sorted { $0.0 < $1.0 }, "story")
+            }
+        }
+        for accessibility in [false, true] {
+            finite(HomeLayout.make(chrome: chrome, isAccessibilitySize: accessibility), "home")
+        }
+        let hud = WorkoutHUDLayout.make(chrome: chrome)
+        finite(hud, "hud")
+        let local = CGSize(width: chrome.size.width - chrome.safeInsets.leading - chrome.safeInsets.trailing,
+                           height: chrome.size.height - chrome.safeInsets.top - chrome.safeInsets.bottom)
+        finite(hud.regions(in: local), "hud.regions")
+        if let slots = hud.slots(in: local) { finite(slots, "hud.slots") }
+        if hud.kind == .dock {
+            let controls = WorkoutHUDLayout.TopBarControl.allCases.compactMap { control -> (String, CGRect)? in
+                hud.dockedControlCenter(control, in: local).map {
+                    ("\(control)", CGRect(x: $0.x - 22 + chrome.safeInsets.leading, y: $0.y - 22 + chrome.safeInsets.top,
+                                          width: 44, height: 44))
+                }
+            }
+            targets(controls, "hud.dock")
+        }
+        for rows in [0, 3, 12] {
+            let complete = WorkoutCompleteLayout.make(frame: window, chrome: chrome, rowCount: rows, offersHistory: true)
+            finite(complete, "complete")
+            if complete.isSplit {
+                targets([("close", complete.close), ("done", complete.done), ("history", complete.history)], "complete")
+            }
+        }
+        finite(StoryRatingLayout.make(frame: window, chrome: chrome), "rating")
+        return failures
+    }
+
+    // MARK: Transitions (R7)
+
+    /// Every ordered pair of the postures, as one walk that takes each change once.
+    static var everyChange: [Int] {
+        let count = DuoPostureFixtures.duo.count
+        var unused = (0..<count).map { from in (0..<count).filter { $0 != from } }
+        var stack = [0], walk: [Int] = []
+        while let top = stack.last {
+            if let next = unused[top].popLast() { stack.append(next) } else { walk.append(stack.removeLast()) }
+        }
+        return walk.reversed()
+    }
+
+    private func settle(_ window: UIWindow) {
+        for _ in 0..<6 {
+            window.setNeedsLayout()
+            window.layoutIfNeeded()
+            _ = RunLoop.main.run(mode: .default, before: Date(timeIntervalSinceNow: 0.01))
+        }
+    }
+
+    private func host<Content: View>(_ content: Content) -> UIWindow {
+        let window = UIWindow(frame: CGRect(x: 0, y: 0, width: 951, height: 951))
+        window.rootViewController = UIHostingController(rootView: content)
+        window.makeKeyAndVisible()
+        settle(window)
+        return window
+    }
+
+    private func scrollViews(_ view: UIView) -> [UIScrollView] {
+        ((view as? UIScrollView).map { [$0] } ?? []) + view.subviews.flatMap(scrollViews)
+    }
+
+    func testStoryKeepsTheLineAndTheChooserThroughEveryPostureChange() throws {
+        let walk = Self.everyChange
+        XCTAssertEqual(walk.count, 111, "110 changes")
+        for state in ["line", "chooserList"] {
+            let model = try DuoAuditManifest.storyModel(state: state, long: true)
+            let box = ChromeBox(chrome: DuoPostureFixtures.duo[walk[0]].chrome)
+            let probe = Probe()
+            let window = host(ChromeStoryHost(box: box, model: model, probe: probe))
+            defer { window.isHidden = true }
+            let line = model.line?.id
+            let phase = model.phase
+            var scroll = scrollViews(window).first
+            scroll?.contentOffset.y = 20
+            for index in walk.dropFirst() {
+                let fixture = DuoPostureFixtures.duo[index]
+                box.chrome = fixture.chrome
+                settle(window)
+                XCTAssertEqual(model.line?.id, line, "\(state) \(fixture.name)")
+                XCTAssertEqual(model.phase, phase, "\(state) \(fixture.name)")
+                if state == "chooserList" {
+                    XCTAssertEqual(probe.tokens.count, 1, "\(fixture.name): the chooser is the same view, so its page stays")
+                }
+                let now = scrollViews(window).first
+                XCTAssertTrue(now === scroll, "\(state) \(fixture.name): the same scroll view")
+                if let now, now.contentSize.height > now.bounds.height + 20 {
+                    XCTAssertEqual(now.contentOffset.y, 20, accuracy: 1, "\(state) \(fixture.name): the scroll offset")
+                } else {
+                    // Everything fits here, so the offset rightly returns to the top; set it again for the next.
+                    now?.contentOffset.y = 20
+                }
+                scroll = now
+            }
+        }
+    }
+
+    func testWorkoutKeepsTheSetThroughEveryPostureChange() async throws {
+        let preferences = InMemoryPreferences()
+        for exercise in ExerciseCatalog.all { preferences.setGuideSeen(true, for: exercise.id.rawValue) }
+        let harness = WorkoutCoachHarness.make(preferences: preferences)
+        let walk = Self.everyChange
+        let box = ChromeBox(chrome: DuoPostureFixtures.duo[walk[0]].chrome)
+        let window = host(ChromeCoachHost(model: harness.model, box: box, preferences: preferences))
+        defer { window.isHidden = true }
+        for _ in 0..<100 where harness.camera.starts == 0 {
+            try await Task.sleep(nanoseconds: 20_000_000)
+            settle(window)
+        }
+        let starts = harness.camera.starts, stops = harness.camera.stops
+        XCTAssertEqual(starts, 1)
+        let session = harness.model.session
+        for index in walk.dropFirst() {
+            let fixture = DuoPostureFixtures.duo[index]
+            box.chrome = fixture.chrome
+            settle(window)
+            XCTAssertEqual(harness.camera.starts, starts, fixture.name)
+            XCTAssertEqual(harness.camera.stops, stops, fixture.name)
+            XCTAssertEqual(harness.model.session.phase, session.phase, fixture.name)
+            XCTAssertEqual(harness.model.session.repCount, session.repCount, fixture.name)
+            XCTAssertEqual(harness.model.session.currentSetNumber, session.currentSetNumber, fixture.name)
+        }
+    }
+}
+
+/// The posture a live host is in; changing it is folding or turning the phone.
+@Observable
+final class ChromeBox {
+    var chrome: WindowChrome
+    init(chrome: WindowChrome) { self.chrome = chrome }
+}
+
+private struct ChromeStoryHost: View {
+    let box: ChromeBox
+    let model: StoryPlayerModel
+    let probe: Probe
+
+    var body: some View {
+        let chrome = box.chrome
+        ZStack(alignment: .topLeading) {
+            StoryPlayerView(model: model, safeInsets: chrome.safeInsets, onClose: {}) {
+                VStack(spacing: 0) {
+                    ProbeView(probe: probe)
+                    DuoAuditManifest.chooser(page: .routines, longName: false)
+                }
+            }
+        }
+        .frame(width: chrome.size.width, height: chrome.size.height)
+        .windowChrome(chrome)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        .ignoresSafeArea()
+    }
+}
+
+private struct ChromeCoachHost: View {
+    let model: WorkoutCoachModel
+    let box: ChromeBox
+    let preferences: any AppPreferencesStoring
+
+    var body: some View {
+        let chrome = box.chrome
+        WorkoutCoachView(model: model, savesHistory: false)
+            .environment(\.preferences, preferences)
+            // A test window has no active scene, and a backgrounded coach would not start the camera.
+            .environment(\.scenePhase, .active)
+            .frame(width: chrome.size.width, height: chrome.size.height)
+            .windowChrome(chrome)
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+    }
+}
+
+/// SplitMix64, seeded, so a fuzz failure can be replayed from its printed seed.
+struct AuditRandom {
+    private var state: UInt64
+    init(seed: UInt64) { state = seed }
+
+    mutating func nextUInt() -> UInt64 {
+        state &+= 0x9E37_79B9_7F4A_7C15
+        var z = state
+        z = (z ^ (z >> 30)) &* 0xBF58_476D_1CE4_E5B9
+        z = (z ^ (z >> 27)) &* 0x94D0_49BB_1331_11EB
+        return z ^ (z >> 31)
+    }
+
+    mutating func next(in range: ClosedRange<CGFloat>) -> CGFloat {
+        let unit = CGFloat(nextUInt() >> 11) / CGFloat(1 << 53)
+        return range.lowerBound + unit * (range.upperBound - range.lowerBound)
+    }
+}

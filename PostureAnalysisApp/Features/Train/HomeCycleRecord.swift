@@ -48,7 +48,8 @@ struct HomeCycleRecordView: View {
             .foregroundStyle(HomeStyle.ink)
             .lineLimit(1)
             .minimumScaleFactor(0.8)
-            .designAnchor("train.cycleDay")
+            .designAnchor("train.cycleDay", role: .text, reference: Text(story.summary).font(HomeStyle.metadata),
+                          singleLine: true, minimumScale: 0.8)
     }
 
     private var dots: some View {

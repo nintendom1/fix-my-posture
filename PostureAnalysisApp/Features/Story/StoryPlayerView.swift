@@ -218,6 +218,7 @@ struct StoryPlayerView<WorkoutStep: View>: View {
     @Environment(\.playCue) private var playCue
     @Environment(\.windowShape) private var windowShape
     @Environment(\.windowChrome) private var windowChrome
+    @Environment(\.designAuditEnabled) private var designAuditEnabled
     @AppStorage("story.textSpeed") private var storedSpeed = StoryTextSpeed.normal.rawValue
     @AppStorage("story.autoAdvance") private var storedAuto = false
     @State private var shown = StoryStaging.initial
@@ -241,8 +242,11 @@ struct StoryPlayerView<WorkoutStep: View>: View {
                     .accessibilityHidden(true)
                 tapPad(layout)
                 content(layout)
+                let _ = DesignAudit.publish("story", layout, enabled: designAuditEnabled)
             }
             .frame(width: proxy.size.width, height: proxy.size.height, alignment: .topLeading)
+            // The view the layout was made for: its rectangles are relative to this.
+            .designAnchor("story.container", role: .container)
         }
         // Fading the player fades it as one picture, so her hidden bottom edge never shows through the floor.
         .compositingGroup()
@@ -355,7 +359,7 @@ struct StoryPlayerView<WorkoutStep: View>: View {
                 )
                 .frame(width: frame.width, height: frame.height)
                 .scaleEffect(zoom, anchor: StoryStagingMath.faceAnchor)
-                .designAnchor("story.sprite")
+                .designAnchor("story.sprite", role: .art)
                 .animation(presence.freezingWhenInactive) { $0.opacity(present ? 1 : 0).offset(y: shift) }
                 .opacity(entrance.companionOpacity)
                 .padding(.leading, frame.minX)
@@ -399,20 +403,23 @@ struct StoryPlayerView<WorkoutStep: View>: View {
         }
     }
 
-    /// The text, chooser and controls stand in the layout's column; the controls may be moved off it by the layout.
+    /// The text, chooser and controls stand in the layout's column. A row of controls rides just above the ground; a
+    /// column is drawn exactly at `layout.controls`, measured from the column's top, whatever the ground's height.
     private func content(_ layout: StoryLayout) -> some View {
-        VStack(alignment: .leading, spacing: 0) {
+        // A column's slot takes all the room above the ground, so it starts at the top and never pushes the ground.
+        let isColumn = layout.controlsBox != nil
+        return VStack(alignment: .leading, spacing: 0) {
             Spacer(minLength: 0)
-            controls(axis: layout.controlsAxis)
-                // A column in tent mode stands over the flow's one-row slot, so it never pushes the ground.
+            controls(layout)
                 .frame(width: layout.controlsBox?.width, height: layout.controlsBox?.height, alignment: .topLeading)
-                .frame(height: layout.controlsBox == nil ? nil : StoryLayout.controlsHeight, alignment: .topLeading)
+                .frame(minHeight: isColumn ? 0 : nil, maxHeight: isColumn ? .infinity : nil, alignment: .topLeading)
                 // A column in the strip stands over the ground's edge, not under it.
                 .zIndex(1)
                 .padding(.leading, layout.controlsMargin)
                 .padding(.trailing, layout.controlsMargin + layout.trailingInset)
-                .padding(.bottom, layout.controlsBottomGap)
-                .offset(layout.controlsOffset)
+                .padding(.bottom, isColumn ? 0 : layout.controlsBottomGap)
+                .offset(x: layout.controlsOffset.width,
+                        y: isColumn ? layout.controls.minY - layout.column.minY : layout.controlsOffset.height)
             ground(layout)
         }
         .frame(width: layout.column.width, height: layout.column.height)
@@ -440,7 +447,7 @@ struct StoryPlayerView<WorkoutStep: View>: View {
                 .fill(RePhaseColors.porcelain)
                 .frame(width: layout.ground.width)
                 // Named apart while hidden, so a test can tell the one surface from two.
-                .designAnchor(floorHidden ? "story.floor.hidden" : "story.floor")
+                .designAnchor(floorHidden ? "story.floor.hidden" : "story.floor", role: .panel)
                 // In place as soon as she starts to fade in, ahead of the words.
                 .opacity(max(entrance.dialogueOpacity, min(1, entrance.companionOpacity * 4)))
                 .onTapGesture(perform: tapStory)
@@ -473,6 +480,7 @@ struct StoryPlayerView<WorkoutStep: View>: View {
             if isAtMenu {
                 // Only a laptop moves the chooser, onto the pad; the same view either way, so its page stays.
                 menu
+                    .designAnchor("story.choices", role: .panel)
                     .frame(height: resizes ? nil : layout.menuSlot.height, alignment: .top)
                     // A chooser that stands over the text box's place without growing the ground takes its own height.
                     .fixedSize(horizontal: false,
@@ -510,11 +518,12 @@ struct StoryPlayerView<WorkoutStep: View>: View {
     }
 
     /// Close, then the reading controls. At the workout step and on a broken scene only Close and History apply.
-    private func controls(axis: Axis) -> some View {
+    private func controls(_ layout: StoryLayout) -> some View {
+        let axis = layout.controlsAxis
         let reads = model.phase != .awaitingWorkout && !isFailed
         // The same buttons either way, so a turn mid-line keeps them.
         let arrangement = axis == .horizontal ? AnyLayout(HStackLayout(spacing: 10))
-                                              : AnyLayout(VStackLayout(spacing: StoryLayout.controlsColumnGap))
+                                              : AnyLayout(VStackLayout(spacing: layout.columnGap))
         return arrangement {
             controlButton("xmark", label: StoryAccessibility.close, id: "story.close",
                           cue: .menuBack) { asksToClose = true }
@@ -556,7 +565,7 @@ struct StoryPlayerView<WorkoutStep: View>: View {
         .buttonStyle(.tap(.icon))
         .accessibilityIdentifier(id)
         .accessibilityLabel(label)
-        .designAnchor(id)
+        .designAnchor(id, role: .control)
     }
 
     private func dialogue(_ line: StoryLine, height: CGFloat, revealed: Int, isCurrent: Bool,
@@ -576,8 +585,12 @@ struct StoryPlayerView<WorkoutStep: View>: View {
                     .foregroundStyle(line.isNarration ? HomeStyle.muted : HomeStyle.ink)
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .fixedSize(horizontal: false, vertical: true)
+                    .designAnchor("story.line", role: .text, reference: Text(line.text)
+                        .font(line.isNarration ? HomeStyle.serif(.body).italic() : HomeStyle.serif(.title3)))
+                    .designAuditScrollContent("story.line")
             }
             .scrollBounceBehavior(.basedOnSize)
+            .designAuditScrollViewport("story.line")
             // Each line starts from its top.
             .id(line.id)
         }
@@ -587,7 +600,7 @@ struct StoryPlayerView<WorkoutStep: View>: View {
         .modifier(DialoguePanelStyle(isNarration: line.isNarration, floats: floats))
         .contentShape(Rectangle())
         .onTapGesture(perform: tapStory)
-        .designAnchor("story.dialogue")
+        .designAnchor("story.dialogue", role: .panel)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(line.spokenText)
         // The line kept above the chooser is only read; the chooser is what the person acts on.
@@ -606,13 +619,14 @@ struct StoryPlayerView<WorkoutStep: View>: View {
                 .foregroundStyle(HomeStyle.muted)
             TapButton(cue: .menuBack, action: onClose) { Text(HomeAccessibility.closeStory) }
                 .buttonStyle(.rePhasePrimary)
+                .designAnchor("story.problem.close", role: .control)
         }
         .padding(16)
         .frame(maxWidth: .infinity, alignment: .leading)
         .rePhasePanel()
         // The floor steps aside at a failed scene too, so where the chooser is solid this panel is as well.
         .modifier(StoryProblemBacking())
-        .designAnchor("story.problem")
+        .designAnchor("story.problem", role: .card)
     }
 
     // MARK: Time

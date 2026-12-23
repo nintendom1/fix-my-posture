@@ -21,8 +21,8 @@ private enum Duo {
     static let closed = CGSize(width: 466, height: 678)
     static let closedLocal = CGSize(width: 382, height: 644)
     /// The camera's cutout in the sideways window, and the clock block beside it.
-    static let sidewaysCutout = DuoPostures.flat.cutout
-    static let sidewaysClock = DuoPostures.flat.clock
+    static let sidewaysCutout = DuoPostures.flatCutout
+    static let sidewaysClock = DuoPostures.flat.chrome.clock ?? .zero
 }
 
 /// One posture of the phone, with the window it fills and the shape that window has.
@@ -253,7 +253,7 @@ final class WorkoutHUDLayoutTests: XCTestCase {
         }
         // The cue is on the stage, below the clock block (82 pt) and above the fold.
         XCTAssertEqual(slots.cue.minY, 8)
-        XCTAssertGreaterThanOrEqual(slots.cue.minY + 82, DuoPostures.laptop.clock.maxY)
+        XCTAssertGreaterThanOrEqual(slots.cue.minY + 82, DuoPostures.laptopClock.maxY)
         XCTAssertLessThan(slots.cue.maxY, 373.5)
         XCTAssertEqual(slots.cue.height, 130)
         // Cards open above the count row and below the fold's margin.
@@ -269,13 +269,14 @@ final class WorkoutHUDLayoutTests: XCTestCase {
                                                                  insets: Duo.insets),
                                     id: "r2-laptop-\(id)", size: Duo.window)
             let anchors = result.snapshotMeasuredAnchors
-            for (name, frame) in anchors where name.hasPrefix("camera.") {
+            // The container is the whole screen the layout was made for, not a part of it.
+            for (name, frame) in anchors where name.hasPrefix("camera.") && name != "camera.container" {
                 XCTAssertFalse(frame.intersects(fold), "\(id): \(name) \(frame) crosses the fold")
                 if name == "camera.statePill" || name == "camera.cardRoom" { continue }
                 XCTAssertGreaterThanOrEqual(frame.minY, fold.maxY + 20 - 0.5, "\(id): \(name) is not in the flat half")
             }
             if let pill = anchors["camera.statePill"] {
-                XCTAssertFalse(pill.intersects(DuoPostures.laptop.clock), "\(id): the cue covers the clock")
+                XCTAssertFalse(pill.intersects(DuoPostures.laptopClock), "\(id): the cue covers the clock")
                 XCTAssertLessThanOrEqual(pill.maxY, fold.minY, "\(id): the cue is on the picture")
             }
             for name in ["camera.close", "camera.speaker", "camera.mic", "camera.title", "camera.primary",
@@ -343,7 +344,8 @@ final class WorkoutHUDLayoutTests: XCTestCase {
                                                                  insets: Duo.dockInsets),
                                     id: "r2-book-\(id)", size: Duo.landscape)
             let anchors = result.snapshotMeasuredAnchors
-            for (name, frame) in anchors where name.hasPrefix("camera.") {
+            // The container is the whole screen the layout was made for, not a part of it.
+            for (name, frame) in anchors where name.hasPrefix("camera.") && name != "camera.container" {
                 XCTAssertFalse(frame.intersects(Duo.gutter), "\(id): \(name) \(frame) crosses the fold")
                 if name == "camera.statePill" || name == "camera.cardRoom" { continue }
                 XCTAssertLessThanOrEqual(frame.maxX, 435.5 + 0.5, "\(id): \(name) \(frame) is not on the left half")
@@ -455,9 +457,9 @@ final class WorkoutHUDLayoutTests: XCTestCase {
         XCTAssertEqual(layout.dockedControlCenter(.microphone, in: Duo.dockLocal), CGPoint(x: 909, y: 264))
         XCTAssertEqual(layout.toolbarCenter(in: Duo.dockLocal, isVisible: false), CGPoint(x: 909, y: 426))
         XCTAssertEqual(layout.topBarOffset(.close, in: Duo.dockLocal), CGSize(width: 632.5, height: 48))
-        // Closed, below the closed one (196 pt).
+        // Closed, below the closed one (174 pt).
         XCTAssertEqual(Posture.closed.layout.regions(in: Duo.closedLocal).dock,
-                       CGRect(x: 382, y: 196, width: 84, height: 482))
+                       CGRect(x: 382, y: 174, width: 84, height: 504))
         XCTAssertEqual(layout.primarySize, 56, "the slim bar's Pause")
         XCTAssertTrue(layout.pinsToolbar)
     }

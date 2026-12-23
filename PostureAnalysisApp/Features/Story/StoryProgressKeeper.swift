@@ -206,8 +206,15 @@ final class StoryProgressKeeper: StoryWorkoutSink, StoryVoiceProviding {
               let end = calendar.date(byAdding: .day, value: 1, to: last) else { return [] }
         let resetBefore = state.archivedCycles.filter { $0.number < cycleNumber }.compactMap(\.endedEarlyAt).max()
         let endedEarly = state.archivedCycles.first { $0.number == cycleNumber }?.endedEarlyAt
+        let startedOver = state.playthroughStartedAt
         let records = (history?() ?? []).compactMap { record -> WorkoutRecord? in
-            let dated = onStoredDay(record)
+            var dated = onStoredDay(record)
+            // From before "Reset story": never this playthrough's highlight, though its sets are still what later ones
+            // are compared with, so it is dated just before the week.
+            if let startedOver, record.startedAt < startedOver {
+                dated.startedAt = min(dated.startedAt, first.addingTimeInterval(-1))
+                return dated
+            }
             if let resetBefore, dated.startedAt >= first, record.startedAt < resetBefore { return nil }
             if let endedEarly, record.startedAt >= endedEarly { return nil }
             // A trimmed week's workout has no stored day left, and belongs to no kept week.

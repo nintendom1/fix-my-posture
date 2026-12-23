@@ -25,7 +25,8 @@ final class WindowChromeTests: XCTestCase {
 
     func testClassifyFindsTheClockAndTheCutoutInEveryPosture() {
         for entry in DuoPostures.all {
-            let kinds = WindowChrome.classify([region(entry.cutout), region(entry.clock)], size: entry.size).map(\.kind)
+            guard let cutout = entry.cutout, let clock = entry.clock else { continue }
+            let kinds = WindowChrome.classify([region(cutout), region(clock)], size: entry.size).map(\.kind)
             XCTAssertEqual(kinds, [.cutout, .clock], entry.name)
         }
         // A large region in the middle is neither.
@@ -36,7 +37,7 @@ final class WindowChromeTests: XCTestCase {
         XCTAssertEqual(WindowChrome.classify([region(CGRect(x: 300, y: 0, width: 84, height: 82))], size: size)
             .map(\.kind), [.other])
         XCTAssertTrue(WindowChrome.classify([], size: size).isEmpty)
-        XCTAssertFalse(WindowChrome.classify([region(DuoPostures.flat.clock)], size: size)[0].isFallback)
+        XCTAssertFalse(WindowChrome.classify([region(DuoPostures.flatCutout)], size: size)[0].isFallback)
     }
 
     // MARK: Strip
@@ -71,7 +72,7 @@ final class WindowChromeTests: XCTestCase {
 
     /// Story's five controls: 5 × 44 + 4 × 12 = 268 pt, against the clock.
     func testTheDockColumnStandsAgainstTheClock() {
-        XCTAssertEqual(DuoPostures.closed.chrome.dockColumn(count: 5), CGRect(x: 402, y: 208, width: 44, height: 268))
+        XCTAssertEqual(DuoPostures.closed.chrome.dockColumn(count: 5), CGRect(x: 402, y: 186, width: 44, height: 268))
         XCTAssertEqual(DuoPostures.tentRight.chrome.dockColumn(count: 5), CGRect(x: 614, y: 104, width: 44, height: 268),
                        "ends 12 above the clock at y 384")
         XCTAssertEqual(DuoPostures.tentLeft.chrome.dockColumn(count: 5), CGRect(x: 20, y: 94, width: 44, height: 268))
@@ -148,12 +149,12 @@ final class WindowChromeTests: XCTestCase {
         let closed = WindowChrome.resolved(size: DuoPostures.closed.size, safeInsets: DuoPostures.closed.safeInsets,
                                            divisions: [], occlusions: [])
         XCTAssertEqual(closed.source, .fallback("closed"))
-        XCTAssertEqual(closed.clock, CGRect(x: 382, y: 0, width: 84, height: 196), "the phone's measurement")
+        XCTAssertEqual(closed.clock, CGRect(x: 382, y: 0, width: 84, height: 174), "the phone's measurement")
         // A split with nothing reported cannot be told from closed: the closed entry, whose clock covers the split's.
         let split = WindowChrome.resolved(size: DuoPostures.splitFlat.size, safeInsets: DuoPostures.splitFlat.safeInsets,
                                           divisions: [], occlusions: [])
         XCTAssertEqual(split.source, .fallback("closed"))
-        XCTAssertEqual(split.clock, CGRect(x: 385, y: 0, width: 84, height: 196), "re-anchored to the right edge")
+        XCTAssertEqual(split.clock, CGRect(x: 385, y: 0, width: 84, height: 174), "re-anchored to the right edge")
         for (index, entry) in phones.enumerated() {
             let chrome = phone(index)
             XCTAssertEqual(chrome.source, .none, entry.name)
@@ -173,8 +174,8 @@ final class WindowChromeTests: XCTestCase {
         for entry in DuoPostures.all {
             let found = DuoPostures.entry(shape: entry.shape, stripSide: entry.stripSide,
                                           hasDivision: entry.division != nil)
-            // The two splits differ only in whether their division is active, which the key does not hold.
-            let expected = entry.name == "splitBook" ? "splitFlat" : entry.name
+            // The two splits of a side differ only in whether their division is active, which the key does not hold.
+            let expected = ["splitBook": "splitFlat", "splitLeftBook": "splitLeft"][entry.name] ?? entry.name
             XCTAssertEqual(found?.name, expected, entry.name)
             XCTAssertEqual(found?.clock, entry.clock, entry.name)
             XCTAssertEqual(found?.cutout, entry.cutout, entry.name)
@@ -186,43 +187,70 @@ final class WindowChromeTests: XCTestCase {
         XCTAssertEqual(DuoPostures.entry(shape: .wide(gutter: nil), stripSide: .trailing, hasDivision: false)?.name,
                        "flat")
         XCTAssertEqual(DuoPostures.all.map(\.name),
-                       ["closed", "tentRight", "tentLeft", "flat", "book", "splitFlat", "splitBook", "laptop", "tall"])
+                       ["closed", "tentRight", "tentLeft", "flat", "book", "splitFlat", "splitBook", "laptop", "tall",
+                        "splitLeft", "splitLeftBook"])
     }
 
     func testReanchoringKeepsTheDistanceToTheNearerEdges() {
         let from = CGSize(width: 466, height: 678)
         let to = CGSize(width: 500, height: 700)
-        XCTAssertEqual(DuoPostures.reanchor(DuoPostures.closed.clock, from: from, to: to),
-                       CGRect(x: 416, y: 0, width: 84, height: 196))
-        XCTAssertEqual(DuoPostures.reanchor(DuoPostures.tentRight.clock, from: DuoPostures.tentRight.size,
-                                            to: CGSize(width: 700, height: 480)),
+        XCTAssertEqual(DuoPostures.closed.chrome.clock.map { DuoPostures.reanchor($0, from: from, to: to) },
+                       CGRect(x: 416, y: 0, width: 84, height: 174))
+        XCTAssertEqual(DuoPostures.tentRight.chrome.clock.map {
+            DuoPostures.reanchor($0, from: DuoPostures.tentRight.size, to: CGSize(width: 700, height: 480))
+        },
                        CGRect(x: 616, y: 398, width: 84, height: 82))
-        XCTAssertEqual(DuoPostures.reanchor(DuoPostures.laptop.cutout, from: DuoPostures.laptop.size, to: to),
-                       DuoPostures.laptop.cutout)
+        XCTAssertEqual(DuoPostures.laptop.chrome.cutout.map {
+            DuoPostures.reanchor($0, from: DuoPostures.laptop.size, to: to)
+        }, DuoPostures.laptop.cutout)
     }
 
     // MARK: Drift
 
-    func testDriftComparesOnlyReportedFields() {
+    func testDriftComparesOnlyReportedFields() throws {
         let closed = DuoPostures.closed
+        let clock = try XCTUnwrap(closed.clock), cutout = try XCTUnwrap(closed.cutout)
         func live(_ frames: [CGRect]) -> WindowChrome {
             WindowChrome.resolved(size: closed.size, safeInsets: closed.safeInsets, divisions: [],
                                   occlusions: WindowChrome.classify(frames.map { region($0) }, size: closed.size))
         }
-        // The simulator reports its own 174 pt clock; on the phone that is drift.
-        let simulator = live([CGRect(x: 382, y: 0, width: 84, height: 174), closed.cutout])
-        XCTAssertEqual(DuoPostures.drift(simulator, inSimulator: true), DuoPostures.Drift())
-        XCTAssertEqual(DuoPostures.drift(simulator, inSimulator: false).drift.count, 1)
+        XCTAssertEqual(DuoPostures.drift(live([clock, cutout])), DuoPostures.Drift())
         // Moved by more than a point.
-        let moved = live([closed.clock, closed.cutout.offsetBy(dx: 2, dy: 0)])
-        XCTAssertEqual(DuoPostures.drift(moved, inSimulator: false).drift.count, 1)
-        XCTAssertEqual(DuoPostures.drift(live([closed.clock, closed.cutout.offsetBy(dx: 1, dy: 0)]),
-                                         inSimulator: false), DuoPostures.Drift())
+        XCTAssertEqual(DuoPostures.drift(live([clock, cutout.offsetBy(dx: 2, dy: 0)])).drift.count, 1)
+        XCTAssertEqual(DuoPostures.drift(live([clock, cutout.offsetBy(dx: 1, dy: 0)])), DuoPostures.Drift())
         // Filled-in fields are never evidence.
-        let silent = live([])
-        XCTAssertEqual(DuoPostures.drift(silent, inSimulator: false),
-                       DuoPostures.Drift(drift: [], unreported: ["clock", "cutout"]))
-        XCTAssertEqual(DuoPostures.drift(phone(1), inSimulator: false), DuoPostures.Drift(), "no entry, nothing to say")
+        XCTAssertEqual(DuoPostures.drift(live([])), DuoPostures.Drift(drift: [], unreported: ["clock", "cutout"]))
+        XCTAssertEqual(DuoPostures.drift(phone(1)), DuoPostures.Drift(), "no entry, nothing to say")
+    }
+
+    // MARK: The left split
+
+    /// The left split has no strip, clock or cutout, and no window with a strip is mistaken for it, nor it for them.
+    func testAStripAndAStriplessWindowNeverShareARow() {
+        let left = DuoPostures.splitLeft
+        let chrome = WindowChrome.resolved(size: left.size, safeInsets: left.safeInsets, divisions: [], occlusions: [])
+        XCTAssertEqual(chrome.source, .fallback("splitLeft"))
+        XCTAssertNil(chrome.strip)
+        XCTAssertTrue(chrome.occlusions.isEmpty)
+        XCTAssertEqual(chrome.divisions.map(\.frame), [CGRect(x: 455.5, y: 0, width: 13.5, height: 669)])
+        XCTAssertEqual(chrome.divisions.map(\.isActive), [false])
+        for entry in DuoPostures.all {
+            for lenient in [false, true] {
+                for preferring in DuoPostures.all.map(\.name) {
+                    let found = WindowChrome.resolved(size: entry.size, safeInsets: entry.safeInsets, divisions: [],
+                                                      occlusions: [], shape: .short, lenient: lenient,
+                                                      preferring: preferring)
+                    guard let name = found.entryName,
+                          let row = DuoPostures.all.first(where: { $0.name == name }) else { continue }
+                    XCTAssertEqual(row.stripSide == nil, found.strip == nil,
+                                   "\(entry.name) \(preferring) \(lenient): got \(name)")
+                }
+            }
+        }
+        for (index, entry) in phones.enumerated() {
+            XCTAssertNil(WindowChrome.resolved(size: entry.size, safeInsets: entry.insets, divisions: [],
+                                               occlusions: [], lenient: true).entryName, "\(index) \(entry.name)")
+        }
     }
 
     // MARK: Layouts
@@ -231,7 +259,7 @@ final class WindowChromeTests: XCTestCase {
     func testTheWorkoutKindForEveryPosture() {
         let expected: [String: WorkoutHUDLayout.Kind] = [
             "closed": .dock, "flat": .dock, "splitFlat": .dock, "splitBook": .dock, "book": .book, "tentRight": .book,
-            "tentLeft": .book, "laptop": .split, "tall": .classic,
+            "tentLeft": .book, "laptop": .split, "tall": .classic, "splitLeft": .classic, "splitLeftBook": .classic,
         ]
         for entry in DuoPostures.all {
             let layout = WorkoutHUDLayout.make(chrome: entry.chrome)

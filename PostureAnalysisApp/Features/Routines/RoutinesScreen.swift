@@ -49,9 +49,11 @@ struct RoutinesScreen: View {
                         )
                     }
                 }
+                .designAuditScrollContent("routines")
             }
             .coordinateSpace(name: "routines.scroll")
             .scrollIndicators(.hidden)
+            .designAuditScrollViewport("routines")
 
             if isTabRootHeaderCollapsed {
                 tabRootHeader(compact: true)
@@ -95,7 +97,8 @@ struct RoutinesScreen: View {
                     .lineLimit(1)
                     .fixedSize(horizontal: true, vertical: false)
                     .frame(minHeight: 40, alignment: .leading)
-                    .designAnchor("routines.title")
+                    .designAnchor("routines.title", role: .text, reference: Text("Routines").font(HomeStyle.homeTitle),
+                                  singleLine: true)
                     .tabRootTitleFrame(in: "routines.content")
                     .padding(.top, 20)
             },
@@ -113,7 +116,7 @@ struct RoutinesScreen: View {
                 .frame(width: 44, height: 44)
                 .background(RePhaseColors.buttonGradient, in: Circle())
                 .contentShape(Circle())
-                .designAnchor(anchor)
+                .designAnchor(anchor, role: .control)
         }
         .buttonStyle(.tap(.icon))
         .accessibilityLabel("New routine")
@@ -141,7 +144,7 @@ struct RoutinesScreen: View {
                     .stroke(palette.tabActive.opacity(0.5), style: StrokeStyle(lineWidth: 1.5, dash: [7, 6]))
             }
             .contentShape(RePhasePanelShape())
-            .designAnchor("routines.emptyState")
+            .designAnchor("routines.emptyState", role: .control)
         }
         .buttonStyle(.tap(.card))
         .accessibilityLabel("Create Routine")
@@ -263,7 +266,7 @@ private struct RoutineCardView: View {
             .frame(maxWidth: .infinity, minHeight: cardHeight, alignment: .topLeading)
             .rePhasePanel()
             .contentShape(RePhasePanelShape())
-            .designAnchor(anchor)
+            .designAnchor(anchor, role: .control)
         }
         .buttonStyle(.tap(.card))
         .overlay(alignment: .topTrailing) {
@@ -288,6 +291,8 @@ private struct RoutineCardView: View {
                     .contentShape(Rectangle())
             }
             .accessibilityLabel("Routine actions")
+            .designAuditTapTarget()
+            .designAnchor("\(anchor).menu", role: .control)
             .padding(.top, 19)
             .padding(.trailing, 10)
         }
@@ -295,6 +300,7 @@ private struct RoutineCardView: View {
             RoutineStartButton(action: start)
                 .disabled(!routine.canStart)
                 .opacity(routine.canStart ? 1 : 0.55)
+                .designAnchor("\(anchor).start", role: .control)
                 .padding(.trailing, 12)
                 .padding(.bottom, 14)
         }

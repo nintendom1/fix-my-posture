@@ -7,6 +7,7 @@ struct WorkoutCompleteScreen: View {
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @Environment(\.windowShape) private var windowShape
     @Environment(\.windowChrome) private var windowChrome
+    @Environment(\.designAuditEnabled) private var designAuditEnabled
 
     private let palette = ColorTokens.palette(for: .light)
     /// For the two buttons that fill half the screen beside a fold.
@@ -35,10 +36,12 @@ struct WorkoutCompleteScreen: View {
                     .padding(.bottom, layout.isSplit ? 0 : 28)
                     // Centres a short list in its half; nil keeps the phone page as it was.
                     .frame(minHeight: layout.isSplit ? layout.results.height : nil)
+                    .designAuditScrollContent("complete")
                 }
                 .scrollIndicators(.hidden)
                 .scrollBounceBehavior(layout.isSplit ? .basedOnSize : .automatic)
                 .frame(width: layout.results.width, height: layout.results.height)
+                .designAuditScrollViewport("complete")
                 .offset(x: layout.results.minX, y: layout.results.minY)
 
                 if layout.isSplit {
@@ -56,6 +59,9 @@ struct WorkoutCompleteScreen: View {
                 }
             }
             .frame(width: proxy.size.width, height: proxy.size.height, alignment: .topLeading)
+            // The view the layout was made for: its rectangles are relative to this.
+            .designAnchor("complete.container", role: .container)
+            let _ = DesignAudit.publish("complete", layout, enabled: designAuditEnabled)
         }
         .lightMenuScreen()
     }
@@ -81,7 +87,7 @@ struct WorkoutCompleteScreen: View {
         .buttonStyle(.tap(.icon))
         .accessibilityLabel("Close")
         .accessibilityIdentifier("completeCloseButton")
-        .designAnchor("complete.close")
+        .designAnchor("complete.close", role: .control)
     }
 
     private func successHero(checkSize: CGFloat, compact: Bool) -> some View {
@@ -100,7 +106,8 @@ struct WorkoutCompleteScreen: View {
                 .font(HomeStyle.homeTitle)
                 .foregroundStyle(palette.textPrimary)
                 .multilineTextAlignment(.center)
-                .designAnchor("complete.title")
+                .designAnchor("complete.title", role: .text,
+                              reference: Text(viewModel.state.title).font(HomeStyle.homeTitle))
                 .padding(.top, compact ? 4 : 16)
 
             Text(viewModel.state.subtitle)
@@ -123,11 +130,18 @@ struct WorkoutCompleteScreen: View {
                         .foregroundStyle(palette.textPrimary)
                         .lineLimit(1)
                         .minimumScaleFactor(0.5)
+                        .designAnchor("complete.stat.\(metric.id).value", role: .text,
+                                      reference: Text(metric.value).font(HomeStyle.serif(.title2, weight: .medium))
+                                          .monospacedDigit(),
+                                      singleLine: true, minimumScale: 0.5)
                     Text(metric.title)
                         .font(HomeStyle.caption)
                         .foregroundStyle(palette.textMuted)
                         .lineLimit(1)
                         .minimumScaleFactor(0.5)
+                        .designAnchor("complete.stat.\(metric.id).title", role: .text,
+                                      reference: Text(metric.title).font(HomeStyle.caption),
+                                      singleLine: true, minimumScale: 0.5)
                 }
                 .frame(maxWidth: .infinity)
             }
@@ -138,7 +152,7 @@ struct WorkoutCompleteScreen: View {
         .padding(.vertical, 14)
         .homeGlass(opacity: 0.6)
         .padding(.top, -2)
-        .designAnchor("complete.stats")
+        .designAnchor("complete.stats", role: .text)
         .accessibilityElement(children: .combine)
     }
 
@@ -156,7 +170,7 @@ struct WorkoutCompleteScreen: View {
                         .font(.system(size: 22, weight: .bold, design: .rounded))
                         .foregroundStyle(palette.success)
                         .accessibilityHidden(true)
-                    exerciseText(row)
+                    exerciseText(row, index: index)
                 }
                 .frame(minHeight: 52)
                 .accessibilityElement(children: .combine)
@@ -171,7 +185,7 @@ struct WorkoutCompleteScreen: View {
 
     /// Name and detail side by side, stacked at accessibility sizes so neither runs off the screen.
     @ViewBuilder
-    private func exerciseText(_ row: WorkoutCompletionStats.ExerciseRow) -> some View {
+    private func exerciseText(_ row: WorkoutCompletionStats.ExerciseRow, index: Int) -> some View {
         let stacked = dynamicTypeSize.isAccessibilitySize
         let layout = stacked
             ? AnyLayout(VStackLayout(alignment: .leading, spacing: 2)) : AnyLayout(HStackLayout(spacing: 10))
@@ -182,6 +196,9 @@ struct WorkoutCompleteScreen: View {
                 .lineLimit(stacked ? nil : 1)
                 .minimumScaleFactor(0.78)
                 .frame(maxWidth: .infinity, alignment: .leading)
+                .designAnchor("complete.exercise.\(index)", role: .text,
+                              reference: Text(row.name).font(HomeStyle.sans(.subheadline, weight: .medium)),
+                              singleLine: !stacked, minimumScale: 0.78)
             Text(row.detail)
                 .font(HomeStyle.metadata)
                 .foregroundStyle(palette.textSecondary)
@@ -202,7 +219,7 @@ struct WorkoutCompleteScreen: View {
         }
         .buttonStyle(.tap(.card))
         .accessibilityIdentifier("workoutCompleteDoneButton")
-        .designAnchor("complete.done")
+        .designAnchor("complete.done", role: .control)
     }
 
     /// Today's small text button, under Done on the page.
@@ -229,7 +246,7 @@ struct WorkoutCompleteScreen: View {
                 .foregroundStyle(palette.tabActive)
                 .frame(maxWidth: .infinity)
                 .contentShape(Rectangle())
-                .designAnchor("complete.history")
+                .designAnchor("complete.history", role: .control)
         }
         .buttonStyle(.tap(.control))
         .accessibilityIdentifier("workoutCompleteHistoryButton")
