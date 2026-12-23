@@ -5,28 +5,24 @@ import XCTest
 @MainActor
 final class TabMotionTests: XCTestCase {
     func testTheMotionStartsHiddenIsPastHalfWayHalfWayAndEndsAtRest() {
-        let start = ShellMotion.values(at: 0, offset: 12, blur: 12)
-        XCTAssertEqual(start, TabMotionValues(opacity: ShellMotion.waitingOpacity, blur: 12, xOffset: 12))
+        let start = ShellMotion.values(at: 0, blur: 12)
+        XCTAssertEqual(start, TabMotionValues(opacity: ShellMotion.waitingOpacity, blur: 12))
+        XCTAssertEqual(ShellMotion.slide(at: 0, offset: -12), -12)
 
-        let middle = ShellMotion.values(at: 0.5, offset: 12, blur: 12)
-        XCTAssertLessThan(middle.xOffset, 5, "A straight line would still be 6 pt away")
+        let middle = ShellMotion.values(at: 0.5, blur: 12), slide = ShellMotion.slide(at: 0.5, offset: 12)
+        XCTAssertLessThan(slide, 5, "A straight line would still be 6 pt away")
+        XCTAssertGreaterThan(slide, 0, "Still moving")
         XCTAssertLessThan(middle.blur, 5)
         XCTAssertGreaterThan(middle.opacity, 0.8, "The fade ends early, so it is nearly done half way")
-        XCTAssertGreaterThan(middle.xOffset, 0, "Still moving")
 
-        XCTAssertEqual(ShellMotion.values(at: 0.75, offset: 12, blur: 12).opacity, 1, accuracy: 0.001)
-        XCTAssertEqual(ShellMotion.values(at: 1, offset: 12, blur: 12), .rest)
-        XCTAssertEqual(ShellMotion.values(at: 1, offset: -12, blur: 12), .rest)
+        XCTAssertEqual(ShellMotion.values(at: 0.75, blur: 12).opacity, 1, accuracy: 0.001)
+        XCTAssertEqual(ShellMotion.values(at: 1, blur: 12), .rest)
+        XCTAssertEqual(ShellMotion.slide(at: 1, offset: 12), 0)
     }
 
     func testReduceMotionOnlyFades() {
         for progress in [0, 0.25, 0.5] {
-            let values = ShellMotion.values(
-                at: progress,
-                offset: ShellMotion.incomingOffset(from: 0, to: 4, reduced: true),
-                blur: ShellMotion.incomingBlur(reduced: true)
-            )
-            XCTAssertEqual(values.xOffset, 0)
+            let values = ShellMotion.values(at: progress, blur: ShellMotion.incomingBlur(reduced: true))
             XCTAssertEqual(values.blur, 0)
             XCTAssertLessThan(values.opacity, 1)
         }
@@ -35,8 +31,8 @@ final class TabMotionTests: XCTestCase {
     func testReduceMotionTurnedOnWhileATabWaitsStopsItsSlideAndBlur() {
         var arrival = TabArrival()
         arrival.arrive(offset: 12, blur: 12)
-        XCTAssertEqual(arrival.following(.full, strip: nil), arrival)
-        let reduced = arrival.following(.reduced, strip: .trailing)
+        XCTAssertEqual(arrival.following(.full), arrival)
+        let reduced = arrival.following(.reduced)
         XCTAssertEqual(reduced.offset, 0)
         XCTAssertEqual(reduced.blur, 0)
         XCTAssertFalse(reduced.isShown, "It still waits, then fades")
@@ -76,48 +72,57 @@ final class TabMotionTests: XCTestCase {
                                     "No frame was drawn between the slow layout and the start")
     }
 
-    func testAWaitingTabSlidesFromTheSideTheStripIsOnNow() {
-        for offset in [12.0, -12] {
-            var arrival = TabArrival()
-            arrival.arrive(offset: offset, blur: 12)
-            XCTAssertEqual(arrival.following(.full, strip: nil).offset, offset)
-            XCTAssertEqual(arrival.following(.full, strip: .trailing).offset, 12)
-            XCTAssertEqual(arrival.following(.full, strip: .leading).offset, -12, "Turned while it waited")
+    /// Beside the Duo's strip a page that really moves is fitted to the strip again in every frame, and looks squeezed.
+    /// The insets are the controller's own, so the system works them out as on a phone.
+    func testOnlyThePictureSlidesAndThePageIsNeverLaidOutAgain() async throws {
+        for (left, right) in [(0.0, 84.0), (84, 0), (0, 0)] {
+            let model = SelectionModel(), record = PageRecord()
+            let window = try show(PageTabs(model: model, record: record).environment(\.motionPolicy, .full))
+            window.rootViewController?.additionalSafeAreaInsets = UIEdgeInsets(top: 0, left: left, bottom: 0, right: right)
+            defer { window.isHidden = true }
+            for tab in AppTab.allCases + [.train] {
+                model.selected = tab
+                try await Task.sleep(for: .milliseconds(400))
+            }
+
+            for (tab, start) in [(AppTab.settings, 12.0), (.progress, -12), (.posture, 12), (.train, -12)] {
+                record.places = []
+                record.started = false
+                model.selected = tab
+                for _ in 0..<2000 where !record.started { try await Task.sleep(for: .milliseconds(5)) }
+                let sliding = views(in: window) { $0.layer.animation(forKey: PageSlide.key) != nil }
+                XCTAssertEqual(sliding.count, 1, "\(tab.rawValue)")
+                let slide = try XCTUnwrap(sliding.first?.layer.animation(forKey: PageSlide.key) as? CAKeyframeAnimation)
+                XCTAssertEqual(slide.values?.first as? Double, start, "\(tab.rawValue) comes from the chosen tab's side")
+                XCTAssertEqual(slide.values?.last as? Double, 0)
+                XCTAssertTrue(views(in: try XCTUnwrap(sliding.first)) { $0 is UITabBar }.isEmpty, "The bar must stay put")
+
+                try await Task.sleep(for: .seconds(ShellMotion.tabChangeDuration + 0.1))
+                XCTAssertEqual(record.places, [], "\(tab.rawValue) was laid out again, insets \(left), \(right)")
+                XCTAssertNil(sliding.first?.layer.animation(forKey: PageSlide.key))
+            }
         }
     }
 
-    /// The Duo's strip is a side safe area. A page that moved away from it lost that inset, so its background ended before
-    /// the strip and the page was laid out again when it arrived.
-    func testATabKeepsItsLayoutBesideTheStripInBothDirections() async throws {
-        let size = CGSize(width: 466, height: 669)
-        for insets in [UIEdgeInsets(top: 0, left: 0, bottom: 34, right: 84),
-                       UIEdgeInsets(top: 0, left: 84, bottom: 34, right: 0)] {
-            let model = SelectionModel()
-            model.selected = .progress
-            let record = InsetRecord()
-            let window = DesignWindow(size: size, safeArea: insets)
-            let chrome = WindowChrome(
-                size: size, safeInsets: EdgeInsets(top: 0, leading: insets.left, bottom: 34, trailing: insets.right),
-                divisions: [], occlusions: [], source: .none
-            )
-            XCTAssertNotNil(chrome.strip)
-            window.rootViewController = UIHostingController(rootView: StripTabs(model: model, record: record)
-                .environment(\.windowChrome, chrome).environment(\.motionPolicy, .full))
-            window.makeKeyAndVisible()
-            defer { window.isHidden = true }
-            try await Task.sleep(for: .milliseconds(300))
+    /// A tab view gives every tab an opaque white page, so a ground behind the tab view is never seen.
+    func testATabArrivesOnThePagesGroundNotOnWhite() async throws {
+        let plain = try show(HomeBackground())
+        let ground = try pixel(of: plain, x: 1)
+        plain.isHidden = true
+        XCTAssertLessThan(ground[1], 245, "The ground is too pale to tell from white here")
 
-            for tab in [AppTab.train, .settings, .progress, .train] {
-                record.started = false
-                record.insets = []
-                model.selected = tab
-                // Waits for the motion, not for a fixed time: a busy Mac can take seconds to draw the first screen.
-                for _ in 0..<200 where !record.started { try await Task.sleep(for: .milliseconds(50)) }
-                XCTAssertTrue(record.started, "\(tab.rawValue) did not move")
-                try await Task.sleep(for: .seconds(ShellMotion.tabChangeDuration + 0.1))
-                XCTAssertEqual(record.insets, [], "\(tab.rawValue) was laid out again, strip insets \(insets)")
-            }
+        let model = SelectionModel()
+        let window = try show(ColorTabs(model: model).environment(\.motionPolicy, .full))
+        defer { window.isHidden = true }
+        try await Task.sleep(for: .milliseconds(300))
+        var greens: [UInt8] = []
+        model.selected = .routines
+        for _ in 0..<12 {
+            greens.append(try pixel(of: window, x: 1)[1])
+            try await Task.sleep(for: .milliseconds(5))
         }
+        XCTAssertGreaterThan(greens.max() ?? 0, 150, "Never seen while the red page was still faint: \(greens)")
+        XCTAssertLessThanOrEqual(Int(greens.max() ?? 255), Int(ground[1]) + 3, "White shows through: \(greens)")
     }
 
     func testFiveQuickChangesLeaveEveryTabAtRest() async throws {
@@ -138,14 +143,23 @@ final class TabMotionTests: XCTestCase {
         }
     }
 
-    /// Red to the very edge: a dimmed tab is paler, and an offset or blurred one shows the white behind it at an edge.
+    /// Red to the very edge: a dimmed tab is paler, and a blurred one shows the ground behind it at an edge. Waits for
+    /// frames, so a busy Mac gets longer, and draws the window only once: drawing it again and again holds up the motion.
     private func assertAtRest(_ window: UIWindow, _ what: String, line: UInt = #line) async throws {
+        let frames = FrameCounter()
+        frames.start()
+        defer { frames.stop() }
         try await Task.sleep(for: .milliseconds(600))
+        for _ in 0..<200 where frames.count < 36 { try await Task.sleep(for: .milliseconds(50)) }
         for x in [1, Int(window.bounds.midX), Int(window.bounds.maxX) - 2] {
             let pixel = try pixel(of: window, x: x)
             XCTAssertGreaterThan(pixel[0], 250, "\(what) x \(x)", line: line)
             XCTAssertLessThan(pixel[1], 5, "\(what) x \(x): \(pixel)", line: line)
         }
+    }
+
+    private func views(in view: UIView, where matches: (UIView) -> Bool) -> [UIView] {
+        (matches(view) ? [view] : []) + view.subviews.flatMap { views(in: $0, where: matches) }
     }
 
     /// The colour drawn 200 pt from the top.
@@ -225,27 +239,32 @@ private struct SlowHarness: View {
 }
 
 @MainActor
-private final class InsetRecord {
-    var insets: [EdgeInsets] = []
+private final class PageRecord {
+    /// Every new place, size or inset of a page's content.
+    var places: [String] = []
     var started = false
 }
 
 /// The shell's motion on pages as the tabs show them: a navigation stack whose background reaches the screen's edges.
-private struct StripTabs: View {
-    let model: SelectionModel
-    let record: InsetRecord
+private struct PageTabs: View {
+    @Bindable var model: SelectionModel
+    let record: PageRecord
 
     var body: some View {
-        ZStack {
+        TabView(selection: $model.selected) {
             ForEach(AppTab.allCases) { tab in
                 NavigationStack {
                     GeometryReader { proxy in
-                        Color.clear.onChange(of: proxy.safeAreaInsets) { _, insets in record.insets.append(insets) }
+                        Color.clear.onChange(of: "\(proxy.frame(in: .global)) \(proxy.safeAreaInsets)") { _, place in
+                            record.places.append(place)
+                        }
                     }
                     .background { Color.red.ignoresSafeArea() }
                     .toolbar(.hidden, for: .navigationBar)
                 }
                 .modifier(TabChangeModifier(tab: tab, selected: model.selected, onStart: { record.started = true }))
+                .tabItem { Text(tab.title) }
+                .tag(tab)
             }
         }
     }

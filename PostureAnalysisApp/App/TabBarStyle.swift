@@ -84,7 +84,6 @@ enum ShellMotion {
 
     /// The horizontal start offset of the incoming tab: it slides in from the side the chosen tab sits on, so
     /// choosing a tab to the right brings the screen in from the right. Zero with Reduce Motion, or when nothing changes.
-    /// Beside the Duo's strip `TabArrival.following` turns it towards the strip.
     static func incomingOffset(from previous: Int, to next: Int, reduced: Bool) -> Double {
         guard !reduced, previous != next else { return 0 }
         return next > previous ? tabChangeOffset : -tabChangeOffset
@@ -96,25 +95,28 @@ enum ShellMotion {
     }
 
     /// The incoming tab's look when `progress` of `tabChangeDuration` has passed. At 1 it is exactly at rest.
-    static func values(at progress: Double, offset: Double, blur: Double) -> TabMotionValues {
+    static func values(at progress: Double, blur: Double) -> TabMotionValues {
         guard progress < 1 else { return .rest }
         let time = max(0, progress)
         let move = Motion.tabChangeCurve.value(at: time)
         let fade = Motion.tabChangeCurve.value(at: min(1, time * tabChangeDuration / Motion.tabChangeFadeDuration))
         return TabMotionValues(
             opacity: waitingOpacity + (1 - waitingOpacity) * fade,
-            blur: blur * (1 - move),
-            xOffset: offset * (1 - move)
+            blur: blur * (1 - move)
         )
+    }
+
+    /// How far from its place the incoming tab is drawn at `progress`, on the same curve.
+    static func slide(at progress: Double, offset: Double) -> Double {
+        progress < 1 ? offset * (1 - Motion.tabChangeCurve.value(at: max(0, progress))) : 0
     }
 }
 
 struct TabMotionValues: Equatable {
     var opacity: Double
     var blur: Double
-    var xOffset: Double
 
-    static let rest = TabMotionValues(opacity: 1, blur: 0, xOffset: 0)
+    static let rest = TabMotionValues(opacity: 1, blur: 0)
 }
 
 /// Where one tab's change stands: waiting at its start until the screen has been drawn, then shown.
@@ -138,18 +140,13 @@ struct TabArrival: Equatable {
         generation += 1
     }
 
-    /// The same change under the settings and the window as they are now, which may differ from those at the selection:
-    /// without its slide and blur when Reduce Motion is on, and sliding from the strip's side beside the Duo's strip.
-    /// A screen that starts away from the strip no longer reaches under it, which shows a gap beside the bar and lays the
-    /// screen out twice.
-    func following(_ policy: MotionPolicy, strip: WindowChrome.Strip.Side?) -> TabArrival {
+    /// The same change under the setting as it is now, which may differ from that at the selection: without its slide and
+    /// blur when Reduce Motion is on.
+    func following(_ policy: MotionPolicy) -> TabArrival {
+        guard policy == .reduced else { return self }
         var now = self
-        if policy == .reduced {
-            now.offset = 0
-            now.blur = 0
-        } else if let strip {
-            now.offset = strip == .trailing ? abs(offset) : -abs(offset)
-        }
+        now.offset = 0
+        now.blur = 0
         return now
     }
 

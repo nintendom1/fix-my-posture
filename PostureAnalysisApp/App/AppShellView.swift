@@ -44,14 +44,6 @@ struct AppShellView: View {
     }
 
     private var tabShell: some View {
-        // The pages' own ground sits behind the tab view, so nothing flashes while an incoming tab blurs in.
-        ZStack {
-            HomeBackground()
-            tabView
-        }
-    }
-
-    private var tabView: some View {
         TabView(selection: selectionBinding) {
             ForEach(AppTab.allCases) { tab in
                 tabStack(tab)
@@ -284,21 +276,26 @@ struct AppShellView: View {
 /// The incoming tab's own change (`ShellMotion`). The stock `TabView` animates nothing, and the tab is kept (not
 /// rebuilt), so scroll positions and open screens survive. The motion starts only once the screen has been laid out and
 /// drawn, so a slow first frame delays it instead of using it up. The tab takes touches at once, a new selection starts
-/// again, and at rest the values are exactly opacity 1, blur 0 and offset 0.
+/// again, and at rest the values are exactly opacity 1 and blur 0.
 struct TabChangeModifier: ViewModifier {
     let tab: AppTab
     let selected: AppTab
     /// Tests: called when the motion starts.
     var onStart: () -> Void = {}
     @Environment(\.motionPolicy) private var motionPolicy
-    @Environment(\.windowChrome) private var windowChrome
     @State private var arrival = TabArrival()
+    @State private var slide = PageSlide()
 
     func body(content: Content) -> some View {
-        let now = arrival.following(motionPolicy, strip: windowChrome.strip?.side)
+        let now = arrival.following(motionPolicy)
         content
-            .modifier(TabMotionEffect(progress: now.isShown ? 1 : 0, offset: now.offset, blur: now.blur))
+            .modifier(TabMotionEffect(progress: now.isShown ? 1 : 0, blur: now.blur))
+            // The pages' own ground, under the arriving one. It belongs in the tab: the system's page under each tab is
+            // opaque white, and would flash. It is wider than the screen, so the slide uncovers no edge.
+            .background { HomeBackground().scaleEffect(x: 1.1) }
+            .background { PageSlide.Probe(slide: slide) }
             .onChange(of: selected) { old, new in
+                slide.stop()
                 if old == tab { arrival.leave() }
                 guard new == tab else { return }
                 let order = AppTab.allCases
@@ -320,6 +317,7 @@ struct TabChangeModifier: ViewModifier {
                 withAnimation(.linear(duration: ShellMotion.tabChangeDuration)) {
                     arrival.screenWasDrawn(generation)
                 }
+                slide.start(from: arrival.following(motionPolicy).offset)
                 onStart()
             }
     }
@@ -328,7 +326,6 @@ struct TabChangeModifier: ViewModifier {
 /// Draws `ShellMotion.values` as SwiftUI moves `progress` from 0 to 1.
 private struct TabMotionEffect: ViewModifier, Animatable {
     var progress: Double
-    let offset: Double
     let blur: Double
 
     var animatableData: Double {
@@ -337,8 +334,49 @@ private struct TabMotionEffect: ViewModifier, Animatable {
     }
 
     func body(content: Content) -> some View {
-        let values = ShellMotion.values(at: progress, offset: offset, blur: blur)
-        content.blur(radius: values.blur).opacity(values.opacity).offset(x: values.xOffset)
+        let values = ShellMotion.values(at: progress, blur: blur)
+        content.blur(radius: values.blur).opacity(values.opacity)
+    }
+}
+
+/// Slides a tab's page as it is drawn, and nothing else. An `.offset` moves the page itself: beside the Duo's strip its
+/// distance to the strip changed, so the system fitted its content anew in every frame and it looked squeezed. An
+/// animation of the layer leaves the page where it is, for layout and for touches.
+@MainActor
+final class PageSlide {
+    static let key = "tabSlide"
+    private weak var probe: UIView?
+
+    func start(from offset: Double) {
+        stop()
+        guard offset != 0, let layer = page?.layer else { return }
+        let steps = 30
+        let animation = CAKeyframeAnimation(keyPath: "transform.translation.x")
+        animation.values = (0...steps).map { ShellMotion.slide(at: Double($0) / Double(steps), offset: offset) }
+        animation.duration = ShellMotion.tabChangeDuration
+        layer.add(animation, forKey: Self.key)
+    }
+
+    func stop() { page?.layer.removeAnimation(forKey: Self.key) }
+
+    /// The view of the controller that shows this tab: the page without the tab bar.
+    private var page: UIView? {
+        var responder: UIResponder? = probe
+        while let current = responder, !(current is UIViewController) { responder = current.next }
+        return (responder as? UIViewController)?.viewIfLoaded
+    }
+
+    /// An empty view in the page, to find it by.
+    struct Probe: UIViewRepresentable {
+        let slide: PageSlide
+
+        func makeUIView(context: Context) -> UIView {
+            let view = UIView()
+            view.isUserInteractionEnabled = false
+            return view
+        }
+
+        func updateUIView(_ view: UIView, context: Context) { slide.probe = view }
     }
 }
 
