@@ -217,7 +217,7 @@ struct StoryPlayerView<WorkoutStep: View>: View {
     @Environment(\.effectiveReduceMotion) private var reduceMotion
     @Environment(\.playCue) private var playCue
     @Environment(\.windowShape) private var windowShape
-    @Environment(\.dockClock) private var dockClock
+    @Environment(\.windowChrome) private var windowChrome
     @AppStorage("story.textSpeed") private var storedSpeed = StoryTextSpeed.normal.rawValue
     @AppStorage("story.autoAdvance") private var storedAuto = false
     @State private var shown = StoryStaging.initial
@@ -299,8 +299,8 @@ struct StoryPlayerView<WorkoutStep: View>: View {
            abs(sharedLayout.container.height - size.height) < 0.5 {
             return sharedLayout
         }
-        return StoryLayout.make(container: size, safeInsets: safeInsets,
-                                scaledDialogueHeight: scaledDialogueHeight, shape: windowShape, clock: dockClock)
+        return StoryLayout.make(container: size, safeInsets: safeInsets, scaledDialogueHeight: scaledDialogueHeight,
+                                chrome: windowChrome.fitted(size: size, safeInsets: safeInsets, shape: windowShape))
     }
 
     private func stage(_ layout: StoryLayout) -> some View {

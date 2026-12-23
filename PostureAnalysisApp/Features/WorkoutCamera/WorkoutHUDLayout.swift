@@ -5,7 +5,7 @@ import SwiftUI
 /// may reach past that space (a negative origin, or beyond `size`) to cover the safe area behind the clock.
 ///
 /// - `classic`: every ordinary iPhone, and a foldable's outer screen or one half of its inner screen.
-/// - `dock`: a strip of at least 60 pt (84 pt measured) down the trailing edge, on the closed, flat or split screen; the top-bar and toolbar controls sit in that strip.
+/// - `dock`: a strip (`WindowChrome.strip`, 84 pt measured) down the trailing edge, on the closed, flat or split screen; the top-bar and toolbar controls sit in that strip.
 /// - `split`: half open like a laptop. The stage is the whole upper half; the controls are the flat half below the fold.
 /// - `book`: half open like a book. The stage is the half right of the fold; the controls are the left half.
 ///
@@ -53,8 +53,6 @@ struct WorkoutHUDLayout: Equatable {
         var cardRoom: CGRect
     }
 
-    /// The trailing safe inset that makes a wide window a dock. The real inset is not measured yet.
-    static let dockMinimumInset: CGFloat = 60
     /// Room kept clear on each side of the fold.
     static let foldMargin: CGFloat = 20
     /// The gap between a tent's panel and its stage, where a book keeps `foldMargin`.
@@ -65,20 +63,9 @@ struct WorkoutHUDLayout: Equatable {
 
     /// A tent's visible stage width, from the width the strip leaves.
     static func tentStageWidth(usable: CGFloat) -> CGFloat { (usable * tentStageShare).rounded() }
-    /// Tent mode's clock blocks, measured on the simulated Duo, in window space. Strip on the right (turned left,
-    /// interface orientation 4): bottom right, cutout (612, 400, 37, 37). Strip on the left (turned right, 3): top
-    /// left, cutout (29, 29, 37, 37).
-    static let tentClockStripRight = CGRect(x: 594, y: 384, width: 84, height: 82)
-    static let tentClockStripLeft = CGRect(x: 0, y: 0, width: 84, height: 82)
-    /// The system clock and battery block of the upright inner screen, in window space.
-    static let clockBlock = CGRect(x: 525, y: 0, width: 144, height: 82)
-    /// The clock block when the inner screen is on its side.
-    static let sidewaysClockBlock = CGRect(x: 867, y: 0, width: 84, height: 124)
-    /// The front camera's cutout in a window turned on its side, which falls inside the content.
-    static let sidewaysCutout = CGRect(x: 659, y: 22, width: 62, height: 40)
-    /// How far down the trailing strip the clock block reaches: 196 pt on the closed screen, 124 pt flat or split. The
-    /// larger one serves both, so a dock never reads the device.
-    static let dockClockHeight: CGFloat = 196
+    /// The upright inner screen's clock block, which every non-classic top bar clears whatever the posture. P4 replaces
+    /// it with the posture's own clearance; change the `DuoPostures.laptop` row and this follows.
+    static var topBarClockReference: CGRect { DuoPostures.laptop.clock }
     /// Room the bottom controls (Start, Done, rest) need, which cards and the Too hard button keep clear of.
     static let bottomControlsClearance: CGFloat = 196
     /// Height of the slim bar, padding included, and of the bar while it also shows the set and next lines.
@@ -130,42 +117,58 @@ struct WorkoutHUDLayout: Equatable {
     /// True when a tent's strip (clock, cutout) is on the left: the stage goes left and the panel right, the panel
     /// being the unmirrored one flipped across the window.
     var isMirrored = false
+    /// The clock block and the camera cutout in window space, from the window's chrome; nil on a classic screen.
+    var clock: CGRect?
+    var cutout: CGRect?
 
     static let classic = WorkoutHUDLayout()
 
+    /// The old signature, through `WindowChrome.legacy`.
     /// - Parameters:
     ///   - size: the whole window, safe areas included.
     ///   - safeInsets: the window's safe area.
     static func make(size: CGSize, safeInsets: EdgeInsets, shape: WindowShape) -> WorkoutHUDLayout {
-        switch shape {
+        make(chrome: .legacy(size: size, safeInsets: safeInsets, shape: shape))
+    }
+
+    /// The shape picks the kind first; the strip is consulted only for the shapes that stay flat.
+    static func make(chrome: WindowChrome) -> WorkoutHUDLayout {
+        let size = chrome.size, safeInsets = chrome.safeInsets
+        var layout: WorkoutHUDLayout
+        switch chrome.shape {
         case .laptop(let fold):
             let band = fold.offsetBy(dx: -safeInsets.leading, dy: -safeInsets.top)
-            return WorkoutHUDLayout(kind: .split, insets: safeInsets, fold: band)
+            layout = WorkoutHUDLayout(kind: .split, insets: safeInsets, fold: band)
         case .wide(gutter: let band?):
+            // A book stays a book although its strip is on the trailing edge.
             let local = band.offsetBy(dx: -safeInsets.leading, dy: -safeInsets.top)
-            return WorkoutHUDLayout(kind: .book, insets: safeInsets, fold: local, gutter: local)
+            layout = WorkoutHUDLayout(kind: .book, insets: safeInsets, fold: local, gutter: local)
         case .shortWide:
             // A zero-width divider; the stage is a share of what the strip leaves and the window's full height.
             let stageWidth = tentStageWidth(usable: size.width - safeInsets.leading - safeInsets.trailing)
             // The camera goes on the strip's side, so a strip on the left mirrors the whole panel.
-            let mirrored = safeInsets.leading >= dockMinimumInset && safeInsets.trailing < dockMinimumInset
+            let mirrored = chrome.isMirrored
             // In the screen's space (origin at the safe area), the stage's inner edge: the strip is never under it.
             let bandX = mirrored ? stageWidth : size.width - safeInsets.leading - safeInsets.trailing - stageWidth
             let band = CGRect(x: bandX, y: -safeInsets.top, width: 0, height: size.height)
-            return WorkoutHUDLayout(kind: .book, insets: safeInsets, fold: band, gutter: band, isTent: true,
-                                    isMirrored: mirrored)
+            layout = WorkoutHUDLayout(kind: .book, insets: safeInsets, fold: band, gutter: band, isTent: true,
+                                      isMirrored: mirrored)
         case .phone, .short, .tall, .wide(gutter: nil):
             // The closed screen, the flat screen and a split all keep a strip down the trailing edge.
-            let kind: Kind = safeInsets.trailing >= dockMinimumInset ? .dock : .classic
+            let kind: Kind = chrome.strip?.side == .trailing ? .dock : .classic
             let slim: Bool
-            switch shape {
+            switch chrome.shape {
             case .short, .tall, .wide: slim = true
             case .phone, .laptop, .shortWide: slim = false
             }
-            var layout = WorkoutHUDLayout(kind: kind, insets: safeInsets, slimBar: slim)
-            if case .tall = shape { layout.stageBehindClock = true }
-            return layout
+            layout = WorkoutHUDLayout(kind: kind, insets: safeInsets, slimBar: slim)
+            if case .tall = chrome.shape { layout.stageBehindClock = true }
         }
+        if layout.kind != .classic {
+            layout.clock = chrome.clock
+            layout.cutout = chrome.cutout
+        }
+        return layout
     }
 
     /// True for the two layouts that put every element in a place of its own.
@@ -175,23 +178,26 @@ struct WorkoutHUDLayout: Equatable {
 
     /// Space above the top bar. A foldable also clears the clock block.
     var topInset: CGFloat {
-        kind == .classic ? 4 : 4 + max(0, Self.clockBlock.maxY - insets.top)
+        kind == .classic ? 4 : 4 + max(0, Self.topBarClockReference.maxY - insets.top)
     }
     /// The camera scrims' heights, capped to the screen. A split and a book darken only the stage's top, where the
     /// clock sits; the slim bar needs only a short one behind it.
     var topScrimHeight: CGFloat {
         switch kind {
-        case .split: return Self.clockBlock.maxY + 24
-        case .book where isTent: return isMirrored ? Self.tentClockStripLeft.maxY + 24 : 0
-        case .book: return Self.sidewaysClockBlock.maxY + 24
+        case .split: return clockBottom + 24
+        case .book where isTent: return isMirrored ? clockBottom + 24 : 0
+        case .book: return clockBottom + 24
         case .classic, .dock: return 220
         }
     }
     var bottomScrimHeight: CGFloat {
         // A tent's clock is at the stage's bottom when the strip is on the right.
-        if placesElements { return isTent && !isMirrored ? Self.tentClockStripRight.height + 24 : 0 }
+        if placesElements { return isTent && !isMirrored ? (clock?.height ?? 0) + 24 : 0 }
         return slimBar ? Self.slimBarRestingHeight + 40 : 330
     }
+
+    /// How far down the window the clock block reaches; 0 without one.
+    private var clockBottom: CGFloat { clock?.maxY ?? 0 }
 
     /// The low edge of the fold's clearance band, where the flat half begins.
     var flatTop: CGFloat { (fold?.maxY ?? 0) + (kind == .split ? Self.foldMargin : 0) }
@@ -345,7 +351,7 @@ struct WorkoutHUDLayout: Equatable {
     }
 
     /// The dock strip starts below the clock block.
-    var dockTop: CGFloat { max(0, Self.dockClockHeight - insets.top) }
+    var dockTop: CGFloat { max(0, clockBottom - insets.top) }
 
     /// Centre of the edge toolbar. Classic tucks it against the trailing edge, a little further out when hidden; a
     /// dock puts it in the strip below the top-bar controls. A split and a book put the buttons in `Slots`.
@@ -432,7 +438,7 @@ struct WorkoutHUDLayout: Equatable {
                                   height: 40)
         let room = CGRect(x: 0, y: top, width: size.width, height: max(0, pause.minY - 8 - top))
         // On the stage, below the clock block, and across the whole width.
-        let cueTop = max(Self.clockBlock.maxY + 8 - insets.top, 4)
+        let cueTop = max(clockBottom + 8 - insets.top, 4)
         let cue = CGRect(x: 12 - insets.leading, y: cueTop, width: windowSize(for: size).width - 24, height: Self.cueHeight)
         return Slots(title: title, chips: chips, cue: cue, count: count, tooHard: tooHard, pause: pause,
                      progress: progress, setLine: setLine, measurements: measurements, buttons: buttons,
@@ -465,7 +471,7 @@ struct WorkoutHUDLayout: Equatable {
         let room = CGRect(x: 0, y: 12, width: columnX - 8, height: max(0, pause.minY - 8 - 12))
         // On the stage, below the clock block and the cutout.
         let stage = regions(in: size).stage
-        let belowClock = max(Self.sidewaysClockBlock.maxY, Self.sidewaysCutout.maxY) + 8 - insets.top
+        let belowClock = max(clockBottom, cutout?.maxY ?? 0) + 8 - insets.top
         let cue = CGRect(x: stage.minX + 12, y: belowClock, width: max(0, stage.width - 24), height: Self.cueHeight)
         return Slots(title: title, chips: chips, cue: cue, count: count, tooHard: tooHard, pause: pause,
                      progress: progress, setLine: setLine, measurements: measurements, buttons: buttons,
@@ -493,7 +499,7 @@ extension WorkoutHUDLayout {
         }
         let stage = regions(in: size).stage
         // Below the clock block, which sits at the stage's top left.
-        let belowClock = Self.tentClockStripLeft.maxY + 8 - insets.top
+        let belowClock = clockBottom + 8 - insets.top
         let cue = CGRect(x: stage.minX + 12, y: belowClock, width: max(0, stage.width - 24), height: Self.cueHeight)
         return Slots(title: flip(base.title), chips: flip(base.chips), cue: cue, count: flip(base.count),
                      tooHard: flip(base.tooHard), pause: flip(base.pause), progress: flip(base.progress),

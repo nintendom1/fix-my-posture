@@ -63,10 +63,11 @@ final class DuoScreenLayoutTests: XCTestCase {
                 XCTAssertLessThanOrEqual(layout.menu.maxX, 382, label)
             }
         }
-        // With no clock reported the closed fallback (174) is used.
+        // With no clock reported the closed entry's clock, 196 pt as measured on the phone, is used.
         let fallback = StoryLayout.make(container: shortSize, safeInsets: docked, scaledDialogueHeight: 170,
                                         shape: .phone)
-        assertEqual(fallback.controls, CGRect(x: 402, y: 186, width: 44, height: 268), "fallback")
+        assertEqual(fallback.controls, CGRect(x: 402, y: 208, width: 44, height: 268), "fallback")
+        assertEqual(fallback.controls, DuoPostures.closed.chrome.dockColumn(count: 5) ?? .zero, "the chrome's column")
     }
 
     /// An ordinary iPhone has no side inset and keeps the row above the text box.
@@ -180,11 +181,16 @@ final class DuoScreenLayoutTests: XCTestCase {
     func testTheClockBlockIsTheNarrowRegionAgainstASideEdge() {
         let clock = CGRect(x: 867, y: 0, width: 84, height: 124)
         let cutout = CGRect(x: 659, y: 22, width: 62, height: 40)
-        XCTAssertEqual(dockClock(in: [cutout, clock], width: 951), clock)
-        XCTAssertEqual(dockClock(in: [CGRect(x: 0, y: 0, width: 84, height: 82)], width: 678),
+        func dockClock(_ frames: [CGRect], _ size: CGSize) -> CGRect? {
+            WindowChrome(size: size, safeInsets: EdgeInsets(), divisions: [],
+                         occlusions: WindowChrome.classify(frames.map { .init(frame: $0) }, size: size),
+                         source: .system).dockClock
+        }
+        XCTAssertEqual(dockClock([cutout, clock], wideSize), clock)
+        XCTAssertEqual(dockClock([CGRect(x: 0, y: 0, width: 84, height: 82)], CGSize(width: 678, height: 466)),
                        CGRect(x: 0, y: 0, width: 84, height: 82))
-        XCTAssertNil(dockClock(in: [cutout], width: 951), "a cutout in the middle is not the strip")
-        XCTAssertNil(dockClock(in: [], width: 951))
+        XCTAssertNil(dockClock([cutout], wideSize), "a cutout in the middle is not the strip")
+        XCTAssertNil(dockClock([], wideSize))
     }
 
     // MARK: Story, laptop

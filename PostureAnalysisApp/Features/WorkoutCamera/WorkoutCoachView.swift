@@ -75,6 +75,7 @@ struct WorkoutCoachView: View {
     @Environment(\.appNow) private var appNow
     @Environment(\.storyWorkoutSink) private var storyWorkoutSink
     @Environment(\.windowShape) private var windowShape
+    @Environment(\.windowChrome) private var windowChrome
     /// What an ordinary iPhone's workout draws in. On a foldable this turns dark with the status bar request below.
     @Environment(\.colorScheme) private var inheritedScheme
     @Environment(\.isHalfFolded) private var isHalfFolded
@@ -314,7 +315,7 @@ struct WorkoutCoachView: View {
         let insets = geo.safeAreaInsets
         let window = CGSize(width: geo.size.width + insets.leading + insets.trailing,
                             height: geo.size.height + insets.top + insets.bottom)
-        return WorkoutHUDLayout.make(size: window, safeInsets: insets, shape: windowShape)
+        return WorkoutHUDLayout.make(chrome: windowChrome.fitted(size: window, safeInsets: insets, shape: windowShape))
     }
 
     /// The body and the exercise's motion envelope, computed only while a tip is up.
