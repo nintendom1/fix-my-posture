@@ -123,7 +123,7 @@ final class DuoScreenRenderTests: XCTestCase {
             let anchors = result.snapshotMeasuredAnchors
             let problem = try XCTUnwrap(anchors["story.problem"], "\(item.name): the problem panel is drawn")
             if case .laptop(let band) = item.shape {
-                XCTAssertGreaterThanOrEqual(problem.minY, band.maxY + StoryLayout.foldMargin - 0.5, "on the flat half")
+                XCTAssertGreaterThanOrEqual(problem.minY, band.maxY + WindowChrome.foldMargin - 0.5, "on the flat half")
             } else {
                 let sheet = try XCTUnwrap(anchors["story.panel"], item.name)
                 XCTAssertTrue(sheet.contains(problem), "\(item.name): \(problem) in \(sheet)")
@@ -216,12 +216,12 @@ final class DuoScreenRenderTests: XCTestCase {
                 }
             case .laptop(let band):
                 if let hero = anchors["train.hero"] {
-                    XCTAssertLessThanOrEqual(hero.maxY, band.minY - StoryLayout.foldMargin + 0.5,
+                    XCTAssertLessThanOrEqual(hero.maxY, band.minY - WindowChrome.foldMargin + 0.5,
                                              "the hero ends a margin above the fold: \(hero)")
                 }
                 for name in buttons {
                     guard let frame = anchors[name] else { continue }
-                    XCTAssertFalse(frame.insetBy(dx: 0, dy: -StoryLayout.foldMargin + 0.5).intersects(band),
+                    XCTAssertFalse(frame.insetBy(dx: 0, dy: -WindowChrome.foldMargin + 0.5).intersects(band),
                                    "\(item.name): \(name) \(frame) is within a margin of the fold")
                     XCTAssertGreaterThanOrEqual(frame.height, 44 - 0.5, "\(name) is a touch target")
                 }

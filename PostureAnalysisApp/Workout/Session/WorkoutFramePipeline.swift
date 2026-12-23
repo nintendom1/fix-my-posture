@@ -357,11 +357,11 @@ struct WorkoutFramePipeline {
 
     /// Returns a reducer event only when the debounced tilt state changes.
     mutating func processTiltSample(pitchDegrees: Double?, at now: TimeInterval,
-                                    shape: WindowShape = .phone) -> WorkoutEvent? {
+                                    stand: PhoneStand = .handheld) -> WorkoutEvent? {
         if !(exercise?.warnsAboutTilt ?? true) {
             tiltDetector.reset()
         } else {
-            _ = tiltDetector.update(pitchDegrees: pitchDegrees, at: now, shape: shape)
+            _ = tiltDetector.update(pitchDegrees: pitchDegrees, at: now, stand: stand)
         }
         let tilted = tiltDetector.isTilted
         guard tilted != lastReportedTilt else { return nil }

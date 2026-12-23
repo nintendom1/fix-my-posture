@@ -23,6 +23,11 @@ protocol PhoneTiltMonitoring: AnyObject {
     func stop()
 }
 
+/// How the phone stands, as far as the workout cares: a tent leans on purpose.
+enum PhoneStand: String, Equatable {
+    case handheld, tent
+}
+
 /// When to warn about tilt. The warning is advisory and never blocks a set.
 enum PhoneTiltPolicy {
     static let tiltedPitch: Double = 15
@@ -35,12 +40,11 @@ enum PhoneTiltPolicy {
     static let message = "The phone is tilted. Stand it upright."
     static let tentMessage = "Fold the phone a little more"
 
-    /// The limits for a window shape; every shape but tent mode keeps 15 and 10.
-    static func limits(for shape: WindowShape) -> (tilted: Double, upright: Double) {
-        shape == .shortWide ? (tentTiltedPitch, tentUprightPitch) : (tiltedPitch, uprightPitch)
+    static func limits(for stand: PhoneStand) -> (tilted: Double, upright: Double) {
+        stand == .tent ? (tentTiltedPitch, tentUprightPitch) : (tiltedPitch, uprightPitch)
     }
 
-    static func message(for shape: WindowShape) -> String { shape == .shortWide ? tentMessage : message }
+    static func message(for stand: PhoneStand) -> String { stand == .tent ? tentMessage : message }
     /// The phone must stay tilted this long before the warning appears.
     static let settleTime: TimeInterval = 1.0
 }
@@ -52,8 +56,8 @@ struct PhoneTiltDetector {
     private var tiltedSince: TimeInterval?
 
     /// Nil pitch (no motion data) never reports a tilt.
-    mutating func update(pitchDegrees: Double?, at now: TimeInterval, shape: WindowShape = .phone) -> Bool {
-        let limits = PhoneTiltPolicy.limits(for: shape)
+    mutating func update(pitchDegrees: Double?, at now: TimeInterval, stand: PhoneStand = .handheld) -> Bool {
+        let limits = PhoneTiltPolicy.limits(for: stand)
         let limit = isTilted ? limits.upright : limits.tilted
         guard let pitch = pitchDegrees.map({ abs($0) }), pitch > limit else {
             reset()

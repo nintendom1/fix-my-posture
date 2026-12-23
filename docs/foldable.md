@@ -21,7 +21,7 @@ A fold too near an edge is ignored. `WindowShape.resolve(size:fold:)` is a pure 
 
 - **Strip:** one side inset of at least `WindowChrome.stripMinimum` (52 pt) while the other is narrower. Every measured strip is 84 pt.
 - **Reported first:** on iOS 27.1 `WindowShapeReader` reads `reservedRegions(kind: .division, options: .includeInactive)` and `.occlusion`; `WindowChrome.classify` names the clock (the largest region 40–150 pt wide in a corner) and cutouts (70×70 at most). Reported geometry is never replaced.
-- **Fallback per category:** `DuoPostures` holds one measured row per posture (closed, tentRight, tentLeft, flat, book, splitFlat, splitBook, laptop, tall, splitLeft, splitLeftBook), keyed by shape, strip side and whether a division was reported. Divisions, the clock and the cutout each come from the report when it has them, else from the row (re-anchored to the window's nearer edges, marked `isFallback`). `source` says `.system`, `.mixed`, `.fallback` or `.none`. An ordinary iPhone has no strip and no row, so nothing is added. With nothing reported a split looks closed and gets the closed row. These rows are the only hardware numbers in the app. The tent rows were measured on the simulator, the rest on the phone. The closed clock block is 174 pt tall. `DuoPostures.drift` compares reported fields with the table.
+- **Fallback per category:** `DuoPostures` holds one measured row per posture (closed, tentRight, tentLeft, flat, book, splitFlat, splitBook, laptop, tall, splitLeft, splitLeftBook), keyed by shape, strip side and whether a division was reported. Divisions, the clock and the cutout each come from the report when it has them, else from the row (re-anchored to the window's nearer edges, marked `isFallback`). `source` says `.system`, `.mixed`, `.fallback` or `.none`. An ordinary iPhone has no strip and no row, so nothing is added. With nothing reported a split looks closed and gets the closed row. These rows are the only hardware numbers in the app. The tent rows were measured on the simulator, the rest on the phone. The closed clock block is 174 pt tall, a flat window's 124 pt at the top of its right strip, and a tent's 82 pt at the bottom of a right strip and the top of a left one. `DuoPostures.drift` compares reported fields with the table.
 - **Helpers:** `dockColumn(count:)` (a column in the strip against the clock, 12 pt clear), `clear(_:)` (rule R1: 8 pt from every occlusion, off an active fold), `topClearance(over:)` (below the top occlusions over a span: the flat cutout's 62 + 8), `keepOut(_:)`, `content`, `beside`, `isMirrored`.
 - **Layouts:** `StoryLayout`, `HomeLayout`, `WorkoutHUDLayout`, `WorkoutCompleteLayout` and `StoryRatingLayout` are pure; the first three take a chrome, the last two the shape (and the finish page whether the strip is on the left). The workout takes the split layout in a laptop and the book layout in a book. Every other window, tents included, takes the dock where it has a strip and the classic layout where it has none. Kept as layout policy, not hardware: the 20 pt fold margins, the shape thresholds and every gap and share.
 
@@ -47,45 +47,17 @@ A left split has no strip, clock block or cutout: only a 34 pt bottom inset. Its
 Standing in a V with the outer screen sideways. **Sideways numbers, measured on the simulated Duo (iOS 27.3), `fold` with `left` or `right`:** window 678×466 pt, safe insets bottom 34, top 0. Turned left (interface orientation 4, hinge on top) the strip is on the right: right inset 84, clock block (594, 384, 84, 82), bottom right, cutout (612, 400, 37, 37). Turned right (orientation 3) it is on the left: left inset 84, clock block (0, 0, 84, 82), top left, cutout (29, 29, 37, 37). Upright, it reports window 466×678, insets right 84, bottom 34, a clock block at (382, 0, 84, 174) and a hinge reading "closed". With the strip on the left, the workout's buttons, Pause and "Too hard?" move left with it (`WorkoutHUDLayout.isMirrored`), and the finish page puts its results on that side. Read the real insets; nothing here depends on them being exact.
 
 - **Turning rule.** From iOS 27 only a scene delegate can widen Info.plist (the older app delegate method is ignored), so `WorkoutReminderAppDelegate` installs `TurningSceneDelegate`, which returns `OrientationPolicy.supported(isFoldable:)`: portrait, plus landscape left and right only on a foldable. An ordinary iPhone returns exactly portrait. `FoldableProbe` detects a foldable by its hinge: `UIHingeInteraction` (iOS 27.1, added to the window by `WindowShapeReader`) reports a hinge on a foldable, even closed, and none on an ordinary iPhone. It needs no camera and no permission. The hinge says only "is this a foldable", never which layout. Until its first report (shortly after launch) the answer is portrait; then `setNeedsUpdateOfSupportedInterfaceOrientations` is called. Info.plist stays portrait-only. With rotation lock on, tent mode is expected to stay upright.
-- **Workout.** The dock layout, as when flat. See [workout.md](workout.md).
-
-  | Part | In a tent |
-  | --- | --- |
-  | Camera | Everything beside the strip (594×466), 4:3 picture |
-  | Bottom bar | One row; count, hold time and rest time at 72 pt (40 pt elsewhere) |
-  | Buttons | Five in the strip, 44 pt, 10 pt apart, 20 pt or more from every window edge |
-  | Title box | 226×56 |
-  | Cards | Effort and bonus take their wide form; the chooser and complete card scroll |
+- **Workout.** The dock layout, as when flat, with the tent's sizes and tilt limits: [workout.md](workout.md#architecture).
 
 - **Finish page:** see [Workout complete at the fold](#workout-complete-at-the-fold). **Story and Home:** see [Story and Home sideways](#story-and-home-sideways). Other menus scroll.
-- **Smallest strip.** Five 44 pt buttons with 10 pt gaps need 260 pt of clear strip, 20 pt or more from the window's edges. With less, they float as on a window without a strip. No measured phone has less.
-- **Tilt.** In tent mode the phone leans on purpose, so the warning waits for 30° and clears under 25° (15° and 10° elsewhere), and says "Fold the phone a little more". Gravity is already in the window's axes on iOS 27.
 - **Camera.** The outer screen's landscape cases already map through `CameraRotation.angle`; `TentModeTests` pins them with literal numbers (landscape left or right, not the inner screen).
 
 ## Story and Home sideways
 
-Both use the upper half, with her head above the middle (`StoryLayout`, `HomeLayout`, pure values with literal-number tests in `DuoScreenLayoutTests` and `TentModeTests`).
+Both use the upper half, with her head above the middle.
 
-- **Story.** One sheet in every posture ([Story player, Layout](story-player.md#layout)): opaque, docked to the bottom edge of its region, and grown upward for the chooser. The strip is picture from top to bottom and holds only the clock and the buttons, so the sheet can never meet them at any text size. The posture picks only the rectangles:
-
-  | Posture | Sheet's region | Her | Buttons |
-  |---|---|---|---|
-  | Ordinary iPhone, upright (`.tall`), left split | The whole width | Centred | Row on the sheet's top edge |
-  | Closed, right split, both tents | The window less the strip | Centred in the region | Column in the strip |
-  | Flat and book (identical) | From 18 pt right of the fold to the strip | Large on the left, standing to the window's bottom | Column in the strip |
-  | Laptop | Text on the upright half, chooser on the flat half, from under the buttons down to the bottom margin | Centred on the upright half | Row on the flat half, 20 pt below the fold, in the same place for the text and the chooser |
-
-  - The column is `WindowChrome.dockColumn`: 44 pt targets, 12 pt gaps (down to 8 where the strip is short), clear of the clock and every lens. The closed Duo's clock block is 174 pt tall, a tent's is at the bottom of a right strip and the top of a left one.
-  - On short windows (closed, tent, splits) the reading sheet takes about 30% of the height, and never less than a 118 pt text box.
-  - Flat and book: the chooser is as tall as its content, up to 8 pt under the camera, because it covers nothing of her.
-  - Her size there: `StoryStagingMath.spriteFrame` takes an eye-line share (0.38, default 0.5), a height share (1.1) and a head margin (5% of the height), so she is 668 pt of 669 with her eyes at about 48%.
-  - Laptop: everything tapped is on the flat half, because a tap on the upright half rocks the phone. It is the same porcelain, with a large "Tap to continue" pad under the buttons while reading. Every page of the chooser hangs from the buttons, so a short one leaves its spare room below. The last line stays up beside the chooser; a scene that fails before its first line shows no sheet on the upright half.
-  - Closed and in the splits the chooser's first page would cover her chin, so she rises with it ([Story player](story-player.md)).
-  - The sheet, the text and the chooser keep one view identity, so folding keeps the scroll position and the chooser's page.
-  - After any fold or turn the running screen must be drawn exactly as one opened in that posture. `DuoAuditTests` turns every audited screen but the sheet and compares pixels, because anchors tell where a view was put, not what is still drawn of it.
-- **The clock block's position** comes from `WindowChrome` (see [Window chrome](#window-chrome)): the system's occlusion regions on iOS 27.1, else the posture's `DuoPostures` entry (124 pt at the top of the right strip flat, 82 pt at the bottom of the right strip and the top of the left strip in tent mode). The column is `WindowChrome.dockColumn(count: 5)`. Whether the system reports the clock as an occlusion region has not been checked on the phone.
-- **Home, `.wide`.** No empty hero: the heading, Day strip and Continue Story are one compact group (`hugsHero`) at the top of the column, with 70 pt of clearance for the cutout only when the top inset is 0, then Today's session and Quick Start, so Today's session shows without scrolling. The pinned picture's sprite is 0.95 of the window's height.
-- **Home, `.shortWide` (tent).** The phone arrangement scaled to the window: the hero across the top takes about 55% of the height (`HomeLayout.tentHeroShare`), the sections scroll below, and the content stays inside the strip's safe area on either side.
+- **Story.** One sheet in every posture; the posture picks only the rectangles ([Story player, Layout](story-player.md#layout)).
+- **Home.** Its wide and tent arrangements are under *Foldable shapes* in [presentation.md](presentation.md#home-layout).
 
 ## Panes
 
@@ -144,9 +116,7 @@ The camera picture is turned by `CameraRotation.angle(interface:isInnerScreen:mo
 
 ## Workout screen at the fold
 
-The workout keeps the person's body visible in every Duo posture. Laptop: the camera fills the whole upper half and only the cue, tips and rep flash sit on it; everything else is in the flat half. Book: the camera is the right half and everything else is on the left, ending 20 pt before the fold. Closed, split, upright, flat-sideways and tent windows use a slim one-row bottom bar, with "Too hard?" at about hip height at the trailing side (left in a `tentLeft`). Where those windows have a strip, the buttons stand in it. Cards, the chooser and the complete card open in the control half. Ordinary iPhones are unchanged. The exact placements are in [workout.md](workout.md) (`WorkoutHUDLayout`).
-
-Laptop and book use light text and a visible progress track on the black half, with a huge shrink-to-fit rep count (150 / 130 pt); the book stacks its set and next lines instead of truncating; tall draws the stage behind the clock; and non-`.phone` shapes ask for light status bar content through `preferredColorScheme(.dark)` with the content pinned light (see docs/workout.md).
+The workout keeps the person's body visible in every Duo posture; where each part goes is in [workout.md](workout.md#architecture) (`WorkoutHUDLayout`).
 
 ## Where the fold comes from
 
@@ -166,11 +136,11 @@ It reports the window, safe area, fold regions (active and not), hinge state and
 
 ## Workout complete at the fold
 
-`WorkoutCompleteLayout` (a pure value, like `StoryRatingLayout`) places the results and the actions. Half open like a laptop, the results (check mark, title, stats, exercise list) fill the upper half below the top inset and end 20 pt above the fold; they scroll only when the list is long, and the check mark shrinks first (120 pt down to 48). Below the fold, 20 pt past it, Done (bigger) and View in history are two full-width buttons, with Close in the top-right corner. Half open like a book, the results sit right of the fold and clear of the dock strip, and the buttons and Close (top-left, the buttons below the camera cutout) fill the left half. Without View in history, Done fills the space. A tent takes the book page with no fold: the buttons take the left 38% and the results the rest, flipped with the strip on the left. Every other shape keeps the one page, where Close moves down if it would sit on the clock. The scroll view is the same view in every shape, so folding keeps its position and never dismisses the screen.
+The finish page's arrangement in each posture is in [workout.md](workout.md#workout-complete-at-the-fold).
 
 ## Layout audit
 
-`DuoAuditTests` draws the screens in every `DuoPostures` row and on three ordinary iPhones (`se`, `pro`, `proMax`), mostly at the standard and the largest text size. It also folds and turns a running screen, and runs the layouts on random windows. `DuoAuditManifest` lists the screens and what each must draw.
+`DuoAuditTests` draws the screens in every `DuoPostures` row and on three ordinary iPhones (`se`, `pro`, `proMax`), mostly at the standard and the largest text size. It also folds and turns a running screen, and runs the layouts on random windows. After any fold or turn the running screen must be drawn exactly as one opened in that posture: every audited screen but the sheet is turned and compared pixel by pixel, because anchors tell where a view was put, not what is still drawn of it. `DuoAuditManifest` lists the screens and what each must draw.
 
 | Rule | Passes when |
 | --- | --- |

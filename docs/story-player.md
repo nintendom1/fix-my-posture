@@ -23,7 +23,20 @@ Story time only counts while the app is active (`ActiveSleep`, `AppActivity` in 
 
 `StoryLayout` (`Features/Story/StoryLayout.swift`) holds where everything stands, from the container size, safe insets and `WindowChrome`. `StoryPane` (`StoryPane.swift`) places the sheet, text, chooser and buttons at exactly those rectangles, so what is drawn is what the tests check. The overlay makes one `StoryLayout` and gives it to both the gym frame and the player, so they agree.
 
-There is one arrangement on every device. The window's shape only picks the sheet's **region** ([Foldable iPhones](foldable.md#story-and-home-sideways)); on an ordinary iPhone it is the whole screen.
+There is one arrangement on every device. The window's shape only picks the sheet's **region**; on an ordinary iPhone it is the whole screen. The layout is a pure value with literal-number tests in `DuoScreenLayoutTests` and `TentModeTests`. A dock strip is picture from top to bottom and holds only the clock and the buttons, so the sheet can never meet them at any text size.
+
+| Posture | Sheet's region | Her | Buttons |
+|---|---|---|---|
+| Ordinary iPhone, upright (`.tall`), left split | The whole width | Centred | Row on the sheet's top edge |
+| Closed, right split, both tents | The window less the strip | Centred in the region | Column in the strip |
+| Flat and book (identical) | From 18 pt right of the fold to the strip | Large on the left, standing to the window's bottom | Column in the strip |
+| Laptop | Text on the upright half, chooser on the flat half, from under the buttons down to the bottom margin | Centred on the upright half | Row on the flat half, 20 pt below the fold, in the same place for the text and the chooser |
+
+- **Button column.** `WindowChrome.dockColumn(count: 5)`: 44 pt targets, 12 pt gaps (down to 8 where the strip is short), clear of the clock and every lens. The closed Duo's clock block is 174 pt tall, a tent's is at the bottom of a right strip and the top of a left one.
+- **Short windows** (closed, tent, splits). The reading sheet takes about 30% of the height, and never less than a 118 pt text box.
+- **Her size, flat and book.** `StoryStagingMath.spriteFrame` takes an eye-line share (0.38, default 0.5), a height share (1.1) and a head margin (5% of the height), so she is 668 pt of 669 with her eyes at about 48%.
+- **Laptop.** Everything tapped is on the flat half, because a tap on the upright half rocks the phone. It is the same porcelain, with a large "Tap to continue" pad under the buttons while reading. Every page of the chooser hangs from the buttons, so a short one leaves its spare room below. The last line stays up beside the chooser; a scene that fails before its first line shows no sheet on the upright half.
+- **Folding.** The sheet, the text and the chooser keep one view identity, so folding keeps the scroll position and the chooser's page.
 
 - **Sheet.** Opaque porcelain with 22 pt top corners, docked to the bottom edge of its region and edge to edge in it. The text box stands inside with the usual margins. The art ends at the waist, and the sheet always hides the cut edge.
 - **Chooser and broken scene.** The same sheet grown upward (0.35 s), with the same x, width and bottom edge: never shorter than the text box's, at most 55% of the region's height, and never above what the system puts at the top. Longer content scrolls. A laptop's sheet does not grow: the chooser hangs from the buttons on the flat half and may fill it to the bottom margin. Flat and half open like a book she stands beside the sheet, so it covers nothing (`StoryLayout.choicesFillRegion`): it is as tall as its content, up to 8 pt under the camera or to the top safe area, whichever is lower. With Reduce Motion the sheet is at its new height at once and only the contents cross-fade. The last line stays in the tree behind the chooser, unseen, so its scroll position survives.

@@ -44,8 +44,6 @@ struct StoryLayout: Equatable {
     static let chinShare: CGFloat = 0.604
     static let hairShare: CGFloat = 0.113
     static let chinGap: CGFloat = 8
-    /// Nothing readable or tappable comes nearer the fold than this.
-    static let foldMargin: CGFloat = 20
 
     let container: CGSize
     /// The part of the window the scene is drawn in, and clipped to. The rest is the flat half of a laptop.
@@ -119,10 +117,10 @@ struct StoryLayout: Equatable {
             stage = region
             backdrop = region
             textHeight = min(textHeight, laptopDialogueHeight)
-            textBottomPadding = foldMargin
+            textBottomPadding = WindowChrome.foldMargin
             let flat = CGRect(x: 0, y: fold.maxY, width: container.width, height: max(0, container.height - fold.maxY))
             choicesRegion = flat
-            let row = CGRect(x: margin, y: flat.minY + foldMargin, width: flat.width - 2 * margin, height: controlsHeight)
+            let row = CGRect(x: margin, y: flat.minY + WindowChrome.foldMargin, width: flat.width - 2 * margin, height: controlsHeight)
             flatRow = row
             pad = CGRect(x: margin, y: row.maxY + controlsGap, width: row.width,
                          height: max(0, flat.maxY - edgePadding - row.maxY - controlsGap))
@@ -326,9 +324,9 @@ struct StoryRatingLayout: Equatable {
             return StoryRatingLayout(maxContentWidth: wideContentWidth, leadingReserve: reserve, bottomReserve: 0,
                                      continueButton: .zero)
         case .laptop(let fold):
-            let reserve = max(0, frame.maxY - (fold.minY - StoryLayout.foldMargin))
-            let top = fold.maxY + StoryLayout.foldMargin - frame.minY
-            let bottom = frame.height - max(0, StoryLayout.foldMargin)
+            let reserve = max(0, frame.maxY - (fold.minY - WindowChrome.foldMargin))
+            let top = fold.maxY + WindowChrome.foldMargin - frame.minY
+            let bottom = frame.height - max(0, WindowChrome.foldMargin)
             let height = HomeStyle.continueButtonHeight
             let y = min(max(top, 0), max(bottom - height, 0))
             return StoryRatingLayout(maxContentWidth: nil, leadingReserve: 0, bottomReserve: reserve,

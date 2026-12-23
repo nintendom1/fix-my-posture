@@ -34,7 +34,7 @@ struct StoryHistoryView: View {
                 }
                 .onAppear { if let last = lines.last { proxy.scrollTo(last.id, anchor: .bottom) } }
             }
-            .background(HomeBackground())
+            .background(HomeBackground().reachesSheetEdges())
             .navigationTitle("History")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {

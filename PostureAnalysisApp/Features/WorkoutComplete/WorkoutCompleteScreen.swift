@@ -6,6 +6,7 @@ struct WorkoutCompleteScreen: View {
 
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @Environment(\.windowShape) private var windowShape
+    @Environment(\.windowChrome) private var windowChrome
     @Environment(\.designAuditEnabled) private var designAuditEnabled
 
     private let palette = ColorTokens.palette(for: .light)
@@ -15,9 +16,8 @@ struct WorkoutCompleteScreen: View {
     var body: some View {
         GeometryReader { proxy in
             let frame = proxy.frame(in: .global)
-            // A frame that starts after a strip on the left mirrors the page.
             let layout = WorkoutCompleteLayout.make(
-                frame: frame, shape: windowShape, isMirrored: frame.minX >= WindowChrome.stripMinimum,
+                frame: frame, shape: windowShape, isMirrored: windowChrome.isMirrored,
                 rowCount: viewModel.state.stats.exerciseRows.count, offersHistory: viewModel.offersHistory)
             ZStack(alignment: .topLeading) {
                 // The same scroll view in every shape, so folding keeps its position; only its frame moves.

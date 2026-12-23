@@ -83,26 +83,31 @@ final class TentModeTests: XCTestCase {
     // MARK: Tilt
 
     func testTentModeWarnsAboveThirtyAndClearsBelowTwentyFive() {
-        XCTAssertEqual(PhoneTiltPolicy.limits(for: .shortWide).tilted, 30)
-        XCTAssertEqual(PhoneTiltPolicy.limits(for: .shortWide).upright, 25)
-        for shape in [WindowShape.phone, .short, .tall, .wide(gutter: nil), .laptop(fold: .zero)] {
-            XCTAssertEqual(PhoneTiltPolicy.limits(for: shape).tilted, 15, "\(shape)")
-            XCTAssertEqual(PhoneTiltPolicy.limits(for: shape).upright, 10, "\(shape)")
-            XCTAssertEqual(PhoneTiltPolicy.message(for: shape), "The phone is tilted. Stand it upright.")
-        }
-        XCTAssertEqual(PhoneTiltPolicy.message(for: .shortWide), "Fold the phone a little more")
+        XCTAssertEqual(PhoneTiltPolicy.limits(for: .tent).tilted, 30)
+        XCTAssertEqual(PhoneTiltPolicy.limits(for: .tent).upright, 25)
+        XCTAssertEqual(PhoneTiltPolicy.limits(for: .handheld).tilted, 15)
+        XCTAssertEqual(PhoneTiltPolicy.limits(for: .handheld).upright, 10)
+        XCTAssertEqual(PhoneTiltPolicy.message(for: .handheld), "The phone is tilted. Stand it upright.")
+        XCTAssertEqual(PhoneTiltPolicy.message(for: .tent), "Fold the phone a little more")
 
         var tent = PhoneTiltDetector()
-        XCTAssertFalse(tent.update(pitchDegrees: 20, at: 0, shape: .shortWide))
-        XCTAssertFalse(tent.update(pitchDegrees: 20, at: 5, shape: .shortWide), "20 degrees is the V's own lean")
-        XCTAssertFalse(tent.update(pitchDegrees: 31, at: 6, shape: .shortWide))
-        XCTAssertTrue(tent.update(pitchDegrees: 31, at: 7.1, shape: .shortWide))
-        XCTAssertTrue(tent.update(pitchDegrees: 26, at: 8, shape: .shortWide), "still above 25")
-        XCTAssertFalse(tent.update(pitchDegrees: 24, at: 9, shape: .shortWide))
+        XCTAssertFalse(tent.update(pitchDegrees: 20, at: 0, stand: .tent))
+        XCTAssertFalse(tent.update(pitchDegrees: 20, at: 5, stand: .tent), "20 degrees is the V's own lean")
+        XCTAssertFalse(tent.update(pitchDegrees: 31, at: 6, stand: .tent))
+        XCTAssertTrue(tent.update(pitchDegrees: 31, at: 7.1, stand: .tent))
+        XCTAssertTrue(tent.update(pitchDegrees: 26, at: 8, stand: .tent), "still above 25")
+        XCTAssertFalse(tent.update(pitchDegrees: 24, at: 9, stand: .tent))
 
         var ordinary = PhoneTiltDetector()
         XCTAssertFalse(ordinary.update(pitchDegrees: 20, at: 0))
         XCTAssertTrue(ordinary.update(pitchDegrees: 20, at: 1.1))
+    }
+
+    func testOnlyTheShortWideShapeStandsInATent() {
+        XCTAssertEqual(WorkoutCoachModel.phoneStand(for: .shortWide), .tent)
+        for shape in [WindowShape.phone, .short, .tall, .wide(gutter: nil), .laptop(fold: .zero)] {
+            XCTAssertEqual(WorkoutCoachModel.phoneStand(for: shape), .handheld, "\(shape)")
+        }
     }
 
     // MARK: Workout layout

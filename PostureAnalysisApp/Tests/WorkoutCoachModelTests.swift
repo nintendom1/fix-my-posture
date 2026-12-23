@@ -227,6 +227,50 @@ final class WorkoutCoachModelTests: XCTestCase {
         XCTAssertEqual(count(tent), 1)
     }
 
+    func testFoldingIntoATentMidSetChangesTheCueAndTheLimitsWithoutStoppingTheSet() {
+        let harness = WorkoutCoachHarness.make(preferences: InMemoryPreferences())
+        harness.model.onAppear(isApplicationActive: true)
+        harness.camera.emit(.running)
+        harness.model.send(.start)
+        XCTAssertEqual(harness.model.session.phase, .exercising)
+
+        harness.model.windowShape = .shortWide
+        XCTAssertEqual(harness.model.session.phoneStand, .tent)
+        XCTAssertEqual(harness.model.session.phase, .exercising)
+        harness.tilt.latestTilt = PhoneTilt(pitchDegrees: 20)
+        harness.scheduler.advance(by: 2)
+        XCTAssertFalse(harness.model.isPhoneTilted, "A tent's own lean is not a tilt.")
+        harness.tilt.latestTilt = PhoneTilt(pitchDegrees: 40)
+        harness.scheduler.advance(by: 2)
+        XCTAssertEqual(harness.model.hud.presentation.instructionText, "Fold the phone a little more")
+
+        harness.model.windowShape = .phone
+        XCTAssertEqual(harness.model.session.phoneStand, .handheld)
+        XCTAssertEqual(harness.model.hud.presentation.instructionText, "The phone is tilted. Stand it upright.")
+    }
+
+    func testARecordingSaysWhenThePhoneStandsInATentAndNothingWhileHandheld() throws {
+        /// The stands a recording holds, for a workout that opens in `shape` and then folds into each of `folds`.
+        func stands(opening shape: WindowShape, folds: [WindowShape] = []) throws -> [String] {
+            let store = MemoryWorkoutRecordingStore()
+            let app = WorkoutSessionLines.AppInfo(version: "1.0", build: "7", configuration: "Debug",
+                                                  deviceModel: "iPhone", systemVersion: "27.0")
+            let harness = WorkoutCoachHarness.make(
+                preferences: InMemoryPreferences(),
+                recorder: WorkoutSessionRecorder(id: UUID(), store: store, app: app, now: { Date(timeIntervalSince1970: 0) }))
+            harness.model.windowShape = shape
+            harness.model.onAppear(isApplicationActive: true)
+            folds.forEach { harness.model.windowShape = $0 }
+            let events = try XCTUnwrap(store.writers.values.first).objects(kind: "e")
+            return events.filter { $0["type"] as? String == "phoneStand" }.compactMap { $0["stand"] as? String }
+        }
+
+        XCTAssertEqual(try stands(opening: .phone, folds: [.laptop(fold: .zero), .phone]), [],
+                       "A handheld workout records what it did before.")
+        XCTAssertEqual(try stands(opening: .shortWide), ["tent"], "A workout that opens in a tent says so.")
+        XCTAssertEqual(try stands(opening: .phone, folds: [.shortWide, .phone]), ["tent", "handheld"])
+    }
+
     func testHalfFoldingClearsTheTiltWarningAndKeepsItQuiet() {
         let harness = WorkoutCoachHarness.make(preferences: InMemoryPreferences())
         harness.model.onAppear(isApplicationActive: true)

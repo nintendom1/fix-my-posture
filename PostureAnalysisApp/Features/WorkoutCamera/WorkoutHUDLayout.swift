@@ -54,8 +54,6 @@ struct WorkoutHUDLayout: Equatable {
         var cardRoom: CGRect
     }
 
-    /// Room kept clear on each side of the fold.
-    static let foldMargin: CGFloat = 20
     /// The upright inner screen's clock block, which every non-classic top bar but a tent's clears whatever the posture;
     /// change the `DuoPostures.laptop` row and this follows.
     static var topBarClockReference: CGRect { DuoPostures.laptopClock }
@@ -216,7 +214,7 @@ struct WorkoutHUDLayout: Equatable {
     private var clockBottom: CGFloat { clock?.maxY ?? 0 }
 
     /// The low edge of the fold's clearance band, where the flat half begins.
-    var flatTop: CGFloat { (fold?.maxY ?? 0) + (kind == .split ? Self.foldMargin : 0) }
+    var flatTop: CGFloat { (fold?.maxY ?? 0) + (kind == .split ? WindowChrome.foldMargin : 0) }
 
     /// Cards and the Too hard button keep this much clear above the screen's bottom edge: the slim bar's tallest
     /// height with its padding, or the classic bottom controls.
@@ -332,7 +330,7 @@ struct WorkoutHUDLayout: Equatable {
             let band = gutter ?? .zero
             let stage = CGRect(x: band.maxX, y: -insets.top,
                                width: max(0, size.width + insets.trailing - band.maxX), height: window.height)
-            let controls = CGRect(x: 0, y: 0, width: max(0, band.minX - Self.foldMargin), height: size.height)
+            let controls = CGRect(x: 0, y: 0, width: max(0, band.minX - WindowChrome.foldMargin), height: size.height)
             return Regions(stage: stage, controls: controls, dock: dockStrip(in: size))
         case .dock:
             return Regions(stage: classicStage(in: size), controls: whole, dock: dockStrip(in: size))

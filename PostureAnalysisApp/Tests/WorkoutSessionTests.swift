@@ -534,11 +534,31 @@ final class WorkoutSessionTests: XCTestCase {
 
     func testTiltCueUsesTheTentWordingInTentMode() {
         var tent = readySession()
-        tent.isTentMode = true
+        XCTAssertTrue(tent.handle(.phoneStandChanged(.tent), at: 4).isEmpty, "the stand alone says nothing")
         XCTAssertEqual(spoken(tent.handle(.phoneTiltChanged(true), at: 5)), ["Fold the phone a little more"])
+        _ = tent.handle(.phoneTiltChanged(false), at: 6)
+        _ = tent.handle(.phoneStandChanged(.handheld), at: 7)
+        XCTAssertEqual(spoken(tent.handle(.phoneTiltChanged(true), at: 40)),
+                       ["Your phone is tilted. Stand it upright so your reps are measured accurately."])
+        // A recording made before the stand was an event feeds the reducer none, so it stays handheld.
         var ordinary = readySession()
+        XCTAssertEqual(ordinary.phoneStand, .handheld)
         XCTAssertEqual(spoken(ordinary.handle(.phoneTiltChanged(true), at: 5)),
                        ["Your phone is tilted. Stand it upright so your reps are measured accurately."])
+    }
+
+    func testTheStandChangesMidSetAndWhilePausedWithoutDisturbingEither() {
+        var session = readySession()
+        _ = session.handle(.command(.start), at: 2)
+        XCTAssertEqual(session.phase, .exercising)
+        XCTAssertTrue(session.handle(.phoneStandChanged(.tent), at: 3).isEmpty)
+        XCTAssertEqual(session.phase, .exercising)
+        XCTAssertEqual(session.phoneStand, .tent)
+        _ = session.handle(.command(.pause), at: 4)
+        XCTAssertEqual(session.phase, .paused(.user))
+        XCTAssertTrue(session.handle(.phoneStandChanged(.handheld), at: 5).isEmpty)
+        XCTAssertEqual(session.phase, .paused(.user))
+        XCTAssertEqual(session.phoneStand, .handheld)
     }
 
     func testSetStartShowsReminderWithoutSpeakingIt() throws {

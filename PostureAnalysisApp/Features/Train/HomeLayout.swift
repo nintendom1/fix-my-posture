@@ -140,8 +140,8 @@ struct HomeLayout: Equatable {
         case .shortWide:
             return folded(phone(hero: (tentHeroShare * window.size.height).rounded()), compactsRecord: true)
         case .laptop(let fold):
-            let keepOutTop = fold.minY - StoryLayout.foldMargin
-            let keepOutBottom = fold.maxY + StoryLayout.foldMargin
+            let keepOutTop = fold.minY - WindowChrome.foldMargin
+            let keepOutBottom = fold.maxY + WindowChrome.foldMargin
             let hero = max(200, min(standard * 1.4, keepOutTop - window.safeTop))
             let base = phone(hero: hero)
             let gap = max(0, keepOutBottom - (window.safeTop + hero + HomeStyle.sectionSpacing))

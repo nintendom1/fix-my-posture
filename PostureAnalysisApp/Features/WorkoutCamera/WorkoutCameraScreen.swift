@@ -15,13 +15,13 @@ struct WorkoutCameraScreen: View {
     /// Where the parts go. A change of window shape moves them; it never rebuilds the screen.
     let layout: WorkoutHUDLayout
     /// An effort or bonus card is over the screen. The "Too hard?" offer is already in `state`.
-    let questionCardIsOpen: Bool
+    private let questionCardIsOpen: Bool
     /// Cards, sheets and screens that the owner draws over this one, by name: a new one closes the skip card.
-    let openOverlays: Set<String>
-    let isVoiceOverRunning: () -> Bool
-    let isSwitchControlRunning: () -> Bool
+    private let openOverlays: Set<String>
+    private let isVoiceOverRunning: () -> Bool
+    private let isSwitchControlRunning: () -> Bool
     @State var isSkipCardOpen: Bool
-    @State var assistiveChanges = 0
+    @State private var assistiveChanges = 0
     /// What the skip card offers as of the latest update, which a choice made from an older one is held to.
     @State var offeredNow: [WorkoutCameraControl] = []
     @AccessibilityFocusState var skipCardFocus: WorkoutSkipCardFocus?
@@ -62,6 +62,25 @@ struct WorkoutCameraScreen: View {
 
     /// The cards are drawn over the side toolbar, so it goes while one is open. Voice commands keep working.
     private var hidesToolbar: Bool { questionCardIsOpen || state.tooHardOfferIsOpen }
+
+    private var overlaysInFront: Set<String> {
+        var open = openOverlays
+        if questionCardIsOpen { open.insert("question") }
+        if state.tooHardOfferIsOpen { open.insert("tooHard") }
+        if state.visual.showsExerciseChooser { open.insert("chooser") }
+        if confirmingEnd { open.insert("end") }
+        if showingCameraViewPicker { open.insert("cameraView") }
+        return open
+    }
+
+    /// What the timer of an open skip card starts over for.
+    private struct SkipCardWait: Equatable {
+        let isOpen: Bool
+        let assistiveChanges: Int
+    }
+
+    /// Moving through the rows with VoiceOver or Switch Control takes longer than the card's timer allows.
+    private var skipCardWaitsForAChoice: Bool { isVoiceOverRunning() || isSwitchControlRunning() }
 
     var body: some View {
         GeometryReader { geometry in
