@@ -35,25 +35,12 @@ struct WorkoutCompleteLayout: Equatable {
     let close: CGRect
     let checkSize: CGFloat
 
-    /// The old signature, through `chrome(frame:from:shape:)` with nothing reported.
-    static func make(frame: CGRect, shape: WindowShape, rowCount: Int, offersHistory: Bool) -> WorkoutCompleteLayout {
-        make(frame: frame, chrome: chrome(frame: frame, from: .unknown, shape: shape), rowCount: rowCount,
-             offersHistory: offersHistory)
-    }
-
-    /// The window's chrome for a view at `frame`: its insets are what the frame leaves at the top and on the left, so
-    /// a frame that starts after a left strip mirrors, exactly as the frame alone said before.
-    static func chrome(frame: CGRect, from chrome: WindowChrome, shape: WindowShape) -> WindowChrome {
-        chrome.fitted(size: CGSize(width: frame.maxX, height: frame.maxY),
-                      safeInsets: EdgeInsets(top: max(0, frame.minY), leading: max(0, frame.minX), bottom: 0, trailing: 0),
-                      shape: shape)
-    }
-
     /// - Parameters:
     ///   - frame: the view's rectangle in the window.
-    ///   - chrome: the window's hardware; its shape picks the page, and a left strip flips a tent's.
-    static func make(frame: CGRect, chrome: WindowChrome, rowCount: Int, offersHistory: Bool) -> WorkoutCompleteLayout {
-        let shape = chrome.shape
+    ///   - shape: the window's shape, which picks the page.
+    ///   - isMirrored: true with the strip on the left, which flips a tent's page.
+    static func make(frame: CGRect, shape: WindowShape, isMirrored: Bool, rowCount: Int, offersHistory: Bool)
+        -> WorkoutCompleteLayout {
         let inline = WorkoutCompleteLayout(isSplit: false, results: CGRect(origin: .zero, size: frame.size),
                                            done: .zero, history: .zero, close: .zero, checkSize: fullCheckSize)
         switch shape {
@@ -77,7 +64,7 @@ struct WorkoutCompleteLayout: Equatable {
             let layout = book(frame: frame, gutter: divider, gap: tentGap, rowCount: rowCount, offersHistory: offersHistory)
             // A strip on the left (the frame starts after it) puts the results on its side and the buttons on the
             // other: the same page, flipped across the frame.
-            guard chrome.isMirrored else { return layout }
+            guard isMirrored else { return layout }
             func flip(_ rect: CGRect) -> CGRect {
                 rect == .zero ? rect : CGRect(x: frame.width - rect.minX - rect.width, y: rect.minY,
                                               width: rect.width, height: rect.height)

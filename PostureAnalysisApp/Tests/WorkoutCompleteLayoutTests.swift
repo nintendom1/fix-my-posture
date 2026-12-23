@@ -8,23 +8,18 @@ import XCTest
 /// of 84 on the right. PNGs go to `build/design/duo`.
 @MainActor
 final class WorkoutCompleteLayoutTests: XCTestCase {
-    private let upright = CGSize(width: 669, height: 951)
-    private let sideways = CGSize(width: 951, height: 669)
-    private let fold = CGRect(x: 0, y: 455.5, width: 669, height: 40)
-    private let gutter = CGRect(x: 455.5, y: 0, width: 40, height: 669)
+    private let fold = DuoPostureFixtures.fold
+    private let gutter = DuoPostureFixtures.gutter
     /// The laptop window inside its safe area, and the book's.
-    private let laptopFrame = CGRect(x: 0, y: 82, width: 669, height: 835)
-    private let bookFrame = CGRect(x: 0, y: 0, width: 867, height: 635)
+    private let laptopFrame = DuoPostures.laptop.chrome.content
+    private let bookFrame = DuoPostures.book.chrome.content
 
     /// The split pages' Close stands alone, so it is a full 44 pt target.
     func testSplitCloseIsAFullTarget() {
-        let cases: [(CGSize, WindowShape)] = [
-            (CGSize(width: 594, height: 432), .shortWide),
-            (CGSize(width: 867, height: 635), .wide(gutter: CGRect(x: 455.5, y: 0, width: 40, height: 669))),
-            (CGSize(width: 669, height: 835), .laptop(fold: CGRect(x: 0, y: 455.5, width: 669, height: 40)))
-        ]
-        for (size, shape) in cases {
-            let layout = WorkoutCompleteLayout.make(frame: CGRect(origin: .zero, size: size), shape: shape,
+        for posture in [DuoPostures.tentRight, DuoPostures.book, DuoPostures.laptop] {
+            let size = posture.chrome.content.size
+            let shape = posture.shape
+            let layout = WorkoutCompleteLayout.make(frame: CGRect(origin: .zero, size: size), shape: shape, isMirrored: false,
                                                     rowCount: 3, offersHistory: true)
             XCTAssertEqual(layout.close.size, CGSize(width: 44, height: 44))
             XCTAssertFalse(layout.close.intersects(layout.done))
@@ -35,7 +30,7 @@ final class WorkoutCompleteLayoutTests: XCTestCase {
     func testOrdinaryShapesKeepTodaysPage() {
         let frame = CGRect(x: 0, y: 0, width: 393, height: 852)
         for shape in [WindowShape.phone, .short, .tall, .wide(gutter: nil)] {
-            let layout = WorkoutCompleteLayout.make(frame: frame, shape: shape, rowCount: 4, offersHistory: true)
+            let layout = WorkoutCompleteLayout.make(frame: frame, shape: shape, isMirrored: false, rowCount: 4, offersHistory: true)
             XCTAssertFalse(layout.isSplit)
             XCTAssertEqual(layout.results, CGRect(x: 0, y: 0, width: 393, height: 852))
             XCTAssertEqual(layout.checkSize, 120)
@@ -43,7 +38,7 @@ final class WorkoutCompleteLayoutTests: XCTestCase {
     }
 
     func testLaptopPutsResultsAboveTheFoldAndTheButtonsBelow() {
-        let layout = WorkoutCompleteLayout.make(frame: laptopFrame, shape: .laptop(fold: fold), rowCount: 2,
+        let layout = WorkoutCompleteLayout.make(frame: laptopFrame, shape: .laptop(fold: fold), isMirrored: false, rowCount: 2,
                                                 offersHistory: true)
         XCTAssertTrue(layout.isSplit)
         // Window y: results end 20 above the fold (455.5 - 20 = 435.5); buttons start 20 below it (495.5 + 20).
@@ -67,7 +62,7 @@ final class WorkoutCompleteLayoutTests: XCTestCase {
     }
 
     func testBookPutsResultsRightOfTheFoldAndTheButtonsLeft() {
-        let layout = WorkoutCompleteLayout.make(frame: bookFrame, shape: .wide(gutter: gutter), rowCount: 2,
+        let layout = WorkoutCompleteLayout.make(frame: bookFrame, shape: .wide(gutter: gutter), isMirrored: false, rowCount: 2,
                                                 offersHistory: true)
         XCTAssertTrue(layout.isSplit)
         XCTAssertGreaterThanOrEqual(layout.results.minX, 475.5, "20 right of the fold")
@@ -78,7 +73,7 @@ final class WorkoutCompleteLayoutTests: XCTestCase {
     }
 
     func testWithoutHistoryDoneFillsTheSpace() {
-        let layout = WorkoutCompleteLayout.make(frame: laptopFrame, shape: .laptop(fold: fold), rowCount: 2,
+        let layout = WorkoutCompleteLayout.make(frame: laptopFrame, shape: .laptop(fold: fold), isMirrored: false, rowCount: 2,
                                                 offersHistory: false)
         XCTAssertEqual(layout.history, .zero)
         XCTAssertEqual(layout.done.maxY, laptopFrame.height - 12, accuracy: 0.01)
@@ -98,8 +93,9 @@ final class WorkoutCompleteLayoutTests: XCTestCase {
         return WorkoutRecord(startedAt: base.startedAt, endedAt: base.endedAt, planName: "Upper Body", entries: entries)
     }
 
-    private func render(_ name: String, shape: WindowShape, size: CGSize, insets: EdgeInsets, exercises: Int,
+    private func render(_ name: String, _ posture: DuoPostures.Entry, exercises: Int,
                         router: AppRouter? = nil) throws -> SnapshotResult {
+        let insets = posture.safeInsets
         let model = WorkoutCompleteViewModel(record: record(exercises: exercises), router: router ?? AppRouter())
         let result = try SnapshotHost.render(
             WorkoutCompleteScreen(viewModel: model, onDone: {})
@@ -107,8 +103,8 @@ final class WorkoutCompleteLayoutTests: XCTestCase {
                 .safeAreaPadding(.bottom, insets.bottom)
                 .safeAreaPadding(.trailing, insets.trailing)
                 .ignoresSafeArea()
-                .environment(\.windowShape, shape),
-            frameId: "duo-complete-\(name)", testCase: self, size: size, colorScheme: .light)
+                .windowChrome(posture.chrome),
+            frameId: "duo-complete-\(name)", testCase: self, size: posture.size, colorScheme: .light)
         let url = URL(fileURLWithPath: #filePath)
             .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
             .appendingPathComponent("build/design/duo", isDirectory: true)
@@ -118,9 +114,7 @@ final class WorkoutCompleteLayoutTests: XCTestCase {
     }
 
     func testEachShapeDrawsAndKeepsClearOfTheFold() throws {
-        let side = EdgeInsets(top: 0, leading: 0, bottom: 34, trailing: 84)
-        let laptopInsets = EdgeInsets(top: 82, leading: 0, bottom: 34, trailing: 0)
-        let laptop = try render("laptop", shape: .laptop(fold: fold), size: upright, insets: laptopInsets, exercises: 2)
+        let laptop = try render("laptop", DuoPostures.laptop, exercises: 2)
         for id in ["complete.check", "complete.title", "complete.stats", "complete.exercises"] {
             let frame = try XCTUnwrap(laptop.snapshotMeasuredAnchors[id], id)
             XCTAssertLessThanOrEqual(frame.maxY, 435.5 + 0.5, "\(id) ends above the fold")
@@ -131,7 +125,7 @@ final class WorkoutCompleteLayoutTests: XCTestCase {
             XCTAssertGreaterThanOrEqual(frame.minY, 515.5 - 0.5, "\(id) starts below the fold")
         }
 
-        let book = try render("book", shape: .wide(gutter: gutter), size: sideways, insets: side, exercises: 2)
+        let book = try render("book", DuoPostures.book, exercises: 2)
         for id in ["complete.title", "complete.stats", "complete.exercises"] {
             let frame = try XCTUnwrap(book.snapshotMeasuredAnchors[id], id)
             XCTAssertGreaterThanOrEqual(frame.minX, 475.5 - 0.5, id)
@@ -140,12 +134,10 @@ final class WorkoutCompleteLayoutTests: XCTestCase {
         let done = try XCTUnwrap(book.snapshotMeasuredAnchors["complete.done"])
         XCTAssertLessThanOrEqual(done.maxX, 435.5 + 0.5)
 
-        _ = try render("short", shape: .short, size: CGSize(width: 466, height: 678), insets: side, exercises: 2)
-        _ = try render("tall", shape: .tall, size: upright, insets: EdgeInsets(top: 82, leading: 0, bottom: 34, trailing: 0),
-                       exercises: 2)
-        _ = try render("wide", shape: .wide(gutter: nil), size: sideways, insets: side, exercises: 2)
-        let long = try render("laptop-long", shape: .laptop(fold: fold), size: upright, insets: laptopInsets,
-                              exercises: 8)
+        _ = try render("short", DuoPostures.closed, exercises: 2)
+        _ = try render("tall", DuoPostures.tall, exercises: 2)
+        _ = try render("wide", DuoPostures.flat, exercises: 2)
+        let long = try render("laptop-long", DuoPostures.laptop, exercises: 8)
         let done8 = try XCTUnwrap(long.snapshotMeasuredAnchors["complete.done"])
         XCTAssertGreaterThanOrEqual(done8.minY, 515.5 - 0.5, "Done stays reachable under a long list")
     }
@@ -153,9 +145,7 @@ final class WorkoutCompleteLayoutTests: XCTestCase {
     func testStoryWorkoutHasNoHistoryButtonAndDoneFills() throws {
         let router = AppRouter()
         router.openStory()
-        let result = try render("laptop-nohistory", shape: .laptop(fold: fold), size: upright,
-                                insets: EdgeInsets(top: 82, leading: 0, bottom: 34, trailing: 0), exercises: 2,
-                                router: router)
+        let result = try render("laptop-nohistory", DuoPostures.laptop, exercises: 2, router: router)
         XCTAssertNil(result.snapshotMeasuredAnchors["complete.history"])
         XCTAssertNotNil(result.snapshotMeasuredAnchors["complete.done"])
     }

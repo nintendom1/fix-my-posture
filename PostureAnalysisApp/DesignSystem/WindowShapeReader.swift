@@ -4,22 +4,11 @@ private struct IsHalfFoldedKey: EnvironmentKey {
     static let defaultValue = false
 }
 
-private struct DockClockKey: EnvironmentKey {
-    static let defaultValue: CGRect? = nil
-}
-
 extension EnvironmentValues {
     /// True while the phone is partly folded: the system reports an active fold across the window.
     var isHalfFolded: Bool {
         get { self[IsHalfFoldedKey.self] }
         set { self[IsHalfFoldedKey.self] = newValue }
-    }
-
-    /// Where the clock and battery block stands against a side edge (`WindowChrome.dockClock`). Nil on every ordinary
-    /// iPhone. Derived from `\.windowChrome`; layouts read the chrome itself.
-    var dockClock: CGRect? {
-        get { self[DockClockKey.self] }
-        set { self[DockClockKey.self] = newValue }
     }
 }
 
@@ -82,7 +71,7 @@ private struct WindowShapeReader: ViewModifier {
 }
 
 extension View {
-    /// Sets `\.windowChrome`, and `\.windowShape`, `\.isHalfFolded` and `\.dockClock` from it, for everything below.
+    /// Sets `\.windowChrome`, and `\.windowShape` and `\.isHalfFolded` from it, for everything below.
     /// Apply it once, at the top of the app.
     func readsWindowShape() -> some View { modifier(WindowShapeReader()) }
 }

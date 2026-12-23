@@ -217,7 +217,6 @@ struct StoryPlayerView<WorkoutStep: View>: View {
 
     @Environment(\.effectiveReduceMotion) private var reduceMotion
     @Environment(\.playCue) private var playCue
-    @Environment(\.windowShape) private var windowShape
     @Environment(\.windowChrome) private var windowChrome
     @Environment(\.designAuditEnabled) private var designAuditEnabled
     @AppStorage("story.textSpeed") private var storedSpeed = StoryTextSpeed.normal.rawValue
@@ -333,7 +332,7 @@ struct StoryPlayerView<WorkoutStep: View>: View {
             return sharedLayout
         }
         return StoryLayout.make(container: size, safeInsets: safeInsets, scaledDialogueHeight: scaledDialogueHeight,
-                                chrome: windowChrome.fitted(size: size, safeInsets: safeInsets, shape: windowShape))
+                                chrome: windowChrome.fitted(size: size, safeInsets: safeInsets))
     }
 
     /// - Parameters:

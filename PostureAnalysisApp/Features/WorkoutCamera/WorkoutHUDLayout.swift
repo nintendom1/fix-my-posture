@@ -77,7 +77,7 @@ struct WorkoutHUDLayout: Equatable {
     static let toolbarColumn: CGFloat = 64
     /// The gap between the buttons of a column, in the side toolbar and in a dock strip.
     static let dockButtonGap: CGFloat = 10
-    /// Pause on a dock, a split or a book, larger than the classic `Metrics.Size.cameraPrimary`.
+    /// Pause in a narrow window beside a side strip, larger than the classic `Metrics.Size.cameraPrimary`.
     static let largePrimarySize: CGFloat = 96
     /// Pause on a split or a book, where the control half has room for it.
     static let splitPrimarySize: CGFloat = 110
@@ -125,14 +125,6 @@ struct WorkoutHUDLayout: Equatable {
     var column: CGRect?
 
     static let classic = WorkoutHUDLayout()
-
-    /// The old signature, through `WindowChrome.legacy`.
-    /// - Parameters:
-    ///   - size: the whole window, safe areas included.
-    ///   - safeInsets: the window's safe area.
-    static func make(size: CGSize, safeInsets: EdgeInsets, shape: WindowShape) -> WorkoutHUDLayout {
-        make(chrome: .legacy(size: size, safeInsets: safeInsets, shape: shape))
-    }
 
     /// The shape picks the kind first; the strip is consulted only for the shapes that stay flat.
     static func make(chrome: WindowChrome) -> WorkoutHUDLayout {
@@ -301,9 +293,6 @@ struct WorkoutHUDLayout: Equatable {
         case .split, .book: return Self.splitPrimarySize
         }
     }
-
-    /// The old split reserved a column at the rep card's side for the toolbar; its buttons now have a row of their own.
-    var repCardTrailingReserve: CGFloat { 0 }
 
     /// A docked, split or book screen shows the toolbar all the time: its controls have no auto-hide.
     var pinsToolbar: Bool { kind != .classic }

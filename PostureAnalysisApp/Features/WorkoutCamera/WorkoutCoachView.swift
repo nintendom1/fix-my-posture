@@ -332,7 +332,7 @@ struct WorkoutCoachView: View {
         let insets = geo.safeAreaInsets
         let window = CGSize(width: geo.size.width + insets.leading + insets.trailing,
                             height: geo.size.height + insets.top + insets.bottom)
-        return WorkoutHUDLayout.make(chrome: windowChrome.fitted(size: window, safeInsets: insets, shape: windowShape))
+        return WorkoutHUDLayout.make(chrome: windowChrome.fitted(size: window, safeInsets: insets))
     }
 
     /// The body and the exercise's motion envelope, computed only while a tip is up.

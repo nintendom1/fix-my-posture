@@ -611,13 +611,14 @@ final class DuoAuditTests: XCTestCase {
             targets(controls, "hud.dock")
         }
         for rows in [0, 3, 12] {
-            let complete = WorkoutCompleteLayout.make(frame: window, chrome: chrome, rowCount: rows, offersHistory: true)
+            let complete = WorkoutCompleteLayout.make(frame: window, shape: chrome.shape, isMirrored: chrome.isMirrored,
+                                                      rowCount: rows, offersHistory: true)
             finite(complete, "complete")
             if complete.isSplit {
                 targets([("close", complete.close), ("done", complete.done), ("history", complete.history)], "complete")
             }
         }
-        finite(StoryRatingLayout.make(frame: window, chrome: chrome), "rating")
+        finite(StoryRatingLayout.make(frame: window, shape: chrome.shape), "rating")
         return failures
     }
 

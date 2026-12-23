@@ -22,8 +22,8 @@ final class WindowShapeTests: XCTestCase {
         XCTAssertEqual(WindowShape.short.cameraPicture, .standard)
         XCTAssertEqual(WindowShape.tall.cameraPicture, .tall)
         XCTAssertEqual(WindowShape.wide(gutter: nil).cameraPicture, .wide)
-        XCTAssertEqual(WindowShape.wide(gutter: CGRect(x: 455.5, y: 0, width: 40, height: 669)).cameraPicture, .tall)
-        XCTAssertEqual(WindowShape.laptop(fold: CGRect(x: 0, y: 455.5, width: 669, height: 40)).cameraPicture, .wide)
+        XCTAssertEqual(DuoPostures.book.shape.cameraPicture, .tall)
+        XCTAssertEqual(DuoPostures.laptop.shape.cameraPicture, .wide)
     }
 
     func testTheOuterScreenIsShort() {

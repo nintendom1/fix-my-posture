@@ -60,7 +60,6 @@ struct ContinueStoryOverlay: View {
     let onClose: () -> Void
 
     @Environment(\.motionPolicy) private var motionPolicy
-    @Environment(\.windowShape) private var windowShape
     @Environment(\.windowChrome) private var windowChrome
     @ScaledMetric(relativeTo: .title3) private var scaledDialogueHeight = StoryStagingMath.dialogueBaseHeight
     @State private var isReady = false
@@ -75,7 +74,7 @@ struct ContinueStoryOverlay: View {
                                    height: outer.size.height + outer.safeAreaInsets.top + outer.safeAreaInsets.bottom)
             let layout = StoryLayout.make(
                 container: container, safeInsets: outer.safeAreaInsets, scaledDialogueHeight: scaledDialogueHeight,
-                chrome: windowChrome.fitted(size: container, safeInsets: outer.safeAreaInsets, shape: windowShape))
+                chrome: windowChrome.fitted(size: container, safeInsets: outer.safeAreaInsets))
             let paused = isReady || !AppActivity.shared.isActive
             TimelineView(.animation(minimumInterval: nil, paused: paused)) { context in
                 let elapsed = max(0, AppActivity.shared.activeElapsed(since: openedAt, at: context.date))

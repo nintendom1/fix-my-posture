@@ -15,8 +15,8 @@ private struct ChooserHost: View {
 }
 
 @Observable
-final class ShapeBox {
-    var shape: WindowShape = .phone
+final class LiveChromeBox {
+    var chrome = WindowChrome.unknown
 }
 
 final class Probe {
@@ -32,14 +32,14 @@ struct ProbeView: View {
 }
 
 struct Host: View {
-    let box: ShapeBox
+    let box: LiveChromeBox
     let model: StoryPlayerModel
     let probe: Probe
     var body: some View {
         StoryPlayerView(model: model, safeInsets: EdgeInsets(top: 82, leading: 0, bottom: 34, trailing: 0),
                         onClose: {}) { ProbeView(probe: probe) }
             .ignoresSafeArea()
-            .environment(\.windowShape, box.shape)
+            .windowChrome(box.chrome)
     }
 }
 
@@ -47,21 +47,14 @@ struct Host: View {
 /// and the dock strip, and folding mid-line or at the chooser keeps what the person was doing.
 @MainActor
 final class DuoScreenRenderTests: XCTestCase {
-    private let shortSize = CGSize(width: 466, height: 678)
-    private let tentSize = CGSize(width: 678, height: 466)
-    private let wideSize = CGSize(width: 951, height: 669)
-    private let uprightSize = CGSize(width: 669, height: 951)
-    private let fold = CGRect(x: 0, y: 455.5, width: 669, height: 40)
-    private let gutter = CGRect(x: 455.5, y: 0, width: 40, height: 669)
+    private let gutter = DuoPostureFixtures.gutter
 
-    private var shapes: [(name: String, shape: WindowShape, size: CGSize, insets: EdgeInsets)] {
-        [("short", .short, shortSize, EdgeInsets(top: 0, leading: 0, bottom: 34, trailing: 84)),
-         ("wide", .wide(gutter: nil), wideSize, EdgeInsets(top: 0, leading: 0, bottom: 34, trailing: 84)),
-         ("book", .wide(gutter: gutter), wideSize, EdgeInsets(top: 0, leading: 0, bottom: 34, trailing: 84)),
-         ("laptop", .laptop(fold: fold), uprightSize, EdgeInsets(top: 82, leading: 0, bottom: 34, trailing: 0)),
-         ("tent", .shortWide, tentSize, EdgeInsets(top: 0, leading: 0, bottom: 34, trailing: 84)),
+    private var shapes: [(name: String, shape: WindowShape, size: CGSize, insets: EdgeInsets, chrome: WindowChrome)] {
+        [("short", DuoPostures.closed), ("wide", DuoPostures.flat), ("book", DuoPostures.book),
+         ("laptop", DuoPostures.laptop), ("tent", DuoPostures.tentRight),
          // Turned the other way: the dock strip is on the left.
-         ("tentleft", .shortWide, tentSize, EdgeInsets(top: 0, leading: 84, bottom: 34, trailing: 0))]
+         ("tentleft", DuoPostures.tentLeft)]
+            .map { ($0.0, $0.1.shape, $0.1.size, $0.1.safeInsets, $0.1.chrome) }
     }
 
     private func save(_ image: UIImage, _ name: String) {
@@ -124,7 +117,7 @@ final class DuoScreenRenderTests: XCTestCase {
                     StoryPlayerView(model: model, safeInsets: item.insets, onClose: {}) { self.chooser() }
                         .ignoresSafeArea()
                 }
-                .environment(\.windowShape, item.shape),
+                .windowChrome(item.chrome),
                 frameId: "duo-story-\(item.name)-failed", testCase: self, size: item.size,
                 motionPolicy: .reduced, colorScheme: .light)
             let anchors = result.snapshotMeasuredAnchors
@@ -149,7 +142,7 @@ final class DuoScreenRenderTests: XCTestCase {
     @MainActor
     func testChooserKeepsItsScrollViewAcrossShapeChanges() throws {
         let entries = (0..<30).map { StoryWorkoutEntry(title: "Exercise \($0)", option: .routine(UUID())) }
-        let window = UIWindow(frame: CGRect(x: 0, y: 0, width: 669, height: 951))
+        let window = UIWindow(frame: CGRect(origin: .zero, size: DuoPostures.laptop.size))
         let controller = UIHostingController(rootView: ChooserHost(size: CGSize(width: 357, height: 314), entries: entries))
         window.rootViewController = controller
         window.makeKeyAndVisible()
@@ -194,7 +187,7 @@ final class DuoScreenRenderTests: XCTestCase {
                 // The dock strip on the right is a safe area on the phone.
                 .safeAreaPadding(.trailing, item.insets.trailing)
                 .safeAreaPadding(.leading, item.insets.leading)
-                .environment(\.windowShape, item.shape),
+                .windowChrome(item.chrome),
                 frameId: "duo-home-\(item.name)", testCase: self, size: item.size, motionPolicy: .reduced,
                 settleSeconds: 0.3)
             save(result.image, "home-\(item.name)")
@@ -256,7 +249,7 @@ final class DuoScreenRenderTests: XCTestCase {
                         StoryPlayerView(model: model, safeInsets: item.insets, onClose: {}) { self.chooser() }
                             .ignoresSafeArea()
                     }
-                    .environment(\.windowShape, item.shape),
+                    .windowChrome(item.chrome),
                     frameId: "duo-story-\(item.name)-\(name)", testCase: self, size: item.size,
                     motionPolicy: .reduced, colorScheme: .light)
                 save(result.image, "story-\(item.name)-\(name)")
@@ -407,7 +400,7 @@ final class DuoScreenRenderTests: XCTestCase {
                     .safeAreaPadding(.trailing, item.insets.trailing)
                     .ignoresSafeArea()
                     .environment(\.reduceMotionRequest, true)
-                    .environment(\.windowShape, item.shape),
+                    .windowChrome(item.chrome),
                 frameId: "duo-rating-\(item.name)", testCase: self, size: item.size, colorScheme: .light)
             save(result.image, "rating-\(item.name)")
             if case .wide(let gap) = item.shape, let days = result.snapshotMeasuredAnchors["rating.days"] {
@@ -429,10 +422,12 @@ final class DuoScreenRenderTests: XCTestCase {
 
     // MARK: Folding mid-line and at the chooser
 
+    private func phone() throws -> WindowChrome { try XCTUnwrap(DuoPostureFixtures.named("pro")).chrome }
+
     private func settle() async { try? await Task.sleep(for: .milliseconds(300)) }
 
-    private func hosted(_ model: StoryPlayerModel, _ box: ShapeBox, _ probe: Probe) -> UIWindow {
-        let window = UIWindow(frame: CGRect(origin: .zero, size: uprightSize))
+    private func hosted(_ model: StoryPlayerModel, _ box: LiveChromeBox, _ probe: Probe) -> UIWindow {
+        let window = UIWindow(frame: CGRect(origin: .zero, size: DuoPostures.laptop.size))
         window.rootViewController = UIHostingController(rootView: Host(box: box, model: model, probe: probe))
         window.makeKeyAndVisible()
         return window
@@ -441,16 +436,17 @@ final class DuoScreenRenderTests: XCTestCase {
     func testFoldingMidLineKeepsTheLineAndItsProgress() async throws {
         let model = try StoryTestFixtures.model(seed: 3)
         model.resume(scene: "fixture", node: "n06", picks: ["n07": 0], result: nil)
-        let box = ShapeBox()
+        let box = LiveChromeBox()
         let window = hosted(model, box, Probe())
         await settle()
         let line = model.line?.id
         let typed = model.revealedCount
-        for shape: WindowShape in [.laptop(fold: fold), .shortWide, .wide(gutter: nil), .short, .shortWide, .phone] {
-            box.shape = shape
+        for chrome in [DuoPostures.laptop.chrome, DuoPostures.tentRight.chrome, DuoPostures.flat.chrome,
+                       DuoPostures.closed.chrome, DuoPostures.tentRight.chrome, try phone()] {
+            box.chrome = chrome
             await settle()
-            XCTAssertEqual(model.line?.id, line, "\(shape)")
-            XCTAssertGreaterThanOrEqual(model.revealedCount, typed, "\(shape): typing is not reset")
+            XCTAssertEqual(model.line?.id, line, "\(chrome.shape)")
+            XCTAssertGreaterThanOrEqual(model.revealedCount, typed, "\(chrome.shape): typing is not reset")
         }
         window.isHidden = true
     }
@@ -460,18 +456,19 @@ final class DuoScreenRenderTests: XCTestCase {
         model.revealsInstantly = true
         model.resume(scene: "fixture", node: "n13", picks: ["n07": 0], result: nil)
         model.revealAll()
-        let box = ShapeBox()
+        let box = LiveChromeBox()
         let probe = Probe()
         let window = hosted(model, box, probe)
         await settle()
         XCTAssertEqual(model.phase, .awaitingWorkout)
         let line = model.line?.id
         XCTAssertEqual(probe.tokens.count, 1)
-        for shape: WindowShape in [.laptop(fold: fold), .shortWide, .phone, .wide(gutter: gutter), .shortWide, .short] {
-            box.shape = shape
+        for chrome in [DuoPostures.laptop.chrome, DuoPostures.tentRight.chrome, try phone(), DuoPostures.book.chrome,
+                       DuoPostures.tentRight.chrome, DuoPostures.closed.chrome] {
+            box.chrome = chrome
             await settle()
-            XCTAssertEqual(probe.tokens.count, 1, "\(shape): the chooser is the same view, so its page stays")
-            XCTAssertEqual(model.line?.id, line, "\(shape)")
+            XCTAssertEqual(probe.tokens.count, 1, "\(chrome.shape): the chooser is the same view, so its page stays")
+            XCTAssertEqual(model.line?.id, line, "\(chrome.shape)")
             XCTAssertEqual(model.phase, .awaitingWorkout)
         }
         window.isHidden = true

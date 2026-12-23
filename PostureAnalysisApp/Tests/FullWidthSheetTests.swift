@@ -21,9 +21,9 @@ final class FullWidthSheetTests: XCTestCase {
         container.additionalSafeAreaInsets = UIEdgeInsets(top: 0, left: 0, bottom: 0, right: trailing)
         container.addChild(host)
         container.view.addSubview(host.view)
-        host.view.frame = CGRect(x: 0, y: 0, width: 466, height: 678)
+        host.view.frame = CGRect(origin: .zero, size: DuoPostures.closed.size)
         host.didMove(toParent: container)
-        let window = UIWindow(frame: CGRect(x: 0, y: 0, width: 466, height: 678))
+        let window = UIWindow(frame: CGRect(origin: .zero, size: DuoPostures.closed.size))
         window.rootViewController = container
         window.isHidden = false
         for _ in 0..<5 {

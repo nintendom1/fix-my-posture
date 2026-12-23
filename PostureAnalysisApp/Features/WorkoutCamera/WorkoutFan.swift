@@ -377,7 +377,8 @@ struct WorkoutFan: View {
         case .nextSet: return "Next set"
         case .skipExercise: return "Skip to Next Exercise"
         case .changeExercise: return "Switch exercise"
-        default: return "Restart set"
+        case .restartSet, .primary, .exerciseGuide, .coachMute, .microphone, .voiceCommands, .endWorkout:
+            return "Restart set"
         }
     }
 
@@ -386,7 +387,8 @@ struct WorkoutFan: View {
         case .nextSet: return "forward.end.fill"
         case .skipExercise: return "forward.fill"
         case .changeExercise: return "arrow.left.arrow.right"
-        default: return "arrow.counterclockwise"
+        case .restartSet, .primary, .exerciseGuide, .coachMute, .microphone, .voiceCommands, .endWorkout:
+            return "arrow.counterclockwise"
         }
     }
 
