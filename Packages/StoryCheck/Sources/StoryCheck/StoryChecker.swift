@@ -17,6 +17,8 @@ public enum StoryChecker {
     static let plannedScenes = StorySceneID.ordinary.union([StorySceneID.daySeven])
     /// Played only from Developer settings.
     static let developerScenes: Set<String> = ["camera-demo"]
+    /// The most combinations of facts one scene is played with.
+    static let factBudget = 20_000
 
     public static func check(_ input: StoryInput) -> StoryCheckResult {
         var check = Check(input: input)
@@ -87,10 +89,13 @@ private struct Check {
 
         checkIDs()
         checkArtAndMusic()
-        checkSelection()
+        checkScenes()
         checkGrades()
         // A scene that did not parse is missing from the library, so walking the rest would only mislead.
-        guard !loaded.hasErrors, let validated = validation.validatedScript else { return nil }
+        guard !loaded.hasErrors, let validated = validation.validatedScript else {
+            checkSelection(selected: jumpClosure(of: roots))
+            return nil
+        }
         walk(validated)
         return validated
     }
@@ -142,71 +147,84 @@ private struct Check {
         }
     }
 
+    /// Faces she could never wear, and moods. Which art a face is shown with is checked while playing.
     private mutating func checkArtAndMusic() {
-        let full = input.faces["full"] ?? []
+        if !(input.faces["full"] ?? []).contains("normal") {
+            report(.error, "Art/Sprites/full", nil, "No full sprite face \"normal\", the one she starts on.")
+        }
+        for mood in input.malformedMoods.sorted() {
+            report(.error, "music-map.json", nil, "storyMoods \"\(mood)\" must be a file name or null.")
+        }
+        let anyArt = input.faces.values.reduce(into: Set<String>()) { $0.formUnion($1) }
         for scene in library.scenes {
-            var sets: Set<String> = ["full"]
-            for case let .stage(_, stage, _) in scene.nodes { sets.insert(stage.sprite.art.rawValue) }
-            var reported = Set<String>()
             for (index, node) in scene.nodes.enumerated() {
-                var face: String?
-                var spoken = false
                 switch node {
+                case let .line(_, nil, face?, _, _), let .random(_, nil, face?, _):
+                    if !anyArt.contains(face.rawValue) { reportFace(face.rawValue, art: "full", scene: scene.id, node: index) }
                 case let .stage(_, stage, _):
-                    face = stage.sprite.expression
-                case let .line(_, speaker, expression, _, _) where speaker?.rawValue != "me":
-                    face = expression?.rawValue
-                    spoken = speaker != nil
-                case let .random(_, speaker, expression, _) where speaker?.rawValue != "me":
-                    face = expression?.rawValue
-                    spoken = speaker != nil
-                case let .music(_, mood?, _) where mood.rawValue != "silence":
+                    let face = stage.sprite.expression
+                    if !anyArt.contains(face) { reportFace(face, art: stage.sprite.art.rawValue, scene: scene.id, node: index) }
+                case let .music(_, mood?, _):
                     checkMood(mood.rawValue, scene: scene.id, node: index)
                 default:
                     break
-                }
-                guard let face else { continue }
-                for set in sets.sorted() where !(input.faces[set] ?? []).contains(face) {
-                    // The cast check has already reported a speaker's face that has no full art.
-                    if spoken, set == "full", !full.contains(face) { continue }
-                    if reported.insert("\(set) \(face)").inserted {
-                        report(.error, scene: scene.id, node: index, "No \(set) sprite face \"\(face)\".")
-                    }
                 }
             }
         }
     }
 
+    private mutating func reportFace(_ face: String, art: String, scene: SceneID, node: Int?) {
+        report(.error, scene: scene, node: node, "No \(art) sprite face \"\(face)\".")
+    }
+
+    /// The rule of the app's `MusicMap.target(forMood:)`: a mood it cannot resolve leaves the old music playing.
+    /// `Fixtures/music-moods.json` holds both to the same cases.
     private mutating func checkMood(_ mood: String, scene: SceneID, node: Int) {
+        guard mood != "silence", !input.malformedMoods.contains(mood) else { return }
         guard let entry = input.moods[mood] else {
             report(.error, scene: scene, node: node, "Mood \"\(mood)\" is not in storyMoods (music-map.json).")
             return
         }
-        if let file = entry, !input.musicFiles.contains(file) {
+        guard let file = entry else { return }
+        if !input.trackFiles.contains(file) {
+            report(.error, scene: scene, node: node, "Mood \"\(mood)\" names \(file), which no track in music-map.json has.")
+        } else if !input.musicFiles.contains(file) {
             report(.error, scene: scene, node: node, "Mood \"\(mood)\" names a missing music file: \(file)")
         }
     }
 
-    private mutating func checkSelection() {
+    /// Where a day, or Developer settings, can start a scene.
+    private var roots: [SceneID] {
+        StoryChecker.plannedScenes.union(StoryChecker.developerScenes).sorted()
+            .map { SceneID(rawValue: $0) }.filter { library.scene($0) != nil }
+    }
+
+    /// The scenes these can reach by their jumps, whatever the conditions say.
+    private func jumpClosure(of starts: [SceneID]) -> Set<SceneID> {
+        var found = Set(starts)
+        var pending = starts
+        while let id = pending.popLast() {
+            for case let .jump(_, target?) in library.scene(id)?.nodes ?? [] where found.insert(target.scene).inserted {
+                pending.append(target.scene)
+            }
+        }
+        return found
+    }
+
+    private mutating func checkScenes() {
         for id in StoryChecker.plannedScenes.sorted() where library.scene(SceneID(rawValue: id)) == nil {
             // A file that is there but did not load already has its own error.
             guard input.scenes["\(id).scene"] == nil else { continue }
             report(.error, "\(id).scene", nil, "The story plays \"\(id)\", and no scene has that id.")
         }
-        var selected = Set(StoryChecker.plannedScenes.map { SceneID(rawValue: $0) })
-        var pending = Array(selected)
-        while let id = pending.popLast() {
-            for case let .jump(_, target?) in library.scene(id)?.nodes ?? [] where selected.insert(target.scene).inserted {
-                pending.append(target.scene)
-            }
+        for scene in library.scenes where scene.condition != nil {
+            report(.warning, scene: scene.id, node: nil, "The app ignores `when`: it picks scenes by id.")
         }
-        for scene in library.scenes {
-            if !selected.contains(scene.id), !StoryChecker.developerScenes.contains(scene.id.rawValue) {
-                report(.warning, scene: scene.id, node: nil, "No day ever selects this scene.")
-            }
-            if scene.condition != nil {
-                report(.warning, scene: scene.id, node: nil, "The app ignores `when`: it picks scenes by id.")
-            }
+    }
+
+    private mutating func checkSelection(selected: Set<SceneID>) {
+        for scene in library.scenes where !selected.contains(scene.id) && !StoryChecker.developerScenes.contains(scene.id.rawValue) {
+            report(.warning, scene: scene.id, node: nil, "No day ever selects this scene.")
         }
     }
 
@@ -221,23 +239,29 @@ private struct Check {
 
     // MARK: Every way through
 
-    /// Plays each scene with every combination of the facts its conditions read, through the real runtime.
+    /// Plays each root scene with the combinations of the facts its conditions read, through the real runtime.
     private mutating func walk(_ script: NarrativeValidatedScript) {
         var visited = Set<Spot>()
-        var complete = true
-        for scene in library.scenes {
-            guard let combinations = combinations(from: scene.id) else {
-                report(.warning, scene: scene.id, node: nil, "Too many conditions to try them all; unreachable lines are not checked.")
-                complete = false
+        var skipped: [SceneID] = []
+        for root in roots {
+            guard let combinations = combinations(from: root) else {
+                report(.warning, scene: root, node: nil,
+                       "Too many combinations of facts (limit \(StoryChecker.factBudget)). Unreachable lines, endings, "
+                           + "the workout, loops and faces shown are not checked here.")
+                skipped.append(root)
                 continue
             }
             for facts in combinations {
-                play(scene.id, facts: facts, script: script, visited: &visited)
+                play(root, facts: facts, script: script, visited: &visited)
             }
         }
-        guard complete else { return }
+        // Only what a skipped scene can reach is unknown.
+        let unknown = jumpClosure(of: skipped)
+        let entered = Set(visited.map(\.scene)).union(unknown)
+        checkSelection(selected: entered)
+
         let reported = Set(problems.filter { $0.message == "This can never be reached." }.map { "\($0.file):\($0.line ?? 0)" })
-        for scene in library.scenes {
+        for scene in library.scenes where entered.contains(scene.id) && !unknown.contains(scene.id) {
             for (index, node) in scene.nodes.enumerated() where !isHidden(scene.id, index) {
                 switch node {
                 case .line, .random, .stage, .music, .sound, .wait, .workout, .end: break
@@ -295,7 +319,7 @@ private struct Check {
             }
             return found.filter(range.contains).sorted()
         }
-        var limit = 20_000
+        var limit = StoryChecker.factBudget
         func product(_ facts: [FactID]) -> [[FactID: Int]]? {
             var result: [[FactID: Int]] = [[:]]
             for fact in facts {
@@ -324,6 +348,16 @@ private struct Check {
     private struct Place: Hashable {
         let spot: Spot
         let flags: [FlagID: Bool]
+        let shown: Shown
+    }
+
+    /// Her as `StoryPlayerModel` draws her: the last stage, then the face of the last line that names one.
+    private struct Shown: Hashable {
+        var visible = false
+        var art = "full"
+        var stageFace = "normal"
+        var lineFace: String?
+        var face: String { lineFace ?? stageFace }
     }
 
     private mutating func play(_ start: SceneID, facts: Facts, script: NarrativeValidatedScript,
@@ -336,6 +370,7 @@ private struct Check {
         var seen = Set<Place>()
         var workedOut = false
         var last: Spot?
+        var shown = Shown()
         func index(_ target: Spot) -> Int? {
             library.scene(target.scene)?.nodes.firstIndex { $0.id == target.node }
         }
@@ -363,10 +398,27 @@ private struct Check {
             case .workout:
                 workedOut = true
                 runtime = runtime.with(facts: host(facts.after))
+            case let .stage(stage):
+                shown = Shown(visible: stage.sprite.visible && stage.sprite.y < 1, art: stage.sprite.art.rawValue,
+                              stageFace: stage.sprite.expression)
+            case .line:
+                // The node's own face: this script has no assets, so the runtime would swap it for the default.
+                switch position.map({ library.scene(state.scene)?.nodes[$0] }) {
+                case let .line(_, speaker, face?, _, _)?? where speaker?.rawValue != "me": shown.lineFace = face.rawValue
+                case let .random(_, speaker, face?, _)?? where speaker?.rawValue != "me": shown.lineFace = face.rawValue
+                default: break
+                }
             default:
                 break
             }
-            guard seen.insert(Place(spot: target, flags: state.flags)).inserted else {
+            if shown.visible, !(input.faces[shown.art] ?? []).contains(shown.face) {
+                // Report it once, where it first shows.
+                if !problems.contains(where: { $0.message == "No \(shown.art) sprite face \"\(shown.face)\"."
+                        && $0.file == sources[state.scene]?.file }) {
+                    reportFace(shown.face, art: shown.art, scene: state.scene, node: position)
+                }
+            }
+            guard seen.insert(Place(spot: target, flags: state.flags, shown: shown)).inserted else {
                 report(.error, scene: state.scene, node: position, "The scene loops here and never ends.")
                 return
             }

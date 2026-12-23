@@ -30,14 +30,15 @@ Problems are listed under the script and never block a save. The tests below cat
 make story-check
 ```
 
-Run it after editing scenes (Swift is needed; the first run builds, later runs take a few seconds). It prints each problem as `file:line: error|warning: message`, then a table. It exits 1 on errors and 0 with only warnings (`make` then reports `Error 1`). The code is in `Packages/StoryCheck`, which calls the library, selection rules, scoring and runtime the app runs.
+Run it after editing scenes (Swift is needed; the first run builds, later runs take a few seconds). It prints each problem as `file:line: error|warning: message`, then a table. A story with errors is not simulated. It exits 1 on errors, or when a simulated scene never ends, and 0 with only warnings (`make` then reports `Error 1`). The code is in `Packages/StoryCheck`, which calls the library, selection rules, scoring and runtime the app runs.
 
 **Checks**
 
 - Everything `SceneLibrary` and the app's cast check report (parse errors, ids, jumps, placeholders, values out of range, speakers, faces), and lines with no `#id`.
-- A face with no sprite art for a stage direction or a chibi, a mood that is not in `storyMoods`, a mood naming a missing music file.
+- A face with no sprite art: the `normal` she starts on, a name no sprite set has, and any face the art shown at that moment (`full` or `chibi`) lacks.
+- A mood the app would not play: not in `storyMoods`, not a file name or `null`, naming a file no track in `music-map.json` has, or a missing music file.
 - A scene the story plays that does not exist, a scene no day selects (`camera-demo` is exempt), a `when` line (the app ignores it), grades in `story.json` that differ from the ones the app uses.
-- With every combination of the facts a scene's `if` blocks read: lines that can never be reached, a path that ends without `[end]`, a scene that loops, and a `first-run`, `daily` or wipe scene that can end without a `[workout]`. This step and the table need a story the app can load.
+- Playing each scene a day can start, and `camera-demo`, with up to 20,000 combinations of the facts its `if` blocks read, following its jumps: lines that can never be reached (a scene no jump ever lands in is one no day selects), the faces shown, a path that ends without `[end]`, a scene that loops, and a `first-run`, `daily` or wipe scene that can end without a `[workout]`. A scene with more combinations gets a warning and none of these checks; the other scenes still do. This step needs a story the app can load.
 
 **The table** plays three weeks, from a fixed Monday, for someone who trains daily, someone who opens the app on days 1, 3, 6, 9, 10 and 16, someone who always says "Not today", and someone who resets the story on day 4. Each day shows the scenes played, the answer at the workout, and after a week's last day its grade and days. The same story always prints the same table. Workouts are three good sets, so there are no rough workouts, grade D or extra lines in it.
 

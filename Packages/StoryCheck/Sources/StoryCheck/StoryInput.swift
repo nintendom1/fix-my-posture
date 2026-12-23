@@ -9,6 +9,10 @@ public struct StoryInput {
     public var faces: [String: Set<String>]
     /// `storyMoods` of `music-map.json`: a mood's file name, or nil for silence.
     public var moods: [String: String?]
+    /// The file of every track in `music-map.json`.
+    public var trackFiles: Set<String> = []
+    /// Moods whose value is neither a file name nor null.
+    public var malformedMoods: Set<String> = []
     public var musicFiles: Set<String>
 
     public init(scenes: [String: String], story: Data, faces: [String: Set<String>],
@@ -18,6 +22,15 @@ public struct StoryInput {
         self.faces = faces
         self.moods = moods
         self.musicFiles = musicFiles
+    }
+
+    mutating func read(musicMap data: Data) {
+        let map = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any]
+        let entries = map?["storyMoods"] as? [String: Any] ?? [:]
+        moods = entries.mapValues { $0 as? String }
+        malformedMoods = Set(entries.filter { !($0.value is String || $0.value is NSNull) }.keys)
+        let tracks = map?["tracks"] as? [String: Any] ?? [:]
+        trackFiles = Set(tracks.values.compactMap { ($0 as? [String: Any])?["file"] as? String })
     }
 
     /// Reads the shipped story, art and music from a repository checkout. Nil when `story.json` is not there.
@@ -40,10 +53,9 @@ public struct StoryInput {
                 .map { String($0.dropFirst(5).dropLast(4)) })
         }
         let music = resources.appendingPathComponent("Music")
-        let map = (try? Data(contentsOf: music.appendingPathComponent("music-map.json")))
-            .flatMap { try? JSONSerialization.jsonObject(with: $0) as? [String: Any] }
-        let moods = (map?["storyMoods"] as? [String: Any])?.mapValues { $0 as? String } ?? [:]
-        return StoryInput(scenes: scenes, story: story, faces: faces, moods: moods, musicFiles: Set(names(music)))
+        var input = StoryInput(scenes: scenes, story: story, faces: faces, moods: [:], musicFiles: Set(names(music)))
+        if let map = try? Data(contentsOf: music.appendingPathComponent("music-map.json")) { input.read(musicMap: map) }
+        return input
     }
 }
 

@@ -16,6 +16,6 @@ let package = Package(
     targets: [
         .target(name: "StoryCheck", dependencies: ["Narrative", "StoryProgress"]),
         .executableTarget(name: "story-check", dependencies: ["StoryCheck"]),
-        .testTarget(name: "StoryCheckTests", dependencies: ["StoryCheck"])
+        .testTarget(name: "StoryCheckTests", dependencies: ["StoryCheck", "story-check"], exclude: ["Fixtures"])
     ]
 )

@@ -1,0 +1,9 @@
+{
+  "comment": "What a [music] mood does. StoryMoodMusicTests (app, MusicMap.target) and MusicRuleTests (story check) both read this.",
+  "map": {
+    "schemaVersion": 1, "provisional": true, "menuTargetLufs": -23, "areas": {}, "fanfares": {}, "unusedSources": [],
+    "tracks": {"t-calm": {"file": "calm.mp3", "gainDb": 0, "loops": true, "seconds": 1, "sha256": "0"}},
+    "storyMoods": {"calm": "calm.mp3", "hush": null, "orphan": "orphan.mp3"}
+  },
+  "outcomes": {"calm": "track", "hush": "silence", "silence": "silence", "orphan": "unknown", "nope": "unknown"}
+}

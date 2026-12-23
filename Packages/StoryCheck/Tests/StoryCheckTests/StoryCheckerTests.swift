@@ -4,7 +4,7 @@ import XCTest
 
 final class StoryCheckerTests: XCTestCase {
     /// Every scene the story plays, as small as it can be.
-    private func story(_ changes: [String: String?] = [:]) -> StoryInput {
+    func story(_ changes: [String: String?] = [:]) -> StoryInput {
         var scenes: [String: String] = [
             "first-run.scene": scene("first-run", "intro", "Hi.  #fr-1\n[workout]  #fr-2\nBye.  #fr-3\n[end]  #fr-4"),
             "wipe-first.scene": scene("wipe-first", "amnesia", "[workout]  #wf-1\n[end]  #wf-2"),
@@ -22,12 +22,14 @@ final class StoryCheckerTests: XCTestCase {
           "singlePoorSetGrade": "D"
         }
         """
-        return StoryInput(scenes: scenes, story: Data(json.utf8),
+        var input = StoryInput(scenes: scenes, story: Data(json.utf8),
                           faces: ["full": ["normal", "smile"], "chibi": ["normal"]],
                           moods: ["calm": "calm.mp3", "silence": nil, "gone": "gone.mp3"], musicFiles: ["calm.mp3"])
+        input.trackFiles = ["calm.mp3", "gone.mp3"]
+        return input
     }
 
-    private func scene(_ id: String, _ kind: String, _ body: String) -> String {
+    func scene(_ id: String, _ kind: String, _ body: String) -> String {
         "scene \(id) (\(kind)) \"T\"\n\(body)\n"
     }
 
@@ -172,5 +174,61 @@ final class StoryCheckerTests: XCTestCase {
             .replacingOccurrences(of: "\"minimumScore\": 4", with: "\"minimumScore\": 5").utf8)
         XCTAssertEqual(StoryChecker.check(input).problems.map(\.description),
                        ["story.json: warning: The app does not read these grades; it uses S 7, A 4, B 2, C 1."])
+    }
+
+    // MARK: Review findings
+
+    func testF2AFaceIsCheckedAgainstTheArtShownWithIt() {
+        // chibi has no smile, and is never asked for one.
+        XCTAssertEqual(daily("[her smile full]  #dy-1\n[her normal chibi]  #dy-2\n[workout]  #dy-3\n[end]  #dy-4"), [])
+    }
+
+    func testF2InheritedAndBranchStagingKeepsItsArt() {
+        XCTAssertEqual(daily("[workout]  #dy-1\nif rough:  #dy-2\n  [her chibi]  #dy-3\n  (smile) Hm.  #dy-4\n(smile) Bye.  #dy-5\n[end]  #dy-6"),
+                       ["daily.scene:5: error: No chibi sprite face \"smile\"."])
+    }
+
+    func testF3AHelperSceneIsOnlyEnteredWhereAJumpLands() {
+        let extra = scene("extra", "ending", "Skipped.  #ex-1\nHere.  #ex-2\n[end]  #ex-3")
+        let daily = scene("daily", "repeatable", "[workout]  #dy-1\n-> extra ex-2  #dy-2")
+        XCTAssertEqual(problems(["extra.scene": extra, "daily.scene": daily]),
+                       ["extra.scene:2: warning: This can never be reached."])
+    }
+
+    func testF3AJumpNoFactCanTakeSelectsNothing() {
+        let extra = scene("extra", "ending", "Hm.  #ex-1\n[end]  #ex-2")
+        let daily = scene("daily", "repeatable",
+                          "[workout]  #dy-1\nif pr_weight and not pr_weight:  #dy-2\n  -> extra ex-1  #dy-3\n[end]  #dy-4")
+        XCTAssertEqual(problems(["extra.scene": extra, "daily.scene": daily]),
+                       ["extra.scene:1: warning: No day ever selects this scene."])
+    }
+
+    func testF5TheFaceSheStartsOnNeedsArt() {
+        var input = story()
+        input.faces["full"] = ["smile"]
+        XCTAssertEqual(StoryChecker.check(input).problems.map(\.description),
+                       ["Art/Sprites/full: error: No full sprite face \"normal\", the one she starts on."])
+    }
+
+    func testF6AnOverBudgetSceneLeavesTheOthersChecked() {
+        let demo = scene("camera-demo", "postWorkout", Self.overBudget(prefix: "cd") + "[end]  #cd-end")
+        let daily = scene("daily", "repeatable",
+                          "[workout]  #dy-1\nif pr_weight and not pr_weight:  #dy-2\n  Never.  #dy-3\n[end]  #dy-4")
+        XCTAssertEqual(problems(["camera-demo.scene": demo, "daily.scene": daily]), [
+            "camera-demo.scene:1: warning: Too many combinations of facts (limit 20000). Unreachable lines, endings, "
+                + "the workout, loops and faces shown are not checked here.",
+            "daily.scene:4: warning: This can never be reached."
+        ])
+    }
+
+    /// Conditions whose values multiply past the checker's limit.
+    static func overBudget(prefix: String) -> String {
+        var body = ""
+        for (number, fact) in ["workout_milestone", "streak_milestone", "story_workouts"].enumerated() {
+            for step in 1...12 {
+                body += "if \(fact) = \(step * 10):  #\(prefix)-\(number)x\(step)\n  Hm.  #\(prefix)-\(number)y\(step)\n"
+            }
+        }
+        return body
     }
 }

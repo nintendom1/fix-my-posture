@@ -19,9 +19,10 @@ func count(_ severity: StoryProblem.Severity) -> String {
     return "\(number) \(severity.rawValue)\(number == 1 ? "" : "s")"
 }
 print("\(input.scenes.count) scenes: \(count(.error)), \(count(.warning)).")
-if let table = StorySimulator.table(result) {
-    print("\n\(table)")
-} else {
-    print("No simulation: the app could not load this story.")
+guard let table = StorySimulator.table(result) else {
+    print("No simulation: the story has errors.")
+    exit(1)
 }
-exit(result.hasErrors ? 1 : 0)
+print("\n\(table.text)")
+table.endless.forEach { print("\($0) never ends in the simulation.") }
+exit(table.endless.isEmpty ? 0 : 1)

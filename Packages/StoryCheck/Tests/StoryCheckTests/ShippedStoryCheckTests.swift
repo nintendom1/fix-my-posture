@@ -19,7 +19,9 @@ final class ShippedStoryCheckTests: XCTestCase {
     func testTheSimulationFollowsTheShippedStoryTheSameWayEveryTime() throws {
         let result = try shipped()
         let script = try XCTUnwrap(result.script)
-        let cells = StorySimulator.personas.map { StorySimulator.run($0, script: script) }
+        var endless = Set<String>()
+        let cells = StorySimulator.personas.map { StorySimulator.run($0, script: script, endless: &endless) }
+        XCTAssertEqual(endless, [])
         let daily = cells[0], misses = cells[1], no = cells[2], resets = cells[3]
         XCTAssertEqual(daily[0], "first-run train")
         XCTAssertEqual(daily[6], "daily day-7 train → S 7/7")
@@ -31,7 +33,7 @@ final class ShippedStoryCheckTests: XCTestCase {
         XCTAssertEqual(no[6], "daily no → no grade 0/7")
         XCTAssertEqual(no[7], "wipe-first no")
         XCTAssertEqual(resets[3], "reset, first-run train")
-        XCTAssertEqual(StorySimulator.table(result), StorySimulator.table(try shipped()))
+        XCTAssertEqual(StorySimulator.table(result)?.text, StorySimulator.table(try shipped())?.text)
     }
 
     func testEverySourceImportsOnlyFoundationAndTheStoryPackages() throws {

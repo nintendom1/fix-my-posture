@@ -20,10 +20,17 @@ public enum StorySimulator {
         Persona(name: "resets on day 4", resetDay: 4)
     ]
 
-    /// Nil when the app could not load the story.
-    public static func table(_ result: StoryCheckResult) -> String? {
-        guard let script = result.script else { return nil }
-        let columns = personas.map { run($0, script: script) }
+    public struct Table {
+        public let text: String
+        /// Scenes that never ended while being simulated, past what the checker walked.
+        public let endless: [String]
+    }
+
+    /// Nil for a story with errors, which is never played.
+    public static func table(_ result: StoryCheckResult) -> Table? {
+        guard !result.hasErrors, let script = result.script else { return nil }
+        var endless = Set<String>()
+        let columns = personas.map { run($0, script: script, endless: &endless) }
         let widths = zip(personas, columns).map { persona, cells in
             (cells + [persona.name]).map(\.count).max() ?? 0
         }
@@ -35,7 +42,7 @@ public enum StorySimulator {
         var lines = [row("Day", personas.map(\.name))]
         for day in 0..<days { lines.append(row(String(day + 1), columns.map { $0[day] })) }
         lines.append("Each cell: the scenes played, the answer at the workout (train or no), then → the grade and days of a week that ends.")
-        return lines.joined(separator: "\n")
+        return Table(text: lines.joined(separator: "\n"), endless: endless.sorted())
     }
 
     private static var calendar: Calendar {
@@ -48,7 +55,7 @@ public enum StorySimulator {
     private static let config = StoryConfig.placeholderDefault
 
     /// One cell per day.
-    static func run(_ persona: Persona, script: NarrativeValidatedScript) -> [String] {
+    static func run(_ persona: Persona, script: NarrativeValidatedScript, endless: inout Set<String>) -> [String] {
         // Monday 2027-01-04, UTC.
         let start = Date(timeIntervalSince1970: 1_799_020_800)
         var state = StoryState()
@@ -65,7 +72,7 @@ public enum StorySimulator {
                 words.append("reset,")
             }
             if persona.opens(day) {
-                words += visit(persona, day: day, now: now, script: script, state: &state)
+                words += visit(persona, day: day, now: now, script: script, state: &state, endless: &endless)
             } else {
                 words.append("-")
             }
@@ -81,7 +88,7 @@ public enum StorySimulator {
 
     /// One Continue Story, in the order `StoryHost` takes the plan.
     private static func visit(_ persona: Persona, day: Int, now: Date, script: NarrativeValidatedScript,
-                              state: inout StoryState) -> [String] {
+                              state: inout StoryState, endless: inout Set<String>) -> [String] {
         func apply(_ event: StoryEvent) {
             state = StoryProgress.apply(event, to: state, now: now, calendar: calendar, config: config)
         }
@@ -101,8 +108,12 @@ public enum StorySimulator {
                     continue visit
                 case let .scene(id):
                     apply(.visitStarted(sceneID: id))
-                    if let chose = play(id, persona: persona, day: day, now: now, script: script, state: &state) {
-                        answer = chose
+                    let scene = play(id, persona: persona, day: day, now: now, script: script, state: &state)
+                    if let chose = scene.answer { answer = chose }
+                    if !scene.ended {
+                        endless.insert(id)
+                        words.append("\(id) never ends")
+                        break visit
                     }
                     apply(.sceneCompleted(id: id))
                     played.append(id)
@@ -120,9 +131,15 @@ public enum StorySimulator {
         return words
     }
 
-    /// Plays one scene to its end. The answer at its workout step, when it has one.
+    private struct Visited: Hashable {
+        let scene: SceneID
+        let node: NodeID
+        let flags: [FlagID: Bool]
+    }
+
+    /// Plays one scene to its end: the answer at its workout step when it has one, and whether it ended.
     private static func play(_ id: String, persona: Persona, day: Int, now: Date, script: NarrativeValidatedScript,
-                             state: inout StoryState) -> String? {
+                             state: inout StoryState) -> (answer: String?, ended: Bool) {
         func apply(_ event: StoryEvent) {
             state = StoryProgress.apply(event, to: state, now: now, calendar: calendar, config: config)
         }
@@ -135,8 +152,13 @@ public enum StorySimulator {
                                        randomSeed: UInt64(day))
         var result = runtime.start(scene: SceneID(rawValue: id))
         var answer: String?
-        // The checker has already proved that every scene ends.
+        // The checker skips scenes past its fact budget, so a loop can still get here.
+        var seen = Set<Visited>()
         while let current = result.state, result.step != .end {
+            if case .failed = result.step { return (answer, false) }
+            guard seen.insert(Visited(scene: current.scene, node: current.node, flags: current.flags)).inserted else {
+                return (answer, false)
+            }
             if result.step == .workout {
                 apply(.visitWorkoutReached)
                 if persona.trains {
@@ -154,6 +176,6 @@ public enum StorySimulator {
             }
             result = runtime.advance(from: current)
         }
-        return answer
+        return (answer, true)
     }
 }
