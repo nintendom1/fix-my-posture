@@ -159,7 +159,7 @@ final class WorkoutCompleteLayoutTests: XCTestCase {
             let short = try XCTUnwrap(result.snapshotMeasuredAnchors["complete.exercise.0"])
             let long = try XCTUnwrap(result.snapshotMeasuredAnchors["complete.exercise.1"])
             XCTAssertGreaterThan(long.height, short.height * 1.6, "\(width): two lines")
-            try? result.image.pngData()?.write(to: URL(fileURLWithPath: #filePath)
+            try? result.drawn?.pngData()?.write(to: URL(fileURLWithPath: #filePath)
                 .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
                 .appendingPathComponent("build/design/duo/complete-long-\(Int(width)).png"))
         }

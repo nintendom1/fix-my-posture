@@ -499,16 +499,66 @@ final class TentModeRenderTests: XCTestCase {
         XCTAssertLessThanOrEqual(CGFloat(try XCTUnwrap(lit.last)), clear.maxY + 12)
     }
 
-    /// The clock is dark over a sheet or the finish page and light over the camera; an ordinary iPhone is left alone.
-    func testTheClockIsDarkOverALightPage() {
-        for posture in [DuoPostures.tentRight, DuoPostures.tall, DuoPostures.closed, DuoPostures.laptop] {
-            XCTAssertEqual(WorkoutCoachView.statusBarScheme(shape: posture.shape, showsLightPage: true), .light,
-                           posture.name)
-            XCTAssertEqual(WorkoutCoachView.statusBarScheme(shape: posture.shape, showsLightPage: false), .dark,
-                           posture.name)
+    /// The clock is dark over a sheet or a finish page and light over the camera; an ordinary iPhone is left alone.
+    func testTheClockFollowsTheWorkoutsPage() throws {
+        func check(_ label: String, _ scheme: ColorScheme, _ harness: WorkoutCoachHarness) {
+            for posture in [DuoPostures.tentRight, DuoPostures.tall, DuoPostures.closed, DuoPostures.laptop] {
+                XCTAssertEqual(WorkoutCoachView.statusBarScheme(shape: posture.shape, model: harness.model), scheme,
+                               "\(label) \(posture.name)")
+            }
+            XCTAssertNil(WorkoutCoachView.statusBarScheme(shape: .phone, model: harness.model), label)
         }
-        XCTAssertNil(WorkoutCoachView.statusBarScheme(shape: .phone, showsLightPage: true))
-        XCTAssertNil(WorkoutCoachView.statusBarScheme(shape: .phone, showsLightPage: false))
+
+        let during = try workout(planned: false)
+        check("during a set", .dark, during)
+        during.model.send(.showGuide)
+        check("guide up", .light, during)
+        during.model.send(.hideGuide)
+        during.model.send(.showVoiceHelp)
+        check("help up", .light, during)
+        during.model.send(.hideVoiceHelp)
+        check("help closed", .dark, during)
+        during.model.send(.endWorkout)
+        XCTAssertEqual(during.model.session.phase, .ended)
+        check("ended by hand", .light, during)
+
+        let routine = try workout(planned: true)
+        finishExercise(routine)
+        check("plan finished", .light, routine)
+
+        let single = try workout(planned: false)
+        finishExercise(single)
+        check("single exercise finished", .dark, single)
+    }
+
+    /// A coach counting its first set of the shoulder press, alone or as a one-set routine.
+    private func workout(planned: Bool) throws -> WorkoutCoachHarness {
+        let exercise = ShoulderPressExercise.definition()
+        let plan = planned ? WorkoutPlan(name: "One", items: [
+            WorkoutPlanItem(id: UUID(), exerciseID: exercise.id, sets: 1, targetReps: exercise.targetReps)
+        ]) : nil
+        let harness = WorkoutCoachHarness.make(preferences: InMemoryPreferences(), initialExercise: exercise.id,
+                                               plan: plan)
+        let variant = try XCTUnwrap(ReadyPoseFixtures.variants(for: exercise).first { $0.name == "full" })
+        harness.model.onAppear(isApplicationActive: true)
+        harness.camera.emit(.running)
+        for _ in 0..<20 where harness.model.session.phase != .ready {
+            harness.camera.emit(.frame(ReadyPoseFixtures.frame(variant, at: harness.clock.now)))
+            harness.clock.advance(by: 0.1)
+        }
+        harness.model.send(.start)
+        XCTAssertEqual(harness.model.session.phase, .exercising)
+        return harness
+    }
+
+    private func finishExercise(_ harness: WorkoutCoachHarness) {
+        for _ in 0..<8 where harness.model.session.phase != .exerciseComplete {
+            harness.model.send(.nextSet)
+            if harness.model.session.phase == .resting { harness.model.send(.start) }
+        }
+        harness.model.skipEffort()
+        harness.model.declineBonus()
+        XCTAssertTrue(harness.model.showsCompletionCard)
     }
 
     func testTheTiltCueUsesTheTentWording() {

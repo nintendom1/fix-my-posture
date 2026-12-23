@@ -38,6 +38,9 @@ struct WorkoutGhostGeometry: Equatable {
     }
 
     static let glideDuration: TimeInterval = 0.4
+    /// A clear part shorter than this is ignored: the whole figure in it is too small to line your body up with, so it
+    /// stands in the whole picture instead, partly behind the title or bar.
+    static let smallestClearHeight: CGFloat = 160
     static let defaultImageSize = CGSize(width: 1080, height: 1920)
 
     var limbs: [Stroke] = []
@@ -57,8 +60,9 @@ struct WorkoutGhostGeometry: Equatable {
         let fit = CoordinateConverter.aspectFitRect(for: imageSize, in: containerSize)
         let canvas = ExerciseDemoFigureView.canvasSize
         guard fit.width > 0, fit.height > 0 else { return Figure() }
-        let area = clear.map { fit.intersection($0) } ?? fit
-        guard !area.isNull, area.width > 0, area.height > 0 else { return Figure() }
+        // The figure is never hidden for want of room: it takes the clear part only where that is tall enough.
+        let free = clear.map { fit.intersection($0) }
+        let area = free.flatMap { !$0.isNull && $0.width > 0 && $0.height >= smallestClearHeight ? $0 : nil } ?? fit
 
         let bounds = ExerciseDemoFigureView.bounds(for: motion, cameraView: cameraView)
         let scale = 0.9 * min(area.width / bounds.width, area.height / bounds.height)

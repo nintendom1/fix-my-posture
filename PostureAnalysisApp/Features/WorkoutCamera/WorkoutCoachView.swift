@@ -105,22 +105,28 @@ struct WorkoutCoachView: View {
         }
     }
 
-    /// The scheme that colours a foldable's clock and battery; nil leaves an ordinary iPhone as it is.
-    static func statusBarScheme(shape: WindowShape, showsLightPage: Bool) -> ColorScheme? {
-        shape == .phone ? nil : showsLightPage ? .light : .dark
+    /// The two ways to the light full-screen "Workout complete" page. A single exercise's small card is neither.
+    enum FinishPage: Equatable { case endedByHand, planFinished }
+
+    /// Decides both where the page is drawn and that the clock turns dark over it.
+    static func finishPage(_ model: any WorkoutCoachViewModeling) -> FinishPage? {
+        if model.session.phase == .ended { return model.session.endedAfterCompletion ? nil : .endedByHand }
+        let planFinished = model.showsCompletionCard && model.session.plan != nil && model.session.isFollowingPlan
+        return planFinished ? .planFinished : nil
     }
 
-    /// A sheet or the finish page is up, either of which covers a foldable's clock.
-    private var showsLightPage: Bool {
-        model.isGuidePresented || model.isHelpPresented
-            || (model.session.phase == .ended && !model.session.endedAfterCompletion)
+    /// The scheme that colours a foldable's clock and battery; nil leaves an ordinary iPhone as it is.
+    static func statusBarScheme(shape: WindowShape, model: any WorkoutCoachViewModeling) -> ColorScheme? {
+        guard shape != .phone else { return nil }
+        let lightPage = model.isGuidePresented || model.isHelpPresented || finishPage(model) != nil
+        return lightPage ? .light : .dark
     }
 
     var body: some View {
         content
             // A foldable's clock and battery are light over the camera and dark over a light page. The content is
             // pinned light below, and the request ends with the workout.
-            .preferredColorScheme(Self.statusBarScheme(shape: windowShape, showsLightPage: showsLightPage))
+            .preferredColorScheme(Self.statusBarScheme(shape: windowShape, model: model))
     }
 
     private var content: some View {
@@ -138,7 +144,7 @@ struct WorkoutCoachView: View {
 
             // A manually ended workout shows its saved record; finishing a plan shows the same
             // completion screen before the workout is ended.
-            if model.session.phase == .ended, !model.session.endedAfterCompletion {
+            if Self.finishPage(model) == .endedByHand {
                 WorkoutCompleteScreen(
                     viewModel: WorkoutCompleteViewModel(record: displayCompletionRecord(), router: appRouter),
                     onDone: close
@@ -293,7 +299,7 @@ struct WorkoutCoachView: View {
                 }
 
                 if model.showsCompletionCard {
-                    if model.session.plan != nil, model.session.isFollowingPlan {
+                    if Self.finishPage(model) == .planFinished {
                         WorkoutCompleteScreen(
                             viewModel: WorkoutCompleteViewModel(record: planCompletionRecord ?? completionRecord(),
                                                                router: appRouter),

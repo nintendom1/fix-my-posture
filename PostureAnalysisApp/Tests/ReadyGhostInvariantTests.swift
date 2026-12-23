@@ -1,3 +1,4 @@
+import SwiftUI
 import XCTest
 @testable import PostureAnalysisApp
 
@@ -31,6 +32,47 @@ final class ReadyGhostInvariantTests: XCTestCase {
                 for (joint, point) in figure.joints {
                     XCTAssertTrue(fit.contains(point),
                                   "\(name) \(sampleLabel) \(joint) lies outside the default image fit")
+                }
+            }
+        }
+    }
+
+    /// A tent's clear part moves the figure, and never takes it away, however little room a resize leaves.
+    func testEveryExerciseShowsItsGhostWithATentsClearance() throws {
+        let tents = [DuoPostures.tentRight, DuoPostures.tentLeft].map(\.chrome)
+        // A window on its way between sizes: the title and bar take all, most or some of its height.
+        let resizing = [200, 260, 330, 380].map {
+            DuoPostureFixtures.chrome(CGSize(width: 678, height: CGFloat($0)),
+                                      EdgeInsets(top: 0, leading: 0, bottom: 34, trailing: 0), shape: .shortWide)
+        }
+        for chrome in tents + resizing {
+            let layout = WorkoutHUDLayout.make(chrome: chrome)
+            let size = chrome.content.size
+            let clear = try XCTUnwrap(layout.ghostClear(in: size), "\(chrome.size)")
+            assertGhost(in: size, clear: clear)
+        }
+        // Empty in a container that is not.
+        assertGhost(in: CGSize(width: 678, height: 166), clear: CGRect(x: 0, y: 60, width: 678, height: 0))
+    }
+
+    /// Inside the clear part where that is tall enough to be useful, and otherwise where it would stand without one.
+    private func assertGhost(in size: CGSize, clear: CGRect, file: StaticString = #filePath, line: UInt = #line) {
+        let useful = clear.height >= WorkoutGhostGeometry.smallestClearHeight
+        for exercise in ExerciseCatalog.everyView {
+            let motion = exercise.guide.motion
+            for (sampleLabel, sample) in motionSamples(motion) {
+                func figure(_ clear: CGRect?) -> WorkoutGhostGeometry.Figure {
+                    WorkoutGhostGeometry.ideal(overlay: nil, motion: motion, cameraView: exercise.cameraView,
+                                               containerSize: size, sample: sample, clear: clear)
+                }
+                let drawn = figure(clear)
+                let name = "\(label(exercise)) \(sampleLabel) \(size) clear \(clear.height)"
+                XCTAssertFalse(drawn.isEmpty, "\(name): no ghost", file: file, line: line)
+                if useful {
+                    let inside = clear.insetBy(dx: -0.5, dy: -0.5)
+                    XCTAssertTrue(drawn.joints.values.allSatisfy(inside.contains), name, file: file, line: line)
+                } else {
+                    XCTAssertEqual(drawn.joints, figure(nil).joints, name, file: file, line: line)
                 }
             }
         }
