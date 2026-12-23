@@ -1,29 +1,47 @@
 import UIKit
+import XCTest
 
-/// Waits until nothing on a window moves, instead of a time long enough for the slowest machine.
+/// Waits for something on a window instead of a time long enough for the slowest machine, and fails the test when it does
+/// not come: whatever a test then reads was read too early.
 @MainActor
 enum AtRest {
+    /// How long a screen gets to come to rest. All of them take well under a second.
+    static let usualLimit: TimeInterval = 3
+    /// Shorter only in the test that shows a screen which never does.
+    static var limit = usualLimit
+
     /// Runs the window until every layer has stood still for a tenth of a second and for three frames that the system
     /// really delivered, so a busy machine waits longer by itself. An animation that starts later, by a timer of its own,
     /// is not waited for.
     /// - Parameter pass: what to do before each look, such as a layout.
-    /// - Returns: false when it still moved after `limit` seconds.
-    @discardableResult
-    static func wait(for window: UIWindow, atMost limit: TimeInterval = 3, pass: () -> Void = {}) -> Bool {
-        let clock = FrameClock()
-        defer { clock.stop() }
-        let end = Date(timeIntervalSinceNow: limit)
+    static func wait(for window: UIWindow, atMost limit: TimeInterval? = nil, file: StaticString = #filePath,
+                     line: UInt = #line, pass: () -> Void = {}) {
         var last = places(in: window.layer), seen = 0, still = 0, moved = Date()
-        while Date() < end {
+        until("the screen to come to rest: something on it still moves", atMost: limit, file: file, line: line) { clock in
             pass()
             _ = RunLoop.main.run(mode: .default, before: Date(timeIntervalSinceNow: 0.02))
-            guard clock.frames > seen else { continue }
+            guard clock.frames > seen else { return false }
             seen = clock.frames
             let now = places(in: window.layer)
             if now == last { still += 1 } else { (still, moved, last) = (0, Date(), now) }
-            if still >= 3, Date().timeIntervalSince(moved) >= 0.1 { return true }
+            return still >= 3 && Date().timeIntervalSince(moved) >= 0.1
         }
-        return false
+    }
+
+    /// Repeats `isDone` until it is, and fails the test when it is not within `limit`. A machine too busy to draw gets
+    /// longer, up to ten times: it has not had its time until it delivered twenty frames for each second.
+    /// - Parameter isDone: does one step, which must run the run loop, and tells whether that was the last.
+    static func until(_ what: @autoclosure () -> String, atMost limit: TimeInterval? = nil, file: StaticString = #filePath,
+                      line: UInt = #line, _ isDone: (FrameClock) -> Bool) {
+        let clock = FrameClock(), start = Date(), limit = limit ?? Self.limit
+        defer { clock.stop() }
+        while !isDone(clock) {
+            let spent = Date().timeIntervalSince(start)
+            guard spent < limit || (Double(clock.frames) < limit * 20 && spent < limit * 10) else {
+                XCTFail("Waited \(String(format: "%.1f", spent)) s for \(what())", file: file, line: line)
+                return
+            }
+        }
     }
 
     /// Where every layer is drawn at this moment and how opaque, with a running animation applied.

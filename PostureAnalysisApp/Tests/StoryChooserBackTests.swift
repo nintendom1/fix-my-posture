@@ -15,7 +15,7 @@ final class StoryChooserBackTests: XCTestCase {
         let chrome = try XCTUnwrap(DuoPostureFixtures.named(posture)).chrome
         let result = try SnapshotHost.render(
             DuoAuditManifest.storyScreen(model, page: page, count: count), frameId: "chooser-\(posture)",
-            dynamicTypeSize: type, settleSeconds: type.isAccessibilitySize ? 0.4 : 0, colorScheme: .light, chrome: chrome)
+            dynamicTypeSize: type, eases: type.isAccessibilitySize, colorScheme: .light, chrome: chrome)
         if let name { StorySnapshotOutput.write(result.drawn, name: "chooser-\(posture)-\(name)-\(type)") }
         return result
     }

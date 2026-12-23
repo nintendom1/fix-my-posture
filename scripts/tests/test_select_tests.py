@@ -1,4 +1,7 @@
+import fnmatch
 import importlib.util
+import re
+import subprocess
 import unittest
 from pathlib import Path
 
@@ -25,7 +28,7 @@ class SelectTestsTests(unittest.TestCase):
         self.assertEqual(selection.arguments(EVERYTHING), [])
 
     def test_a_screen_selects_its_own_groups_and_keeps_the_quick_tests(self):
-        chosen, reasons = selection.select(["PostureAnalysisApp/Features/Story/StoryPlayerView.swift"])
+        chosen, reasons = selection.select(["PostureAnalysisApp/Features/Story/StoryPane.swift"])
         self.assertEqual(chosen, ["audit-story", "drawn-story"])
         self.assertTrue(reasons)
         args = selection.arguments(chosen)
@@ -45,6 +48,64 @@ class SelectTestsTests(unittest.TestCase):
         for path in ["App/AppShellView.swift", "App/TabBarStyle.swift", "App/AppRouter.swift"]:
             self.assertEqual(selection.select(["PostureAnalysisApp/" + path])[0], EVERYTHING, path)
 
+    def test_a_file_another_feature_uses_brings_that_features_groups(self):
+        """The real files: Home's style draws Story, and Story's rating is drawn by the audit of the other screens."""
+        for path, needed in [("Features/Train/HomeStyle.swift", {"audit-story", "drawn-story", "drawn-home", "audit-other"}),
+                             ("Features/Train/HomeAccessibility.swift", {"audit-story", "drawn-story"}),
+                             ("Features/Story/StoryRatingView.swift", {"audit-other"}),
+                             ("Features/Story/StoryPlayerView.swift", {"drawn-home"}),
+                             ("Features/Story/StoryWorkoutSeams.swift", {"audit-workout", "drawn-workout"}),
+                             ("Features/WorkoutComplete/WorkoutCompleteScreen.swift", {"audit-workout"}),
+                             ("Workout/Exercises/ExerciseDefinition.swift", set(EVERYTHING))]:
+            chosen, reasons = selection.select(["PostureAnalysisApp/" + path])
+            self.assertLessEqual(needed, set(chosen), path)
+            self.assertTrue(any(f"uses PostureAnalysisApp/{path}" in reason for reason in reasons), path)
+
+    def test_a_file_that_is_gone_brings_its_own_groups(self):
+        self.assertEqual(selection.select(["PostureAnalysisApp/Features/Story/Gone.swift"])[0], ["audit-story", "drawn-story"])
+        self.assertEqual(selection.select(["Packages/Narrative/Tests/Gone.swift"])[0], ["audit-story", "drawn-story"])
+
+    def test_users_are_found_in_the_source(self):
+        app = "PostureAnalysisApp/"
+        sources = {
+            app + "Features/Train/Shared.swift": "struct Card {}\nprivate struct Hidden {}\nextension View {\n"
+                                                 "    func framedCard() -> some View { self }\n    var body: Int { 1 }\n}",
+            app + "Features/Story/ByType.swift": "let view = Card()",
+            app + "Features/History/ByMember.swift": "Text(\"a\").framedCard()",
+            app + "Features/Library/NotAUser.swift": "// Card\nstruct Hidden { let body = 1 }",
+            app + "Brand/Middle.swift": "struct Middle { let card: Card }",
+            app + "Workout/ThroughMiddle.swift": "let middle: Middle",
+            app + "App/AppShellView.swift": "let shell = Card()\nstruct Shell {}",
+            app + "Features/Settings/OfTheShell.swift": "let shell: Shell",
+            app + "Tests/HomeLayoutTests.swift": "_ = Card()",
+        }
+        using = selection.users(sources)
+        shared = app + "Features/Train/Shared.swift"
+        self.assertEqual({path.rsplit("/", 1)[1] for path in using[shared]},
+                         {"ByType.swift", "ByMember.swift", "Middle.swift", "AppShellView.swift", "HomeLayoutTests.swift"})
+        found = selection.groups_of_users(shared, using)
+        self.assertEqual(sorted(found), ["audit-other", "audit-story", "audit-workout", "drawn-home", "drawn-story",
+                                         "drawn-workout", "movement"])
+        self.assertTrue(found["movement"].endswith("ThroughMiddle.swift"), "followed through a file of no feature")
+        self.assertTrue(found["audit-other"].endswith("ByMember.swift"), "and not through the shell")
+
+    def test_ci_starts_for_every_file_that_can_change_a_result(self):
+        """A workflow that never starts cannot select anything. Markdown is the one kind of file it ignores."""
+        workflow = (ROOT / ".github/workflows/ci.yml").read_text()
+        ignored = {}
+        for trigger, body in re.findall(r"^  (push|pull_request):\n((?:    .*\n)+)", workflow, re.M):
+            ignored[trigger] = re.findall(r"^      - '([^']+)'", body.split("paths-ignore:")[1], re.M)
+        self.assertEqual(sorted(ignored), ["pull_request", "push"])
+        files = subprocess.check_output(["git", "-C", str(ROOT), "ls-files"], text=True).splitlines()
+        self.assertIn("scripts/orchestrate/test-halves.txt", files)
+        for trigger, patterns in ignored.items():
+            self.assertTrue(patterns)
+            for pattern in patterns:
+                quiet = [file for file in files if fnmatch.fnmatch("/" + file, pattern.replace("**", "*"))]
+                self.assertEqual([file for file in quiet if not file.endswith((".md", ".mdx"))], [], f"{trigger}: {pattern}")
+        for path in ["scripts/orchestrate/test-halves.txt", "scripts/orchestrate/utc-classes.txt"]:
+            self.assertEqual(selection.select([path])[0], EVERYTHING, path)
+
     def test_a_change_the_app_never_compiles_skips_xcode(self):
         chosen, _ = selection.select(["docs/baseline.md", "tools/session-replay/server.mjs", "README.md"])
         self.assertIsNone(chosen)
@@ -59,11 +120,11 @@ class SelectTestsTests(unittest.TestCase):
                 if method:
                     self.assertIn(f"func {method}(", sources)
 
-    def test_the_expected_count_leaves_out_exactly_what_is_skipped(self):
-        enumeration = {"values": [{"enabledTests": [{"identifier": f"PostureAnalysisAppTests/{name}()"} for name in
-                                                    ["A/one", "A/two", "AB/one", "B/one"]]}]}
-        self.assertEqual(selection.expected_count(enumeration, ["-skip-testing:PostureAnalysisAppTests/A"]), 2)
-        self.assertEqual(selection.expected_count(enumeration, ["-skip-testing:PostureAnalysisAppTests/A/two"]), 3)
+    def test_a_skip_argument_leaves_out_exactly_what_it_names(self):
+        tests = [f"PostureAnalysisAppTests/{name}()" for name in ["A/one", "A/two", "AB/one", "B/one"]]
+        self.assertEqual(selection.not_skipped(tests, ["-skip-testing:PostureAnalysisAppTests/A"]), tests[2:])
+        self.assertEqual(selection.not_skipped(tests, ["-skip-testing:PostureAnalysisAppTests/A/two"]),
+                         [tests[0], *tests[2:]])
 
 
 if __name__ == "__main__":

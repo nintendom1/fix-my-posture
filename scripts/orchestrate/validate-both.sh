@@ -73,7 +73,9 @@ while (($#)); do
             ;;
     esac
 done
-[[ "$deep" -eq 0 ]] || export FMP_DEEP=1
+# The flag and either variable mean the same. Only the local pass is deep; each script hands it to its tests itself.
+if [[ "$deep" -eq 1 || "${FMP_DEEP:-}" == 1 || "${TEST_RUNNER_FMP_DEEP:-}" == 1 ]]; then export FMP_DEEP=1; else unset FMP_DEEP; fi
+unset TEST_RUNNER_FMP_DEEP
 if [[ -n "$only" && "$only" != "local" && "$only" != "utc" ]]; then
     echo "Error: --only must be local or utc." >&2
     exit 2
@@ -96,39 +98,8 @@ if [[ "$serial" -eq 0 ]]; then
     exec "${fast[@]}"
 fi
 
-baseline="$(mktemp "$ROOT/build/orchestrate/validation-results.XXXXXX")"
-cleanup() {
-    rm -f "$baseline"
-}
-trap cleanup EXIT
-
-capture_result_baseline() {
-    python3 - "$ROOT/build/validation/Logs/Test" > "$baseline" <<'PY'
-import json
-import sys
-from pathlib import Path
-
-results = Path(sys.argv[1])
-print(json.dumps([path.name for path in results.glob("*.xcresult")]))
-PY
-}
-
-new_result_bundle() {
-    python3 - "$ROOT/build/validation/Logs/Test" "$baseline" <<'PY'
-import json
-import sys
-from pathlib import Path
-
-results = Path(sys.argv[1])
-before = set(json.loads(Path(sys.argv[2]).read_text()))
-candidates = [
-    path for path in results.glob("*.xcresult")
-    if path.is_dir() and (path / "Info.plist").is_file() and path.name not in before
-]
-if candidates:
-    print(max(candidates, key=lambda path: path.stat().st_mtime_ns))
-PY
-}
+# Where validate.sh puts its result.
+bundle="$ROOT/build/validation-results.xcresult"
 
 relevant_failures() {
     local log="$1"
@@ -139,10 +110,11 @@ relevant_failures() {
 run_one() {
     local mode="$1"
     local log="build/validation-$mode.log"
-    capture_result_baseline
+    # An earlier run's result must not stand in for one that never got to its tests.
+    rm -rf "$bundle"
     local validate_status=0
     if [[ "$mode" == "utc" ]]; then
-        if SIMULATOR_DESTINATION="$destination" TEST_RUNNER_TZ=UTC ./scripts/validate.sh > "$log" 2>&1; then
+        if FMP_DEEP="" SIMULATOR_DESTINATION="$destination" TEST_RUNNER_TZ=UTC ./scripts/validate.sh > "$log" 2>&1; then
             validate_status=0
         else
             validate_status=$?
@@ -170,9 +142,7 @@ run_one() {
         fi
     fi
 
-    local bundle
-    bundle="$(new_result_bundle)"
-    if [[ -n "$bundle" ]]; then
+    if [[ -f "$bundle/Info.plist" ]]; then
         local summary summary_status header
         if summary="$(python3 "$SCRIPT_DIR/test-summary.py" "$bundle" 2>&1)"; then
             summary_status=0

@@ -189,7 +189,7 @@ final class DuoScreenRenderTests: XCTestCase {
                 .safeAreaPadding(.leading, item.insets.leading)
                 .windowChrome(item.chrome),
                 frameId: "duo-home-\(item.name)", testCase: self, size: item.size, motionPolicy: .reduced,
-                settleSeconds: 0.3)
+                eases: true)
             save(result.drawn, "home-\(item.name)")
             let anchors = result.snapshotMeasuredAnchors
             let buttons = ["train.hero.continue", "train.hero.primary", "train.hero.alternative"]

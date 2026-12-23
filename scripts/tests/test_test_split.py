@@ -7,6 +7,7 @@ import re
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 SPEC = importlib.util.spec_from_file_location("test_split", REPO_ROOT / "scripts/orchestrate/test_split.py")
@@ -76,40 +77,63 @@ class UtcListTests(unittest.TestCase):
 
 class TotalsTests(unittest.TestCase):
     def test_totals_add_up(self) -> None:
-        line, ok = split.combine(["PASS 10 tests, 1 skipped, 0 failed (5s)", "PASS 5 tests, 0 skipped, 0 failed (1s)"], 15)
+        line, ok = split.combine(["PASS 10 tests, 1 skipped, 0 failed (5s)", "PASS 5 tests, 0 skipped, 0 failed (1s)"], [])
         self.assertTrue(ok)
         self.assertEqual(line, "PASS 15 tests, 1 skipped, 0 failed")
 
     def test_one_failed_half_fails_the_run(self) -> None:
-        line, ok = split.combine(["PASS 10 tests, 0 skipped, 0 failed (5s)", "FAIL 5 tests, 0 skipped, 2 failed (1s)"], 15)
+        line, ok = split.combine(["PASS 10 tests, 0 skipped, 0 failed (5s)", "FAIL 5 tests, 0 skipped, 2 failed (1s)"], [])
         self.assertFalse(ok)
         self.assertTrue(line.startswith("FAIL 15 tests, 0 skipped, 2 failed"))
 
     def test_a_half_without_a_summary_fails_the_run(self) -> None:
-        line, ok = split.combine(["PASS 15 tests, 0 skipped, 0 failed (5s)", "Error: no bundle"], 15)
+        line, ok = split.combine(["PASS 15 tests, 0 skipped, 0 failed (5s)", "Error: no bundle"], [])
         self.assertFalse(ok)
         self.assertIn("half 2 produced no summary", line)
 
-    def test_fewer_tests_than_the_bundle_holds_fails(self) -> None:
-        line, ok = split.combine(["PASS 10 tests, 0 skipped, 0 failed (5s)", "PASS 4 tests, 0 skipped, 0 failed (1s)"], 15)
+    def test_a_problem_fails_a_run_whose_halves_passed(self) -> None:
+        line, ok = split.combine(["PASS 15 tests, 0 skipped, 0 failed (5s)"], ["selected but never ran: ATests/testA()"])
         self.assertFalse(ok)
-        self.assertIn("ran 14 tests but the bundle holds 15", line)
+        self.assertEqual(line, "FAIL 15 tests, 0 skipped, 0 failed (selected but never ran: ATests/testA())")
 
-    def test_expected_count_filters_the_utc_classes(self) -> None:
-        enumeration = {"values": [{"enabledTests": [
-            {"identifier": "PostureAnalysisAppTests/ClockTests/testA()"},
-            {"identifier": "PostureAnalysisAppTests/ClockTests/testB()"},
-            {"identifier": "PostureAnalysisAppTests/PlainTests/testC()"},
-            # A slow test, which the UTC pass skips by its method, in a class it lists.
-            {"identifier": "PostureAnalysisAppTests/DuoAuditTests/testStoryMatrix()"},
-        ]}]}
-        self.assertEqual(split.expected_count(enumeration, "local"), 4)
-        original = split.read_list
-        split.read_list = lambda path: ["ClockTests", "DuoAuditTests"]
-        try:
-            self.assertEqual(split.expected_count(enumeration, "utc"), 2)
-        finally:
-            split.read_list = original
+
+def listing(*names: str) -> dict:
+    """What `xcodebuild -enumerate-tests` writes for these Class/method names."""
+    return {"errors": [], "values": [{"testPlan": "App", "disabledTests": [], "enabledTests": [
+        {"identifier": f"PostureAnalysisAppTests/{name}()"} for name in names]}]}
+
+
+class RanWhatWasSelectedTests(unittest.TestCase):
+    def test_the_selection_filters_the_utc_classes_and_the_skipped_tests(self) -> None:
+        # testStoryMatrix is a slow test, which the UTC pass skips by its method, in a class it lists.
+        listed = split.enumerated_tests(listing("ClockTests/testA", "ClockTests/testB", "PlainTests/testC",
+                                                "DuoAuditTests/testStoryMatrix"), set())
+        self.assertEqual(len(split.selected_tests(listed, "local", [])), 4)
+        self.assertEqual(split.selected_tests(listed, "local", ["-skip-testing:PostureAnalysisAppTests/ClockTests"]),
+                         {"PlainTests/testC()", "DuoAuditTests/testStoryMatrix()"})
+        with mock.patch.object(split, "read_list", lambda path: ["ClockTests", "DuoAuditTests"]):
+            self.assertEqual(split.selected_tests(listed, "utc", []), {"ClockTests/testA()", "ClockTests/testB()"})
+
+    def test_a_list_of_tests_that_says_nothing_fails(self) -> None:
+        for listed in ({}, [], None, {"errors": [], "values": []}, {"errors": [], "values": [{}]}, {"values": []},
+                       {"errors": [], "values": [{"enabledTests": []}]}, {"errors": [], "values": [{"enabledTests": [{}]}]},
+                       {"errors": ["no such scheme"], "values": listing("ATests/testA")["values"]},
+                       {"errors": [], "values": [{"enabledTests": [{"identifier": "ATests"}]}]}):
+            with self.assertRaises(split.NotComparable, msg=str(listed)):
+                split.enumerated_tests(listed, set())
+        self.assertEqual(split.enumerated_tests(listing("ATests/testA"), {"ATests"}), ["PostureAnalysisAppTests/ATests/testA()"])
+        with self.assertRaisesRegex(split.NotComparable, "no test of BTests"):
+            split.enumerated_tests(listing("ATests/testA"), {"ATests", "BTests"})
+        with self.assertRaises(split.NotComparable):
+            split.selected_tests(["PostureAnalysisAppTests/ATests/testA()"], "local", ["-skip-testing:PostureAnalysisAppTests/ATests"])
+
+    def test_tests_are_compared_by_name(self) -> None:
+        selected = {"ATests/one()", "ATests/two()", "BTests/one()"}
+        self.assertEqual(split.differences(selected, sorted(selected)), [])
+        # As many as were selected, but one half ran a test of the other's: the numbers alone would pass.
+        self.assertEqual(split.differences(selected, ["ATests/one()", "ATests/one()", "BTests/one()"]),
+                         ["selected but never ran: ATests/two()", "ran twice: ATests/one()"])
+        self.assertEqual(split.differences(selected, [*selected, "CTests/one()"]), ["ran without being selected: CTests/one()"])
 
 
 class BalanceTests(unittest.TestCase):

@@ -63,7 +63,7 @@ final class MenuReskinSnapshotTests: XCTestCase {
         for (label, size) in sizes {
             let result = try SnapshotHost.render(
                 content, frameId: "\(name)-\(label)", testCase: self, dynamicTypeSize: size,
-                settleSeconds: size.isAccessibilitySize ? 0.6 : 0
+                eases: size.isAccessibilitySize
             )
             let data = try XCTUnwrap(result.image.pngData(), name)
             try data.write(to: directory.appendingPathComponent("\(name)-\(label).png"), options: .atomic)

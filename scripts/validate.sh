@@ -7,6 +7,12 @@ cd "$REPO_ROOT"
 fail() { echo "Error: $*" >&2; exit 1; }
 
 echo "=== Posture Analysis App Simulator Validation ==="
+# A deep run draws everything, so it never leaves a group out. Xcode forwards only TEST_RUNNER_ variables to the tests.
+if [[ "${FMP_DEEP:-}" == 1 || "${TEST_RUNNER_FMP_DEEP:-}" == 1 ]]; then
+    export TEST_RUNNER_FMP_DEEP=1
+    FMP_BASE_REF=""
+    echo "Deep run: every slow test in full, whatever changed."
+fi
 # With FMP_BASE_REF set (a pull request), only the slow tests the change touches run; the quick ones always do.
 selection=()
 if [[ -n "${FMP_BASE_REF:-}" ]]; then
@@ -93,9 +99,8 @@ started=$SECONDS
 xcodebuild test-without-building "${common[@]}" -parallel-testing-enabled NO -resultBundlePath "$results" \
     "${selection[@]+"${selection[@]}"}"
 echo "Tested in $((SECONDS - started)) s"
-expected="$(python3 scripts/orchestrate/select_tests.py --count "$tests" "${selection[@]+"${selection[@]}"}")"
 summary="$(python3 scripts/orchestrate/test-summary.py "$results")" || fail "${summary:-No test summary.}"
-python3 scripts/orchestrate/test_split.py combine --expected "$expected" "${summary%%$'\n'*}" \
-    || fail "Fewer tests ran than were selected."
+python3 scripts/orchestrate/test_split.py combine --tests "$tests" "${selection[@]+"${selection[@]/#/--skip=}"}" \
+    --half "${summary%%$'\n'*}" "$results" || fail "The tests that ran are not the ones that were selected."
 
 echo "=== Validation Successful ==="

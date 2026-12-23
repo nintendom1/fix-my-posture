@@ -368,7 +368,7 @@ final class HomeLayoutTests: XCTestCase {
             size: size,
             dynamicTypeSize: dynamicTypeSize,
             motionPolicy: motionPolicy,
-            settleSeconds: dynamicTypeSize.isAccessibilitySize ? 0.6 : 0
+            eases: dynamicTypeSize.isAccessibilitySize
         )
         HomeSnapshotOutput.write(result.drawn, name: id)
         return result

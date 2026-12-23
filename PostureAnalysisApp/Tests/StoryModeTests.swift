@@ -544,10 +544,14 @@ final class StoryModeTests: XCTestCase {
 
         // As the app does it: the overlay opens on an idle host and starts the visit itself.
         host.endVisit()
+        let opened = Date()
         let overlay = try SnapshotHost.render(
             ContinueStoryOverlay(openedAt: .distantPast, host: host, onClose: {}), frameId: "story-rating-overlay",
-            testCase: self, motionPolicy: .reduced, settleSeconds: 3,
-            until: { !keeper.state.ratedCycleNumbers.isEmpty && !SnapshotHost.wantsPictures })
+            testCase: self, motionPolicy: .reduced,
+            // A picture for a person shows the week once it is all revealed.
+            until: { !keeper.state.ratedCycleNumbers.isEmpty
+                && (!SnapshotHost.wantsPictures || Date().timeIntervalSince(opened) > 3) },
+            patience: 6)
         XCTAssertEqual(host.rating?.rating.cycleNumber, 1, "the rating is what the visit opened on")
         XCTAssertEqual(keeper.state.ratedCycleNumbers, [1], "and it counted as shown once on screen")
         try writeSnapshot(overlay.drawn, name: "story-rating-overlay")

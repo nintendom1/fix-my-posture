@@ -133,8 +133,8 @@ enum SnapshotHost {
     /// Lays the screen out and reads its frames.
     /// - Parameters:
     ///   - testCase: gets the picture as an attachment when pictures are asked for, or when the test fails.
-    ///   - settleSeconds: for a screen that eases into place, the longest it may take. It is over once nothing moves.
-    ///   - condition: for something the screen starts by itself later: waits for that first, within the same time.
+    ///   - condition: for something the screen starts by itself later: waits for that, for up to `patience` seconds.
+    ///   - eases: for a screen that eases into place: waits until nothing on it moves.
     ///   - imageScale: draws it too, at this scale. Without it there is no picture.
     static func render<Content: View>(
         _ content: Content,
@@ -144,21 +144,24 @@ enum SnapshotHost {
         size: CGSize = DesignWindow.fixedSize,
         dynamicTypeSize: DynamicTypeSize = .large,
         motionPolicy: MotionPolicy = .reduced,
-        settleSeconds: TimeInterval = 0,
         until condition: (() -> Bool)? = nil,
+        patience: TimeInterval? = nil,
+        eases: Bool = false,
         colorScheme: ColorScheme = .dark,
         pinsSafeArea: Bool = false,
         chrome: WindowChrome? = nil,
         hidesArt: Bool = false,
-        imageScale: CGFloat? = nil
+        imageScale: CGFloat? = nil,
+        file: StaticString = #filePath,
+        line: UInt = #line
     ) throws -> SnapshotResult {
         attachFailure()
         // UIKit autoreleases a window, so without a pool every one a test draws stays in memory until that test ends.
         let host = autoreleasepool {
             open(content, markerAnchor: markerAnchor, size: size, dynamicTypeSize: dynamicTypeSize,
-                 motionPolicy: motionPolicy, settleSeconds: settleSeconds, until: condition,
+                 motionPolicy: motionPolicy, until: condition, patience: patience, eases: eases,
                  colorScheme: colorScheme, pinsSafeArea: pinsSafeArea, chrome: chrome, hidesArt: hidesArt,
-                 imageScale: imageScale ?? (wantsPictures ? 3 : nil))
+                 imageScale: imageScale ?? (wantsPictures ? 3 : nil), file: file, line: line)
         }
         autoreleasepool { host.close() }
         if let image = host.result.drawn, wantsPictures {
@@ -180,13 +183,16 @@ enum SnapshotHost {
         size: CGSize = DesignWindow.fixedSize,
         dynamicTypeSize: DynamicTypeSize = .large,
         motionPolicy: MotionPolicy = .reduced,
-        settleSeconds: TimeInterval = 0,
         until condition: (() -> Bool)? = nil,
+        patience: TimeInterval? = nil,
+        eases: Bool = false,
         colorScheme: ColorScheme = .dark,
         pinsSafeArea: Bool = false,
         chrome: WindowChrome? = nil,
         hidesArt: Bool = false,
-        imageScale: CGFloat? = nil
+        imageScale: CGFloat? = nil,
+        file: StaticString = #filePath,
+        line: UInt = #line
     ) -> SnapshotWindow {
         // With a chrome the window is that posture's: its size, its safe area, and its hardware in the environment,
         // and the audit's probes run.
@@ -239,25 +245,31 @@ enum SnapshotHost {
         // Layouts that depend on a measurement (a safe-area inset, a preference) settle over several passes. Keep
         // going until the measured frames stop changing for three passes and two real frames (a measurement that sets
         // state from a task takes one), so a capture is never mid-settle.
-        let clock = AtRest.FrameClock()
         var lastFrames = DesignAnchorRegistry.shared.frames
-        var stablePasses = 0, changedAt = clock.frames
-        for _ in 0..<200 where stablePasses < 3 || clock.frames < changedAt + 2 {
+        var stablePasses = 0, changedAt = 0, changed: [String] = []
+        AtRest.until("the layout to settle: \(changed.sorted().joined(separator: ", ")) still changes", file: file,
+                     line: line) { clock in
             pass(window, count: 1, wait: 0.02)
             let frames = DesignAnchorRegistry.shared.frames
-            if frames == lastFrames { stablePasses += 1 } else { (stablePasses, changedAt) = (0, clock.frames) }
+            if frames == lastFrames {
+                stablePasses += 1
+            } else {
+                changed = Set(frames.keys).union(lastFrames.keys).filter { frames[$0] != lastFrames[$0] }
+                (stablePasses, changedAt) = (0, clock.frames)
+            }
             lastFrames = frames
+            return stablePasses >= 3 && clock.frames >= changedAt + 2
         }
-        clock.stop()
 
-        if settleSeconds > 0 {
-            let end = Date(timeIntervalSinceNow: settleSeconds)
-            while let condition, !condition(), Date() < end {
+        if let condition {
+            AtRest.until("what the screen starts by itself", atMost: patience, file: file, line: line) { _ in
+                if condition() { return true }
                 window.layoutIfNeeded()
                 _ = RunLoop.main.run(mode: .default, before: Date(timeIntervalSinceNow: 0.02))
+                return false
             }
-            AtRest.wait(for: window, atMost: max(0.1, end.timeIntervalSinceNow)) { window.layoutIfNeeded() }
         }
+        if eases { AtRest.wait(for: window, file: file, line: line) { window.layoutIfNeeded() } }
         let anchorsAtCapture = DesignAnchorRegistry.shared.frames
         let recordsAtCapture = DesignAnchorRegistry.shared.records
         let scrollsAtCapture = DesignAnchorRegistry.shared.scrolls

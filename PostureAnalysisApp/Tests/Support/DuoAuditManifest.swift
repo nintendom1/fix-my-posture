@@ -23,7 +23,8 @@ struct ScreenState {
     /// Her picture, whose cut edge the pixel check of rule R5 looks behind.
     var art: String?
     var colorScheme: ColorScheme = .light
-    var settleSeconds: TimeInterval = 0
+    /// The screen eases into place, so the audit waits until nothing on it moves.
+    var eases = false
     let make: @MainActor (PostureFixture, DynamicTypeSize) throws -> AnyView
     let required: (AuditContext) -> [AuditRequirement]
 
@@ -310,7 +311,7 @@ enum DuoAuditManifest {
 
     static func home() -> [ScreenState] {
         [ScreenState(screen: "home", state: "root", variant: "base", sizes: large, art: "train.hero.sprite",
-                     settleSeconds: 0.3, make: { _, _ in
+                     eases: true, make: { _, _ in
             var present = TrainHomeFixtures.designWithToday
             present.story = StoryHomeState(cycle: 1, day: 3, filledDays: 2)
             return AnyView(TrainHomeFixtures.tabView(present))
@@ -393,7 +394,7 @@ enum DuoAuditManifest {
         }
         // The skip button's card, open over a set: the only workout state whose own text follows Dynamic Type.
         states.append(ScreenState(
-            screen: "workout", state: "skipCard", variant: "base", sizes: large, settleSeconds: 0.5,
+            screen: "workout", state: "skipCard", variant: "base", sizes: large, eases: true,
             make: { fixture, _ in
                 // VoiceOver keeps it open, so no earlier cell's card times out and publishes its layout into a later
                 // one.
@@ -581,7 +582,7 @@ enum DuoAuditManifest {
     static func sheet() -> [ScreenState] {
         [ScreenState(screen: "sheet", state: "adaptiveInvitation", variant: "base", sizes: large,
                      // iOS 27 still scales the sheet in at 0.3 s.
-                     settleSeconds: 0.8,
+                     eases: true,
                      make: { _, _ in
             AnyView(Color.clear.sheet(isPresented: .constant(true)) {
                 AdaptiveInvitationSheet(onAccept: {}, onNotNow: {})

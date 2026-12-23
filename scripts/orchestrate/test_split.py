@@ -11,6 +11,7 @@ from __future__ import annotations
 import argparse
 import json
 import re
+import subprocess
 import sys
 from pathlib import Path
 
@@ -113,21 +114,78 @@ def selection_args(kind: str) -> list[str]:
     return [f"-skip-testing:{BUNDLE}/{name}" for name in half]
 
 
-def enumerated_tests(enumeration: dict) -> list[str]:
-    """Test identifiers (Bundle/Class/method) from `xcodebuild -enumerate-tests -test-enumeration-format json`."""
-    out = []
-    for value in enumeration.get("values", []):
-        out.extend(item["identifier"] for item in value.get("enabledTests", []))
-    return out
+class NotComparable(Exception):
+    """The lists that show whether every selected test ran cannot be read, so the run proves nothing."""
 
 
-def expected_count(enumeration: dict, mode: str) -> int:
-    """How many tests a pass must run: the whole bundle for `local`, the UTC list's classes for `utc`."""
-    identifiers = enumerated_tests(enumeration)
+def enumerated_tests(enumeration: object, classes: set[str]) -> list[str]:
+    """Test identifiers (Bundle/Class/method()) from `xcodebuild -enumerate-tests -test-enumeration-format json`.
+    Raises unless the list has the known form and names a test of every one of `classes`."""
+    try:
+        errors = enumeration["errors"]  # type: ignore[index]
+        found = [item["identifier"] for value in enumeration["values"] for item in value["enabledTests"]]  # type: ignore[index]
+    except (KeyError, TypeError) as error:
+        raise NotComparable(f"Xcode's list of tests has an unknown form ({type(error).__name__}: {error})") from error
+    if errors:
+        raise NotComparable(f"Xcode could not list the tests: {errors}")
+    if not found:
+        raise NotComparable("Xcode listed no tests")
+    for identifier in found:
+        if not re.fullmatch(rf"{BUNDLE}/\w+/\w+\(\)", str(identifier)):
+            raise NotComparable(f"Xcode listed a test in an unknown form: {identifier!r}")
+    unlisted = sorted(classes - {identifier.split("/")[1] for identifier in found})
+    if unlisted:
+        raise NotComparable(f"Xcode listed no test of {', '.join(unlisted[:5])}")
+    return found
+
+
+def selected_tests(identifiers: list[str], mode: str, skips: list[str]) -> set[str]:
+    """What a pass must run, as Class/method(): the bundle for `local`, the UTC list's quick tests for `utc`, both
+    without what the skip arguments name."""
     if mode == "utc":
         listed = set(read_list(UTC_LIST))
-        identifiers = not_skipped([item for item in identifiers if item.split("/")[1] in listed], utc_skips())
-    return len(identifiers)
+        identifiers = [item for item in identifiers if item.split("/")[1] in listed]
+        skips = skips + utc_skips()
+    selected = {item.split("/", 1)[1] for item in not_skipped(identifiers, skips)}
+    if not selected:
+        raise NotComparable("nothing was selected")
+    return selected
+
+
+def bundle_tests(bundle: str) -> list[str]:
+    """Every test a result bundle holds an outcome for, as Class/method()."""
+    process = subprocess.run(["xcrun", "xcresulttool", "get", "test-results", "tests", "--path", bundle],
+                             capture_output=True, text=True, check=False, timeout=300)
+    try:
+        tests = json.loads(process.stdout)
+    except json.JSONDecodeError as error:
+        raise NotComparable(f"cannot read the tests in {bundle}: {process.stderr.strip() or error}") from error
+    found: list[str] = []
+
+    def walk(node: dict) -> None:
+        if node.get("nodeType") == "Test Case":
+            found.append(str(node.get("nodeIdentifier")))
+        else:
+            for child in node.get("children", []):
+                walk(child)
+
+    for node in tests.get("testNodes", []):
+        walk(node)
+    return found
+
+
+def differences(selected: set[str], ran: list[str]) -> list[str]:
+    """What keeps the tests that ran from being exactly the selected ones, once each."""
+    def some(names: list[str]) -> str:
+        return ", ".join(names[:5]) + (f" and {len(names) - 5} more" if len(names) > 5 else "")
+
+    seen: set[str] = set()
+    twice = sorted({name for name in ran if name in seen or seen.add(name)})  # type: ignore[func-returns-value]
+    return [f"{text}: {some(names)}" for text, names in (
+        ("selected but never ran", sorted(selected - seen)),
+        ("ran without being selected", sorted(seen - selected)),
+        ("ran twice", twice),
+    ) if names]
 
 
 def parse_header(line: str) -> tuple[str, int, int, int]:
@@ -137,11 +195,11 @@ def parse_header(line: str) -> tuple[str, int, int, int]:
     return match.group(1), int(match.group(2)), int(match.group(3)), int(match.group(4))
 
 
-def combine(headers: list[str], expected: int) -> tuple[str, bool]:
-    """One honest line for several halves: totals add up, and any failed half fails the whole run."""
+def combine(headers: list[str], problems: list[str]) -> tuple[str, bool]:
+    """One honest line for several halves: totals add up, and any failed half or problem fails the whole run."""
     total = skipped = failed = 0
-    ok = True
-    notes = []
+    ok = not problems
+    notes = list(problems)
     for index, header in enumerate(headers):
         try:
             status, count, skip, fail = parse_header(header.strip())
@@ -154,9 +212,6 @@ def combine(headers: list[str], expected: int) -> tuple[str, bool]:
         failed += fail
         if status != "PASS" or fail:
             ok = False
-    if total < expected:
-        ok = False
-        notes.append(f"the halves ran {total} tests but the bundle holds {expected}")
     status = "PASS" if ok else "FAIL"
     line = f"{status} {total} tests, {skipped} skipped, {failed} failed"
     if notes:
@@ -208,12 +263,11 @@ def main(argv: list[str] | None = None) -> int:
     args_cmd.add_argument("kind", choices=["a", "b", "utc-a", "utc-b"])
     sub.add_parser("check", help="fail if the lists are out of date")
     sub.add_parser("suggest-utc", help="print the classes the UTC list should hold")
-    combine_cmd = sub.add_parser("combine", help="add up half summaries")
-    combine_cmd.add_argument("--expected", type=int, required=True)
-    combine_cmd.add_argument("headers", nargs="+")
-    count_cmd = sub.add_parser("count", help="how many tests a pass must run, from an enumeration JSON file")
-    count_cmd.add_argument("json_file")
-    count_cmd.add_argument("mode", choices=["local", "utc"])
+    combine_cmd = sub.add_parser("combine", help="add up the halves' summaries and check that every selected test ran")
+    combine_cmd.add_argument("--tests", required=True, metavar="ENUM_JSON", help="what the bundle holds")
+    combine_cmd.add_argument("--mode", choices=["local", "utc"], default="local")
+    combine_cmd.add_argument("--skip", action="append", default=[], metavar="ARG", help="a -skip-testing: argument of the run")
+    combine_cmd.add_argument("--half", action="append", required=True, nargs=2, metavar=("SUMMARY", "BUNDLE"))
     timing_cmd = sub.add_parser("balance", help="suggest half A from a `tests` JSON file of a full run")
     timing_cmd.add_argument("json_file")
     ns = parser.parse_args(argv)
@@ -225,12 +279,15 @@ def main(argv: list[str] | None = None) -> int:
         print("\n".join(suggest_utc()))
         return 0
     if ns.command == "combine":
-        line, ok = combine(ns.headers, ns.expected)
+        try:
+            listed = enumerated_tests(json.loads(Path(ns.tests).read_text(encoding="utf-8")), set(test_classes()))
+            ran = [test for _, bundle in ns.half for test in bundle_tests(bundle)]
+            problems = differences(selected_tests(listed, ns.mode, ns.skip), ran)
+        except (NotComparable, OSError, json.JSONDecodeError, subprocess.TimeoutExpired) as error:
+            problems = [str(error)]
+        line, ok = combine([summary for summary, _ in ns.half], problems)
         print(line)
         return 0 if ok else 1
-    if ns.command == "count":
-        print(expected_count(json.loads(Path(ns.json_file).read_text()), ns.mode))
-        return 0
     if ns.command == "balance":
         durations = class_durations(json.loads(Path(ns.json_file).read_text()))
         print("\n".join(balance(durations)))

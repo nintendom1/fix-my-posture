@@ -75,7 +75,7 @@ final class SettingsResultsSnapshotTests: XCTestCase {
         for (label, size) in sizes {
             let result = try SnapshotHost.render(
                 content, frameId: "\(name)-\(label)", testCase: self, dynamicTypeSize: size,
-                settleSeconds: 0.8, colorScheme: .light
+                eases: true, colorScheme: .light
             )
             let data = try XCTUnwrap(result.image.pngData(), name)
             try data.write(to: directory.appendingPathComponent("\(name)-\(label).png"), options: .atomic)

@@ -66,7 +66,8 @@ final class TabMotionTests: XCTestCase {
         try await Task.sleep(for: .milliseconds(200))
 
         model.selected = .routines
-        try await Task.sleep(for: .milliseconds(800))
+        // Waits for the motion, not for a fixed time: a busy Mac took longer than 800 ms to start it.
+        for _ in 0..<200 where framesBeforeStart == nil { try await Task.sleep(for: .milliseconds(50)) }
 
         XCTAssertGreaterThanOrEqual(try XCTUnwrap(framesBeforeStart, "The motion never started"), 1,
                                     "No frame was drawn between the slow layout and the start")

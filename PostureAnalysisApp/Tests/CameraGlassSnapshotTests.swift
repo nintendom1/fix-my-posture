@@ -87,7 +87,7 @@ final class CameraGlassSnapshotTests: XCTestCase {
                     frame.ignoresSafeArea()
                     content
                 },
-                frameId: "\(name)-\(label)", testCase: self, settleSeconds: 0.3
+                frameId: "\(name)-\(label)", testCase: self, eases: true
             )
             let data = try XCTUnwrap(result.image.pngData(), name)
             try data.write(to: directory.appendingPathComponent("\(name)-\(label).png"), options: .atomic)

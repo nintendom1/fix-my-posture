@@ -49,7 +49,7 @@ final class StoryRatingViewTests: XCTestCase {
             testCase: self,
             size: size ?? screen,
             dynamicTypeSize: type,
-            settleSeconds: type.isAccessibilitySize ? 0.6 : 0
+            eases: type.isAccessibilitySize
         )
         URL(fileURLWithPath: #filePath)
             .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
@@ -123,8 +123,8 @@ final class StoryRatingViewTests: XCTestCase {
                 StoryRatingView(rating: rating(score: 5, grade: "A"), highlights: three, audio: audio) {}
                     .environment(\.reduceMotionRequest, instant),
                 frameId: "rating-fanfare-\(instant)", testCase: self,
-                motionPolicy: instant ? .reduced : .full, settleSeconds: 6,
-                until: { !audio.fanfares.isEmpty })
+                motionPolicy: instant ? .reduced : .full, until: { !audio.fanfares.isEmpty },
+                patience: 6)
             XCTAssertEqual(audio.fanfares, [.gradeReveal], "instant: \(instant)")
         }
     }
@@ -134,7 +134,7 @@ final class StoryRatingViewTests: XCTestCase {
         _ = try SnapshotHost.render(
             StoryRatingView(rating: rating(score: 0, grade: nil), highlights: [], audio: audio) {}
                 .environment(\.reduceMotionRequest, true),
-            frameId: "rating-no-fanfare", testCase: self, motionPolicy: .reduced, settleSeconds: 1)
+            frameId: "rating-no-fanfare", testCase: self, motionPolicy: .reduced, eases: true)
         XCTAssertEqual(audio.fanfares, [])
     }
 

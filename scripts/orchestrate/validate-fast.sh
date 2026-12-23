@@ -33,6 +33,10 @@ while (($#)); do
     esac
 done
 
+# Either variable asks for a deep run; `run_half` hands it to the local pass alone.
+[[ "${TEST_RUNNER_FMP_DEEP:-}" != 1 ]] || export FMP_DEEP=1
+unset TEST_RUNNER_FMP_DEEP
+
 run_start=$SECONDS
 stage_start=$SECONDS
 python_pid=""
@@ -129,7 +133,7 @@ if [[ "$checks_status" -ne 0 ]]; then
 fi
 python3 "$SPLIT" check || { echo "Error: the test lists are out of date."; exit 1; }
 
-# --- How many tests the bundle holds -------------------------------------------------------------------------------
+# --- Which tests the bundle holds ----------------------------------------------------------------------------------
 enum_json="$LOGS/validation-tests.json"
 rm -f "$enum_json"  # xcodebuild refuses to overwrite it
 xcodebuild test-without-building -project "$ROOT/PostureAnalysisApp.xcodeproj" -scheme PostureAnalysisApp \
@@ -185,9 +189,8 @@ wait_halves() { # wait_halves <pid a> <pid b>; sets WAIT_A and WAIT_B
 }
 
 run_pass() { # run_pass <mode>; prints the combined line, returns 0 when both halves pass and all tests ran
-    local mode="$1" kind_a kind_b expected
+    local mode="$1" kind_a kind_b
     if [[ "$mode" == "utc" ]]; then kind_a=utc-a; kind_b=utc-b; else kind_a=a; kind_b=b; fi
-    expected="$(python3 "$SPLIT" count "$enum_json" "$mode")"
     local bundle_a="$RESULTS/fast-$mode-a.xcresult" bundle_b="$RESULTS/fast-$mode-b.xcresult"
     local log_a="$LOGS/validation-$mode-a.log" log_b="$LOGS/validation-$mode-b.log"
     mkdir -p "$RESULTS"
@@ -200,7 +203,7 @@ run_pass() { # run_pass <mode>; prints the combined line, returns 0 when both ha
     status_a=$WAIT_A; status_b=$WAIT_B
     helper_pids=("${helper_pids[@]/$pid_a}"); helper_pids=("${helper_pids[@]/$pid_b}")
     mark "$mode tests (both halves)"
-    local headers=() failed=0 half bundle log status summary
+    local halves=() failed=0 half bundle log status summary
     local simulator
     for simulator in "$SIM_A" "$SIM_B"; do
         if ! runs_built_code "$simulator"; then
@@ -220,7 +223,7 @@ run_pass() { # run_pass <mode>; prints the combined line, returns 0 when both ha
             printf 'RUNNER_ERROR: xcresulttool could not be launched. log=%s\n' "$log" >&2
             return 2
         fi
-        headers+=("${summary%%$'\n'*}")
+        halves+=(--half "${summary%%$'\n'*}" "$bundle")
         if [[ "$summary" == *$'\n'* ]]; then printf '%s\n' "${summary#*$'\n'}"; fi
         if [[ "${!status}" -ne 0 ]]; then
             failed=1
@@ -229,12 +232,16 @@ run_pass() { # run_pass <mode>; prints the combined line, returns 0 when both ha
         fi
     done
     local combined=0
-    line="$(python3 "$SPLIT" combine --expected "$expected" "${headers[@]}")" || combined=1
+    line="$(python3 "$SPLIT" combine --tests "$enum_json" --mode "$mode" "${halves[@]}")" || combined=1
     printf '%s: %s logs=%s,%s\n' "$mode" "$line" "$LOGS/validation-$mode-a.log" "$LOGS/validation-$mode-b.log"
     local tier=short deep_only
     [[ "$mode" != "local" || "${FMP_DEEP:-}" != 1 ]] || tier=deep
     deep_only="$(cat "$log_a" "$log_b" | grep -c 'Test skipped - deep-only' || true)"
     printf '%s: %s run, %s deep-only skipped\n' "$mode" "$tier" "$deep_only"
+    if [[ "$tier" == deep && "$deep_only" -ne 0 ]]; then
+        failed=1
+        printf '%s: the tests did not know that this run is deep.\n' "$mode"
+    fi
     [[ "$failed" -eq 0 && "$combined" -eq 0 ]]
 }
 

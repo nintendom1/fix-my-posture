@@ -46,7 +46,7 @@ final class StoryPlayerViewTests: XCTestCase {
             size: size,
             dynamicTypeSize: type,
             motionPolicy: reduceMotion ? .reduced : .full,
-            settleSeconds: type.isAccessibilitySize ? 0.6 : 0
+            eases: type.isAccessibilitySize
         )
         StorySnapshotOutput.write(result.drawn, name: id)
         return result
@@ -492,7 +492,7 @@ final class StoryPlayerViewTests: XCTestCase {
                 let model = try DuoAuditManifest.storyModel(state: "chooserRoot", long: false)
                 let result = try SnapshotHost.render(
                     DuoAuditManifest.storyScreen(model, page: page, count: count), frameId: label, dynamicTypeSize: type,
-                    motionPolicy: .reduced, settleSeconds: 0.6, colorScheme: .light, chrome: chrome)
+                    motionPolicy: .reduced, eases: true, colorScheme: .light, chrome: chrome)
                 StorySnapshotOutput.write(result.drawn, name: label)
                 let box = try XCTUnwrap(result.snapshotMeasuredAnchors["story.workout"], label)
                 let row = try XCTUnwrap(result.snapshotMeasuredAnchors["story.close"], label)

@@ -127,7 +127,7 @@ final class DuoAuditTests: XCTestCase {
         let pictures = Self.savesPictures
         let key = "\(state.key)-\(fixture.name)-\(Self.sizeName(size))"
         let screen = SnapshotHost.open(try state.make(fixture, size), dynamicTypeSize: size,
-                                       settleSeconds: state.settleSeconds, colorScheme: state.colorScheme, chrome: chrome)
+                                       eases: state.eases, colorScheme: state.colorScheme, chrome: chrome)
         defer { screen.close() }
         let result = screen.result
         let context = AuditContext(fixture: fixture, records: result.records, layouts: result.layouts)
@@ -165,7 +165,7 @@ final class DuoAuditTests: XCTestCase {
             try FileManager.default.createDirectory(at: url, withIntermediateDirectories: true)
             // The audit judges pixels at scale 1; the picture is a render of its own, at 2.
             let sharp = try SnapshotHost.render(try state.make(fixture, size), frameId: "duo-audit-\(key)-picture",
-                                                dynamicTypeSize: size, settleSeconds: state.settleSeconds,
+                                                dynamicTypeSize: size, eases: state.eases,
                                                 colorScheme: state.colorScheme, chrome: chrome, imageScale: 2)
             let image = DuoHardwareOverlay.compose(sharp.image, chrome: chrome)
             try image.pngData()?.write(to: url.appendingPathComponent("\(key).png"), options: .atomic)

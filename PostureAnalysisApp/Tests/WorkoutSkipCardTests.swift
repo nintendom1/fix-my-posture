@@ -194,7 +194,7 @@ final class WorkoutSkipCardTests: XCTestCase {
                 try SnapshotHost.render(
                     WorkoutCameraFixtures.screen(frameID: "camera-active", chrome: chrome, direction: direction,
                                                  isVoiceOverRunning: { true }, skipCardStartsOpen: true),
-                    frameId: "skip-card-direction-\(posture)-\(direction)", dynamicTypeSize: .large, settleSeconds: 0.5,
+                    frameId: "skip-card-direction-\(posture)-\(direction)", dynamicTypeSize: .large, eases: true,
                     chrome: chrome).records
             }
             let usual = try records(.leftToRight), mirrored = try records(.rightToLeft)
@@ -283,7 +283,7 @@ final class WorkoutSkipCardTests: XCTestCase {
             change { _ = button.accessibilityActivate() }
             self.run(0.2)
             XCTAssertEqual(self.offered(root), Self.labels, "still open before the wait is over")
-            self.wait { self.offered(root).isEmpty }
+            self.wait(for: "the card to close") { self.offered(root).isEmpty }
             XCTAssertEqual(self.offered(root), [])
             XCTAssertEqual(inputs.intents, [])
         }
@@ -305,7 +305,7 @@ final class WorkoutSkipCardTests: XCTestCase {
                     NotificationCenter.default.post(name: voiceOver ? UIAccessibility.voiceOverStatusDidChangeNotification
                                                         : UIAccessibility.switchControlStatusDidChangeNotification, object: nil)
                 }
-                self.wait { self.offered(root).isEmpty }
+                self.wait(for: "the card to close") { self.offered(root).isEmpty }
                 XCTAssertEqual(self.offered(root), [], voiceOver ? "VoiceOver off" : "Switch Control off")
                 if !self.offered(root).isEmpty { change { _ = button.accessibilityActivate() } }
             }
@@ -321,7 +321,7 @@ final class WorkoutSkipCardTests: XCTestCase {
             change { _ = title.accessibilityActivate() }
             XCTAssertNotNil(screen.presentedViewController, "open")
             change { inputs.posture = "book" }
-            self.wait { screen.presentedViewController == nil }
+            self.wait(for: "the menu to close") { screen.presentedViewController == nil }
             XCTAssertNil(screen.presentedViewController, "closed by the fold")
             change { inputs.posture = "flat" }
             self.run(0.3)
@@ -344,7 +344,7 @@ final class WorkoutSkipCardTests: XCTestCase {
         return try SnapshotHost.render(
             WorkoutCameraFixtures.screen(frameID: frameID, chrome: chrome, isVoiceOverRunning: { true }, alone: alone,
                                          skipCardStartsOpen: open),
-            frameId: name ?? "skip-card-\(posture)-\(frameID)-\(open)", dynamicTypeSize: size, settleSeconds: 0.5,
+            frameId: name ?? "skip-card-\(posture)-\(frameID)-\(open)", dynamicTypeSize: size, eases: true,
             chrome: chrome, imageScale: imageScale)
     }
 
@@ -579,10 +579,12 @@ final class WorkoutSkipCardTests: XCTestCase {
         RunLoop.main.run(until: Date(timeIntervalSinceNow: seconds))
     }
 
-    /// Runs until `condition` holds, for up to 3 s.
-    private func wait(until condition: () -> Bool) {
-        let end = Date(timeIntervalSinceNow: 3)
-        while !condition(), Date() < end { run(0.02) }
+    private func wait(for what: String, line: UInt = #line, _ condition: () -> Bool) {
+        AtRest.until(what, line: line) { _ in
+            if condition() { return true }
+            run(0.02)
+            return false
+        }
     }
 
     private func button(_ root: NSObject) throws -> NSObject {

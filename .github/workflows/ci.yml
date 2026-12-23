@@ -7,14 +7,12 @@ on:
     paths-ignore:
       - '**/*.md'
       - '**/*.mdx'
-      - '**/*.txt'
   pull_request:
     # Run for every base branch so stacked PRs are validated too.
-    # Skip only when ALL changed files are Markdown or text files.
+    # Skip only when ALL changed files are Markdown. Text files hold the test lists (scripts/orchestrate/*.txt).
     paths-ignore:
       - '**/*.md'
       - '**/*.mdx'
-      - '**/*.txt'
 
 permissions:
   contents: read
