@@ -143,8 +143,7 @@ struct TrainHomeScreen: View {
         }
         .preferredColorScheme(.light)
         .presentationDetents([.medium, .large])
-        .presentationCornerRadius(28)
-        .presentationBackground(RePhaseColors.porcelain)
+        .fullWidthSheet(background: RePhaseColors.porcelain, cornerRadius: 28)
     }
 
     private var routinePickerBinding: Binding<Bool> {

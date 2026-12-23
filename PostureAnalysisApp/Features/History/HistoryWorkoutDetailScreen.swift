@@ -77,6 +77,7 @@ struct HistoryWorkoutDetailScreen: View {
                     record = updated
                 }
             }
+            .fullWidthSheet()
             .presentationDetents([.medium])
         }
         .lightMenuScreen()

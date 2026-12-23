@@ -663,6 +663,8 @@
 		A10000012B00000000013079 /* OrientationPolicy.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000012B00000000013079 /* OrientationPolicy.swift */; };
 		A10000012B00000000013080 /* TentModeTests.swift in TestSources */ = {isa = PBXBuildFile; fileRef = B10000012B00000000013080 /* TentModeTests.swift */; };
 		A10000012B00000000013081 /* HomeLargestTextTests.swift in TestSources */ = {isa = PBXBuildFile; fileRef = B10000012B00000000013081 /* HomeLargestTextTests.swift */; };
+		A10000012B00000000013082 /* FullWidthSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000012B00000000013082 /* FullWidthSheet.swift */; };
+		A10000012B00000000013083 /* FullWidthSheetTests.swift in TestSources */ = {isa = PBXBuildFile; fileRef = B10000012B00000000013083 /* FullWidthSheetTests.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -1334,6 +1336,8 @@
 		B10000012B00000000013079 /* OrientationPolicy.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OrientationPolicy.swift; sourceTree = "<group>"; };
 		B10000012B00000000013080 /* TentModeTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TentModeTests.swift; sourceTree = "<group>"; };
 		B10000012B00000000013081 /* HomeLargestTextTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HomeLargestTextTests.swift; sourceTree = "<group>"; };
+		B10000012B00000000013082 /* FullWidthSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FullWidthSheet.swift; sourceTree = "<group>"; };
+		B10000012B00000000013083 /* FullWidthSheetTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FullWidthSheetTests.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -1710,6 +1714,7 @@
 				B10000012B00000000013078 /* PictureSwitchTests.swift */,
 				B10000012B00000000013080 /* TentModeTests.swift */,
 				B10000012B00000000013081 /* HomeLargestTextTests.swift */,
+				B10000012B00000000013083 /* FullWidthSheetTests.swift */,
 			);
 			path = Tests;
 			sourceTree = "<group>";
@@ -1954,6 +1959,7 @@
 				B10000012B00000000013032 /* CameraGlass.swift */,
 				B10000012B00000000013058 /* WindowShape.swift */,
 				B10000012B00000000013059 /* WindowShapeReader.swift */,
+				B10000012B00000000013082 /* FullWidthSheet.swift */,
 			);
 			path = DesignSystem;
 			sourceTree = "<group>";
@@ -3150,6 +3156,7 @@
 				A10000012B00000000013076 /* CameraCapturePlan.swift in Sources */,
 				A10000012B00000000013077 /* ShapedCamera.swift in Sources */,
 				A10000012B00000000013079 /* OrientationPolicy.swift in Sources */,
+				A10000012B00000000013082 /* FullWidthSheet.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -3400,6 +3407,7 @@
 				A10000012B00000000013078 /* PictureSwitchTests.swift in TestSources */,
 				A10000012B00000000013080 /* TentModeTests.swift in TestSources */,
 				A10000012B00000000013081 /* HomeLargestTextTests.swift in TestSources */,
+				A10000012B00000000013083 /* FullWidthSheetTests.swift in TestSources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

@@ -78,7 +78,7 @@ enum TabBarBounce {
             .flatMap(\.windows)
         for window in windows {
             guard let tabBar = tabBar(in: window) else { continue }
-            symbolView(in: tabBar, at: index)?.addSymbolEffect(.bounce)
+            symbolViews(in: tabBar, at: index).forEach { $0.addSymbolEffect(.bounce) }
             return
         }
     }
@@ -93,16 +93,25 @@ enum TabBarBounce {
         return nil
     }
 
-    /// The symbol image view of the item at `index`, counted in reading order.
+    /// The symbol image views of the item at `index`, counted in reading order. Usually one; a glass bar (iOS 26 and
+    /// later) draws its row of items twice, plain and through the lens over the selected tab, and both must move.
     @MainActor
-    static func symbolView(in tabBar: UITabBar, at index: Int) -> UIImageView? {
-        var buttons = tabBar.subviews
-            .filter { $0 is UIControl }
-            .sorted { $0.frame.minX < $1.frame.minX }
-        if tabBar.effectiveUserInterfaceLayoutDirection == .rightToLeft { buttons.reverse() }
-        // Any other set of controls means an unfamiliar bar: better no bounce than the wrong item.
-        guard buttons.count == AppTab.allCases.count, buttons.indices.contains(index) else { return nil }
-        return firstSymbolView(in: buttons[index])
+    static func symbolViews(in tabBar: UITabBar, at index: Int) -> [UIImageView] {
+        let isRightToLeft = tabBar.effectiveUserInterfaceLayoutDirection == .rightToLeft
+        return itemRows(in: tabBar).compactMap { row in
+            var buttons = row.sorted { $0.frame.minX < $1.frame.minX }
+            if isRightToLeft { buttons.reverse() }
+            return buttons.indices.contains(index) ? firstSymbolView(in: buttons[index]) : nil
+        }
+    }
+
+    /// Every view's own controls, where there is exactly one per tab. Any other set of controls means an unfamiliar
+    /// bar: better no bounce than the wrong item.
+    @MainActor
+    private static func itemRows(in view: UIView) -> [[UIView]] {
+        let controls = view.subviews.filter { $0 is UIControl }
+        if controls.count == AppTab.allCases.count { return [controls] }
+        return view.subviews.flatMap { itemRows(in: $0) }
     }
 
     @MainActor

@@ -137,9 +137,7 @@ struct WorkoutCameraScreen: View {
                     onKeepGoing: { confirmingEnd = false }
                 )
                 .presentationDetents([.height(380), .large])
-                .presentationCornerRadius(32)
-                .presentationDragIndicator(.hidden)
-                .presentationBackground(RePhaseColors.porcelain)
+                .fullWidthSheet(background: RePhaseColors.porcelain, cornerRadius: 32, showsGrabber: false)
             }
             .onAppear { toolbarVisibility.onAppear() }
             .onDisappear { toolbarVisibility.disappear() }

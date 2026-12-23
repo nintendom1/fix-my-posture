@@ -53,13 +53,16 @@ struct AssessmentScreen: View {
                     },
                     onCancel: { showLandmarkEditor = false }
                 )
+                .fullWidthSheet()
             } else {
                 ContentUnavailableView("Photo Unavailable", systemImage: "photo")
                     .lightMenuScreen()
+                    .fullWidthSheet()
             }
         }
         .sheet(isPresented: $showDeveloperDiagnostics) {
             DeveloperDebugView(assessment: viewModel.assessment, processingDuration: 0)
+                .fullWidthSheet()
         }
     }
 
