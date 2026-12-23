@@ -201,6 +201,32 @@ final class WorkoutCoachModelTests: XCTestCase {
         XCTAssertEqual(tiltLines(), 1)
     }
 
+    func testTheModelSpeaksTheTentTiltCueOnlyWhileInTentShape() {
+        let harness = WorkoutCoachHarness.make(preferences: InMemoryPreferences())
+        harness.model.onAppear(isApplicationActive: true)
+        harness.camera.emit(.running)
+        let tent = "Fold the phone a little more"
+        let ordinary = "Your phone is tilted. Stand it upright so your reps are measured accurately."
+        func count(_ text: String) -> Int { harness.speech.utterances.filter { $0.text == text }.count }
+
+        harness.model.windowShape = .shortWide
+        harness.tilt.latestTilt = PhoneTilt(pitchDegrees: 40)
+        harness.scheduler.advance(by: 2)
+        XCTAssertTrue(harness.model.isPhoneTilted)
+        XCTAssertEqual(count(tent), 1, "Tent shape speaks the fold wording.")
+        XCTAssertEqual(count(ordinary), 0)
+
+        harness.model.windowShape = .phone
+        harness.tilt.latestTilt = PhoneTilt(pitchDegrees: 2)
+        harness.scheduler.advance(by: 1)
+        XCTAssertFalse(harness.model.isPhoneTilted)
+        harness.scheduler.advance(by: 30)   // past the warning's rate limit
+        harness.tilt.latestTilt = PhoneTilt(pitchDegrees: 40)
+        harness.scheduler.advance(by: 2)
+        XCTAssertEqual(count(ordinary), 1, "An ordinary shape gives the ordinary cue again.")
+        XCTAssertEqual(count(tent), 1)
+    }
+
     func testHalfFoldingClearsTheTiltWarningAndKeepsItQuiet() {
         let harness = WorkoutCoachHarness.make(preferences: InMemoryPreferences())
         harness.model.onAppear(isApplicationActive: true)

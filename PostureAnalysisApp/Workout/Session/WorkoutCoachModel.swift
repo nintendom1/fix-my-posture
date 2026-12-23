@@ -105,7 +105,9 @@ final class WorkoutCoachModel: WorkoutCoachViewModeling {
     /// True while a foldable is half open. The phone leans on purpose then, so the tilt warning has no pitch to judge.
     @ObservationIgnored var isHalfFolded = false
     /// The window's shape, which sets the tilt limits and wording (tent mode leans on purpose).
-    @ObservationIgnored var windowShape: WindowShape = .phone
+    @ObservationIgnored var windowShape: WindowShape = .phone {
+        didSet { session.isTentMode = windowShape == .shortWide }
+    }
     @ObservationIgnored private let voice: VoiceControlling?
     @ObservationIgnored private let preferences: any AppPreferencesStoring
     @ObservationIgnored private let clock: Clock

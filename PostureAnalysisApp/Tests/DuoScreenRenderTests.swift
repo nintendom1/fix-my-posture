@@ -5,6 +5,17 @@ import UIKit
 import XCTest
 @testable import PostureAnalysisApp
 
+private struct ChooserStyleHost: View {
+    let style: StoryChoicesStyle
+    let entries: [StoryWorkoutEntry]
+    var body: some View {
+        StoryWorkoutChooser(exercises: entries, page: .quickStart, onLaunch: { _ in }, onNotToday: {})
+            .environment(\.storyChoicesStyle, style)
+            // The story gives the big chooser a box of its own, as the real layout does.
+            .frame(width: 600, height: 700)
+    }
+}
+
 @Observable
 final class ShapeBox {
     var shape: WindowShape = .phone
@@ -35,6 +46,18 @@ struct Host: View {
 }
 
 
+/// A panel around a probe, floating or not as the box says.
+struct PanelHost: View {
+    let box: ShapeBox
+    let probe: Probe
+    let isNarration: Bool
+    var body: some View {
+        var floats = false
+        if case .wide = box.shape { floats = true }
+        return ProbeView(probe: probe).modifier(DialoguePanelStyle(isNarration: isNarration, floats: floats))
+    }
+}
+
 /// Home, the story and the rating screen drawn in each foldable shape. The anchors keep clear of the fold, the gutter
 /// and the dock strip, and folding mid-line or at the chooser keeps what the person was doing.
 @MainActor
@@ -51,12 +74,19 @@ final class DuoScreenRenderTests: XCTestCase {
          ("wide", .wide(gutter: nil), wideSize, EdgeInsets(top: 0, leading: 0, bottom: 34, trailing: 84)),
          ("book", .wide(gutter: gutter), wideSize, EdgeInsets(top: 0, leading: 0, bottom: 34, trailing: 84)),
          ("laptop", .laptop(fold: fold), uprightSize, EdgeInsets(top: 82, leading: 0, bottom: 34, trailing: 0)),
-         ("tent", .shortWide, tentSize, EdgeInsets(top: 0, leading: 0, bottom: 34, trailing: 84))]
+         ("tent", .shortWide, tentSize, EdgeInsets(top: 0, leading: 0, bottom: 34, trailing: 84)),
+         // Turned the other way: the dock strip is on the left.
+         ("tentleft", .shortWide, tentSize, EdgeInsets(top: 0, leading: 84, bottom: 34, trailing: 0))]
     }
 
     private func save(_ image: UIImage, _ name: String) {
-        // Tent pictures are named tent-<screen>.
-        let name = name.contains("tent") ? "tent-" + name.replacingOccurrences(of: "-tent", with: "") : name
+        // Tent pictures are named tent-<screen>, and tentleft-<screen> with the strip on the left.
+        var name = name
+        if name.contains("-tentleft") {
+            name = "tentleft-" + name.replacingOccurrences(of: "-tentleft", with: "")
+        } else if name.contains("tent") {
+            name = "tent-" + name.replacingOccurrences(of: "-tent", with: "")
+        }
         let url = URL(fileURLWithPath: #filePath)
             .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
             .appendingPathComponent("build/design/duo", isDirectory: true)
@@ -97,10 +127,74 @@ final class DuoScreenRenderTests: XCTestCase {
         return model
     }
 
+    /// F1: a scene that can't play has its own solid panel wherever the floor steps aside.
+    @MainActor
+    func testFailedSceneIsSolidWhereFloorStepsAside() throws {
+        for item in shapes where ["short", "tent", "tentleft"].contains(item.name) {
+            let model = try storyModel(at: "n06")
+            model.resume(scene: "gone", node: nil, picks: [:], result: nil)
+            guard case .failed = model.phase else { return XCTFail("the scene should fail") }
+            let result = try SnapshotHost.render(
+                ZStack {
+                    RePhaseColors.porcelain.ignoresSafeArea()
+                    StoryPlayerView(model: model, safeInsets: item.insets, onClose: {}) { self.chooser() }
+                        .ignoresSafeArea()
+                }
+                .environment(\.windowShape, item.shape),
+                frameId: "duo-story-\(item.name)-failed", testCase: self, size: item.size,
+                motionPolicy: .reduced, colorScheme: .light)
+            let anchors = result.snapshotMeasuredAnchors
+            let panel = try XCTUnwrap(anchors["story.problem"], "\(item.name): the problem panel is drawn")
+            XCTAssertNotNil(anchors["story.floor.hidden"], "\(item.name): the floor steps aside")
+            XCTAssertNil(anchors["story.floor"], "\(item.name): one surface")
+            let solid = try XCTUnwrap(anchors["story.problem.solid"], "\(item.name): the panel has its own porcelain")
+            XCTAssertEqual(solid.minY, panel.minY, accuracy: 1, item.name)
+            XCTAssertEqual(solid.maxY, panel.maxY, accuracy: 1, item.name)
+        }
+    }
+
     private func chooser() -> some View {
         StoryWorkoutChooser(today: StoryWorkoutEntry(title: "Today's Session", option: .todaySession),
                             routines: [StoryWorkoutEntry(title: "Upper Body", option: .routine(UUID()))],
                             onLaunch: { _ in }, onNotToday: {})
+    }
+
+    /// F6: changing between the standard and big chooser keeps the same scroll view and its offset.
+    @MainActor
+    func testChooserKeepsItsScrollViewAcrossShapeChanges() throws {
+        let entries = (0..<30).map { StoryWorkoutEntry(title: "Exercise \($0)", option: .routine(UUID())) }
+        let window = UIWindow(frame: CGRect(x: 0, y: 0, width: 669, height: 951))
+        let controller = UIHostingController(rootView: ChooserStyleHost(style: .standard, entries: entries))
+        window.rootViewController = controller
+        window.makeKeyAndVisible()
+        func settle() {
+            RunLoop.main.run(until: Date().addingTimeInterval(0.4))
+            window.layoutIfNeeded()
+        }
+        func scrollViews(_ view: UIView) -> [UIScrollView] {
+            (view as? UIScrollView).map { [$0] + [] } ?? view.subviews.flatMap(scrollViews)
+        }
+        settle()
+        window.layoutIfNeeded()
+        let before = try XCTUnwrap(scrollViews(controller.view).first)
+        before.contentOffset.y = 120
+        settle()
+        XCTAssertEqual(before.contentOffset.y, 120, accuracy: 0.5, "the list can scroll")
+        for style in [StoryChoicesStyle.wide, .tent, .standard] {
+            controller.rootView = ChooserStyleHost(style: style, entries: entries)
+            controller.view.setNeedsLayout()
+            settle()
+            settle()
+            let after = try XCTUnwrap(scrollViews(controller.view).first)
+            if style == .wide {
+                XCTAssertGreaterThan(after.frame.height, 400, "the big style applied")
+            } else if style == .standard {
+                XCTAssertEqual(after.frame.height, 190, accuracy: 1, "the standard style applied")
+            }
+            XCTAssertTrue(after === before, "\(style) kept the scroll view")
+            XCTAssertEqual(after.contentOffset.y, 120, accuracy: 0.5, "\(style) kept the scroll position")
+        }
+        window.isHidden = true
     }
 
     // MARK: Home
@@ -117,6 +211,7 @@ final class DuoScreenRenderTests: XCTestCase {
                 }
                 // The dock strip on the right is a safe area on the phone.
                 .safeAreaPadding(.trailing, item.insets.trailing)
+                .safeAreaPadding(.leading, item.insets.leading)
                 .environment(\.windowShape, item.shape),
                 frameId: "duo-home-\(item.name)", testCase: self, size: item.size, motionPolicy: .reduced,
                 settleSeconds: 0.3)
@@ -133,13 +228,17 @@ final class DuoScreenRenderTests: XCTestCase {
                 }
                 XCTAssertNotNil(anchors["train.hero.continue"], item.name)
             case .shortWide:
-                let columnX = item.size.width * StoryLayout.tentPictureShare
+                // The phone arrangement: nothing reaches into the dock strip, on either side.
+                let low = item.insets.leading, high = item.size.width - item.insets.trailing
                 for name in buttons + ["train.adaptive", "train.quickStart.title"] {
                     guard let frame = anchors[name] else { continue }
-                    XCTAssertGreaterThanOrEqual(frame.minX, columnX - 0.5, "tent: \(name) is in the column")
-                    XCTAssertLessThanOrEqual(frame.maxX, item.size.width - 84 + 0.5, "tent: \(name) clears the dock")
+                    XCTAssertGreaterThanOrEqual(frame.minX, low - 0.5, "\(item.name): \(name) clears the dock")
+                    XCTAssertLessThanOrEqual(frame.maxX, high + 0.5, "\(item.name): \(name) clears the dock")
                 }
-                XCTAssertNotNil(anchors["train.hero.continue"], "tent")
+                XCTAssertNotNil(anchors["train.hero.continue"], item.name)
+                if let button = anchors["train.hero.continue"] {
+                    XCTAssertLessThan(button.maxY, 0.7 * item.size.height, "\(item.name): Continue Story shows at the top")
+                }
             case .laptop(let band):
                 if let hero = anchors["train.hero"] {
                     XCTAssertLessThanOrEqual(hero.maxY, band.minY - StoryLayout.foldMargin + 0.5,
@@ -190,7 +289,13 @@ final class DuoScreenRenderTests: XCTestCase {
                     if case .wide(let gap?) = item.shape {
                         XCTAssertFalse(frame.intersects(gap), "\(item.name) \(name): \(id) crosses the gutter")
                     }
-                    if case .laptop = item.shape {} else {
+                    // The controls stand in the strip when sideways; everything else clears it.
+                    let inStrip: Bool
+                    switch item.shape {
+                    case .wide, .shortWide, .short: inStrip = controls.contains(id)
+                    default: inStrip = false
+                    }
+                    if case .laptop = item.shape {} else if !inStrip {
                         XCTAssertLessThanOrEqual(frame.maxX, item.size.width - item.insets.trailing + 0.5,
                                                  "\(item.name) \(name): \(id) clears the dock")
                     }
@@ -214,24 +319,97 @@ final class DuoScreenRenderTests: XCTestCase {
                     }
                 }
                 if case .shortWide = item.shape {
-                    let columnX = item.size.width * StoryLayout.tentPictureShare
                     let present = controls.compactMap { id in anchors[id].map { (id, $0) } }
-                    // At the chooser the row keeps only Close and History, as in every shape.
-                    XCTAssertEqual(present.count, name == "line" ? 5 : 2, "tent \(name): the controls are drawn")
+                    // At the chooser the column keeps only Close and History, as in every shape.
+                    XCTAssertEqual(present.count, name == "line" ? 5 : 2, "\(item.name) \(name): the controls are drawn")
+                    let strip = item.insets.leading > 0
                     for (index, first) in present.enumerated() {
-                        XCTAssertGreaterThanOrEqual(first.1.minX, columnX - 0.5, "tent \(name): \(first.0) is in the column")
+                        let edge = strip ? first.1.minX : first.1.minX - (item.size.width - item.insets.trailing)
+                        XCTAssertGreaterThanOrEqual(first.1.minY, 0, "\(item.name) \(name): \(first.0) is on screen")
+                        XCTAssertLessThanOrEqual(first.1.maxY, item.size.height, "\(item.name) \(name): \(first.0) is on screen")
+                        XCTAssertEqual(edge, 20, accuracy: 1, "\(item.name) \(name): \(first.0) is centred in the strip")
                         for second in present[(index + 1)...] {
-                            XCTAssertFalse(first.1.intersects(second.1), "tent \(name): \(first.0) overlaps \(second.0)")
+                            XCTAssertFalse(first.1.intersects(second.1), "\(item.name) \(name): \(first.0) overlaps \(second.0)")
+                        }
+                        for id in ["story.dialogue", "story.workout"] {
+                            if let block = anchors[id] {
+                                XCTAssertFalse(first.1.intersects(block), "\(item.name) \(name): \(first.0) overlaps \(id)")
+                            }
                         }
                     }
                     if name == "workout" {
                         let panel = try XCTUnwrap(anchors["story.workout"], "tent: the chooser")
-                        XCTAssertGreaterThanOrEqual(panel.minX, columnX - 0.5)
                         XCTAssertLessThanOrEqual(panel.maxY, item.size.height + 0.5)
-                        XCTAssertNotNil(anchors["story.sprite"], "she stays on the left at the chooser")
+                        XCTAssertLessThanOrEqual(panel.height, 0.45 * item.size.height + 0.5)
+                        let touch = ["story.workout.today", "story.workout.routines", "story.workout.quickStart",
+                                     "story.workout.notToday", "story.workout.neverMind"]
+                            .compactMap { anchors[$0] }
+                        XCTAssertEqual(touch.count, 5, "tent: all five choices are drawn")
+                        // The default root card hugs its buttons with the big chooser's 12 pt padding, not a fixed box.
+                        let top = touch.map(\.minY).min() ?? 0
+                        let bottom = touch.map(\.maxY).max() ?? 0
+                        XCTAssertEqual(panel.minY, top - 12, accuracy: 1.5, "tent: the card starts 12 pt above its buttons")
+                        XCTAssertEqual(panel.maxY, bottom + 12, accuracy: 1.5, "tent: the card ends 12 pt below its buttons")
+                        // One surface: the card carries the porcelain and the floor has stepped aside.
+                        XCTAssertNil(anchors["story.floor"], "tent: no floor shows behind the chooser")
+                        XCTAssertNotNil(anchors["story.floor.hidden"], "tent: the floor is the one that faded")
+                        let solid = try XCTUnwrap(anchors["story.workout.solid"], "tent: the card has its own porcelain")
+                        XCTAssertEqual(solid.minY, panel.minY, accuracy: 1)
+                        XCTAssertEqual(solid.maxY, panel.maxY, accuracy: 1)
+                        for frame in touch {
+                            XCTAssertGreaterThanOrEqual(frame.height, 44 - 0.5)
+                            XCTAssertFalse(frame.intersects(anchors["story.close"] ?? .null), "tent: clear of the dock column")
+                        }
+                        if let sprite = anchors["story.sprite"] {
+                            XCTAssertLessThanOrEqual(sprite.minY + 0.35 * sprite.height, panel.minY,
+                                                     "tent: her face is above the chooser")
+                        }
+                        XCTAssertNotNil(anchors["story.sprite"], "she stays at the chooser")
+                    }
+                }
+                if case .short = item.shape {
+                    // Closed: the controls stand in the dock strip below the clock block (382, 0, 84, 174).
+                    let present = controls.compactMap { id in anchors[id].map { (id, $0) } }
+                    XCTAssertEqual(present.count, name == "line" ? 5 : 2, "\(item.name) \(name): the controls are drawn")
+                    XCTAssertEqual(anchors["story.floor.hidden"] != nil, name == "workout", "closed: the floor fades at the chooser")
+                    for (index, first) in present.enumerated() {
+                        XCTAssertGreaterThanOrEqual(first.1.minX, 382 - 0.5, "\(first.0) is in the strip")
+                        XCTAssertLessThanOrEqual(first.1.maxX, 466 + 0.5, "\(first.0)")
+                        XCTAssertGreaterThanOrEqual(first.1.minY, 174 + 12 - 0.5, "\(first.0) is below the clock block")
+                        XCTAssertLessThanOrEqual(first.1.maxY, 678 - 34, "\(first.0)")
+                        for second in present[(index + 1)...] {
+                            XCTAssertFalse(first.1.intersects(second.1), "\(first.0) overlaps \(second.0)")
+                        }
+                    }
+                }
+                if case .wide = item.shape {
+                    let present = controls.compactMap { id in anchors[id].map { (id, $0) } }
+                    XCTAssertEqual(present.count, name == "line" ? 5 : 2, "\(item.name) \(name): the controls are drawn")
+                    for (index, first) in present.enumerated() {
+                        XCTAssertGreaterThanOrEqual(first.1.minX, item.size.width - 84 - 0.5,
+                                                    "\(item.name) \(name): \(first.0) is in the strip")
+                        XCTAssertLessThanOrEqual(first.1.maxX, item.size.width + 0.5, "\(first.0)")
+                        XCTAssertGreaterThanOrEqual(first.1.minY, 124 + 12 - 0.5,
+                                                    "\(item.name) \(name): \(first.0) is below the clock block")
+                        XCTAssertLessThanOrEqual(first.1.maxY, item.size.height - 34, "\(first.0)")
+                        for second in present[(index + 1)...] {
+                            XCTAssertFalse(first.1.intersects(second.1), "\(first.0) overlaps \(second.0)")
+                        }
+                    }
+                    for id in ["story.dialogue", "story.workout"] {
+                        if let block = anchors[id] {
+                            XCTAssertGreaterThanOrEqual(block.minX, 0.42 * item.size.width - 0.5, "\(item.name) \(name): \(id)")
+                            XCTAssertGreaterThanOrEqual(block.minY, 70 - 0.5, "\(item.name) \(name): \(id) is below the cutout")
+                        }
                     }
                 }
                 if case .wide = item.shape, name == "workout" {
+                    let panel = try XCTUnwrap(anchors["story.workout"], "wide: the chooser")
+                    XCTAssertLessThanOrEqual(panel.height, 0.45 * item.size.height + 0.5, "wide: capped at 45%")
+                    XCTAssertGreaterThan(panel.height, 250, "wide: a big box")
+                    for id in ["story.workout.today", "story.workout.quickStart"] {
+                        if let button = anchors[id] { XCTAssertGreaterThanOrEqual(button.height, 64 - 0.5, id) }
+                    }
                     XCTAssertNotNil(anchors["story.sprite"], "she stays on the left at the chooser")
                 }
             }
@@ -322,5 +500,25 @@ final class DuoScreenRenderTests: XCTestCase {
             XCTAssertEqual(model.phase, .awaitingWorkout)
         }
         window.isHidden = true
+    }
+
+    /// The dialogue's scroll view sits inside this panel: it must be the same view whether the text floats or not, or a
+    /// fold or a turn mid-line loses the scroll position (Sol F2).
+    func testTheDialogueKeepsItsViewWhenTheTextStartsAndStopsFloating() async throws {
+        for isNarration in [false, true] {
+            let box = ShapeBox()
+            let probe = Probe()
+            let controller = UIHostingController(rootView: PanelHost(box: box, probe: probe, isNarration: isNarration))
+            let window = UIWindow(frame: CGRect(origin: .zero, size: wideSize))
+            window.rootViewController = controller
+            window.makeKeyAndVisible()
+            try await Task.sleep(nanoseconds: 150_000_000)
+            for shape in [WindowShape.wide(gutter: nil), .phone, .wide(gutter: gutter), .shortWide] {
+                box.shape = shape
+                try await Task.sleep(nanoseconds: 150_000_000)
+            }
+            XCTAssertEqual(probe.tokens.count, 1, "narration \(isNarration): one view through every change of shape")
+            window.isHidden = true
+        }
     }
 }

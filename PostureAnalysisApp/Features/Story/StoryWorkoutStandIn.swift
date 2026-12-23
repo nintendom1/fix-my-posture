@@ -3,6 +3,28 @@ import SwiftUI
 /// The workout step's chooser, shown while the scene waits: Today's Session, a routine, Quick Start, today's unused
 /// workout, or "Not today". Every list has Back at its top, and the first page has "Never mind", which leaves the
 /// step without recording anything; both stay put while the choices scroll.
+private struct StoryChoicesStyleKey: EnvironmentKey {
+    static let defaultValue = StoryChoicesStyle.standard
+}
+
+private struct StoryChoicesSolidKey: EnvironmentKey {
+    static let defaultValue = false
+}
+
+extension EnvironmentValues {
+    /// True when the chooser carries its own solid porcelain, because the ground is not under it.
+    var storyChoicesSolid: Bool {
+        get { self[StoryChoicesSolidKey.self] }
+        set { self[StoryChoicesSolidKey.self] = newValue }
+    }
+
+    /// How large the chooser is drawn: as on a phone, or in the big box of tent mode and the sideways windows.
+    var storyChoicesStyle: StoryChoicesStyle {
+        get { self[StoryChoicesStyleKey.self] }
+        set { self[StoryChoicesStyleKey.self] = newValue }
+    }
+}
+
 struct StoryWorkoutChooser: View {
     enum Page { case root, routines, quickStart }
 
@@ -17,6 +39,8 @@ struct StoryWorkoutChooser: View {
     var onNeverMind: () -> Void = {}
 
     @State private var page = Page.root
+    @Environment(\.storyChoicesStyle) private var style
+    @Environment(\.storyChoicesSolid) private var solid
 
     init(today: StoryWorkoutEntry? = nil, routines: [StoryWorkoutEntry] = [], exercises: [StoryWorkoutEntry] = [],
          unused: [WorkoutRecord] = [], problem: String? = nil, page: Page = .root,
@@ -40,49 +64,78 @@ struct StoryWorkoutChooser: View {
     @ScaledMetric(relativeTo: .body) private var listHeight: CGFloat = 190
     private static let tallest: CGFloat = 320
 
+    private var big: Bool { style.resizes }
+
+    private var choicesMaximum: CGFloat {
+        if big { return page == .root ? .infinity : 10_000 }
+        return min(page == .root ? rootHeight : listHeight, Self.tallest)
+    }
+
     var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            HStack(spacing: 10) {
-                if page != .root {
-                    TapButton(cue: .menuBack, action: { page = .root }) {
-                        Label("Back", systemImage: "chevron.left")
-                            .font(HomeStyle.body.weight(.semibold))
-                            .foregroundStyle(HomeStyle.ink)
-                            .frame(minWidth: HomeStyle.minimumTouchTarget, minHeight: HomeStyle.minimumTouchTarget)
-                            .contentShape(Rectangle())
+        VStack(alignment: .leading, spacing: big ? 10 : 12) {
+            // The big root page needs no title; its box is labelled for VoiceOver below.
+            if !(big && page == .root) {
+                HStack(spacing: 10) {
+                    if page != .root {
+                        TapButton(cue: .menuBack, action: { page = .root }) {
+                            Label("Back", systemImage: "chevron.left")
+                                .font(HomeStyle.body.weight(.semibold))
+                                .foregroundStyle(HomeStyle.ink)
+                                .frame(minWidth: HomeStyle.minimumTouchTarget, minHeight: HomeStyle.minimumTouchTarget)
+                                .contentShape(Rectangle())
+                        }
+                        .buttonStyle(.tap(.control))
+                        .accessibilityIdentifier("story.workout.back")
+                        .designAnchor("story.workout.back")
                     }
-                    .buttonStyle(.tap(.control))
-                    .accessibilityIdentifier("story.workout.back")
-                    .designAnchor("story.workout.back")
+                    Text(title)
+                        .font(HomeStyle.sectionHeading)
+                        .foregroundStyle(HomeStyle.ink)
+                        .accessibilityAddTraits(.isHeader)
                 }
-                Text(title)
-                    .font(HomeStyle.sectionHeading)
-                    .foregroundStyle(HomeStyle.ink)
-                    .accessibilityAddTraits(.isHeader)
             }
-            CappedHeight(maximum: min(page == .root ? rootHeight : listHeight, Self.tallest)) {
+            // One scroll view in every style, so changing shape keeps its scroll position; only values differ.
+            // Big: the box has a height of its own, the root page is centred in it and a list takes all the room.
+            CappedHeight(maximum: choicesMaximum) {
                 ScrollView { choices }
                     .scrollBounceBehavior(.basedOnSize)
             }
             // Each page starts from its top.
             .id(page)
-            if page == .root {
-                ViewThatFits(in: .horizontal) {
-                    HStack(spacing: 10) { ways }
-                    VStack(spacing: 10) { ways }
-                }
-            }
+            .frame(maxHeight: big && page != .root ? .infinity : nil, alignment: .top)
+            if page == .root { waysOut }
             if let problem {
                 Text(problem)
                     .font(HomeStyle.body)
                     .foregroundStyle(HomeStyle.muted)
             }
         }
-        .padding(16)
-        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(big ? 12 : 16)
+        .frame(maxWidth: .infinity, maxHeight: big && page != .root ? .infinity : nil, alignment: .topLeading)
+        // Where the ground is not under it (tent mode, the dock strip), it is solid porcelain under the glass.
+        .background {
+            if solid { RePhasePanelShape().fill(RePhaseColors.porcelain).designAnchor("story.workout.solid") }
+        }
         .rePhasePanel()
         .designAnchor("story.workout")
         .accessibilityElement(children: .contain)
+        .accessibilityLabel(title)
+    }
+
+    /// The two ways out sit under the choices: side by side when they fit.
+    @ViewBuilder
+    private var waysOut: some View {
+        if big {
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: 8) { ways.lineLimit(1) }
+                VStack(spacing: 8) { ways }
+            }
+        } else {
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: 10) { ways }
+                VStack(spacing: 10) { ways }
+            }
+        }
     }
 
     private var title: String {
@@ -95,21 +148,39 @@ struct StoryWorkoutChooser: View {
 
     @ViewBuilder
     private var choices: some View {
-        VStack(spacing: 10) {
+        VStack(spacing: big ? 8 : 10) {
             switch page {
             case .root:
-                if !unused.isEmpty, let latest = unused.last {
-                    button("Use today's workout", id: "useToday") { onUse(latest) }
-                }
-                if let today { button(today.title, id: "today") { onLaunch(today.option) } }
-                if !routines.isEmpty { button("A routine", id: "routines") { page = .routines } }
-                button("Quick Start", id: "quickStart") { page = .quickStart }
+                rootLayout
             case .routines:
                 entries(routines)
             case .quickStart:
                 entries(exercises)
             }
         }
+    }
+
+    /// The three main choices: one row when they fit (tent mode), else stacked.
+    @ViewBuilder
+    private var rootLayout: some View {
+        if style == .tent {
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: 8) { rootChoices.lineLimit(1) }
+                VStack(spacing: 8) { rootChoices }
+            }
+        } else {
+            rootChoices
+        }
+    }
+
+    @ViewBuilder
+    private var rootChoices: some View {
+        if !unused.isEmpty, let latest = unused.last {
+            button("Use today's workout", id: "useToday") { onUse(latest) }
+        }
+        if let today { button(today.title, id: "today") { onLaunch(today.option) } }
+        if !routines.isEmpty { button("A routine", id: "routines") { page = .routines } }
+        button("Quick Start", id: "quickStart") { page = .quickStart }
     }
 
     @ViewBuilder
@@ -127,10 +198,13 @@ struct StoryWorkoutChooser: View {
     }
 
     private func button(_ label: String, id: String, action: @escaping () -> Void) -> some View {
-        TapButton(cue: id == "neverMind" ? .menuBack : .menuSelect, action: action) {
+        let isWayOut = id == "notToday" || id == "neverMind"
+        // The big box's choices are tall; its ways out are one step smaller.
+        let height = big && isWayOut ? HomeStyle.primaryButtonHeight - 2 : style.buttonHeight
+        return TapButton(cue: id == "neverMind" ? .menuBack : .menuSelect, action: action) {
             Text(label)
                 .multilineTextAlignment(.center)
-                .frame(maxWidth: .infinity, minHeight: HomeStyle.minimumTouchTarget)
+                .frame(maxWidth: .infinity, minHeight: height)
         }
         .buttonStyle(.rePhasePrimary)
         .accessibilityIdentifier("story.workout.\(id)")

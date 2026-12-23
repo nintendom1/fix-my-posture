@@ -18,8 +18,8 @@ private enum Tent {
     static let leftClock = CGRect(x: 0, y: 0, width: 84, height: 82)
     static let leftCutout = CGRect(x: 29, y: 29, width: 37, height: 37)
     static let leftLayout = WorkoutHUDLayout.make(size: window, safeInsets: leftInsets, shape: .shortWide)
-    /// The 3:4 stage: full height, so 349.5 wide, starting at 328.5.
-    static let stage = CGRect(x: 328.5, y: 0, width: 349.5, height: 466)
+    /// The stage: 52% of the 594 pt the strip leaves (309 pt), full height, ending where the strip begins.
+    static let stage = CGRect(x: 285, y: 0, width: 309, height: 466)
     static let layout = WorkoutHUDLayout.make(size: window, safeInsets: insets, shape: .shortWide)
 }
 
@@ -69,8 +69,14 @@ final class TentModeTests: XCTestCase {
         XCTAssertEqual(CameraRotation.angle(interface: .landscapeLeft, isInnerScreen: false, mount: duoFront), 0)
         XCTAssertEqual(CameraRotation.angle(interface: .landscapeRight, isInnerScreen: false, mount: duoFront), 180)
         let duoBack = CameraMountAngles(portrait: 90, portraitUpsideDown: 270, landscapeRight: 0, landscapeLeft: 180)
-        // A back camera on a foldable is not told apart on the outer screen; it keeps the ordinary angle.
-        XCTAssertEqual(CameraRotation.angle(interface: .landscapeLeft, isInnerScreen: false, mount: duoBack), 90)
+        // The Duo's back camera follows its mount on the outer screen once the phone is known to be a foldable.
+        XCTAssertEqual(CameraRotation.angle(interface: .portrait, isInnerScreen: false, mount: duoBack, isFoldableDevice: true), 90)
+        XCTAssertEqual(CameraRotation.angle(interface: .landscapeLeft, isInnerScreen: false, mount: duoBack, isFoldableDevice: true), 180)
+        XCTAssertEqual(CameraRotation.angle(interface: .landscapeRight, isInnerScreen: false, mount: duoBack, isFoldableDevice: true), 0)
+        // An ordinary iPhone has the same mount numbers but is never told it is foldable: always 90.
+        for interface in [UIInterfaceOrientation.portrait, .landscapeLeft, .landscapeRight] {
+            XCTAssertEqual(CameraRotation.angle(interface: interface, isInnerScreen: false, mount: duoBack), 90)
+        }
         XCTAssertEqual(CameraRotation.angle(interface: .landscapeRight, isInnerScreen: false, mount: nil), 90)
     }
 
@@ -101,16 +107,19 @@ final class TentModeTests: XCTestCase {
 
     // MARK: Workout layout
 
-    func testTheStageIsExactlyThreeByFourAndFullHeight() {
+    func testTheStageIsFiftyTwoPercentOfWhatTheStripLeavesAndNeverUnderTheStrip() {
         let layout = Tent.layout
         XCTAssertEqual(layout.kind, .book)
         XCTAssertTrue(layout.isTent)
         XCTAssertFalse(layout.slimBar)
-        XCTAssertEqual(layout.gutter, CGRect(x: 328.5, y: 0, width: 0, height: 466))
+        XCTAssertEqual(layout.gutter, CGRect(x: 285, y: 0, width: 0, height: 466))
         let regions = layout.regions(in: Tent.local)
         XCTAssertEqual(regions.stage, Tent.stage)
-        XCTAssertEqual(regions.stage.width / regions.stage.height, 0.75, accuracy: 0.0001)
-        XCTAssertEqual(regions.controls, CGRect(x: 0, y: 0, width: 320.5, height: 432), "an 8 pt gap before the stage")
+        XCTAssertEqual(regions.stage.maxX, Tent.clock.minX, "the stage ends where the strip begins")
+        XCTAssertFalse(regions.stage.intersects(Tent.clock))
+        XCTAssertFalse(regions.stage.intersects(Tent.cutout))
+        XCTAssertEqual(regions.stage.width / 594, 0.52, accuracy: 0.001)
+        XCTAssertEqual(regions.controls, CGRect(x: 0, y: 0, width: 277, height: 432), "an 8 pt gap before the stage")
         XCTAssertEqual(layout.primarySize, 96)
         XCTAssertEqual(layout.countFontSize(showsMeasurements: true), 72)
         XCTAssertEqual(layout.countFontSize(showsMeasurements: false), 110)
@@ -119,26 +128,26 @@ final class TentModeTests: XCTestCase {
     func testThePanelHoldsEveryElementInItsOwnPlace() throws {
         let slots = try XCTUnwrap(Tent.layout.slots(in: Tent.local))
         XCTAssertEqual(slots.buttonsAxis, .vertical)
-        XCTAssertEqual(slots.buttons, CGRect(x: 276.5, y: 12, width: 44, height: 408), "eight 44 pt buttons, 8 pt apart")
+        XCTAssertEqual(slots.buttons, CGRect(x: 233, y: 12, width: 44, height: 408), "eight 44 pt buttons, 8 pt apart")
         XCTAssertEqual(slots.pause, CGRect(x: 20, y: 324, width: 96, height: 96), "lower left")
-        XCTAssertEqual(slots.progress, CGRect(x: 128, y: 410, width: 136.5, height: 10))
-        XCTAssertEqual(slots.tooHard, CGRect(x: 128, y: 360, width: 136.5, height: 44), "beside Pause, above the bar")
-        XCTAssertEqual(slots.setLine, CGRect(x: 20, y: 286, width: 248.5, height: 34), "full width above Pause")
+        XCTAssertEqual(slots.progress, CGRect(x: 124, y: 410, width: 101, height: 10))
+        XCTAssertEqual(slots.tooHard, CGRect(x: 124, y: 360, width: 101, height: 44), "beside Pause, above the bar")
+        XCTAssertEqual(slots.setLine, CGRect(x: 20, y: 286, width: 205, height: 34), "full width above Pause")
         XCTAssertEqual(slots.title, CGRect(x: 20, y: 12, width: 202, height: 44))
-        XCTAssertEqual(slots.chips, CGRect(x: 20, y: 64, width: 248.5, height: 64))
-        XCTAssertEqual(slots.measurements, CGRect(x: 20, y: 242, width: 248.5, height: 40))
-        XCTAssertEqual(slots.count, CGRect(x: 20, y: 132, width: 248.5, height: 106), "fills what is free")
-        XCTAssertEqual(slots.cardRoom, CGRect(x: 12, y: 12, width: 256.5, height: 304), "12 pt from the edge, 8 from the buttons")
+        XCTAssertEqual(slots.chips, CGRect(x: 20, y: 64, width: 205, height: 64))
+        XCTAssertEqual(slots.measurements, CGRect(x: 20, y: 242, width: 205, height: 40))
+        XCTAssertEqual(slots.count, CGRect(x: 20, y: 132, width: 205, height: 106), "fills what is free")
+        XCTAssertEqual(slots.cardRoom, CGRect(x: 12, y: 12, width: 213, height: 304), "12 pt from the edge, 8 from the buttons")
         let bare = try XCTUnwrap(Tent.layout.slots(in: Tent.local, showsMeasurements: false))
         XCTAssertEqual(bare.measurements.height, 0, "no room reserved while the row is hidden")
-        XCTAssertEqual(bare.count, CGRect(x: 20, y: 132, width: 248.5, height: 146))
+        XCTAssertEqual(bare.count, CGRect(x: 20, y: 132, width: 205, height: 146))
 
         let panel: [(String, CGRect)] = [("title", slots.title), ("chips", slots.chips), ("count", slots.count),
                                          ("measurements", slots.measurements), ("pause", slots.pause),
                                          ("setLine", slots.setLine), ("tooHard", slots.tooHard),
                                          ("progress", slots.progress), ("buttons", slots.buttons)]
         for (index, first) in panel.enumerated() {
-            XCTAssertLessThanOrEqual(first.1.maxX, 320.5, "\(first.0) is left of the stage")
+            XCTAssertLessThanOrEqual(first.1.maxX, 277, "\(first.0) is left of the stage")
             XCTAssertLessThanOrEqual(first.1.maxY, 432, "\(first.0) is inside the safe area")
             for second in panel[(index + 1)...] {
                 XCTAssertFalse(first.1.intersects(second.1), "\(first.0) \(first.1) overlaps \(second.0) \(second.1)")
@@ -150,8 +159,8 @@ final class TentModeTests: XCTestCase {
         // The cue stays on the stage, clear of the clock block.
         XCTAssertFalse(slots.cue.intersects(Tent.clock))
         XCTAssertGreaterThanOrEqual(slots.cue.minX, Tent.stage.minX)
-        XCTAssertLessThanOrEqual(slots.cue.maxX, Tent.window.width)
-        XCTAssertEqual(Tent.layout.overlayRoom(in: Tent.local), CGRect(x: 0, y: 0, width: 268.5, height: 432),
+        XCTAssertLessThanOrEqual(slots.cue.maxX, Tent.stage.maxX, "on the visible stage")
+        XCTAssertEqual(Tent.layout.overlayRoom(in: Tent.local), CGRect(x: 0, y: 0, width: 225, height: 432),
                        "large overlays never cover the buttons or the stage")
     }
 
@@ -163,8 +172,8 @@ final class TentModeTests: XCTestCase {
         for (number, suffix) in [("15", " /15"), ("0:58", ""), ("10", " /15"), ("15", " /15")] {
             let width = (number as NSString).size(withAttributes: [.font: digits]).width
                 + (suffix as NSString).size(withAttributes: [.font: target]).width
-            // "0:58" and "15/15" shrink a little to fit, never below 85% of 110 pt.
-            XCTAssertLessThanOrEqual(width * 0.85, slots.count.width, "\(number)\(suffix) at \(size) pt")
+            // "0:58" and "15/15" shrink a little to fit, never below 80% of 110 pt (the panel is 205 pt wide).
+            XCTAssertLessThanOrEqual(width * 0.8, slots.count.width, "\(number)\(suffix) at \(size) pt")
         }
     }
 
@@ -183,19 +192,19 @@ final class TentModeTests: XCTestCase {
         XCTAssertTrue(layout.isTent)
         XCTAssertTrue(layout.isMirrored)
         XCTAssertFalse(Tent.layout.isMirrored)
-        // Local space starts at window x 84: the stage is window 0...349.5, which is local -84...265.5.
+        // Local space starts at window x 84: the stage is window 84...393, which is local 0...309.
         let regions = layout.regions(in: Tent.local)
-        XCTAssertEqual(regions.stage, CGRect(x: -84, y: 0, width: 349.5, height: 466))
-        XCTAssertEqual(regions.controls, CGRect(x: 273.5, y: 0, width: 320.5, height: 432), "an 8 pt gap after the stage")
+        XCTAssertEqual(regions.stage, CGRect(x: 0, y: 0, width: 309, height: 466), "right of the strip")
+        XCTAssertEqual(regions.controls, CGRect(x: 317, y: 0, width: 277, height: 432), "an 8 pt gap after the stage")
         let slots = try XCTUnwrap(layout.slots(in: Tent.local, showsMeasurements: false))
-        XCTAssertEqual(slots.buttons, CGRect(x: 273.5, y: 12, width: 44, height: 408), "beside the stage")
+        XCTAssertEqual(slots.buttons, CGRect(x: 317, y: 12, width: 44, height: 408), "beside the stage")
         XCTAssertEqual(slots.pause, CGRect(x: 478, y: 324, width: 96, height: 96), "outer lower right")
-        XCTAssertEqual(slots.tooHard, CGRect(x: 329.5, y: 360, width: 136.5, height: 44))
-        XCTAssertEqual(slots.progress, CGRect(x: 329.5, y: 410, width: 136.5, height: 10))
+        XCTAssertEqual(slots.tooHard, CGRect(x: 369, y: 360, width: 101, height: 44))
+        XCTAssertEqual(slots.progress, CGRect(x: 369, y: 410, width: 101, height: 10))
         XCTAssertEqual(slots.title, CGRect(x: 372, y: 12, width: 202, height: 44))
-        XCTAssertEqual(slots.chips, CGRect(x: 325.5, y: 64, width: 248.5, height: 64))
-        XCTAssertEqual(slots.count, CGRect(x: 325.5, y: 132, width: 248.5, height: 146))
-        XCTAssertEqual(slots.cardRoom, CGRect(x: 325.5, y: 12, width: 256.5, height: 304))
+        XCTAssertEqual(slots.chips, CGRect(x: 369, y: 64, width: 205, height: 64))
+        XCTAssertEqual(slots.count, CGRect(x: 369, y: 132, width: 205, height: 146))
+        XCTAssertEqual(slots.cardRoom, CGRect(x: 369, y: 12, width: 213, height: 304))
         // The same panel, mirrored: every slot's width and height match the strip-on-the-right panel.
         let right = try XCTUnwrap(Tent.layout.slots(in: Tent.local, showsMeasurements: false))
         for (a, b) in [(right.buttons, slots.buttons), (right.pause, slots.pause), (right.count, slots.count),
@@ -210,10 +219,10 @@ final class TentModeTests: XCTestCase {
                              ("cue", slots.cue)] {
             XCTAssertFalse(window(rect).intersects(Tent.leftClock), "\(name) \(window(rect))")
             XCTAssertFalse(window(rect).intersects(Tent.leftCutout), name)
-            XCTAssertGreaterThanOrEqual(window(rect).minX, name == "cue" ? 0 : 349.5 + 8 - 0.001, name)
+            XCTAssertGreaterThanOrEqual(window(rect).minX, name == "cue" ? 84 : 84 + 309 + 8 - 0.001, name)
         }
         // The cue is on the stage and below the block (82), with a gap.
-        XCTAssertEqual(window(slots.cue), CGRect(x: 12, y: 90, width: 325.5, height: WorkoutHUDLayout.cueHeight))
+        XCTAssertEqual(window(slots.cue), CGRect(x: 96, y: 90, width: 285, height: WorkoutHUDLayout.cueHeight))
         // Turned left: the cue is at the stage's top and clear of the block and the cutout at the bottom right.
         let rightCue = try XCTUnwrap(Tent.layout.slots(in: Tent.local)).cue
         XCTAssertEqual(rightCue.minY, 12)
@@ -261,22 +270,81 @@ final class TentModeTests: XCTestCase {
 
     // MARK: Story and Home
 
-    func testTheWideBranchesTakeThePicturesShareAsAValue() {
+    func testTentStoryIsThePortraitArrangementWithTheControlsAgainstTheStrip() {
         XCTAssertEqual(StoryLayout.widePictureShare, 0.5)
-        XCTAssertEqual(StoryLayout.tentPictureShare, 0.35)
-        let story = StoryLayout.make(container: Tent.window, safeInsets: Tent.insets, scaledDialogueHeight: 130,
+        let right = StoryLayout.make(container: Tent.window, safeInsets: Tent.insets, scaledDialogueHeight: 130,
                                      shape: .shortWide)
-        XCTAssertEqual(story.column.minX, 678 * 0.35, accuracy: 0.01)
-        let flat = StoryLayout.make(container: CGSize(width: 951, height: 669), safeInsets: Tent.insets,
-                                    scaledDialogueHeight: 130, shape: .wide(gutter: nil))
-        XCTAssertEqual(flat.column.minX, 475.5, accuracy: 0.01, ".wide is unchanged")
+        let left = StoryLayout.make(container: Tent.window, safeInsets: Tent.leftInsets, scaledDialogueHeight: 130,
+                                    shape: .shortWide)
+        XCTAssertEqual(right.controlsAxis, .vertical)
+        // 5 x 44 plus four gaps of 12, centred in the strip: above the clock block at the bottom of the right strip,
+        // below the one at the top of the left strip.
+        XCTAssertEqual(right.controls, CGRect(x: 614, y: 104, width: 44, height: 268))
+        XCTAssertEqual(left.controls, CGRect(x: 20, y: 94, width: 44, height: 268))
+        XCTAssertGreaterThanOrEqual(right.controls.minX, 594)
+        XCTAssertLessThanOrEqual(right.controls.maxY, 384 - 12)
+        XCTAssertLessThanOrEqual(left.controls.maxX, 84)
+        XCTAssertGreaterThanOrEqual(left.controls.minY, 82 + 12)
+        XCTAssertEqual(right.stage, CGRect(x: 0, y: 0, width: 594, height: 466), "she is centred in what the strip leaves")
+        XCTAssertEqual(left.stage, CGRect(x: 84, y: 0, width: 594, height: 466))
+        for (layout, clock) in [(right, Tent.clock), (left, Tent.leftClock)] {
+            XCTAssertFalse(layout.text.intersects(layout.controls))
+            XCTAssertFalse(layout.text.intersects(clock))
+            XCTAssertFalse(layout.ground.intersects(layout.controls))
+            XCTAssertFalse(layout.controls.intersects(clock))
+            XCTAssertGreaterThanOrEqual(layout.controls.width, 44)
+            XCTAssertEqual(layout.text.height, 118, "the ground keeps to about 30% of the height")
+            let sprite = layout.spriteFrame(aspect: 0.6)
+            XCTAssertEqual(sprite.midX, layout.stage.midX, accuracy: 0.01)
+            XCTAssertGreaterThanOrEqual(sprite.minY, 0, "her head stays on screen")
+            XCTAssertGreaterThanOrEqual(sprite.height, 300, "she stands large")
+        }
+        XCTAssertEqual(right.text.minX, 18)
+        XCTAssertEqual(right.text.maxX, 576, "a margin short of the strip")
+        XCTAssertEqual(left.text.minX, 102)
+        XCTAssertEqual(left.text.maxX, 660)
+        XCTAssertEqual(right.controlsOffset.width, 596, accuracy: 0.01, "the column is moved from the flow's own place")
+        let reported = StoryLayout.make(container: Tent.window, safeInsets: Tent.insets, scaledDialogueHeight: 130,
+                                        shape: .shortWide, clock: CGRect(x: 594, y: 350, width: 84, height: 116))
+        XCTAssertEqual(reported.controls.maxY, 350 - 12, accuracy: 0.01, "above the reported clock block")
+    }
+
+    func testTentChooserIsATallBoxThatGrowsFromTheTextBox() {
+        for insets in [Tent.insets, Tent.leftInsets] {
+            for scaled in [130, 900] as [CGFloat] {
+                let layout = StoryLayout.make(container: Tent.window, safeInsets: insets, scaledDialogueHeight: scaled,
+                                              shape: .shortWide)
+                XCTAssertEqual(layout.choicesStyle, .tent)
+                XCTAssertEqual(layout.choicesStyle.buttonHeight, 56)
+                XCTAssertEqual(layout.choices.height, 200, "about 43% of 466, at either text size")
+                XCTAssertLessThanOrEqual(layout.choices.height, 0.45 * 466, "capped at 45%")
+                XCTAssertEqual(layout.choices.maxY, layout.text.maxY, accuracy: 0.01, "it grows up from the text's bottom")
+                XCTAssertEqual(layout.choices.minX, layout.text.minX)
+                XCTAssertEqual(layout.choices.width, layout.text.width)
+                XCTAssertGreaterThan(layout.choices.height, layout.text.height)
+                XCTAssertEqual(layout.menuSlot.layoutHeight, layout.text.height, "the ground does not grow")
+                XCTAssertNil(layout.menuSlot.height)
+                XCTAssertFalse(layout.choices.intersects(layout.controls), "the dock column stays clear")
+            }
+        }
+        let right = StoryLayout.make(container: Tent.window, safeInsets: Tent.insets, scaledDialogueHeight: 130,
+                                     shape: .shortWide)
+        let left = StoryLayout.make(container: Tent.window, safeInsets: Tent.leftInsets, scaledDialogueHeight: 130,
+                                    shape: .shortWide)
+        XCTAssertEqual(right.choices.size, left.choices.size, "the same box either way up")
+    }
+
+    func testTentHomeIsThePhoneArrangementScaledToTheWindow() {
         let home = HomeLayout.make(shape: .shortWide, isAccessibilitySize: false,
                                    window: HomeWindow(size: Tent.window, safeTop: 0))
-        XCTAssertEqual(home.columnLeading, 678 * 0.35, accuracy: 0.01)
-        XCTAssertTrue(home.pinsPicture)
+        XCTAssertEqual(home.heroHeight, 256, "about 55% of 466")
+        XCTAssertEqual(home.columnLeading, 0)
+        XCTAssertFalse(home.pinsPicture)
+        XCTAssertFalse(home.hugsHero)
         let wideHome = HomeLayout.make(shape: .wide(gutter: nil), isAccessibilitySize: false,
                                        window: HomeWindow(size: CGSize(width: 951, height: 669), safeTop: 0))
         XCTAssertEqual(wideHome.columnLeading, 475.5, accuracy: 0.01)
+        XCTAssertTrue(wideHome.hugsHero)
     }
 
     private enum Posture {
@@ -329,7 +397,7 @@ final class TentModeRenderTests: XCTestCase {
                 XCTAssertFalse(rect.intersects(Tent.leftClock), "\(name): \(id) \(rect) is under the clock block")
                 XCTAssertFalse(rect.intersects(Tent.leftCutout), "\(name): \(id) \(rect) is under the cutout")
                 if id != "camera.statePill" {
-                    XCTAssertGreaterThanOrEqual(rect.minX, 349.5 + 8 - 0.5, "\(name): \(id) \(rect) is on the stage")
+                    XCTAssertGreaterThanOrEqual(rect.minX, 84 + 309 + 8 - 0.5, "\(name): \(id) \(rect) is on the stage")
                 }
             }
             if let pause = result.snapshotMeasuredAnchors["camera.primary"] {
@@ -347,12 +415,12 @@ final class TentModeRenderTests: XCTestCase {
             for (id, rect) in anchors where id.hasPrefix("camera.") {
                 if id == "camera.statePill" {
                     XCTAssertGreaterThanOrEqual(rect.minX, Tent.stage.minX - 0.5, "\(name): the cue is on the stage")
-                    XCTAssertLessThanOrEqual(rect.maxX, Tent.window.width + 0.5, name)
+                    XCTAssertLessThanOrEqual(rect.maxX, Tent.stage.maxX + 0.5, "\(name): the cue ends before the strip")
                 }
                 if id == "camera.cardRoom" { continue }
                 XCTAssertFalse(rect.intersects(Tent.clock), "\(name): \(id) \(rect) is under the clock block")
                 if id != "camera.statePill" {
-                    XCTAssertLessThanOrEqual(rect.maxX, 320.5 + 0.5, "\(name): \(id) \(rect) is on the stage")
+                    XCTAssertLessThanOrEqual(rect.maxX, 277 + 0.5, "\(name): \(id) \(rect) is left of the stage")
                 }
             }
             let panel = ["camera.title", "camera.micChip", "camera.repCount", "camera.tooHard", "camera.primary",
@@ -375,7 +443,7 @@ final class TentModeRenderTests: XCTestCase {
             if let hard = anchors["camera.tooHard"] {
                 XCTAssertGreaterThanOrEqual(hard.height, 43.99, name)
                 XCTAssertLessThanOrEqual(hard.height, 46, "\(name): \"Too hard?\" is on one line")
-                XCTAssertLessThanOrEqual(hard.width, 136.5 + 0.5, name)
+                XCTAssertLessThanOrEqual(hard.width, 101 + 0.5, name)
             }
             let count = try XCTUnwrap(anchors["camera.repCount"], name)
             let slots = try XCTUnwrap(Tent.layout.slots(in: Tent.local, showsMeasurements: false))
@@ -425,7 +493,7 @@ final class TentModeRenderTests: XCTestCase {
             if name == "chooser" || name == "complete" { continue }
             if let room = result.snapshotMeasuredAnchors["camera.cardRoom"] {
                 XCTAssertGreaterThanOrEqual(room.minX, 12 - 0.5, "\(name): 12 pt from the edge")
-                XCTAssertLessThanOrEqual(room.maxX, 268.5 + 0.5, "\(name): 8 pt from the buttons")
+                XCTAssertLessThanOrEqual(room.maxX, 225 + 0.5, "\(name): 8 pt from the buttons")
             }
         }
     }

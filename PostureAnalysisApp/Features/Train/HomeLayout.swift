@@ -17,8 +17,9 @@ struct HomeWindow: Equatable {
 ///
 /// - `.phone`: the picture is the hero's background and scrolls with it.
 /// - `.short`: the same, with the hero scaled to the window's height.
-/// - `.wide`: the gym and the girl stand pinned on the left; every section scrolls in a column on the right, clear of
-///   a gutter.
+/// - `.wide`: the gym and the girl, large, stand pinned on the left; every section scrolls in a column on the right,
+///   clear of a gutter. The heading, Day strip and Continue Story form one compact group at its top.
+/// - `.shortWide` (tent mode): the phone arrangement scaled to the window, the hero taking about 55% of its height.
 /// - `.laptop`: the phone arrangement, with the hero cut to end above the fold and the sections below it starting
 ///   under the fold, so no button sits on it at the top scroll position.
 struct HomeLayout: Equatable {
@@ -28,6 +29,13 @@ struct HomeLayout: Equatable {
     static let cutoutClearance: CGFloat = 70
     /// How much of a short window's height the hero takes.
     static let shortHeroShare: CGFloat = 0.33
+    /// How much of a tent window's height the hero takes.
+    static let tentHeroShare: CGFloat = 0.55
+    /// What the heading, Day strip and Continue Story take below the cutout's clearance, as a sideways column stacks
+    /// them with no gap. An estimate for tests; the hero takes its own height.
+    static let compactHeroBodyHeight: CGFloat = 200
+    /// How much of the window's height her art reaches when she stands pinned: her head in the upper half.
+    static let pinnedSpriteShare: CGFloat = 0.95
 
     /// Height of the hero below the status bar, 270-300 pt.
     let heroHeight: CGFloat
@@ -57,6 +65,8 @@ struct HomeLayout: Equatable {
     let headerClearance: CGFloat
     /// How far the picture reaches left of the content's edge, to start at the window's edge under a left strip.
     var pictureBleed: CGFloat = 0
+    /// True when the hero is only as tall as its heading, record and button, with no empty gap between them.
+    var hugsHero = false
 
     static func make(shape: WindowShape = .phone, isAccessibilitySize: Bool, window: HomeWindow = .unknown) -> HomeLayout {
         let standard = standardHeroHeight
@@ -76,14 +86,15 @@ struct HomeLayout: Equatable {
             // The Dynamic Island sits in the content here, as the top inset is 0: the heading starts below it.
             let clearance = max(0, cutoutClearance - window.safeTop)
             let base = phone(hero: standard + clearance)
+            let compactHero = clearance + compactHeroBodyHeight
             // The picture is the window's full height and stays at the window's top as the sections scroll.
-            return HomeLayout(heroHeight: base.heroHeight, heroLift: base.heroLift,
-                              spriteHeight: (0.6 * window.size.height).rounded(), spriteWidthShare: 0.9,
+            return HomeLayout(heroHeight: compactHero, heroLift: base.heroLift,
+                              spriteHeight: (pinnedSpriteShare * window.size.height).rounded(), spriteWidthShare: 0.9,
                               stackedPictureHeight: base.stackedPictureHeight, stacksHero: isAccessibilitySize,
                               tileColumns: isAccessibilitySize ? 1 : 2, columnLeading: columnX - window.safeLeading,
                               pictureWidth: leftWidth, pictureHeight: window.size.height,
                               pinsPicture: true, contentTopGap: 0, headerClearance: clearance,
-                              pictureBleed: window.safeLeading)
+                              pictureBleed: window.safeLeading, hugsHero: true)
         }
 
         guard window.size.width > 0, window.size.height > 0 else { return phone() }
@@ -95,7 +106,7 @@ struct HomeLayout: Equatable {
         case .wide(let gutter):
             return sideways(gutter: gutter, share: StoryLayout.widePictureShare)
         case .shortWide:
-            return sideways(gutter: nil, share: StoryLayout.tentPictureShare)
+            return phone(hero: (tentHeroShare * window.size.height).rounded())
         case .laptop(let fold):
             let keepOutTop = fold.minY - StoryLayout.foldMargin
             let keepOutBottom = fold.maxY + StoryLayout.foldMargin

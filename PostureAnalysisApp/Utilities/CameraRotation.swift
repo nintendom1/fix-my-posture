@@ -20,8 +20,12 @@ enum CameraRotation {
     ///   - isInnerScreen: the window reports a fold region, so it is on a foldable's inner screen, which is turned a
     ///     quarter against the device frame. The outer screen and ordinary iPhones share the device's frame.
     ///   - mount: the camera's fixed angles; nil before iOS 27 or when they can't be read.
-    static func angle(interface: UIInterfaceOrientation, isInnerScreen: Bool, mount: CameraMountAngles?) -> CGFloat {
-        guard let mount, isFoldable(isInnerScreen: isInnerScreen, mount: mount) else { return ordinaryAngle }
+    ///   - isFoldableDevice: the phone is known to be a foldable (its hinge), so even its back camera follows its mount
+    ///     on the outer screen. Ordinary iPhones are never told so and keep the ordinary angle.
+    static func angle(interface: UIInterfaceOrientation, isInnerScreen: Bool, mount: CameraMountAngles?,
+                      isFoldableDevice: Bool = false) -> CGFloat {
+        guard let mount, isFoldable(isInnerScreen: isInnerScreen, mount: mount, isFoldableDevice: isFoldableDevice)
+        else { return ordinaryAngle }
         switch deviceOrientation(interface: interface, isInnerScreen: isInnerScreen) {
         case .portraitUpsideDown: return mount.portraitUpsideDown
         case .landscapeRight: return mount.landscapeRight
@@ -33,9 +37,9 @@ enum CameraRotation {
     /// Whether this camera belongs to a foldable. An ordinary iPhone's camera turns the picture 90 degrees in portrait and
     /// its window never reports a fold. A foldable's front camera does not turn by 90, and on the inner screen every camera
     /// needs the mapping. The camera and shape switch use this same test, so an ordinary iPhone never switches.
-    static func isFoldable(isInnerScreen: Bool, mount: CameraMountAngles?) -> Bool {
+    static func isFoldable(isInnerScreen: Bool, mount: CameraMountAngles?, isFoldableDevice: Bool = false) -> Bool {
         guard let mount else { return false }
-        return isInnerScreen || mount.portrait != ordinaryAngle
+        return isInnerScreen || isFoldableDevice || mount.portrait != ordinaryAngle
     }
 
     /// The device frame's orientation behind an interface orientation. `AVCaptureVideoOrientation` shares the interface
@@ -58,6 +62,8 @@ enum CameraRotation {
 struct CameraRotationContext: Equatable {
     var interface: UIInterfaceOrientation = .portrait
     var isInnerScreen = false
+    /// The phone is a foldable, by its hinge, whichever screen is in use.
+    var isFoldableDevice = false
     /// The picture the window wants. Only the workout sets it; everything else stays standard.
     var picture: CameraPictureShape = .standard
 }
@@ -153,7 +159,8 @@ final class CameraRotationState: @unchecked Sendable {
     func angle(for device: AVCaptureDevice?) -> CGFloat {
         let context = context
         let mount = device.flatMap { mountAngles(of: $0) }
-        return CameraRotation.angle(interface: context.interface, isInnerScreen: context.isInnerScreen, mount: mount)
+        return CameraRotation.angle(interface: context.interface, isInnerScreen: context.isInnerScreen, mount: mount,
+                                    isFoldableDevice: context.isFoldableDevice)
     }
 
     /// What capture has applied for this session, or nil while none runs. Safe on any queue.
@@ -219,7 +226,9 @@ final class CameraRotationState: @unchecked Sendable {
 
     /// Whether this camera's phone is a foldable, by the same test the angle uses. Safe on any queue.
     func isFoldable(device: AVCaptureDevice?) -> Bool {
-        CameraRotation.isFoldable(isInnerScreen: context.isInnerScreen, mount: device.flatMap { mountAngles(of: $0) })
+        let context = context
+        return CameraRotation.isFoldable(isInnerScreen: context.isInnerScreen, mount: device.flatMap { mountAngles(of: $0) },
+                                         isFoldableDevice: context.isFoldableDevice)
     }
 
     /// Sets the picture the window wants. Main actor, called by the workout's stage when its window shape changes.
@@ -251,7 +260,8 @@ final class CameraRotationState: @unchecked Sendable {
         lock.unlock()
         let new = CameraRotationContext(
             interface: window.windowScene?.interfaceOrientation ?? .portrait,
-            isInnerScreen: Self.isOnInnerScreen(window), picture: picture)
+            isInnerScreen: Self.isOnInnerScreen(window),
+            isFoldableDevice: FoldableProbe.shared.cachedAnswer ?? false, picture: picture)
         lock.lock()
         let changed = new != current
         let windowChanged = trackedWindow !== window

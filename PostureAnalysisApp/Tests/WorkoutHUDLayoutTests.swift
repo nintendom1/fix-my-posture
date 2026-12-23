@@ -550,6 +550,47 @@ final class WorkoutHUDLayoutTests: XCTestCase {
         XCTAssertEqual(WorkoutHUDLayout.onStage(bar, stage: CGRect(x: 0, y: 0, width: 393, height: 759)), bar)
     }
 
+    /// Renders the real stage with the production hand-over (applied picture, `onStage` rects) and checks where the tip
+    /// actually lands: inside the stage, clear of the cue. A stage that starts above the window (tall) or right of its
+    /// left edge (the book's right half) breaks this the moment the screen-to-stage conversion is skipped.
+    @MainActor
+    func testTipsLandClearOfTheCueOnStagesThatDoNotStartAtTheWindowOrigin() throws {
+        let cases: [(Posture, CameraPictureShape)] = [(.tall, .tall), (.tall, .wide), (.book, .wide), (.book, .tall)]
+        var placedTips = 0
+        for (posture, picture) in cases {
+            let label = "\(posture.name) \(picture)"
+            let stage = posture.layout.regions(in: posture.local).stage
+            XCTAssertTrue(stage.minY < 0 || stage.minX > 0, "\(label): needs an offset stage, got \(stage)")
+            let result = try render(WorkoutCameraFixtures.screen(frameID: "camera-tip", shape: posture.shape,
+                                                                 insets: posture.insets, picture: picture),
+                                    id: "tip-stage-\(posture.name)-\(picture)", size: posture.window)
+            // The pinned cases must place a bubble; the others may leave no clear spot, and then the tip is only spoken.
+            let pinned = (posture.name == "tall" && picture == .tall) || (posture.name == "book" && picture == .wide)
+            if pinned {
+                XCTAssertNotNil(result.snapshotMeasuredAnchors["tip.bubble"], "\(label): the pinned case must place a bubble")
+            }
+            guard let tip = result.snapshotMeasuredAnchors["tip.bubble"] else { continue }
+            placedTips += 1
+            let cue = try XCTUnwrap(result.snapshotMeasuredAnchors["camera.statePill"], label)
+            // The fixture draws the window's local space at the safe-area offset.
+            let visible = stage.offsetBy(dx: posture.insets.leading, dy: posture.insets.top)
+            XCTAssertTrue(visible.insetBy(dx: -1, dy: -1).contains(tip), "\(label): tip \(tip) outside stage \(visible)")
+            XCTAssertFalse(tip.insetBy(dx: 1, dy: 1).intersects(cue), "\(label): tip \(tip) covers the cue \(cue)")
+            // Where the tip really lands. The tall stage starts 82 pt above the window, so skipping the conversion moves
+            // the reserved cue 82 pt up and the tip with it (362.9 instead of 444.9).
+            if posture.name == "tall", picture == .tall {
+                XCTAssertEqual(tip.minX, 8, accuracy: 1.5, label)
+                XCTAssertEqual(tip.minY, 444.9, accuracy: 1.5, label)
+            }
+            // The book's right half starts 495.5 pt in: the tip sits in its lower right, in window coordinates.
+            if posture.name == "book", picture == .wide {
+                XCTAssertEqual(tip.minX, 597.9, accuracy: 1.5, label)
+                XCTAssertEqual(tip.minY, 609, accuracy: 1.5, label)
+            }
+        }
+        XCTAssertGreaterThanOrEqual(placedTips, 2, "the check must actually place tips")
+    }
+
     @MainActor
     func testTheChooserAndCompleteCardStayInTheControlHalf() throws {
         let exercises = [ShoulderPressExercise.definition(), HammerCurlExercise.definition()]
