@@ -24,23 +24,24 @@ final class DuoScreenLayoutTests: XCTestCase {
 
     // MARK: Story, short
 
-    func testShortStoryKeepsTheGroundToAboutThirtyPercent() {
+    func testShortStoryKeepsTheSheetToAboutThirtyPercent() {
         let height = shortSize.height
         let standard = StoryLayout.make(container: shortSize, safeInsets: EdgeInsets(), scaledDialogueHeight: 170,
                                         shape: .short)
         XCTAssertEqual(standard.text.height, 170, accuracy: 0.01)
-        XCTAssertLessThanOrEqual(standard.ground.height, 0.31 * height)
+        XCTAssertLessThanOrEqual(standard.panel.height, 0.31 * height)
         // A large text size is held to the share, and the line scrolls.
         let large = StoryLayout.make(container: shortSize, safeInsets: EdgeInsets(), scaledDialogueHeight: 400,
                                      shape: .short)
         XCTAssertEqual(large.text.height, 171.4, accuracy: 0.01)
-        XCTAssertEqual(large.ground.height, 0.3 * height, accuracy: 0.01)
+        XCTAssertEqual(large.panel.height, 0.3 * height, accuracy: 0.01)
         XCTAssertGreaterThanOrEqual(large.text.height, StoryLayout.minimumShortDialogue)
         XCTAssertGreaterThanOrEqual(large.controls.height, 44)
-        XCTAssertLessThanOrEqual(large.controls.maxY, large.ground.minY)
+        XCTAssertLessThanOrEqual(large.controls.maxY, large.panel.minY)
         let closed = StoryLayout.make(container: shortSize, safeInsets: docked, scaledDialogueHeight: 170, shape: .short)
         XCTAssertEqual(closed.text.maxX, 364, accuracy: 0.01, "the text stops a margin short of the 84 pt dock")
-        XCTAssertEqual(closed.trailingInset, 84, accuracy: 0.01)
+        XCTAssertEqual(closed.panel.maxX, 382, accuracy: 0.01, "the sheet stops at the strip")
+        assertEqual(closed.stage, CGRect(x: 0, y: 0, width: 382, height: 678), "she is centred in what the strip leaves")
         XCTAssertEqual(closed.controlsAxis, .vertical, "closed: the controls are a column in the strip")
     }
 
@@ -59,8 +60,7 @@ final class DuoScreenLayoutTests: XCTestCase {
                 XCTAssertGreaterThanOrEqual(layout.controls.minY, 174 + 12, label)
                 XCTAssertLessThanOrEqual(layout.controls.maxY, 678 - 34, label)
                 XCTAssertFalse(layout.controls.intersects(clock), label)
-                XCTAssertLessThanOrEqual(layout.text.maxX, 382, "the text stops short of the strip: \(label)")
-                XCTAssertLessThanOrEqual(layout.menu.maxX, 382, label)
+                XCTAssertLessThanOrEqual(layout.panel.maxX, 382, "the sheet stops at the strip: \(label)")
             }
         }
         // With no clock reported the closed entry's clock, 174 pt as measured on the phone, is used.
@@ -76,15 +76,14 @@ final class DuoScreenLayoutTests: XCTestCase {
                                       safeInsets: EdgeInsets(top: 47, leading: 0, bottom: 34, trailing: 0),
                                       scaledDialogueHeight: 170, shape: .phone)
         XCTAssertEqual(layout.controlsAxis, .horizontal)
-        XCTAssertNil(layout.controlsBox)
         XCTAssertEqual(layout.controls.height, 44)
         XCTAssertEqual(layout.controls.width, 390 - 2 * StoryLayout.margin, accuracy: 0.01)
-        XCTAssertLessThanOrEqual(layout.controls.maxY, layout.ground.minY)
+        XCTAssertLessThanOrEqual(layout.controls.maxY, layout.panel.minY)
     }
 
     // MARK: Story, wide
 
-    /// The five controls stand in the dock strip below the clock block (867, 0, 84, 124), and the text floats right of her.
+    /// The five controls stand in the dock strip below the clock block (867, 0, 84, 124).
     private func assertControlsInTheStrip(_ layout: StoryLayout, file: StaticString = #filePath, line: UInt = #line) {
         let clock = CGRect(x: 867, y: 0, width: 84, height: 124)
         XCTAssertEqual(layout.controlsAxis, .vertical, file: file, line: line)
@@ -98,46 +97,32 @@ final class DuoScreenLayoutTests: XCTestCase {
         XCTAssertEqual(layout.controls.height, 5 * 44 + 4 * 12, "five 44 pt targets, 12 pt apart", file: file, line: line)
     }
 
-    func testWideStoryPutsHerLargeOnTheLeftTheControlsInTheStripAndTheTextFloating() {
-        let layout = StoryLayout.make(container: wideSize, safeInsets: docked, scaledDialogueHeight: 170,
-                                      shape: .wide(gutter: nil))
-        assertEqual(layout.stage, CGRect(x: 0, y: 0, width: 475.5, height: 669), "stage")
-        assertEqual(layout.scene, CGRect(origin: .zero, size: wideSize), "the scene spans the window")
-        assertEqual(layout.backdrop, CGRect(origin: .zero, size: wideSize), "backdrop")
-        XCTAssertEqual(layout.spriteFloorTop, 669, "she stands to the window's bottom")
-        XCTAssertTrue(layout.floatsText)
-        assertEqual(layout.controls, CGRect(x: 887, y: 136, width: 44, height: 268), "the column in the strip")
-        assertControlsInTheStrip(layout)
-        assertEqual(layout.text, CGRect(x: 418.44, y: 457, width: 430.56, height: 170), "floats over the lower picture")
-        XCTAssertGreaterThanOrEqual(layout.text.minX, 0.42 * 951)
-        XCTAssertLessThanOrEqual(layout.text.maxX, 867 - 18, "left of the strip")
-        assertEqual(layout.choices, CGRect(x: 418.44, y: 326, width: 430.56, height: 301),
-                    "the chooser box grows up from the text box's bottom edge to 45% of 669")
-        XCTAssertNil(layout.menuSlot.height, "the box is sized by the layout, not by a slot")
-        XCTAssertEqual(layout.choicesStyle, .wide)
-        XCTAssertEqual(layout.choicesStyle.buttonHeight, 64)
-        XCTAssertEqual(layout.choices.maxY, layout.text.maxY)
-        XCTAssertEqual(layout.choices.minX, layout.text.minX)
-        XCTAssertEqual(layout.choices.width, layout.text.width)
-        XCTAssertEqual(layout.menuSlot.layoutHeight, 170, "the chooser leaves the text box's own place")
-        XCTAssertEqual(layout.menuSlot.offset.height, 0, accuracy: 0.01, "it ends where the text ends")
-        XCTAssertEqual(layout.controlsOffset.width, 468.56, accuracy: 0.01)
-        XCTAssertEqual(layout.controlsOffset.height, -257, accuracy: 0.01)
-        assertEqual(layout.advancePad, CGRect(origin: .zero, size: wideSize), "advance")
-        XCTAssertEqual(layout.pad, .zero)
-        XCTAssertGreaterThanOrEqual(layout.menu.minY, 62, "below the cutout (y 22...62)")
-        XCTAssertFalse(layout.text.intersects(layout.controls))
-        XCTAssertFalse(layout.menu.intersects(layout.controls))
-        // Her head is in the upper half and on screen.
-        let sprite = layout.spriteFrame(aspect: 0.5)
-        XCTAssertEqual(sprite.height, 667.55, accuracy: 0.01)
-        XCTAssertGreaterThanOrEqual(sprite.maxY, 669, "her cut edge is at or below the bottom")
-        XCTAssertGreaterThanOrEqual(sprite.minY, 0)
-        let eyes = sprite.minY + StoryStagingMath.faceAnchor.y * sprite.height
-        XCTAssertEqual(eyes, 320.5, accuracy: 0.5)
-        XCTAssertLessThan(eyes, 0.5 * 669, "her eyes are in the upper half")
-        XCTAssertLessThanOrEqual(sprite.maxX, layout.stage.maxX)
-        XCTAssertEqual(sprite.midX, layout.stage.midX, accuracy: 0.01)
+    /// Flat and half open like a book: her large on the left, the sheet from a margin right of the fold to the strip.
+    func testWideStoryPutsHerLargeOnTheLeftAndTheSheetRightOfTheFold() {
+        for shape in [WindowShape.wide(gutter: nil), .wide(gutter: gutter)] {
+            let layout = StoryLayout.make(container: wideSize, safeInsets: docked, scaledDialogueHeight: 170, shape: shape)
+            assertEqual(layout.stage, CGRect(x: 0, y: 0, width: 455.5, height: 669), "stage")
+            assertEqual(layout.backdrop, CGRect(origin: .zero, size: wideSize), "the scene spans the window")
+            XCTAssertEqual(layout.spriteFloorTop, 669, "she stands to the window's bottom")
+            assertEqual(layout.controls, CGRect(x: 887, y: 136, width: 44, height: 268), "the column in the strip")
+            assertControlsInTheStrip(layout)
+            assertEqual(layout.panel, CGRect(x: 513.5, y: 445, width: 353.5, height: 224), "sheet")
+            assertEqual(layout.text, CGRect(x: 531.5, y: 457, width: 317.5, height: 170), "text")
+            XCTAssertEqual(layout.pad, .zero)
+            let tallest = layout.panel(choicesHeight: 5000)
+            assertEqual(tallest, CGRect(x: 513.5, y: 301.05, width: 353.5, height: 367.95), "55% of 669")
+            XCTAssertFalse(tallest.intersects(gutter))
+            // Her head is in the upper half and on screen.
+            let sprite = layout.spriteFrame(aspect: 0.5)
+            XCTAssertEqual(sprite.height, 667.55, accuracy: 0.01)
+            XCTAssertGreaterThanOrEqual(sprite.maxY, 669, "her cut edge is at or below the bottom")
+            XCTAssertGreaterThanOrEqual(sprite.minY, 0)
+            let eyes = sprite.minY + StoryStagingMath.faceAnchor.y * sprite.height
+            XCTAssertEqual(eyes, 320.5, accuracy: 0.5)
+            XCTAssertLessThan(eyes, 0.5 * 669, "her eyes are in the upper half")
+            XCTAssertLessThanOrEqual(sprite.maxX, gutter.minX)
+            XCTAssertEqual(sprite.midX, layout.stage.midX, accuracy: 0.01)
+        }
     }
 
     func testWideStoryUsesTheSystemsClockBlockWhenItReportsOne() {
@@ -147,33 +132,13 @@ final class DuoScreenLayoutTests: XCTestCase {
         XCTAssertEqual(layout.controls.minY, 172, accuracy: 0.01, "a gap under the reported block")
     }
 
-    func testWideStoryStaysClearOfAGutter() {
-        let layout = StoryLayout.make(container: wideSize, safeInsets: docked, scaledDialogueHeight: 170,
-                                      shape: .wide(gutter: gutter))
-        assertEqual(layout.stage, CGRect(x: 0, y: 0, width: 455.5, height: 669), "stage")
-        assertEqual(layout.text, CGRect(x: 513.5, y: 457, width: 335.5, height: 170), "text")
-        assertEqual(layout.choices, CGRect(x: 513.5, y: 326, width: 335.5, height: 301), "the box stays right of the gutter")
-        assertEqual(layout.controls, CGRect(x: 887, y: 136, width: 44, height: 268), "controls")
-        assertControlsInTheStrip(layout)
-        for rect in [layout.text, layout.menu, layout.column] {
-            XCTAssertFalse(rect.intersects(gutter), "\(rect) crosses the gutter")
-            XCTAssertGreaterThanOrEqual(rect.minX, gutter.maxX)
-        }
-        XCTAssertGreaterThanOrEqual(layout.text.minX, gutter.maxX + 18)
-        XCTAssertLessThanOrEqual(layout.spriteFrame(aspect: 0.5).maxX, gutter.minX)
-    }
-
     func testTheWideStoryKeepsEveryPartApartAtLargeTextSizes() {
         for scaled in [140, 170, 300, 900] as [CGFloat] {
             let layout = StoryLayout.make(container: wideSize, safeInsets: docked, scaledDialogueHeight: scaled,
                                           shape: .wide(gutter: nil))
-            XCTAssertFalse(layout.text.intersects(layout.controls), "\(scaled)")
-            XCTAssertFalse(layout.menu.intersects(layout.controls), "\(scaled)")
-            XCTAssertEqual(layout.choices.height, 301, "\(scaled): the box does not follow the text size")
-            XCTAssertLessThanOrEqual(layout.choices.height, 0.45 * 669, "\(scaled)")
-            XCTAssertGreaterThanOrEqual(layout.text.minY, 70, "\(scaled): below the cutout")
-            XCTAssertLessThanOrEqual(layout.text.maxY, 669, "\(scaled)")
-            XCTAssertGreaterThanOrEqual(layout.text.minY, layout.ground.minY, "\(scaled)")
+            XCTAssertLessThanOrEqual(layout.panel.maxX, 867, "\(scaled): short of the strip")
+            XCTAssertGreaterThanOrEqual(layout.panel.minY, 70, "\(scaled): below the cutout")
+            XCTAssertTrue(layout.panel.contains(layout.text), "\(scaled)")
             assertControlsInTheStrip(layout)
         }
     }
@@ -195,29 +160,21 @@ final class DuoScreenLayoutTests: XCTestCase {
 
     // MARK: Story, laptop
 
-    func testLaptopStoryPutsTheSceneAboveTheFoldAndAPadBelow() {
+    func testLaptopStoryPutsTheSceneAndTheLineAboveTheFoldAndAPadBelow() {
         let layout = StoryLayout.make(container: uprightSize, safeInsets: inner, scaledDialogueHeight: 170,
                                       shape: .laptop(fold: fold))
         let upright = CGRect(x: 0, y: 0, width: 669, height: 455.5)
-        assertEqual(layout.scene, upright, "scene")
         assertEqual(layout.backdrop, upright, "backdrop")
         assertEqual(layout.stage, upright, "stage")
-        assertEqual(layout.advancePad, upright, "advance")
-        assertEqual(layout.ground, CGRect(x: 0, y: 313.5, width: 669, height: 142), "ground")
+        assertEqual(layout.panel, CGRect(x: 0, y: 313.5, width: 669, height: 142), "sheet")
         assertEqual(layout.text, CGRect(x: 18, y: 325.5, width: 633, height: 110), "text")
-        assertEqual(layout.controls, CGRect(x: 18, y: 865, width: 633, height: 44), "controls")
-        assertEqual(layout.pad, CGRect(x: 18, y: 515.5, width: 633, height: 337.5), "pad")
-        assertEqual(layout.menu, layout.pad, "the chooser takes the pad's place")
-        XCTAssertEqual(layout.controlsOffset.height, 603.5, accuracy: 0.01)
-        XCTAssertEqual(layout.controlsOffset.width, 0, accuracy: 0.01)
-        XCTAssertEqual(layout.menuSlot.height ?? 0, 337.5, accuracy: 0.01)
-        XCTAssertEqual(layout.menuSlot.layoutHeight, 0)
-        XCTAssertEqual(layout.menuSlot.offset.height, 417.5, accuracy: 0.01)
-        XCTAssertTrue(layout.keepsTextAtMenu)
+        // On the flat half, 20 pt below the fold: a tap on the upright half rocks the phone.
+        assertEqual(layout.controls, CGRect(x: 18, y: 515.5, width: 633, height: 44), "controls")
+        assertEqual(layout.pad, CGRect(x: 18, y: 567.5, width: 633, height: 341.5), "pad")
         XCTAssertGreaterThanOrEqual(layout.spriteSafeTop, 82, "clear of the clock and battery block")
         let sprite = layout.spriteFrame(aspect: 0.7)
         XCTAssertGreaterThan(sprite.height, 200, "her head and shoulders fill the space above the text")
-        XCTAssertLessThanOrEqual(sprite.minY + sprite.height, layout.ground.minY + StoryStagingMath.cutOverlap + 0.01)
+        XCTAssertLessThanOrEqual(sprite.minY + sprite.height, layout.panel.minY + StoryStagingMath.cutOverlap + 0.01)
     }
 
     func testNothingReadableOrTappableCrossesTheFold() {
@@ -226,7 +183,7 @@ final class DuoScreenLayoutTests: XCTestCase {
             let layout = StoryLayout.make(container: uprightSize, safeInsets: inner, scaledDialogueHeight: scaled,
                                           shape: .laptop(fold: fold))
             for (name, rect) in [("text", layout.text), ("controls", layout.controls), ("pad", layout.pad),
-                                 ("menu", layout.menu)] {
+                                 ("chooser", layout.choices(height: 5000))] {
                 XCTAssertFalse(rect.insetBy(dx: 0, dy: 0.01).intersects(band), "\(name) at \(scaled) crosses the fold")
                 // The margin on each side of the fold.
                 let nearest = min(abs(rect.maxY - band.minY), abs(rect.minY - band.maxY))
@@ -234,7 +191,7 @@ final class DuoScreenLayoutTests: XCTestCase {
                     XCTAssertGreaterThanOrEqual(nearest, StoryLayout.foldMargin - 0.01, "\(name) at \(scaled)")
                 }
             }
-            XCTAssertLessThanOrEqual(layout.ground.maxY, band.minY + 0.01)
+            XCTAssertLessThanOrEqual(layout.panel.maxY, band.minY + 0.01)
             XCTAssertGreaterThanOrEqual(layout.controls.height, 44)
             XCTAssertGreaterThanOrEqual(layout.pad.height, 44)
             XCTAssertGreaterThanOrEqual(layout.pad.width, 44)
@@ -247,10 +204,8 @@ final class DuoScreenLayoutTests: XCTestCase {
         let phone = StoryLayout.make(container: size, safeInsets: insets, scaledDialogueHeight: 170)
         XCTAssertEqual(StoryLayout.make(container: size, safeInsets: insets, scaledDialogueHeight: 170, shape: .phone),
                        phone)
-        XCTAssertEqual(phone.column, CGRect(origin: .zero, size: size))
+        XCTAssertEqual(phone.stage, CGRect(origin: .zero, size: size))
         XCTAssertEqual(phone.pad, .zero)
-        XCTAssertEqual(phone.controlsOffset, .zero)
-        XCTAssertEqual(phone.menuSlot, .natural)
         XCTAssertFalse(phone.keepsTextAtMenu)
     }
 

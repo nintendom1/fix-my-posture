@@ -1,126 +1,83 @@
 import SwiftUI
 
-/// How the workout chooser is drawn. `.tent` and `.wide` are large boxes that grow from the text box; `.tent` puts the
-/// three main choices in one row when they fit, `.wide` always stacks them.
-enum StoryChoicesStyle: Equatable {
-    case standard, tent, wide
-
-    /// The height of each choice button.
-    var buttonHeight: CGFloat {
-        switch self {
-        case .standard: return HomeStyle.minimumTouchTarget
-        case .tent: return 56
-        case .wide: return 64
-        }
-    }
-
-    /// True when the chooser is a box that resizes from the text box.
-    var resizes: Bool { self != .standard }
+/// The five reading controls, in their order along the row and down the column.
+enum StoryControl: Int, CaseIterable {
+    case close, auto, speed, history, skip
 }
 
-/// Where the story's parts stand, from the container, the safe insets and the window's shape. Pure, so tests and the
+/// Where the story's parts stand, from the container, the safe insets and the window's hardware. Pure, so tests and the
 /// story editor's preview can check the rectangles without drawing. All rectangles are in the container's own
-/// coordinates (the full-bleed screen). `.phone` is the arrangement every ordinary iPhone has. `.short` is the same
-/// arrangement with the text box held to about 30% of the height. `.wide` puts her on the left, large, with the five
-/// controls in a row at the top of a column on the right and the text and chooser in the lower part of it. `.shortWide`
-/// (tent mode) is the portrait arrangement in a landscape window: the text along the bottom, and the controls in a
-/// column against the dock strip. `.laptop` puts the scene on the upright half and a tap pad, with the
-/// controls, on the flat half.
+/// coordinates (the full-bleed screen).
+///
+/// There is one arrangement: an opaque sheet docked to the bottom edge of its `region`, edge to edge in it, with the
+/// text box inside. The workout chooser and the failed scene are the same sheet grown upward. The shape only picks the
+/// rectangles: the whole window; the window less the dock strip; what is right of the fold when wide; or, on a laptop,
+/// the upright half for the text and the flat half for the chooser and everything tapped, since a tap on the upright half
+/// rocks the phone.
 struct StoryLayout: Equatable {
     /// Space either side of the text, and of the controls row.
     static let margin: CGFloat = HomeStyle.margin
-    /// Height of the controls row, one touch target, and its gap above the ground.
+    /// Height of the controls row, one touch target, and its gap above the sheet.
     static let controlsHeight: CGFloat = HomeStyle.minimumTouchTarget
     static let controlsGap: CGFloat = 8
-    /// On a short window the ground (text box and its padding) takes about this share of the height.
-    static let shortGroundShare: CGFloat = 0.3
-    /// The text box's height on a laptop's upright half, which leaves her the rest of it.
-    static let laptopDialogueHeight: CGFloat = 110
+    /// Space between the buttons gathered at the row's end, and between those of the column in the dock strip.
+    static let controlsRowGap: CGFloat = 10
+    static let controlsColumnGap: CGFloat = 12
+    /// On a short window the text's sheet takes about this share of the height.
+    static let shortPanelShare: CGFloat = 0.3
     /// The smallest text box a short window gives: a label and three lines of the standard text.
     static let minimumShortDialogue: CGFloat = 118
-    /// The share of the width her picture takes beside the column when flat sideways.
+    /// The text box's height on a laptop's upright half, which leaves her the rest of it.
+    static let laptopDialogueHeight: CGFloat = 110
+    /// The most of its region's height the chooser's sheet takes; its content scrolls past that.
+    static let choicesShare: CGFloat = 0.55
+    /// How long the sheet takes to grow between the text and the choices.
+    static let growSeconds = 0.35
+    /// The share of the width her picture takes when sideways with no fold to stop at.
     static let widePictureShare: CGFloat = 0.5
-    /// Space between the buttons of the controls column in the dock strip.
-    static let controlsColumnGap: CGFloat = 12
-    /// Where the floating text box begins, as a share of the window's width, when no fold is in the way.
-    static let floatingTextShare: CGFloat = 0.44
-    /// How long the box takes to grow between the text and the choices.
-    static let boxSeconds = 0.35
-    /// The tent's chooser box: about this share of the window's height, and never more than the cap below.
-    static let tentChoicesShare: CGFloat = 0.43
-    /// The most of the window's height the chooser box takes when sideways or in tent mode; its list scrolls past that.
-    static let choicesCapShare: CGFloat = 0.45
-    /// Where her eyes sit when she stands beside the column or in tent mode, as a share of the way down to the floor.
+    /// Where her eyes sit in a window wider than tall, as a share of the way down to the floor.
     static let wideEyeShare: CGFloat = 0.38
     /// The tallest she grows there, as a share of the stage's height; her head, not this, is what stops her.
     static let wideHeightShare: CGFloat = 1.1
+    /// How far down her art her chin and the top of her hair are, and how far clear of the grown sheet her chin is kept.
+    static let chinShare: CGFloat = 0.604
+    static let hairShare: CGFloat = 0.113
+    static let chinGap: CGFloat = 8
     /// Nothing readable or tappable comes nearer the fold than this.
     static let foldMargin: CGFloat = 20
-    /// The gap between the tap pad and the controls under it.
-    static let padGap: CGFloat = 12
-
-    /// Where the workout chooser sits relative to where the ground would put it. Only the laptop moves it, onto the pad.
-    struct MenuSlot: Equatable {
-        /// A fixed height for the chooser's panel; nil lets it take its own.
-        var height: CGFloat?
-        /// The height it counts for when the ground is laid out; nil is its own. Zero lets the last line stay put.
-        var layoutHeight: CGFloat?
-        var offset: CGSize
-
-        static let natural = MenuSlot(height: nil, layoutHeight: nil, offset: .zero)
-    }
 
     let container: CGSize
-    /// The gym, behind everything.
+    /// The part of the window the scene is drawn in, and clipped to. The rest is the flat half of a laptop.
     let backdrop: CGRect
     /// The area her frame and travel are sized in. `StoryStagingMath` runs inside it.
     let stage: CGRect
-    /// The opaque porcelain floor, down to the bottom edge. It hides where her art is cut.
-    let ground: CGRect
-    /// The dialogue box, standing on the ground.
+    /// The sheet while reading, down to its region's bottom edge. It hides where her art is cut.
+    let panel: CGRect
+    /// The text box, inside the sheet.
     let text: CGRect
-    /// The workout chooser and the problem panel, which take the text box's place. Where `choicesStyle` is not
-    /// `.standard` this is the larger box the text box grows into, standing on the same bottom edge.
-    let menu: CGRect
-    /// Close, History, Auto, Speed and Skip, in one row.
+    /// Where the chooser's sheet docks: the text's own region, except on a laptop, where it is the flat half.
+    let choicesRegion: CGRect
+    /// The tallest the chooser's sheet grows, and the space in it below the chooser.
+    let choicesCap: CGFloat
+    let choicesBottomPadding: CGFloat
+    /// Close, Auto, Speed, History and Skip while reading: a column in the dock strip, a row above the sheet, or a row at
+    /// the top of a laptop's flat half.
     let controls: CGRect
-    /// Where a tap advances the story.
-    let advancePad: CGRect
-    /// Her eyes sit halfway between this and the floor's top.
-    let spriteSafeTop: CGFloat
-    /// Where her art is cut: the ground's top, or the window's bottom when she stands beside the column.
-    let spriteFloorTop: CGFloat
-    /// The column the text, chooser and controls stand in. The whole width, except beside her.
-    let column: CGRect
-    /// The part of the window the scene is drawn in, and clipped to. The rest is the flat half of a laptop.
-    let scene: CGRect
-    /// The large tap pad on a laptop's flat half; empty elsewhere.
+    let controlsAxis: Axis
+    /// The large tap pad on a laptop's flat half, under the buttons; empty elsewhere.
     let pad: CGRect
-    /// How far the controls move from where the column puts them.
-    let controlsOffset: CGSize
-    let menuSlot: MenuSlot
-    /// The chooser's rectangle: the text box's place at the standard size, the larger box where it grows.
-    var choices: CGRect { menu }
-    /// True when the last line stays on screen while the chooser is up.
+    /// True on a laptop: the chooser has the flat half, so the last line stays up.
     let keepsTextAtMenu: Bool
-    /// Which way the five controls run: along a row, or down a column against the dock strip in tent mode.
-    var controlsAxis: Axis = .horizontal
-    /// The size the controls take when it is not the column's width by one touch target (the tent's column).
-    var controlsBox: CGSize?
-    /// The space between the column's buttons: `controlsColumnGap`, or less where the strip is short.
-    var columnGap: CGFloat { (controls.height - 5 * Self.controlsHeight) / 4 }
-    /// True when the text floats over the picture on frosted glass, with no porcelain under it.
-    var floatsText = false
-    /// Where her eyes sit between `spriteSafeTop` and the floor, how tall she may grow as a share of the stage, and
-    /// how near the stage's top her head may come. The defaults are the phone's.
-    /// How the chooser is drawn: as on a phone, or large in a box that grows from the text box (`menu` is its rectangle).
-    var choicesStyle: StoryChoicesStyle = .standard
-    /// True when the chooser is its own solid porcelain card, and the ground steps aside while it shows: the tent's
-    /// box, and the standard chooser when the controls stand in a strip (the ground cannot grow under it then).
-    var solidChoices: Bool { choicesStyle == .tent || (choicesStyle == .standard && controlsAxis == .vertical) }
-    var spriteEyeShare: CGFloat = 0.5
-    var spriteHeightShare: CGFloat?
-    var spriteHeadTop: CGFloat?
+    /// Her eyes sit `spriteEyeShare` of the way from here to `spriteFloorTop`, where her art is cut: the sheet's top, or
+    /// the window's bottom when she stands beside the sheet.
+    let spriteSafeTop: CGFloat
+    let spriteFloorTop: CGFloat
+    /// How tall she may grow as a share of the stage, and how near its top her head may come; nil is the phone's.
+    let spriteEyeShare: CGFloat
+    let spriteHeightShare: CGFloat?
+    let spriteHeadTop: CGFloat?
+    /// The highest the top of her hair may be raised: below the clock, a lens or the safe area over her.
+    let spriteHighest: CGFloat
 
     /// The old signature, through `WindowChrome.legacy`.
     /// - Parameters:
@@ -134,53 +91,92 @@ struct StoryLayout: Equatable {
 
     /// - Parameters:
     ///   - scaledDialogueHeight: the text box's height at the current text size.
-    ///   - chrome: the window's hardware, fitted to `container`; its shape picks the arrangement.
+    ///   - chrome: the window's hardware, fitted to `container`; its shape picks the rectangles.
     static func make(container: CGSize, safeInsets: EdgeInsets, scaledDialogueHeight: CGFloat,
                      chrome: WindowChrome) -> StoryLayout {
+        let topPadding = StoryStagingMath.floorTopPadding
+        let edgePadding = StoryStagingMath.floorBottomPadding(safeBottom: safeInsets.bottom)
+        // The strip is picture from top to bottom and holds only the clock and the buttons, so no region enters it.
+        var region = chrome.beside
+        var stage = region
+        var backdrop = CGRect(origin: .zero, size: container)
+        var choicesRegion: CGRect?
+        var flatRow: CGRect?
+        var textHeight = scaledDialogueHeight
+        var textBottomPadding = edgePadding
+        var pad = CGRect.zero
+        var isWide = false
         switch chrome.shape {
         case .phone, .tall:
-            return phone(container: container, safeInsets: safeInsets, scaledDialogueHeight: scaledDialogueHeight,
-                         chrome: chrome)
-        case .short:
-            let share = shortGroundShare * container.height
-            let room = share - StoryStagingMath.floorTopPadding
-                - StoryStagingMath.floorBottomPadding(safeBottom: safeInsets.bottom)
-            return phone(container: container, safeInsets: safeInsets,
-                         scaledDialogueHeight: min(scaledDialogueHeight, max(minimumShortDialogue, room)),
-                         chrome: chrome)
+            break
+        case .short, .shortWide:
+            let room = shortPanelShare * container.height - topPadding - edgePadding
+            textHeight = min(textHeight, max(minimumShortDialogue, room))
         case .wide(let gutter):
-            return wide(container: container, safeInsets: safeInsets, scaledDialogueHeight: scaledDialogueHeight,
-                        gutter: gutter, chrome: chrome)
-        case .shortWide:
-            return tent(container: container, safeInsets: safeInsets, scaledDialogueHeight: scaledDialogueHeight,
-                        chrome: chrome)
+            // Flat or half open, the sheet starts a margin right of the fold, so no line of text crosses the crease.
+            let middle = CGRect(x: container.width * widePictureShare, y: 0, width: 0, height: container.height)
+            let fold = gutter ?? chrome.divisions.first?.frame ?? middle
+            let left = min(fold.maxX + margin, region.maxX)
+            isWide = true
+            stage = CGRect(x: 0, y: 0, width: fold.minX, height: container.height)
+            region = CGRect(x: left, y: 0, width: region.maxX - left, height: container.height)
         case .laptop(let fold):
-            return laptop(container: container, safeInsets: safeInsets, scaledDialogueHeight: scaledDialogueHeight,
-                          fold: fold)
+            region = CGRect(x: 0, y: 0, width: container.width, height: fold.minY)
+            stage = region
+            backdrop = region
+            textHeight = min(textHeight, laptopDialogueHeight)
+            textBottomPadding = foldMargin
+            let flat = CGRect(x: 0, y: fold.maxY, width: container.width, height: max(0, container.height - fold.maxY))
+            choicesRegion = flat
+            let row = CGRect(x: margin, y: flat.minY + foldMargin, width: flat.width - 2 * margin, height: controlsHeight)
+            flatRow = row
+            pad = CGRect(x: margin, y: row.maxY + controlsGap, width: row.width,
+                         height: max(0, flat.maxY - edgePadding - row.maxY - controlsGap))
         }
+        let textBox = StoryStagingMath.dialogueHeight(scaled: textHeight, screenHeight: region.height)
+        let panelHeight = topPadding + textBox + textBottomPadding
+        let panel = CGRect(x: region.minX, y: region.maxY - panelHeight, width: region.width, height: panelHeight)
+        let text = CGRect(x: panel.minX + margin, y: panel.minY + topPadding, width: max(0, panel.width - 2 * margin),
+                          height: textBox)
+        // The chooser's sheet stays below what the system puts at the top of the window, and below a laptop's buttons.
+        let choices = choicesRegion ?? region
+        let highest = flatRow.map { $0.maxY + controlsGap }
+            ?? chrome.topClearance(over: region.minX...max(region.minX, region.maxX))
+        let isSideways = isWide || chrome.shape == .shortWide
+        let row = CGRect(x: panel.minX + margin, y: panel.minY - controlsGap - controlsHeight,
+                         width: max(0, panel.width - 2 * margin), height: controlsHeight)
+        let safeTop = isWide ? 0 : max(safeInsets.top, 12)
+        // Her head is in the middle half of the stage; a lens beside it does not hold her down.
+        let head = (stage.midX - stage.width / 4)...(stage.midX + stage.width / 4)
+        return StoryLayout(
+            container: container, backdrop: backdrop, stage: stage, panel: panel, text: text,
+            choicesRegion: choices, choicesCap: min(choicesShare * choices.height, choices.maxY - highest),
+            choicesBottomPadding: edgePadding,
+            controls: chrome.strip.map { column(in: $0.rect, chrome: chrome) } ?? flatRow ?? row,
+            controlsAxis: chrome.strip == nil ? .horizontal : .vertical, pad: pad,
+            keepsTextAtMenu: choicesRegion != nil,
+            spriteSafeTop: safeTop,
+            spriteFloorTop: isWide ? container.height : panel.minY,
+            spriteEyeShare: isSideways ? wideEyeShare : 0.5,
+            spriteHeightShare: isSideways ? wideHeightShare : nil,
+            spriteHeadTop: isWide ? 0.05 * container.height : (isSideways ? 12 : nil),
+            spriteHighest: max(safeTop, chrome.topClearance(over: head)))
     }
 
-    private static func phone(container: CGSize, safeInsets: EdgeInsets, scaledDialogueHeight: CGFloat,
-                              chrome: WindowChrome) -> StoryLayout {
-        beside(container: container, safeInsets: safeInsets, scaledDialogueHeight: scaledDialogueHeight, splitAt: nil,
-               chrome: chrome)
-    }
+    // MARK: Controls
 
     /// The five controls as a column in the strip (`WindowChrome.dockColumn`), clear of every occlusion at either end.
     /// Where 12 pt gaps do not fit, the gap shrinks, never below the 8 pt clearance, before any clearance is given up.
-    private static func stripColumn(_ chrome: WindowChrome) -> CGRect {
+    private static func column(in strip: CGRect, chrome: WindowChrome) -> CGRect {
+        let count = StoryControl.allCases.count
         let tightest = WindowChrome.clearance
         for gap in stride(from: controlsColumnGap, through: tightest, by: -1) {
-            if let column = chrome.dockColumn(count: 5, target: controlsHeight, gap: gap) { return column }
+            if let column = chrome.dockColumn(count: count, target: controlsHeight, gap: gap) { return column }
         }
-        // Past the strip's usual edge margins, or with no strip (a tent window with too narrow an inset), the trailing
-        // inset: the free stretch nearest the clock that holds the column.
-        let trailing = max(0, chrome.safeInsets.trailing)
-        let strip = chrome.strip?.rect ?? CGRect(x: chrome.size.width - trailing, y: 0, width: trailing,
-                                                 height: chrome.size.height)
+        // Past the strip's usual edge margins: the free stretch nearest the clock that holds the column.
         let x = strip.midX - controlsHeight / 2
         let spans = chrome.freeSpans(over: x...x + controlsHeight)
-        let buttons = 5 * controlsHeight
+        let buttons = CGFloat(count) * controlsHeight, gaps = CGFloat(count - 1)
         let clockY = chrome.clock?.midY ?? 0
         func length(_ span: ClosedRange<CGFloat>) -> CGFloat { span.upperBound - span.lowerBound }
         func distance(_ span: ClosedRange<CGFloat>) -> CGFloat {
@@ -188,194 +184,58 @@ struct StoryLayout: Equatable {
         }
         let y: CGFloat
         let height: CGFloat
-        if let span = spans.filter({ length($0) >= buttons + 4 * tightest }).min(by: { distance($0) < distance($1) }) {
-            height = min(length(span), buttons + 4 * controlsColumnGap)
+        if let span = spans.filter({ length($0) >= buttons + gaps * tightest }).min(by: { distance($0) < distance($1) }) {
+            height = min(length(span), buttons + gaps * controlsColumnGap)
             y = clockY <= span.lowerBound ? span.lowerBound : span.upperBound - height
         } else {
             // Nothing holds it clear (no measured posture): centred on the largest free stretch, inside the window.
-            height = buttons + 4 * tightest
+            height = buttons + gaps * tightest
             let middle = spans.max { length($0) < length($1) }.map { ($0.lowerBound + $0.upperBound) / 2 } ?? 0
             y = max(0, min(middle - height / 2, chrome.size.height - height))
         }
         return CGRect(x: x, y: y, width: controlsHeight, height: height)
     }
 
-    /// The phone arrangement, or with `splitAt` her on the left of that x and the column on the right.
-    private static func beside(container: CGSize, safeInsets: EdgeInsets, scaledDialogueHeight: CGFloat,
-                               splitAt: (stageWidth: CGFloat, columnX: CGFloat)?, chrome: WindowChrome) -> StoryLayout {
-        let whole = CGRect(origin: .zero, size: container)
-        let dialogueHeight = StoryStagingMath.dialogueHeight(scaled: scaledDialogueHeight,
-                                                             screenHeight: container.height)
-        let groundTop = StoryStagingMath.floorTop(screenHeight: container.height, safeBottom: safeInsets.bottom,
-                                                  dialogueHeight: dialogueHeight)
-        let columnX = splitAt?.columnX ?? 0
-        let column = CGRect(x: columnX, y: 0, width: container.width - columnX, height: container.height)
-        let stage = CGRect(x: 0, y: 0, width: splitAt?.stageWidth ?? container.width, height: container.height)
-        // Beside the column the porcelain covers only the column; she stands at full height on the left.
-        let ground = CGRect(x: columnX, y: groundTop, width: container.width - columnX,
-                            height: container.height - groundTop)
-        // The dock strip on the right (84 pt, with the clock block at its top) holds nothing readable or tappable.
-        let dock = max(0, safeInsets.trailing)
-        let text = CGRect(x: columnX + margin, y: groundTop + StoryStagingMath.floorTopPadding,
-                          width: column.width - 2 * margin - dock, height: dialogueHeight)
-        let controls = CGRect(x: columnX + margin, y: groundTop - controlsGap - controlsHeight,
-                              width: column.width - 2 * margin - dock, height: controlsHeight)
-        var layout = StoryLayout(container: container, backdrop: whole, stage: stage, ground: ground, text: text,
-                                 menu: text, controls: controls, advancePad: whole,
-                                 spriteSafeTop: max(safeInsets.top, 12),
-                                 spriteFloorTop: splitAt == nil ? groundTop : container.height,
-                                 column: column, scene: whole, pad: .zero,
-                                 controlsOffset: .zero, menuSlot: .natural, keepsTextAtMenu: false)
-        // A real strip (the closed Duo's) holds the controls as a column below its clock block; the row above the text
-        // box goes, and she keeps that space. Ordinary iPhones have no side inset and keep the row.
-        if splitAt == nil, chrome.strip?.side == .trailing {
-            let box = stripColumn(chrome)
-            layout = layout.withControlsColumn(box, natural: controls.origin)
+    /// The space between the column's buttons: `controlsColumnGap`, or less where the strip is short.
+    var columnGap: CGFloat {
+        let count = CGFloat(StoryControl.allCases.count)
+        return (controls.height - count * Self.controlsHeight) / (count - 1)
+    }
+
+    /// Where one button stands over `sheet`. The column and a laptop's row never move, so Close and History keep their
+    /// places at the chooser; elsewhere the row rides the sheet's top edge, with Close at its start and the rest
+    /// gathered at its end.
+    func place(_ control: StoryControl, over sheet: CGRect, atMenu: Bool) -> CGRect {
+        let side = Self.controlsHeight
+        let size = CGSize(width: side, height: side)
+        if controlsAxis == .vertical {
+            let y = controls.minY + CGFloat(control.rawValue) * (side + columnGap)
+            return CGRect(origin: CGPoint(x: controls.minX, y: y), size: size)
         }
-        return layout
+        let y = controls.minY + sheet.minY - panel.minY
+        if control == .close { return CGRect(origin: CGPoint(x: controls.minX, y: y), size: size) }
+        let after = atMenu && !keepsTextAtMenu ? 0 : CGFloat(StoryControl.skip.rawValue - control.rawValue)
+        let x = controls.maxX - side - after * (side + Self.controlsRowGap)
+        return CGRect(origin: CGPoint(x: x, y: y), size: size)
     }
 
-    /// Sideways: her on the left, large, and the scene across the whole window. The text floats in a frosted box over
-    /// the lower part of the picture to the right of her (right of the gutter, when there is one), and the five controls
-    /// stand in a column inside the dock strip, below the clock block.
-    private static func wide(container: CGSize, safeInsets: EdgeInsets, scaledDialogueHeight: CGFloat,
-                             gutter: CGRect?, chrome: WindowChrome) -> StoryLayout {
-        let whole = CGRect(origin: .zero, size: container)
-        let stageWidth = gutter?.minX ?? container.width * widePictureShare
-        let dialogueHeight = StoryStagingMath.dialogueHeight(scaled: scaledDialogueHeight,
-                                                             screenHeight: container.height)
-        // The strip on the right holds the controls. Without one they stand in the window's right margin.
-        let dock = max(0, safeInsets.trailing)
-        let hasStrip = chrome.strip?.side == .trailing
-        let reserve = hasStrip ? dock : controlsHeight + 2 * margin
-        let stripX = container.width - reserve
-        let columnHeight = 5 * controlsHeight + 4 * controlsColumnGap
-        let bottomMargin = max(safeInsets.bottom, margin)
-        let controls: CGRect
-        if hasStrip {
-            controls = stripColumn(chrome)
-        } else {
-            let controlsY = max(0, min(max(safeInsets.top, margin), container.height - bottomMargin - columnHeight))
-            controls = CGRect(x: stripX + (reserve - controlsHeight) / 2, y: controlsY, width: controlsHeight,
-                              height: columnHeight)
-        }
-        // The text box: right of her, and of the gutter, and short of the strip.
-        let left = max(container.width * floatingTextShare, (gutter?.maxX ?? 0) + margin)
-        let right = (hasStrip ? stripX : controls.minX) - margin
-        let width = max(0, right - left)
-        let textBottom = container.height - StoryStagingMath.floorBottomPadding(safeBottom: safeInsets.bottom)
-        let text = CGRect(x: left, y: textBottom - dialogueHeight, width: width, height: dialogueHeight)
-        // The column the views pad inside: the text box and its margin, nothing wider.
-        let column = CGRect(x: left - margin, y: 0, width: width + 2 * margin, height: container.height)
-        let groundTop = text.minY - StoryStagingMath.floorTopPadding
-        let ground = CGRect(x: column.minX, y: groundTop, width: column.width, height: container.height - groundTop)
-        // The chooser box stands on the text box's bottom edge and grows up from it: 45% of the height, below the cutout.
-        let belowCutout = chrome.topClearance(over: text.minX...max(text.minX, text.maxX))
-        let choicesHeight = max(dialogueHeight, min((choicesCapShare * container.height).rounded(.down),
-                                                    text.maxY - belowCutout))
-        let menu = CGRect(x: text.minX, y: text.maxY - choicesHeight, width: width, height: choicesHeight)
-        // The ground holds only the text box's height; the chooser grows over it.
-        let slot = MenuSlot(height: nil, layoutHeight: dialogueHeight, offset: .zero)
-        let natural = CGPoint(x: column.minX + margin, y: groundTop - controlsGap - controlsHeight)
-        return StoryLayout(container: container, backdrop: whole, stage: CGRect(x: 0, y: 0, width: stageWidth,
-                                                                              height: container.height),
-                           ground: ground, text: text, menu: menu, controls: controls, advancePad: whole,
-                           spriteSafeTop: 0, spriteFloorTop: container.height, column: column, scene: whole,
-                           pad: .zero,
-                           controlsOffset: CGSize(width: controls.minX - natural.x, height: controls.minY - natural.y),
-                           menuSlot: slot, keepsTextAtMenu: false, controlsAxis: .vertical,
-                           controlsBox: controls.size, floatsText: true, choicesStyle: .wide,
-                           spriteEyeShare: wideEyeShare,
-                           spriteHeightShare: wideHeightShare, spriteHeadTop: 0.05 * container.height)
+    // MARK: The sheet at the chooser
+
+    /// The chooser's (or the failed scene's) box for content this tall: in the text box's place, never shorter than
+    /// it, and as tall as the sheet's cap lets it grow.
+    func choices(height: CGFloat) -> CGRect {
+        let tallest = choicesCap - StoryStagingMath.floorTopPadding - choicesBottomPadding
+        let height = max(text.height, min(height, tallest))
+        return CGRect(x: choicesRegion.minX + Self.margin, y: choicesRegion.maxY - choicesBottomPadding - height,
+                      width: max(0, choicesRegion.width - 2 * Self.margin), height: height)
     }
 
-    /// Tent mode: the phone's arrangement in a landscape window. She stands large and centred in what the dock strip
-    /// leaves, the text runs along the bottom across the window less the strip, and the five controls form a column
-    /// inside the strip, clear of the clock block (below it at the top, above it at the bottom).
-    private static func tent(container: CGSize, safeInsets: EdgeInsets, scaledDialogueHeight: CGFloat,
-                             chrome: WindowChrome) -> StoryLayout {
-        let whole = CGRect(origin: .zero, size: container)
-        // The strip is on the left when the phone is turned the other way, as the tent workout finds it.
-        let mirrored = chrome.isMirrored
-        let stripLeading = mirrored ? safeInsets.leading : 0
-        let stripTrailing = mirrored ? 0 : max(0, safeInsets.trailing)
-        let free = CGRect(x: stripLeading, y: 0, width: container.width - stripLeading - stripTrailing,
-                          height: container.height)
-        // The clock block is at the top of a left strip and the bottom of a right one; the column stands against it.
-        let controls = stripColumn(chrome)
-        // The porcelain and the text fill the window less the strip.
-        let column = free
-        // A short window's rule: the ground takes about 30% of the height, and a long line scrolls.
-        let room = shortGroundShare * container.height - StoryStagingMath.floorTopPadding
-            - StoryStagingMath.floorBottomPadding(safeBottom: safeInsets.bottom)
-        let dialogueHeight = StoryStagingMath.dialogueHeight(
-            scaled: min(scaledDialogueHeight, max(minimumShortDialogue, room)), screenHeight: container.height)
-        let groundTop = StoryStagingMath.floorTop(screenHeight: container.height, safeBottom: safeInsets.bottom,
-                                                  dialogueHeight: dialogueHeight)
-        let ground = CGRect(x: column.minX, y: groundTop, width: column.width, height: container.height - groundTop)
-        let text = CGRect(x: column.minX + margin, y: groundTop + StoryStagingMath.floorTopPadding,
-                          width: column.width - 2 * margin, height: dialogueHeight)
-        let natural = CGPoint(x: column.minX + margin, y: groundTop - controlsGap - controlsHeight)
-        // The chooser box stands on the text box's bottom edge and grows up from it, about 43% of the height.
-        let menuHeight = min((tentChoicesShare * container.height).rounded(),
-                             (choicesCapShare * container.height).rounded(.down))
-        let menu = CGRect(x: text.minX, y: text.maxY - menuHeight, width: text.width, height: menuHeight)
-        return StoryLayout(container: container, backdrop: whole, stage: free, ground: ground, text: text,
-                           menu: menu, controls: controls, advancePad: whole, spriteSafeTop: max(safeInsets.top, 12),
-                           spriteFloorTop: groundTop, column: column, scene: whole, pad: .zero,
-                           controlsOffset: CGSize(width: controls.minX - natural.x, height: controls.minY - natural.y),
-                           menuSlot: MenuSlot(height: nil, layoutHeight: dialogueHeight, offset: .zero),
-                           keepsTextAtMenu: false, controlsAxis: .vertical,
-                           controlsBox: controls.size, choicesStyle: .tent,
-                           spriteEyeShare: wideEyeShare, spriteHeightShare: wideHeightShare,
-                           spriteHeadTop: 12)
-    }
-
-    /// Half open: the scene on the upright half, clipped at the fold; a large pad, with the controls under it, below.
-    private static func laptop(container: CGSize, safeInsets: EdgeInsets, scaledDialogueHeight: CGFloat,
-                               fold: CGRect) -> StoryLayout {
-        let upright = CGRect(x: 0, y: 0, width: container.width, height: fold.minY)
-        let keepOutTop = fold.minY - foldMargin
-        let keepOutBottom = fold.maxY + foldMargin
-        let dialogueHeight = min(StoryStagingMath.dialogueHeight(scaled: scaledDialogueHeight,
-                                                                 screenHeight: upright.height),
-                                 laptopDialogueHeight)
-        let groundTop = keepOutTop - dialogueHeight - StoryStagingMath.floorTopPadding
-        let ground = CGRect(x: 0, y: groundTop, width: container.width, height: upright.maxY - groundTop)
-        let text = CGRect(x: margin, y: groundTop + StoryStagingMath.floorTopPadding,
-                          width: container.width - 2 * margin, height: dialogueHeight)
-        let controlsY = max(keepOutBottom, container.height - max(safeInsets.bottom, 12) - controlsGap - controlsHeight)
-        let controls = CGRect(x: margin, y: controlsY, width: text.width, height: controlsHeight)
-        let padHeight = max(0, controlsY - padGap - keepOutBottom)
-        let pad = CGRect(x: margin, y: keepOutBottom, width: text.width, height: padHeight)
-        // Where the column's own flow puts the row: just above the ground.
-        let natural = CGPoint(x: margin, y: groundTop - controlsGap - controlsHeight)
-        // The chooser stands where the text box's bottom is, so a pad-high panel there reaches up to `text.maxY - height`.
-        let slot = MenuSlot(height: padHeight, layoutHeight: 0,
-                            offset: CGSize(width: 0, height: pad.minY - (text.maxY - padHeight)))
-        return StoryLayout(container: container, backdrop: upright, stage: upright, ground: ground, text: text,
-                           menu: pad, controls: controls, advancePad: upright,
-                           spriteSafeTop: max(safeInsets.top, 12), spriteFloorTop: groundTop,
-                           column: upright, scene: upright, pad: pad,
-                           controlsOffset: CGSize(width: controls.minX - natural.x, height: controls.minY - natural.y),
-                           menuSlot: slot, keepsTextAtMenu: true)
-    }
-
-    /// The same layout with the controls moved into a column at `box`, from where the column's flow puts the row.
-    private func withControlsColumn(_ box: CGRect, natural: CGPoint) -> StoryLayout {
-        var copy = self
-        copy = StoryLayout(container: container, backdrop: backdrop, stage: stage, ground: ground, text: text,
-                           menu: menu, controls: box, advancePad: advancePad, spriteSafeTop: spriteSafeTop,
-                           spriteFloorTop: spriteFloorTop, column: column, scene: scene, pad: pad,
-                           controlsOffset: CGSize(width: box.minX - natural.x, height: box.minY - natural.y),
-                           // The chooser stands over the text box's place without growing the ground, so the column
-                           // in the strip keeps its place when the chooser opens.
-                           menuSlot: MenuSlot(height: nil, layoutHeight: text.height, offset: .zero),
-                           keepsTextAtMenu: keepsTextAtMenu, controlsAxis: .vertical,
-                           controlsBox: box.size, floatsText: floatsText, choicesStyle: choicesStyle,
-                           spriteEyeShare: spriteEyeShare, spriteHeightShare: spriteHeightShare,
-                           spriteHeadTop: spriteHeadTop)
-        return copy
+    /// The sheet with a chooser of this height in it: the reading sheet's x, width and bottom edge. A laptop's stays as
+    /// it is, since the flat half is the chooser's surface.
+    func panel(choicesHeight: CGFloat) -> CGRect {
+        guard !keepsTextAtMenu else { return panel }
+        let top = choices(height: choicesHeight).minY - StoryStagingMath.floorTopPadding
+        return CGRect(x: panel.minX, y: top, width: panel.width, height: panel.maxY - top)
     }
 
     /// Her frame in container coordinates, for art of this width over height.
@@ -387,15 +247,26 @@ struct StoryLayout: Equatable {
         return local.offsetBy(dx: stage.minX, dy: stage.minY)
     }
 
-    // What the player's views pad by, read off the rectangles so the view holds no numbers of its own.
-    var horizontalMargin: CGFloat { text.minX - column.minX }
-    var groundTopPadding: CGFloat { text.minY - ground.minY }
-    var groundBottomPadding: CGFloat { ground.maxY - text.maxY }
-    var controlsBottomGap: CGFloat { ground.minY - (controls.maxY - controlsOffset.height) }
-    var controlsMargin: CGFloat { controls.minX - controlsOffset.width - column.minX }
-    /// Space the dock strip takes from the right of the text and controls.
-    var trailingInset: CGFloat { column.maxX - text.maxX - horizontalMargin }
-    var textHeight: CGFloat { text.height }
+    /// The sheet's sides where it stands under her but not under the whole picture, beside a dock strip; nil elsewhere.
+    var spriteSpanUnderSheet: ClosedRange<CGFloat>? {
+        let isUnderHer = stage.midX > panel.minX && stage.midX < panel.maxX
+        return isUnderHer && panel.width < backdrop.width - 0.5 ? panel.minX...panel.maxX : nil
+    }
+
+    /// How far she rises with the sheet when it grows over her chin: enough to clear it, as far as the top of her hair
+    /// has room. Never more than the sheet itself rises, so her cut edge stays behind it.
+    /// - Parameter zoom: how much larger than her frame the scene draws her, about her face.
+    func spriteRise(aspect: CGFloat, zoom: CGFloat = 1, over sheet: CGRect) -> CGFloat {
+        let frame = spriteFrame(aspect: aspect)
+        let face = StoryStagingMath.faceAnchor.y
+        func drawn(_ share: CGFloat) -> CGFloat { frame.minY + frame.height * (face + zoom * (share - face)) }
+        let covered = drawn(Self.chinShare) - sheet.minY
+        guard covered > 0, frame.midX > sheet.minX, frame.midX < sheet.maxX else { return 0 }
+        // The gap builds up with what was covered, so a page of another height never makes her jump.
+        let wanted = covered + min(Self.chinGap, covered)
+        let room = drawn(Self.hairShare) - spriteHighest
+        return max(0, min(wanted, room, panel.minY - sheet.minY))
+    }
 }
 
 /// Where the weekly rating's parts stand: the card on the upright half of a laptop with its continue button on the

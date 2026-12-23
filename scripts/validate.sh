@@ -26,7 +26,7 @@ if [[ -z "$DESTINATION" ]]; then
     # An app built with an older SDK is drawn in the older style on a newer iOS (tab bar), which no phone the app
     # is installed on shows. So prefer a simulator whose iOS this Xcode knows; CI has both kinds.
     SIMULATOR="$(xcrun simctl list devices available -j | SDK_VERSION="$SDK_VERSION" python3 -c '
-import json, os, re, sys
+import json, os, sys
 sdk_major = int(os.environ["SDK_VERSION"].split(".")[0])
 inventory = json.load(sys.stdin)["devices"]
 candidates = []
@@ -42,9 +42,10 @@ for runtime, devices in inventory.items():
             continue
         if device.get("isAvailable") and device["name"].startswith("iPhone"):
             name = device["name"]
-            # Next best is a plain Pro, the closest to it: an iPhone SE narrows the sheet of a large window.
-            is_pro = re.fullmatch(r"iPhone \d+ Pro", name) is not None
-            candidates.append((version[0] <= sdk_major, name == "iPhone 15 Pro", is_pro, version, name, device["udid"]))
+            # Next best is an iPhone SE: at two pixels a point the Duo audit fits the graphics memory of the GitHub Mac,
+            # which ran out with an iPhone 16 Pro. The audit leaves out the sheets an SE draws differently.
+            is_light = name.startswith("iPhone SE")
+            candidates.append((version[0] <= sdk_major, name == "iPhone 15 Pro", is_light, version, name, device["udid"]))
 if not candidates:
     sys.exit("No available iPhone simulator with iOS 17+. Install an iOS runtime in Xcode Settings > Components and create an iPhone simulator in Devices and Simulators.")
 _, _, _, version, name, udid = max(candidates)

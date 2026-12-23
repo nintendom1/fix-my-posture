@@ -43,6 +43,8 @@ struct AuditRequirement {
     var composite = false
     /// A control drawn on top of a larger one by design, such as a card's own menu: that pair may overlap.
     var within: String?
+    /// Surfaces it must stand clear of: a button the sheet covers cannot be tapped (rule R2).
+    var clearOf: [String] = []
 }
 
 /// The rules R1–R6 and R9 read off recorded anchors. Pure, so each rule is tested without drawing.
@@ -138,6 +140,12 @@ enum DuoAudit {
                 } else if !window.insetBy(dx: -0.5, dy: -0.5).contains(whole) {
                     add("R2", id, "window", "\(whole) leaves the window")
                 }
+            }
+
+            for surface in requirement.clearOf {
+                guard onScreen, let overlap = records[surface].map({ $0.frame.intersection(frame) }),
+                      !overlap.isNull, overlap.width > 0.5, overlap.height > 0.5 else { continue }
+                add("R2", id, surface, "\(frame) meets \(overlap)")
             }
 
             // R3: drawn where the layout planned it.

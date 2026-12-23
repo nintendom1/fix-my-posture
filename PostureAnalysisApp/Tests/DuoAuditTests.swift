@@ -36,9 +36,16 @@ final class DuoAuditTests: XCTestCase {
 
     private static func sizeName(_ size: DynamicTypeSize) -> String { size == .large ? "large" : "ax5" }
 
+    /// An iPhone SE shows a sheet in a Duo-sized window as a narrow card, which no Duo does.
+    private static var drawsSheetsAsCards: Bool { UIScreen.main.bounds.width < 390 }
+
     /// Renders every cell, compares its violations with the ledger, then checks every ledger entry was used.
-    private func runMatrix(_ states: [ScreenState], family: String,
+    private func runMatrix(_ allStates: [ScreenState], family: String,
                            fixtures: [PostureFixture] = DuoPostureFixtures.all) throws {
+        let states = allStates.filter { !Self.drawsSheetsAsCards || $0.screen != "sheet" }
+        if states.count < allStates.count {
+            print("DuoAudit \(family): sheets not audited, because this narrow iPhone draws them as cards")
+        }
         let started = Date()
         var failures: [String] = []
         var findings: [String] = []
@@ -290,6 +297,7 @@ final class DuoAuditTests: XCTestCase {
             "truncated": record(CGRect(x: 20, y: 200, width: 100, height: 20), .text,
                                 text: DesignTextProbe(wrappedHeight: 20, idealWidth: 180, singleLine: true)),
             "farSide": record(CGRect(x: 20, y: 250, width: 44, height: 44), .control),
+            "covered": record(CGRect(x: 40, y: 480, width: 44, height: 44), .control),
             "twice": record(CGRect(x: 100, y: 100, width: 10, height: 10), .other, count: 2)
         ]
         let required = [
@@ -303,6 +311,7 @@ final class DuoAuditTests: XCTestCase {
             AuditRequirement(id: "short", role: .panel, bottomSurface: 0...382),
             AuditRequirement(id: "truncated", role: .text),
             AuditRequirement(id: "farSide", role: .control, dock: true),
+            AuditRequirement(id: "covered", role: .control, clearOf: ["short"]),
             AuditRequirement(id: "twice", role: .other),
             AuditRequirement(id: "absent", role: .text)
         ]
@@ -311,6 +320,7 @@ final class DuoAuditTests: XCTestCase {
         let expected: Set<ViolationID> = [
             ViolationID("R1", "onCutout", "cutout"), ViolationID("R1", "onCutout", "clock"),
             ViolationID("R2", "small", "size"), ViolationID("R2", "overlapA", "overlapB"),
+            ViolationID("R2", "covered", "short"),
             ViolationID("R3", "moved", "planned"), ViolationID("R4", "underStrip", "strip"),
             ViolationID("R5", "short", "bottom"), ViolationID("R6", "truncated", "width"),
             ViolationID("R4", "farSide", "strip"), ViolationID("R9", "farSide", "strip"),
@@ -472,9 +482,18 @@ final class DuoAuditTests: XCTestCase {
                                          scaledDialogueHeight: dialogue, chrome: chrome)
             finite(story, "story")
             if story.controlsAxis == .vertical {
-                let ids = ["close", "auto", "speed", "history", "skip"]
-                targets(DuoAuditManifest.storyControlSlots(story, ids: ids).map { ($0.key, $0.value) }
+                targets(StoryControl.allCases.map { ("\($0)", story.place($0, over: story.panel, atMenu: false)) }
                     .sorted { $0.0 < $1.0 }, "story")
+            }
+            // The sheet never enters the strip, nor meets a button, at any height of chooser.
+            for sheet in [story.panel, story.panel(choicesHeight: 0), story.panel(choicesHeight: 10_000)] {
+                if let strip = chrome.strip, sheet.intersection(strip.rect).width > 0.5 {
+                    failures.append(("story panel enters the strip", "\(sheet) \(strip.rect)"))
+                }
+                for control in StoryControl.allCases
+                where story.place(control, over: sheet, atMenu: false).intersects(sheet) {
+                    failures.append(("story \(control) meets the panel", "\(sheet)"))
+                }
             }
         }
         for accessibility in [false, true] {
@@ -523,6 +542,9 @@ final class DuoAuditTests: XCTestCase {
         for _ in 0..<6 {
             window.setNeedsLayout()
             window.layoutIfNeeded()
+            // Only the hosting view's own layout moves UIKit's views, such as a scroll view, to the new frames.
+            window.rootViewController?.view.setNeedsLayout()
+            window.rootViewController?.view.layoutIfNeeded()
             _ = RunLoop.main.run(mode: .default, before: Date(timeIntervalSinceNow: 0.01))
         }
     }
@@ -539,37 +561,271 @@ final class DuoAuditTests: XCTestCase {
         ((view as? UIScrollView).map { [$0] } ?? []) + view.subviews.flatMap(scrollViews)
     }
 
-    func testStoryKeepsTheLineAndTheChooserThroughEveryPostureChange() throws {
+    func testStoryKeepsTheLineThroughEveryPostureChange() throws {
         let walk = Self.everyChange
         XCTAssertEqual(walk.count, 111, "110 changes")
-        for state in ["line", "chooserList"] {
-            let model = try DuoAuditManifest.storyModel(state: state, long: true)
-            let box = ChromeBox(chrome: DuoPostureFixtures.duo[walk[0]].chrome)
-            let probe = Probe()
-            let window = host(ChromeStoryHost(box: box, model: model, probe: probe))
-            defer { window.isHidden = true }
-            let line = model.line?.id
-            let phase = model.phase
-            var scroll = scrollViews(window).first
-            scroll?.contentOffset.y = 20
-            for index in walk.dropFirst() {
-                let fixture = DuoPostureFixtures.duo[index]
-                box.chrome = fixture.chrome
+        let model = try DuoAuditManifest.storyModel(state: "line", long: true)
+        let box = ChromeBox(chrome: DuoPostureFixtures.duo[walk[0]].chrome)
+        let window = host(ChromeStoryHost(box: box, model: model))
+        defer { window.isHidden = true }
+        let line = try XCTUnwrap(model.line?.id)
+        let scroll = try XCTUnwrap(scrollViews(window).first)
+        scroll.contentOffset.y = 20
+        for index in walk.dropFirst() {
+            let fixture = DuoPostureFixtures.duo[index]
+            box.chrome = fixture.chrome
+            settle(window)
+            XCTAssertEqual(model.line?.id, line, fixture.name)
+            XCTAssertTrue(scrollViews(window).first === scroll, "\(fixture.name): the same scroll view")
+            if scroll.contentSize.height > scroll.bounds.height + 20 {
+                XCTAssertEqual(scroll.contentOffset.y, 20, accuracy: 1, "\(fixture.name): the scroll offset")
+            } else {
+                // Everything fits here, so the offset rightly returns to the top; set it again for the next.
+                scroll.contentOffset.y = 20
+            }
+        }
+    }
+
+    /// The chooser's own scroll view, found by the frame its probe reports (the hidden last line has one too), keeps its
+    /// identity, offset and page through every fold and turn.
+    func testStoryKeepsTheChooserThroughEveryPostureChange() throws {
+        let walk = Self.everyChange
+        let registry = DesignAnchorRegistry.shared
+        registry.reset()
+        registry.activeScope = 90_210
+        defer {
+            registry.activeScope = 0
+            registry.reset()
+        }
+        let model = try DuoAuditManifest.storyModel(state: "chooserRoot", long: true)
+        let box = ChromeBox(chrome: DuoPostureFixtures.duo[walk[0]].chrome)
+        let window = host(ChromeStoryHost(box: box, model: model)
+            .environment(\.designAuditEnabled, true)
+            .environment(\.designAnchorScope, registry.activeScope))
+        defer { window.isHidden = true }
+        // The first page is read once, when the chooser is made. From here a chooser made anew opens the first page.
+        box.page = .root
+        settle(window)
+
+        func chooserScroll(_ label: String) throws -> UIScrollView {
+            // The list may settle on another height, cut part way through a row, once its rows are measured again.
+            for _ in 0..<20 {
+                let viewport = try XCTUnwrap(registry.scrolls["story.choices"], label).viewport
+                let matches = scrollViews(window).filter {
+                    let frame = $0.convert($0.bounds, to: nil)
+                    return abs(frame.minX - viewport.minX) < 1 && abs(frame.minY - viewport.minY) < 1
+                        && abs(frame.width - viewport.width) < 1 && abs(frame.height - viewport.height) < 1
+                }
+                if let match = matches.first, matches.count == 1 { return match }
                 settle(window)
-                XCTAssertEqual(model.line?.id, line, "\(state) \(fixture.name)")
-                XCTAssertEqual(model.phase, phase, "\(state) \(fixture.name)")
-                if state == "chooserList" {
-                    XCTAssertEqual(probe.tokens.count, 1, "\(fixture.name): the chooser is the same view, so its page stays")
+            }
+            XCTFail("\(label): no scroll view stands where the chooser's list is drawn")
+            return try XCTUnwrap(nil, label)
+        }
+        func checkPage(_ label: String) {
+            XCTAssertNotNil(registry.records["story.workout.entry11"], "\(label): still Quick Start's twelve")
+            XCTAssertNil(registry.records["story.workout.today"], "\(label): not the first page")
+        }
+
+        let scroll = try chooserScroll("start")
+        XCTAssertFalse(scroll === scrollViews(window).first, "the hidden line's scroll view comes first")
+        checkPage("start")
+        scroll.contentOffset.y = 20
+        for index in walk.dropFirst() {
+            let fixture = DuoPostureFixtures.duo[index]
+            box.chrome = fixture.chrome
+            settle(window)
+            XCTAssertEqual(model.phase, .awaitingWorkout, fixture.name)
+            checkPage(fixture.name)
+            let now = try chooserScroll(fixture.name)
+            XCTAssertTrue(now === scroll, "\(fixture.name): the same scroll view")
+            XCTAssertGreaterThan(now.contentSize.height, now.bounds.height + 20, "\(fixture.name): the list scrolls")
+            XCTAssertEqual(now.contentOffset.y, 20, accuracy: 1, "\(fixture.name): the scroll offset")
+        }
+    }
+
+    /// On a laptop at the largest text only one line fits whole, so its end fades: until the last line is reached.
+    func testTheFadeUnderCutTextGoesAtTheEnd() throws {
+        let registry = DesignAnchorRegistry.shared
+        registry.reset()
+        registry.activeScope = 90_211
+        defer {
+            registry.activeScope = 0
+            registry.reset()
+        }
+        let model = try DuoAuditManifest.storyModel(state: "line", long: true)
+        let window = host(ChromeStoryHost(box: ChromeBox(chrome: try XCTUnwrap(DuoPostureFixtures.named("laptop")).chrome),
+                                          model: model)
+            .environment(\.dynamicTypeSize, .accessibility5)
+            .environment(\.designAuditEnabled, true)
+            .environment(\.designAnchorScope, registry.activeScope))
+        defer { window.isHidden = true }
+        settle(window)
+        let scroll = try XCTUnwrap(scrollViews(window).first)
+        let end = scroll.contentSize.height - scroll.bounds.height
+        XCTAssertGreaterThan(end, 200)
+        for (offset, fades) in [(CGFloat(0), true), (end - 30, true), (end, false), (40, true)] {
+            scroll.contentOffset.y = offset
+            settle(window)
+            XCTAssertEqual(registry.records["story.line.fade"] != nil, fades, "scrolled to \(offset) of \(end)")
+        }
+    }
+
+    // MARK: A fold during the sheet's growth
+
+    /// The picture as it is now, animations and all: anchors only ever report where a view is going.
+    private func picture(_ window: UIWindow) throws -> [UInt8] {
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = 1
+        let image = UIGraphicsImageRenderer(size: window.bounds.size, format: format).image { _ in
+            window.drawHierarchy(in: window.bounds, afterScreenUpdates: false)
+        }
+        let cgImage = try XCTUnwrap(image.cgImage)
+        var data = [UInt8](repeating: 0, count: cgImage.width * cgImage.height * 4)
+        let context = try XCTUnwrap(CGContext(
+            data: &data, width: cgImage.width, height: cgImage.height, bitsPerComponent: 8, bytesPerRow: cgImage.width * 4,
+            space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue))
+        context.draw(cgImage, in: CGRect(x: 0, y: 0, width: cgImage.width, height: cgImage.height))
+        return data
+    }
+
+    /// How many pixels differ by more than a shade.
+    private func difference(_ first: [UInt8], _ second: [UInt8]) -> Int {
+        guard first.count == second.count else { return .max }
+        return stride(from: 0, to: first.count, by: 4).reduce(0) { sum, index in
+            sum + ((0..<3).contains { abs(Int(first[index + $0]) - Int(second[index + $0])) > 6 } ? 1 : 0)
+        }
+    }
+
+    private func element(_ label: String, in root: NSObject, depth: Int = 0) -> NSObject? {
+        if root.accessibilityLabel == label, root.accessibilityTraits.contains(.button) { return root }
+        guard depth < 40 else { return nil }
+        let children = (root.accessibilityElements ?? []).compactMap { $0 as? NSObject }
+            + ((root as? UIView)?.subviews ?? [])
+        for child in children { if let found = element(label, in: child, depth: depth + 1) { return found } }
+        return nil
+    }
+
+    /// Where every layer is at this moment, which is quick enough to read in the middle of an animation.
+    private func layerFrames(_ layer: CALayer) -> [CGRect] {
+        [layer.convert(layer.bounds, to: nil)] + (layer.sublayers ?? []).flatMap(layerFrames)
+    }
+
+    /// SwiftUI builds its accessibility tree only for an assistive technology or automation.
+    private func setAutomation(_ isOn: Bool) {
+        guard let library = dlopen("/usr/lib/libAccessibility.dylib", RTLD_LAZY),
+              let symbol = dlsym(library, "_AXSSetAutomationEnabled") else { return }
+        unsafeBitCast(symbol, to: (@convention(c) (Int32) -> Void).self)(isOn ? 1 : 0)
+    }
+
+    /// With Reduce Motion off, the phone is folded part way through the sheet's 0.35 s growth: as the chooser opens, and
+    /// as Quick Start does. Everything ends at the new posture's planned rectangles, and the picture is the one a phone
+    /// that was never folded shows.
+    func testAFoldDuringTheSheetsGrowthSettlesOnTheNewPosture() throws {
+        let scene = try XCTUnwrap(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
+        let registry = DesignAnchorRegistry.shared
+        var scope = 71_000
+        // An earlier snapshot leaves them off.
+        let animates = UIView.areAnimationsEnabled, hidesActions = CATransaction.disableActions()
+        UIView.setAnimationsEnabled(true)
+        CATransaction.setDisableActions(false)
+        setAutomation(true)
+        defer {
+            setAutomation(false)
+            UIView.setAnimationsEnabled(animates)
+            CATransaction.setDisableActions(hidesActions)
+            registry.activeScope = 0
+            registry.reset()
+        }
+        func run(_ seconds: Double) { RunLoop.main.run(until: Date(timeIntervalSinceNow: seconds)) }
+        func open(_ posture: String, reduceMotion: Bool = false) throws -> (UIWindow, ChromeBox, StoryPlayerModel) {
+            scope += 1
+            registry.reset()
+            registry.activeScope = scope
+            let model = try DuoAuditManifest.storyModel(state: "narration", long: false)
+            let box = ChromeBox(chrome: try XCTUnwrap(DuoPostureFixtures.named(posture)).chrome)
+            box.page = .root
+            let window = UIWindow(windowScene: scene)
+            window.frame = CGRect(x: 0, y: 0, width: 951, height: 951)
+            window.windowLevel = .alert
+            window.rootViewController = UIHostingController(
+                rootView: ChromeStoryHost(box: box, model: model, reduceMotion: reduceMotion)
+                    .environment(\.designAuditEnabled, true)
+                    .environment(\.designAnchorScope, scope))
+            window.makeKeyAndVisible()
+            run(0.4)
+            return (window, box, model)
+        }
+        /// Starts the growth: the workout step's, or from its first page to Quick Start's.
+        func grow(_ window: UIWindow, _ model: StoryPlayerModel, toList: Bool) throws {
+            guard toList else { _ = model.tap(); return }
+            let root = try XCTUnwrap(window.rootViewController?.view)
+            XCTAssertTrue(try XCTUnwrap(element("Quick Start", in: root)).accessibilityActivate())
+        }
+
+        for walk in [["closed", "flat"], ["flat", "laptop"], ["laptop", "tentLeft"], ["closed", "flat", "closed"]] {
+            for toList in [false, true] {
+                let label = walk.joined(separator: " to ") + (toList ? ", to the list" : ", opening")
+                // Never folded: in the first posture, how the growth ends; in the last, the picture to end on.
+                let (still, _, stillModel) = try open(walk[0])
+                if toList { _ = stillModel.tap(); run(0.8) }
+                try grow(still, stillModel, toList: toList)
+                run(0.8)
+                let grown = layerFrames(still.layer)
+                still.isHidden = true
+                let end = try XCTUnwrap(walk.last)
+                let (reference, _, referenceModel) = try open(end, reduceMotion: true)
+                _ = referenceModel.tap()
+                run(0.4)
+                if toList { try grow(reference, referenceModel, toList: true); run(0.8) }
+                let expected = try picture(reference)
+                reference.isHidden = true
+
+                // A slow machine can miss the growth altogether, so try again until it is caught on its way.
+                var caught: (UIWindow, ChromeBox, StoryPlayerModel)?
+                for _ in 0..<6 where caught == nil {
+                    let (window, box, model) = try open(walk[0])
+                    if toList { _ = model.tap(); run(0.8) }
+                    let start = layerFrames(window.layer)
+                    try grow(window, model, toList: toList)
+                    for _ in 0..<40 where caught == nil {
+                        run(0.02)
+                        let isOnItsWay = layerFrames(window.layer).contains { frame in
+                            frame.width > 200 && !(start + grown).contains {
+                                abs($0.minY - frame.minY) < 4 && abs($0.width - frame.width) < 4
+                            }
+                        }
+                        if isOnItsWay { caught = (window, box, model) }
+                    }
+                    if caught == nil { window.isHidden = true }
                 }
-                let now = scrollViews(window).first
-                XCTAssertTrue(now === scroll, "\(state) \(fixture.name): the same scroll view")
-                if let now, now.contentSize.height > now.bounds.height + 20 {
-                    XCTAssertEqual(now.contentOffset.y, 20, accuracy: 1, "\(state) \(fixture.name): the scroll offset")
-                } else {
-                    // Everything fits here, so the offset rightly returns to the top; set it again for the next.
-                    now?.contentOffset.y = 20
+                let (window, box, model) = try XCTUnwrap(caught, "\(label): never caught part way")
+                defer { window.isHidden = true }
+                for posture in walk.dropFirst() {
+                    // A chooser made anew would now open the other page.
+                    box.page = toList ? .root : .quickStart
+                    box.chrome = try XCTUnwrap(DuoPostureFixtures.named(posture)).chrome
+                    run(0.08)
                 }
-                scroll = now
+                run(1.2)
+
+                XCTAssertEqual(model.phase, .awaitingWorkout, label)
+                XCTAssertEqual(registry.records["story.workout.entry11"] != nil, toList, "\(label): the page is kept")
+                XCTAssertEqual(registry.records["story.workout.today"] != nil, !toList, "\(label): the page is kept")
+                let context = AuditContext(fixture: try XCTUnwrap(DuoPostureFixtures.named(end)), records: registry.records,
+                                           layouts: registry.layouts)
+                var compared = 0
+                for requirement in DuoAuditManifest.storyRequired(context, state: toList ? "chooserList" : "chooserRoot") {
+                    guard let planned = requirement.planned else { continue }
+                    let frame = try XCTUnwrap(registry.records[requirement.id], "\(label): \(requirement.id)").frame
+                    compared += 1
+                    XCTAssertEqual(frame.minX, planned.minX, accuracy: 0.5, "\(label): \(requirement.id)")
+                    XCTAssertEqual(frame.minY, planned.minY, accuracy: 0.5, "\(label): \(requirement.id)")
+                    XCTAssertEqual(frame.width, planned.width, accuracy: 0.5, "\(label): \(requirement.id)")
+                    XCTAssertEqual(frame.height, planned.height, accuracy: 0.5, "\(label): \(requirement.id)")
+                }
+                XCTAssertGreaterThanOrEqual(compared, 5, "\(label): sheet, chooser, both buttons and her")
+                XCTAssertLessThan(difference(expected, try picture(window)), 20, "\(label): drawn as if never folded")
             }
         }
     }
@@ -606,26 +862,27 @@ final class DuoAuditTests: XCTestCase {
 @Observable
 final class ChromeBox {
     var chrome: WindowChrome
+    /// The page a chooser made from now on would open.
+    var page = StoryWorkoutChooser.Page.quickStart
     init(chrome: WindowChrome) { self.chrome = chrome }
 }
 
 private struct ChromeStoryHost: View {
     let box: ChromeBox
     let model: StoryPlayerModel
-    let probe: Probe
+    /// On where rectangles are read right after each change, so nothing may still be on its way.
+    var reduceMotion = true
 
     var body: some View {
         let chrome = box.chrome
         ZStack(alignment: .topLeading) {
             StoryPlayerView(model: model, safeInsets: chrome.safeInsets, onClose: {}) {
-                VStack(spacing: 0) {
-                    ProbeView(probe: probe)
-                    DuoAuditManifest.chooser(page: .routines, longName: false)
-                }
+                DuoAuditManifest.chooser(page: box.page, longName: false, count: 12)
             }
         }
         .frame(width: chrome.size.width, height: chrome.size.height)
         .windowChrome(chrome)
+        .environment(\.reduceMotionRequest, reduceMotion)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .ignoresSafeArea()
     }

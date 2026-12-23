@@ -112,13 +112,13 @@ enum DuoAuditManifest {
     static let routines = (0..<3).map { StoryWorkoutEntry(title: "Routine \($0 + 1)", option: .routine(UUID())) }
 
     @MainActor
-    static func chooser(page: StoryWorkoutChooser.Page, longName: Bool) -> StoryWorkoutChooser {
+    static func chooser(page: StoryWorkoutChooser.Page, longName: Bool, count: Int = 3) -> StoryWorkoutChooser {
         let exercises = (longName ? [longestExercise.displayName] : [])
-            + ["Shoulder Press", "Hammer Curl", "Air Squat"]
+            + ["Shoulder Press", "Hammer Curl", "Air Squat"] + (4...12).map { "Exercise \($0)" }
         return StoryWorkoutChooser(
             today: StoryWorkoutEntry(title: "Today's Session", option: .todaySession),
             routines: routines,
-            exercises: exercises.prefix(3).map { StoryWorkoutEntry(title: $0, option: .routine(UUID())) },
+            exercises: exercises.prefix(count).map { StoryWorkoutEntry(title: $0, option: .routine(UUID())) },
             page: page, onLaunch: { _ in }, onNotToday: {})
     }
 
@@ -141,6 +141,8 @@ enum DuoAuditManifest {
                                     chooser(page: page, longName: variant == "longName")
                                 }
                                 .ignoresSafeArea()
+                                // The sheet at its height at once, never on its way there.
+                                .environment(\.reduceMotionRequest, true)
                             }
                         })
                     },
@@ -150,24 +152,36 @@ enum DuoAuditManifest {
         return states
     }
 
-    /// The five controls' slots, from `controls` itself: a column top down, or a row with Close first and the rest
-    /// against its trailing end.
-    static func storyControlSlots(_ layout: StoryLayout, ids: [String]) -> [String: CGRect] {
+    /// The controls' slots: a column top down or a laptop's row 20 pt below the fold, where each keeps its place at the
+    /// chooser; or a row on `sheet`'s top edge with Close first and the rest against its trailing end.
+    static func storyControlSlots(_ layout: StoryLayout, sheet: CGRect, fold: CGRect?,
+                                  ids: [String]) -> [String: CGRect] {
+        let all = ["story.close", "story.auto", "story.speed", "story.history", "story.skip"]
         let box = layout.controls, side = StoryLayout.controlsHeight
         var result: [String: CGRect] = [:]
         if layout.controlsAxis == .vertical {
-            for (index, id) in ids.enumerated() {
+            for (index, id) in all.enumerated() where ids.contains(id) {
                 result[id] = CGRect(x: box.minX, y: box.minY + CGFloat(index) * (side + layout.columnGap),
                                     width: side, height: side)
             }
         } else {
-            result[ids[0]] = CGRect(x: box.minX, y: box.minY, width: side, height: side)
-            for (index, id) in ids.dropFirst().reversed().enumerated() {
-                result[id] = CGRect(x: box.maxX - side - CGFloat(index) * (side + 10), y: box.minY, width: side,
-                                    height: side)
+            let y = fold.map { $0.maxY + 20 } ?? sheet.minY - 8 - side
+            result[all[0]] = CGRect(x: box.minX, y: y, width: side, height: side)
+            for (index, id) in (fold == nil ? ids : all).dropFirst().reversed().enumerated() where ids.contains(id) {
+                result[id] = CGRect(x: box.maxX - side - CGFloat(index) * (side + 10), y: y, width: side, height: side)
             }
         }
         return result
+    }
+
+    /// The x-span the sheet must cover, from the hardware and not from the layout: the window less the strip, or when
+    /// wide from a margin right of the fold to the strip.
+    static func storySheetSpan(_ chrome: WindowChrome) -> ClosedRange<CGFloat> {
+        let beside = chrome.beside
+        if case .wide = chrome.shape, let fold = chrome.divisions.first?.frame {
+            return fold.maxX + StoryLayout.margin...beside.maxX
+        }
+        return beside.minX...beside.maxX
     }
 
     static func storyRequired(_ context: AuditContext, state: String) -> [AuditRequirement] {
@@ -177,48 +191,50 @@ enum DuoAuditManifest {
         }
         let origin = context.origin("story.container")
         func window(_ rect: CGRect) -> CGRect { rect.offsetBy(dx: origin.x, dy: origin.y) }
-        // A bottom surface spans its rectangle less any strip, which nothing but a picture goes under (R4).
-        let beside = context.fixture.chrome.beside
-        func span(_ rect: CGRect) -> ClosedRange<CGFloat> {
-            let part = window(rect).intersection(beside)
-            return part.isNull ? window(rect).minX...window(rect).maxX : part.minX...part.maxX
-        }
-        // A laptop's scene ends at the fold; the flat half below it is plain porcelain.
-        let bottom = window(layout.scene).maxY
+        let chrome = context.fixture.chrome
         let reads = state == "line" || state == "narration"
+        var fold: CGRect?
+        if case .laptop(let band) = chrome.shape { fold = band }
+        // The chooser's height is its content's; everything else about the sheet is planned.
+        let height = context.records["story.choices"]?.frame.height ?? 0
+        let sheet = reads ? layout.panel : layout.panel(choicesHeight: height)
+        required.append(AuditRequirement(id: "story.panel", role: .panel, planned: window(sheet),
+                                         bottomSurface: storySheetSpan(chrome), bottomEdge: fold?.minY))
         let ids = reads ? ["story.close", "story.auto", "story.speed", "story.history", "story.skip"]
                         : ["story.close", "story.history"]
-        // At the chooser a phone's ground grows with the panel and the row rides above it, as designed; `controls`
-        // is where it stands only while reading, or where the ground keeps its height (`menuSlot.layoutHeight`).
-        let plans = reads || layout.menuSlot.layoutHeight != nil
-        let slots = plans ? storyControlSlots(layout, ids: ids) : [:]
+        let slots = storyControlSlots(layout, sheet: sheet, fold: fold, ids: ids)
         for id in ids {
-            required.append(AuditRequirement(id: id, role: .control, planned: slots[id].map(window), dock: true))
+            required.append(AuditRequirement(id: id, role: .control, planned: slots[id].map(window), dock: true,
+                                             clearOf: ["story.panel"] + (reads ? [] : ["story.choices"])))
         }
-        required.append(AuditRequirement(id: "story.sprite", role: .art, optional: state == "failed"))
-        let floor = AuditRequirement(id: "story.floor", role: .panel, bottomSurface: span(layout.ground),
-                                     bottomEdge: bottom)
-        if reads {
-            required.append(AuditRequirement(id: "story.dialogue", role: .panel, planned: window(layout.text)))
-            required.append(AuditRequirement(id: "story.line", role: .text))
-            if !layout.floatsText { required.append(floor) }
-            return required
+        // She is hidden, and lowered, in a scene that failed before it began.
+        var sprite: CGRect?
+        if state != "failed", let art = RePhaseArt.image(at: RePhaseArt.spriteBaseURL(.full))?.size {
+            let aspect = art.width / art.height
+            sprite = layout.spriteFrame(aspect: aspect)
+                .offsetBy(dx: 0, dy: -layout.spriteRise(aspect: aspect, over: sheet))
         }
-        let surface = layout.solidChoices ? nil : (layout.floatsText ? nil : floor)
+        required.append(AuditRequirement(id: "story.sprite", role: .art, planned: sprite.map(window),
+                                         optional: state == "failed"))
+        // A laptop's last line stays up beside the chooser.
+        if reads || fold != nil {
+            // A scene that failed before its first line has none to keep.
+            let isGone = state == "failed"
+            required.append(AuditRequirement(id: "story.dialogue", role: .panel, planned: window(layout.text),
+                                             optional: isGone))
+            required.append(AuditRequirement(id: "story.line", role: .text, optional: isGone))
+        }
+        if reads { return required }
+        if fold != nil {
+            required.append(AuditRequirement(id: "story.flatHalf", role: .panel, bottomSurface: storySheetSpan(chrome)))
+        }
+        required.append(AuditRequirement(id: "story.choices", role: .panel, planned: window(layout.choices(height: height))))
         if state == "failed" {
             required.append(AuditRequirement(id: "story.problem", role: .card))
             required.append(AuditRequirement(id: "story.problem.close", role: .control))
-            if let surface { required.append(surface) }
             return required
         }
-        var choices = AuditRequirement(id: "story.choices", role: .panel,
-                                       planned: layout.choicesStyle.resizes ? window(layout.menu) : nil)
-        if layout.solidChoices {
-            choices.bottomSurface = span(layout.column)
-            choices.bottomEdge = bottom
-        }
-        required.append(choices)
-        if let surface { required.append(surface) }
+        required.append(AuditRequirement(id: "story.workout.title", role: .text))
         let buttons = state == "chooserRoot" ? ["today", "routines", "quickStart", "notToday", "neverMind"]
                                              : ["entry0", "entry1", "entry2"]
         if state != "chooserRoot" {

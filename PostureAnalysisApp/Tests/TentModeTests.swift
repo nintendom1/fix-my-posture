@@ -290,10 +290,10 @@ final class TentModeTests: XCTestCase {
         for (layout, clock) in [(right, Tent.clock), (left, Tent.leftClock)] {
             XCTAssertFalse(layout.text.intersects(layout.controls))
             XCTAssertFalse(layout.text.intersects(clock))
-            XCTAssertFalse(layout.ground.intersects(layout.controls))
+            XCTAssertFalse(layout.panel.intersects(layout.controls))
             XCTAssertFalse(layout.controls.intersects(clock))
             XCTAssertGreaterThanOrEqual(layout.controls.width, 44)
-            XCTAssertEqual(layout.text.height, 118, "the ground keeps to about 30% of the height")
+            XCTAssertEqual(layout.text.height, 118, "the sheet keeps to about 30% of the height")
             let sprite = layout.spriteFrame(aspect: 0.6)
             XCTAssertEqual(sprite.midX, layout.stage.midX, accuracy: 0.01)
             XCTAssertGreaterThanOrEqual(sprite.minY, 0, "her head stays on screen")
@@ -303,35 +303,23 @@ final class TentModeTests: XCTestCase {
         XCTAssertEqual(right.text.maxX, 576, "a margin short of the strip")
         XCTAssertEqual(left.text.minX, 102)
         XCTAssertEqual(left.text.maxX, 660)
-        XCTAssertEqual(right.controlsOffset.width, 596, accuracy: 0.01, "the column is moved from the flow's own place")
         let reported = StoryLayout.make(container: Tent.window, safeInsets: Tent.insets, scaledDialogueHeight: 130,
                                         shape: .shortWide, clock: CGRect(x: 594, y: 350, width: 84, height: 116))
         XCTAssertEqual(reported.controls.maxY, 350 - 12, accuracy: 0.01, "above the reported clock block")
     }
 
-    func testTentChooserIsATallBoxThatGrowsFromTheTextBox() {
+    func testTentChooserIsTheSheetGrownUpward() {
         for insets in [Tent.insets, Tent.leftInsets] {
             for scaled in [130, 900] as [CGFloat] {
                 let layout = StoryLayout.make(container: Tent.window, safeInsets: insets, scaledDialogueHeight: scaled,
                                               shape: .shortWide)
-                XCTAssertEqual(layout.choicesStyle, .tent)
-                XCTAssertEqual(layout.choicesStyle.buttonHeight, 56)
-                XCTAssertEqual(layout.choices.height, 200, "about 43% of 466, at either text size")
-                XCTAssertLessThanOrEqual(layout.choices.height, 0.45 * 466, "capped at 45%")
-                XCTAssertEqual(layout.choices.maxY, layout.text.maxY, accuracy: 0.01, "it grows up from the text's bottom")
-                XCTAssertEqual(layout.choices.minX, layout.text.minX)
-                XCTAssertEqual(layout.choices.width, layout.text.width)
-                XCTAssertGreaterThan(layout.choices.height, layout.text.height)
-                XCTAssertEqual(layout.menuSlot.layoutHeight, layout.text.height, "the ground does not grow")
-                XCTAssertNil(layout.menuSlot.height)
-                XCTAssertFalse(layout.choices.intersects(layout.controls), "the dock column stays clear")
+                XCTAssertEqual(layout.panel, CGRect(x: insets.leading, y: 294, width: 594, height: 172))
+                // Title, one row of 56 pt choices and the ways out: 178 pt with their gaps and padding.
+                XCTAssertEqual(layout.panel(choicesHeight: 178), CGRect(x: insets.leading, y: 234, width: 594, height: 232))
+                XCTAssertEqual(layout.panel(choicesHeight: 5000).height, 256.3, accuracy: 0.01, "at most 55% of 466")
+                XCTAssertFalse(layout.panel(choicesHeight: 5000).intersects(layout.controls), "the column stays clear")
             }
         }
-        let right = StoryLayout.make(container: Tent.window, safeInsets: Tent.insets, scaledDialogueHeight: 130,
-                                     shape: .shortWide)
-        let left = StoryLayout.make(container: Tent.window, safeInsets: Tent.leftInsets, scaledDialogueHeight: 130,
-                                    shape: .shortWide)
-        XCTAssertEqual(right.choices.size, left.choices.size, "the same box either way up")
     }
 
     func testTentHomeIsThePhoneArrangementScaledToTheWindow() {

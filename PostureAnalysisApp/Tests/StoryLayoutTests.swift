@@ -45,14 +45,12 @@ final class StoryLayoutTests: XCTestCase {
             let insets = EdgeInsets(top: item.safeTop, leading: 0, bottom: item.safeBottom, trailing: 0)
             let layout = StoryLayout.make(container: size, safeInsets: insets,
                                           scaledDialogueHeight: item.scaledDialogueHeight)
-            assertEqual(layout.ground, item.ground.cgRect, "\(item.name) ground")
+            assertEqual(layout.panel, item.ground.cgRect, "\(item.name) ground")
             assertEqual(layout.text, item.text.cgRect, "\(item.name) text")
-            assertEqual(layout.menu, item.text.cgRect, "\(item.name) menu")
             assertEqual(layout.controls, item.controls.cgRect, "\(item.name) controls")
             assertEqual(layout.spriteFrame(aspect: item.spriteAspect), item.sprite.cgRect, "\(item.name) sprite")
             assertEqual(layout.backdrop, CGRect(origin: .zero, size: size), "\(item.name) backdrop")
             assertEqual(layout.stage, CGRect(origin: .zero, size: size), "\(item.name) stage")
-            assertEqual(layout.advancePad, CGRect(origin: .zero, size: size), "\(item.name) advance pad")
         }
     }
 
@@ -60,30 +58,213 @@ final class StoryLayoutTests: XCTestCase {
         let layout = StoryLayout.make(container: CGSize(width: 393, height: 852), safeInsets: EdgeInsets(),
                                       scaledDialogueHeight: 900)
         XCTAssertEqual(layout.text.height, 852 * 0.4, accuracy: 0.01)
-        XCTAssertEqual(layout.ground.maxY, 852, accuracy: 0.01)
+        XCTAssertEqual(layout.panel.maxY, 852, accuracy: 0.01)
     }
 
-    /// The text box and the chooser box it grows into, as literals, sideways and in tent mode.
-    func testTheTextBoxAndTheChoicesBoxAreFixedNumbers() {
-        let docked = EdgeInsets(top: 0, leading: 0, bottom: 34, trailing: 84)
-        let leftDocked = EdgeInsets(top: 0, leading: 84, bottom: 34, trailing: 0)
-        let flat = CGSize(width: 951, height: 669), tent = CGSize(width: 678, height: 466)
-        let gutter = CGRect(x: 455.5, y: 0, width: 40, height: 669)
-        // name, container, insets, shape, scaled text height, text box, choices box
-        let table: [(String, CGSize, EdgeInsets, WindowShape, CGFloat, CGRect, CGRect)] = [
-            ("flat", flat, docked, .wide(gutter: nil), 170, CGRect(x: 418.44, y: 457, width: 430.56, height: 170), CGRect(x: 418.44, y: 326, width: 430.56, height: 301)),
-            ("flat largest", flat, docked, .wide(gutter: nil), 900, CGRect(x: 418.44, y: 359.4, width: 430.56, height: 267.6), CGRect(x: 418.44, y: 326, width: 430.56, height: 301)),
-            ("book", flat, docked, .wide(gutter: gutter), 170, CGRect(x: 513.5, y: 457, width: 335.5, height: 170), CGRect(x: 513.5, y: 326, width: 335.5, height: 301)),
-            ("book largest", flat, docked, .wide(gutter: gutter), 900, CGRect(x: 513.5, y: 359.4, width: 335.5, height: 267.6), CGRect(x: 513.5, y: 326, width: 335.5, height: 301)),
-            ("tent right", tent, docked, .shortWide, 130, CGRect(x: 18, y: 306, width: 558, height: 118), CGRect(x: 18, y: 224, width: 558, height: 200)),
-            ("tent right largest", tent, docked, .shortWide, 900, CGRect(x: 18, y: 306, width: 558, height: 118), CGRect(x: 18, y: 224, width: 558, height: 200)),
-            ("tent left", tent, leftDocked, .shortWide, 130, CGRect(x: 102, y: 306, width: 558, height: 118), CGRect(x: 102, y: 224, width: 558, height: 200)),
-            ("tent left largest", tent, leftDocked, .shortWide, 900, CGRect(x: 102, y: 306, width: 558, height: 118), CGRect(x: 102, y: 224, width: 558, height: 200))
+    /// The sheet and its text box, as literals, in every measured posture.
+    func testTheSheetIsDockedInItsRegionInEveryPosture() {
+        let table: [(DuoPostures.Entry, CGRect, CGRect)] = [
+            (DuoPostures.closed, CGRect(x: 0, y: 474.6, width: 382, height: 203.4), CGRect(x: 18, y: 486.6, width: 346, height: 149.4)),
+            (DuoPostures.tentRight, CGRect(x: 0, y: 294, width: 594, height: 172), CGRect(x: 18, y: 306, width: 558, height: 118)),
+            (DuoPostures.tentLeft, CGRect(x: 84, y: 294, width: 594, height: 172), CGRect(x: 102, y: 306, width: 558, height: 118)),
+            (DuoPostures.flat, CGRect(x: 513.5, y: 445, width: 353.5, height: 224), CGRect(x: 531.5, y: 457, width: 317.5, height: 170)),
+            (DuoPostures.book, CGRect(x: 513.5, y: 445, width: 353.5, height: 224), CGRect(x: 531.5, y: 457, width: 317.5, height: 170)),
+            (DuoPostures.splitFlat, CGRect(x: 0, y: 468.3, width: 385, height: 200.7), CGRect(x: 18, y: 480.3, width: 349, height: 146.7)),
+            (DuoPostures.splitBook, CGRect(x: 0, y: 468.3, width: 385, height: 200.7), CGRect(x: 18, y: 480.3, width: 349, height: 146.7)),
+            (DuoPostures.laptop, CGRect(x: 0, y: 313.5, width: 669, height: 142), CGRect(x: 18, y: 325.5, width: 633, height: 110)),
+            (DuoPostures.tall, CGRect(x: 0, y: 727, width: 669, height: 224), CGRect(x: 18, y: 739, width: 633, height: 170)),
+            (DuoPostures.splitLeft, CGRect(x: 0, y: 468.3, width: 469, height: 200.7), CGRect(x: 18, y: 480.3, width: 433, height: 146.7)),
+            (DuoPostures.splitLeftBook, CGRect(x: 0, y: 468.3, width: 469, height: 200.7), CGRect(x: 18, y: 480.3, width: 433, height: 146.7))
         ]
-        for (name, size, insets, shape, scaled, text, choices) in table {
-            let layout = StoryLayout.make(container: size, safeInsets: insets, scaledDialogueHeight: scaled, shape: shape)
-            assertEqual(layout.text, text, "\(name) text")
-            assertEqual(layout.choices, choices, "\(name) choices")
+        XCTAssertEqual(table.count, DuoPostures.all.count)
+        for (entry, panel, text) in table {
+            let layout = story(entry, 170)
+            assertEqual(layout.panel, panel, "\(entry.name) panel")
+            assertEqual(layout.text, text, "\(entry.name) text")
         }
+        XCTAssertEqual(story(DuoPostures.flat, 170), story(DuoPostures.book, 170), "flat and half open look the same")
+    }
+
+    /// The chooser is the same sheet grown upward: same x, width and bottom edge, never past 55% of its region or under
+    /// what the system puts at the top, never in the strip, and never on a button.
+    func testTheChooserIsTheSameSheetGrownUpward() {
+        for entry in DuoPostures.all {
+            for scaled in [CGFloat(130), 170, 900] {
+                let layout = story(entry, scaled), chrome = entry.chrome
+                let label = "\(entry.name) \(scaled)"
+                for height in [CGFloat(0), 178, 240, 5000] {
+                    let sheet = layout.panel(choicesHeight: height), box = layout.choices(height: height)
+                    if !layout.keepsTextAtMenu {
+                        XCTAssertEqual(sheet.minX, layout.panel.minX, label)
+                        XCTAssertEqual(sheet.width, layout.panel.width, label)
+                        XCTAssertEqual(sheet.maxY, entry.size.height, accuracy: 0.01, label)
+                        XCTAssertLessThanOrEqual(sheet.minY, layout.panel.minY + 0.01, "\(label): it only grows")
+                        XCTAssertLessThanOrEqual(sheet.height, 0.55 * entry.size.height + 0.01, label)
+                        XCTAssertGreaterThanOrEqual(sheet.minY, chrome.topClearance(over: sheet.minX...sheet.maxX), label)
+                        XCTAssertEqual(box.minY, sheet.minY + 12, accuracy: 0.01, label)
+                        XCTAssertEqual(box.minX, layout.text.minX, accuracy: 0.01, label)
+                        XCTAssertEqual(box.maxY, layout.text.maxY, accuracy: 0.01, "\(label): the text box's bottom edge")
+                        if height == 0 { assertEqual(box, layout.text, "\(label): never shorter than the text box") }
+                    }
+                    XCTAssertEqual(box.minX, layout.text.minX, accuracy: 0.01, label)
+                    XCTAssertEqual(box.width, layout.text.width, accuracy: 0.01, label)
+                    XCTAssertFalse(sheet.intersects(chrome.strip?.rect.insetBy(dx: 0.01, dy: 0) ?? .null), label)
+                    for control in StoryControl.allCases {
+                        let button = layout.place(control, over: sheet, atMenu: true)
+                        XCTAssertFalse(button.intersects(sheet), "\(label) \(control)")
+                        XCTAssertFalse(button.intersects(box), "\(label) \(control)")
+                        if layout.controlsAxis == .vertical || layout.keepsTextAtMenu {
+                            XCTAssertEqual(button, layout.place(control, over: layout.panel, atMenu: false),
+                                           "\(label): the column and a laptop's row never move")
+                        } else {
+                            XCTAssertEqual(button.maxY, sheet.minY - 8, accuracy: 0.01, "\(label): the row rides the edge")
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    /// A laptop's chooser stands on the flat half: past the fold's margin, on the window's bottom edge, at most 55% of it.
+    func testTheLaptopsChooserStandsOnTheFlatHalf() {
+        let layout = story(DuoPostures.laptop, 170)
+        XCTAssertTrue(layout.keepsTextAtMenu)
+        assertEqual(layout.choicesRegion, CGRect(x: 0, y: 495.5, width: 669, height: 455.5), "the flat half")
+        assertEqual(layout.choices(height: 5000), CGRect(x: 18, y: 712.475, width: 633, height: 196.525), "capped")
+        assertEqual(layout.choices(height: 178), CGRect(x: 18, y: 731, width: 633, height: 178), "as tall as its content")
+        assertEqual(layout.panel(choicesHeight: 178), layout.panel, "the line's sheet stays")
+    }
+
+    /// A laptop's buttons are on the flat half, at the same places while reading and at the chooser.
+    func testTheLaptopsButtonsStayPutOnTheFlatHalf() {
+        let layout = story(DuoPostures.laptop, 170)
+        let slots: [(StoryControl, CGFloat)] = [(.close, 18), (.auto, 445), (.speed, 499), (.history, 553), (.skip, 607)]
+        for (control, x) in slots {
+            for (sheet, atMenu) in [(layout.panel, false), (layout.panel(choicesHeight: 5000), true)] {
+                assertEqual(layout.place(control, over: sheet, atMenu: atMenu), CGRect(x: x, y: 515.5, width: 44, height: 44),
+                            "\(control) \(atMenu)")
+            }
+            XCTAssertFalse(layout.place(control, over: layout.panel, atMenu: true).intersects(layout.choices(height: 5000)))
+            XCTAssertFalse(layout.place(control, over: layout.panel, atMenu: false).intersects(layout.pad))
+        }
+    }
+
+    // MARK: Her chin
+
+    private let aspect: CGFloat = 1011.0 / 1145
+
+    private func rise(_ entry: DuoPostures.Entry, box: CGFloat) -> CGFloat {
+        let layout = story(entry, 170)
+        return layout.spriteRise(aspect: aspect, over: layout.panel(choicesHeight: box))
+    }
+
+    /// Where the grown sheet would cover her chin she rises by what it covers and 8 pt; elsewhere she stays.
+    func testSheRisesJustEnoughToClearHerChin() {
+        XCTAssertEqual(rise(DuoPostures.closed, box: 310), 23.4, accuracy: 0.1, "chin 329.4 over a sheet at 314")
+        for entry in [DuoPostures.splitFlat, DuoPostures.splitBook, DuoPostures.splitLeft, DuoPostures.splitLeftBook] {
+            XCTAssertEqual(rise(entry, box: 310), 28.45, accuracy: 0.1, "\(entry.name): chin 325.45 over a sheet at 305")
+        }
+        for entry in [DuoPostures.tentRight, DuoPostures.tentLeft, DuoPostures.flat, DuoPostures.book, DuoPostures.laptop] {
+            XCTAssertEqual(rise(entry, box: 5000), 0, "\(entry.name): her chin is clear at any height")
+        }
+        XCTAssertEqual(rise(DuoPostures.tall, box: 310), 0, "tall: clear of the first page")
+        for entry in DuoPostures.all { XCTAssertEqual(rise(entry, box: 0), 0, "\(entry.name): not while reading") }
+    }
+
+    /// Ordinary iPhones: with the chooser at its usual height (the goldens' sheet) she does not move.
+    func testOrdinaryIPhonesDoNotMoveHer() {
+        for (size, top, bottom, sheet) in [(CGSize(width: 375, height: 667), CGFloat(20), CGFloat(0), CGFloat(324.67)),
+                                           (CGSize(width: 393, height: 852), 59, 34, 487.67),
+                                           (CGSize(width: 430, height: 932), 59, 34, 567.67)] {
+            let layout = StoryLayout.make(container: size, safeInsets: .init(top: top, leading: 0, bottom: bottom, trailing: 0),
+                                          scaledDialogueHeight: 170)
+            let grown = layout.panel(choicesHeight: 310.33)
+            XCTAssertEqual(grown.minY, sheet, accuracy: 0.01)
+            XCTAssertEqual(layout.spriteRise(aspect: aspect, over: grown), 0, "\(size)")
+        }
+    }
+
+    /// With too little room the lens over her head stops her: her hair goes no higher than 8 pt below it.
+    func testHerRiseStopsBelowTheLens() {
+        let layout = story(DuoPostures.splitFlat, 170)
+        let sheet = CGRect(x: 0, y: 270, width: 385, height: 399)
+        XCTAssertEqual(layout.spriteHighest, 70, "the lens ends at 62")
+        let rise = layout.spriteRise(aspect: aspect, over: sheet)
+        XCTAssertEqual(rise, 38.65, accuracy: 0.1)
+        XCTAssertEqual(layout.spriteFrame(aspect: aspect).minY - rise + 0.113 * 441.54, 70, accuracy: 0.01)
+    }
+
+    /// A scene that draws her larger lowers her chin and raises her hair, so both are read as drawn.
+    func testAZoomIsPartOfHerRise() {
+        func rise(_ layout: StoryLayout, _ box: CGFloat) -> CGFloat {
+            layout.spriteRise(aspect: aspect, zoom: 1.6, over: layout.panel(choicesHeight: box))
+        }
+        let pro = StoryLayout.make(container: CGSize(width: 393, height: 852),
+                                   safeInsets: .init(top: 59, leading: 0, bottom: 34, trailing: 0), scaledDialogueHeight: 170)
+        XCTAssertEqual(rise(pro, 310.33), 2.87, accuracy: 0.1, "her hair reaches the safe area at 59")
+        XCTAssertEqual(rise(pro, 0), 0, "not while reading")
+        XCTAssertEqual(rise(story(DuoPostures.closed, 170), 310), 12.57, accuracy: 0.1, "her hair reaches 12")
+        XCTAssertEqual(rise(story(DuoPostures.splitFlat, 170), 310), 0, "her hair is already past the lens")
+        XCTAssertEqual(rise(story(DuoPostures.laptop, 170), 310), 0, "the sheet under her does not grow")
+    }
+
+    /// In every posture, text size and chooser height her chin is clear or she is as high as she may go, and the sheet
+    /// has risen at least as far as she has, so her cut edge stays behind it.
+    func testHerChinIsClearAndHerCutEdgeCoveredEverywhere() {
+        for entry in DuoPostures.all {
+            for scaled in [CGFloat(130), 170, 400, 900] {
+                let layout = story(entry, scaled)
+                let frame = layout.spriteFrame(aspect: aspect)
+                var last: CGFloat = 0
+                for height in stride(from: CGFloat(0), through: 600, by: 2) {
+                    let sheet = layout.panel(choicesHeight: height)
+                    let rise = layout.spriteRise(aspect: aspect, over: sheet)
+                    let label = "\(entry.name) \(scaled) \(height)"
+                    XCTAssertGreaterThanOrEqual(rise, last, label)
+                    XCTAssertLessThanOrEqual(rise - last, 4.01, "\(label): she never jumps")
+                    XCTAssertLessThanOrEqual(rise, layout.panel.minY - sheet.minY + 0.01, "\(label): the cut edge")
+                    last = rise
+                    guard rise > 0 else { continue }
+                    let chin = frame.minY + StoryLayout.chinShare * frame.height - rise
+                    let hair = frame.minY + StoryLayout.hairShare * frame.height - rise
+                    XCTAssertTrue(chin <= sheet.minY + 0.01 || abs(hair - layout.spriteHighest) < 0.01, label)
+                    XCTAssertGreaterThanOrEqual(hair, layout.spriteHighest - 0.01, label)
+                }
+            }
+        }
+    }
+
+    // MARK: A cut list
+
+    /// A list that does not fit ends between a quarter and three quarters of a row, never on a row's edge or in a gap.
+    func testACutListEndsPartWayThroughARow() {
+        let rows: [ClosedRange<CGFloat>] = [0...56, 66...122, 132...188, 198...254]
+        for (room, height) in [(CGFloat(226), CGFloat(226)), (188, 174), (196, 174), (210, 174), (212, 212), (240, 240),
+                               (250, 240), (122, 108), (70, 42), (10, 10)] {
+            XCTAssertEqual(CappedHeight.cut(rows, room: room), height, accuracy: 0.01, "\(room)")
+        }
+        XCTAssertEqual(CappedHeight.cut([], room: 90), 90, "no rows known")
+    }
+
+    // MARK: Cut text
+
+    /// Text that does not fit ends well into a line, using the padding under it where that shows more. Where only the first
+    /// line could be cut, it stays whole and the end fades.
+    func testCutTextEndsPartWayThroughALineOrFades() {
+        let lines: [ClosedRange<CGFloat>] = (0..<4).map { CGFloat($0) * 60...CGFloat($0) * 60 + 60 }
+        for (room, spill, height, fade) in [(CGFloat(240), CGFloat(0), CGFloat(240), CGFloat(0)), (239.8, 0, 239.8, 0),
+                                            (180, 0, 159, 0), (209, 0, 159, 0), (210, 0, 210, 0), (232, 0, 219, 0),
+                                            (180, 40, 219, 0), (200, 12, 212, 0), (120, 0, 99, 0), (85, 0, 85, 21),
+                                            (85, 12, 97, 0), (60, 0, 60, 21), (30, 0, 30, 21), (10, 0, 10, 10)] {
+            let end = LineCut.end(of: lines, room: room, spill: spill)
+            XCTAssertEqual(end.height, height, accuracy: 0.01, "\(room) + \(spill)")
+            XCTAssertEqual(end.fade, fade, accuracy: 0.01, "\(room) + \(spill)")
+        }
+        XCTAssertEqual(LineCut.end(of: [], room: 90, spill: 12).height, 90, "nothing to read")
+    }
+
+    private func story(_ entry: DuoPostures.Entry, _ scaled: CGFloat) -> StoryLayout {
+        StoryLayout.make(container: entry.size, safeInsets: entry.safeInsets, scaledDialogueHeight: scaled,
+                         chrome: entry.chrome)
     }
 }
