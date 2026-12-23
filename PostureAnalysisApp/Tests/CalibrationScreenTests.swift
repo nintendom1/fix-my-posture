@@ -42,7 +42,8 @@ final class CalibrationScreenTests: XCTestCase {
     }
 
     private func render(_ viewModel: CalibrationViewModel, frameId: String) throws {
-        let result = try SnapshotHost.render(CalibrationScreen(viewModel: viewModel), frameId: frameId, testCase: self)
+        let result = try SnapshotHost.render(CalibrationScreen(viewModel: viewModel), frameId: frameId, testCase: self,
+                                             imageScale: 1)
         XCTAssertGreaterThan(result.image.size.width, 0)
         XCTAssertGreaterThan(result.image.size.height, 0)
     }
@@ -104,7 +105,7 @@ final class CalibrationScreenTests: XCTestCase {
 
     func testTheUnavailableViewRenders() throws {
         let result = try SnapshotHost.render(CalibrationUnavailableView(), frameId: "calibration-unavailable",
-                                             testCase: self)
+                                             testCase: self, imageScale: 1)
         XCTAssertGreaterThan(result.image.size.width, 0)
     }
 }

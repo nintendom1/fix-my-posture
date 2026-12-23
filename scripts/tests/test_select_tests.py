@@ -36,6 +36,15 @@ class SelectTestsTests(unittest.TestCase):
         self.assertEqual(selection.select(["PostureAnalysisApp/Tests/WorkoutSkipCardTests.swift"])[0], ["drawn-workout"])
         self.assertEqual(selection.select(["PostureAnalysisApp/Tests/BonusRepsTests.swift"])[0], [])
 
+    def test_settings_brings_the_screens_audit_and_always_its_own_tests(self):
+        chosen, _ = selection.select(["PostureAnalysisApp/Features/Settings/SettingsScreen.swift"])
+        self.assertEqual(chosen, ["audit-other"])
+        # The fifth tab: its place in the bar and its page through a fold are quick tests, so they never wait for a rule.
+        self.assertFalse(any("SettingsTabTests" in test for tests in selection.GROUPS.values() for test in tests))
+        # The shell and its tab bar are shared by every screen.
+        for path in ["App/AppShellView.swift", "App/TabBarStyle.swift", "App/AppRouter.swift"]:
+            self.assertEqual(selection.select(["PostureAnalysisApp/" + path])[0], EVERYTHING, path)
+
     def test_a_change_the_app_never_compiles_skips_xcode(self):
         chosen, _ = selection.select(["docs/baseline.md", "tools/session-replay/server.mjs", "README.md"])
         self.assertIsNone(chosen)
@@ -51,7 +60,7 @@ class SelectTestsTests(unittest.TestCase):
                     self.assertIn(f"func {method}(", sources)
 
     def test_the_expected_count_leaves_out_exactly_what_is_skipped(self):
-        enumeration = {"values": [{"enabledTests": [{"identifier": f"PostureAnalysisAppTests/{name}"} for name in
+        enumeration = {"values": [{"enabledTests": [{"identifier": f"PostureAnalysisAppTests/{name}()"} for name in
                                                     ["A/one", "A/two", "AB/one", "B/one"]]}]}
         self.assertEqual(selection.expected_count(enumeration, ["-skip-testing:PostureAnalysisAppTests/A"]), 2)
         self.assertEqual(selection.expected_count(enumeration, ["-skip-testing:PostureAnalysisAppTests/A/two"]), 3)

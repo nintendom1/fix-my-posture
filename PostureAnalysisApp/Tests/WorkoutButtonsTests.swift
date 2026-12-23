@@ -8,20 +8,24 @@ final class WorkoutButtonsTests: XCTestCase {
     private let five = ["camera.close", "camera.mic", "camera.speaker", "camera.tool.exerciseGuide",
                         "camera.tool.nextSet"]
 
-    /// Also writes the screen, with the hardware drawn over it, to build/design/duo/.
+    /// When pictures are asked for, also writes the screen, with the hardware drawn over it, to build/design/duo/.
     private func buttons(_ fixture: PostureFixture) throws -> [String: CGRect] {
         let result = try SnapshotHost.render(
             WorkoutCameraFixtures.screen(frameID: "camera-active", chrome: fixture.chrome),
-            frameId: "workout-buttons-\(fixture.name)", chrome: fixture.chrome, imageScale: 2)
+            frameId: "workout-buttons-\(fixture.name)", chrome: fixture.chrome)
+        if let picture = result.drawn { try write(picture, fixture) }
+        return result.records
+            .filter { $0.key.hasPrefix("camera.tool.") || ["camera.close", "camera.speaker", "camera.mic"].contains($0.key) }
+            .mapValues(\.frame)
+    }
+
+    private func write(_ picture: UIImage, _ fixture: PostureFixture) throws {
         let folder = URL(fileURLWithPath: #filePath)
             .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
             .appendingPathComponent("build/design/duo", isDirectory: true)
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-        try DuoHardwareOverlay.compose(result.image, chrome: fixture.chrome).pngData()?
+        try DuoHardwareOverlay.compose(picture, chrome: fixture.chrome).pngData()?
             .write(to: folder.appendingPathComponent("buttons-\(fixture.name).png"), options: .atomic)
-        return result.records
-            .filter { $0.key.hasPrefix("camera.tool.") || ["camera.close", "camera.speaker", "camera.mic"].contains($0.key) }
-            .mapValues(\.frame)
     }
 
     func testEveryPostureDrawsTheSameFiveButtons() throws {

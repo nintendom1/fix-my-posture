@@ -696,6 +696,7 @@
 		A10000012B00000000013112 /* SettingsTabTests.swift in TestSources */ = {isa = PBXBuildFile; fileRef = B10000012B00000000013112 /* SettingsTabTests.swift */; };
 		A10000012B00000000013113 /* TabMotionTests.swift in TestSources */ = {isa = PBXBuildFile; fileRef = B10000012B00000000013113 /* TabMotionTests.swift */; };
 		A10000012B00000000013114 /* EveryScreenOpensTests.swift in TestSources */ = {isa = PBXBuildFile; fileRef = B10000012B00000000013114 /* EveryScreenOpensTests.swift */; };
+		A10000012B00000000013115 /* AtRest.swift in TestSources */ = {isa = PBXBuildFile; fileRef = B10000012B00000000013115 /* AtRest.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -1400,6 +1401,7 @@
 		B10000012B00000000013112 /* SettingsTabTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsTabTests.swift; sourceTree = "<group>"; };
 		B10000012B00000000013113 /* TabMotionTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TabMotionTests.swift; sourceTree = "<group>"; };
 		B10000012B00000000013114 /* EveryScreenOpensTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EveryScreenOpensTests.swift; sourceTree = "<group>"; };
+		B10000012B00000000013115 /* AtRest.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AtRest.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -2071,6 +2073,7 @@
 				B10000012B00000000013090 /* DuoAuditPhoneBaseline.swift */,
 				B10000012B00000000013091 /* DuoHardwareOverlay.swift */,
 				B10000012B00000000013098 /* FingerTap.swift */,
+				B10000012B00000000013115 /* AtRest.swift */,
 			);
 			path = Support;
 			sourceTree = "<group>";
@@ -3532,6 +3535,7 @@
 				A10000012B00000000013112 /* SettingsTabTests.swift in TestSources */,
 				A10000012B00000000013113 /* TabMotionTests.swift in TestSources */,
 				A10000012B00000000013114 /* EveryScreenOpensTests.swift in TestSources */,
+				A10000012B00000000013115 /* AtRest.swift in TestSources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

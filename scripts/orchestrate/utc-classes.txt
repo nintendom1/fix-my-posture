@@ -76,6 +76,7 @@ RoutinesViewModelTests
 SchemaMigrationTests
 SettingsResultsSnapshotTests
 SettingsRowTapTests
+SettingsTabTests
 SettingsViewModelTests
 StoryChooserBackTests
 StoryExtraLinesTests

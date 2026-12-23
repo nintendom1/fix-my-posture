@@ -76,9 +76,9 @@ final class TabBarStyleTests: XCTestCase {
         TabBarAppearance.configure()
         for (name, size) in [("standard", CGSize(width: 393, height: 852)), ("se", CGSize(width: 375, height: 667))] {
             let result = try SnapshotHost.render(TabBarSample(selected: .routines), frameId: "tabbar-\(name)",
-                                                 size: size, dynamicTypeSize: .accessibility3, colorScheme: .light)
+                                                 size: size, dynamicTypeSize: .accessibility3, colorScheme: .light, imageScale: 3)
             let window = result.window
-            try write(result.image, name: "tabbar-\(name)")
+            if SnapshotHost.wantsPictures { try write(result.image, name: "tabbar-\(name)") }
 
             let tabBar = try XCTUnwrap(TabBarBounce.tabBar(in: window))
             let items = AppTab.allCases.indices.map { TabBarBounce.symbolViews(in: tabBar, at: $0) }

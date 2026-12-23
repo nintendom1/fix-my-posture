@@ -8,7 +8,8 @@ final class NotificationPreviewScreenTests: XCTestCase {
     func testPageRendersTheSelectedNotificationAndScenarioList() throws {
         let viewModel = makeViewModel()
 
-        let result = try SnapshotHost.render(screen(viewModel), frameId: "notification-preview-default", testCase: self)
+        let result = try SnapshotHost.render(screen(viewModel), frameId: "notification-preview-default", testCase: self,
+                                             imageScale: 1)
 
         XCTAssertTrue(hasVisibleContent(result.image))
     }
@@ -18,7 +19,8 @@ final class NotificationPreviewScreenTests: XCTestCase {
         viewModel.select("established-streak-at-risk")
         viewModel.stepVariant(by: 1)
 
-        let result = try SnapshotHost.render(screen(viewModel), frameId: "notification-preview-streak-at-risk", testCase: self)
+        let result = try SnapshotHost.render(screen(viewModel), frameId: "notification-preview-streak-at-risk", testCase: self,
+                                             imageScale: 1)
 
         XCTAssertTrue(hasVisibleContent(result.image))
         XCTAssertEqual(viewModel.preview?.imageAssetName, "NotificationCharacter/sad-hoodie-close")
@@ -29,7 +31,8 @@ final class NotificationPreviewScreenTests: XCTestCase {
         let key = try XCTUnwrap(viewModel.adaptiveEntries.first?.id)
         viewModel.select(key)
 
-        let result = try SnapshotHost.render(screen(viewModel), frameId: "notification-preview-adaptive", testCase: self)
+        let result = try SnapshotHost.render(screen(viewModel), frameId: "notification-preview-adaptive", testCase: self,
+                                             imageScale: 1)
 
         XCTAssertTrue(hasVisibleContent(result.image))
         XCTAssertEqual(viewModel.previewActionTitles, ["Open Today's Session"])
@@ -45,7 +48,8 @@ final class NotificationPreviewScreenTests: XCTestCase {
             sleep: { _ in }
         )
 
-        let result = try SnapshotHost.render(screen(viewModel), frameId: "notification-preview-error", testCase: self)
+        let result = try SnapshotHost.render(screen(viewModel), frameId: "notification-preview-error", testCase: self,
+                                             imageScale: 1)
 
         XCTAssertTrue(hasVisibleContent(result.image))
     }

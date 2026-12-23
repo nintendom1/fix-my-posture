@@ -13,7 +13,7 @@ final class DesignHarnessTests: XCTestCase {
 
     @MainActor
     func testRenderedImageIs1179x2556() throws {
-        let result = try SnapshotHost.render(Color.black, frameId: "probe", testCase: self)
+        let result = try SnapshotHost.render(Color.black, frameId: "probe", testCase: self, imageScale: 3)
         XCTAssertEqual(result.image.size.width * result.image.scale, 1179)
         XCTAssertEqual(result.image.size.height * result.image.scale, 2556)
     }

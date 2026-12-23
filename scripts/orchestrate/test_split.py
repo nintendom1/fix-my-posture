@@ -15,7 +15,7 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from select_tests import GROUPS  # noqa: E402
+from select_tests import GROUPS, not_skipped  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[2]
 TESTS = ROOT / "PostureAnalysisApp" / "Tests"
@@ -126,9 +126,7 @@ def expected_count(enumeration: dict, mode: str) -> int:
     identifiers = enumerated_tests(enumeration)
     if mode == "utc":
         listed = set(read_list(UTC_LIST))
-        skipped = [arg.split(":", 1)[1] for arg in utc_skips()]
-        identifiers = [item for item in identifiers if item.split("/")[1] in listed
-                       and not any(item == skip or item.startswith(skip + "/") for skip in skipped)]
+        identifiers = not_skipped([item for item in identifiers if item.split("/")[1] in listed], utc_skips())
     return len(identifiers)
 
 

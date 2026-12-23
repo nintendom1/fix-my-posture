@@ -490,36 +490,54 @@ enum MovementGenerator {
         guard pointsAreFinite(points), pointsAreFinite(reference), pointsAreFinite(requested) else {
             return "Constrained projection received nonfinite coordinates."
         }
-        for _ in 0..<80 {
-            for (first, second) in BodyPose.connections {
-                guard let referenceFirst = reference[first], let referenceSecond = reference[second],
-                      let firstPoint = points[first], let secondPoint = points[second] else { continue }
-                let targetLength = ArmGeometry.distance(referenceFirst, referenceSecond)
-                guard targetLength.isFinite else { return "Constrained projection received a nonfinite guide bone length." }
-                guard targetLength > 0.000_1 else { continue }
-                let dx = secondPoint.x - firstPoint.x
-                let dy = secondPoint.y - firstPoint.y
-                let length = hypot(dx, dy)
-                guard length > 0.000_1 else { continue }
-                let error = length - targetLength
-                let firstWeight: CGFloat = planted.contains(first) || exactTargetJoints.contains(first) ? 0
-                    : (targetJoints.contains(first) ? 0.05 : 1)
-                let secondWeight: CGFloat = planted.contains(second) || exactTargetJoints.contains(second) ? 0
-                    : (targetJoints.contains(second) ? 0.05 : 1)
-                let weight = firstWeight + secondWeight
-                guard weight > 0 else { continue }
-                let correctionX = dx / length * error
-                let correctionY = dy / length * error
-                if firstWeight > 0, let point = points[first] {
-                    points[first] = CGPoint(x: point.x + correctionX * firstWeight / weight,
-                                            y: point.y + correctionY * firstWeight / weight)
-                }
-                if secondWeight > 0, let point = points[second] {
-                    points[second] = CGPoint(x: point.x - correctionX * secondWeight / weight,
-                                             y: point.y - correctionY * secondWeight / weight)
+        // The passes run over plain arrays: looking joints up by name in 80 passes a frame took most of the lab's time.
+        struct Bone { var first, second: Int; var length, firstWeight, secondWeight, weight: CGFloat }
+        let joints = LandmarkType.allCases.filter { points[$0] != nil }
+        func weight(_ joint: LandmarkType) -> CGFloat {
+            planted.contains(joint) || exactTargetJoints.contains(joint) ? 0 : (targetJoints.contains(joint) ? 0.05 : 1)
+        }
+        var bones: [Bone] = []
+        for (first, second) in BodyPose.connections {
+            guard let referenceFirst = reference[first], let referenceSecond = reference[second],
+                  let firstIndex = joints.firstIndex(of: first), let secondIndex = joints.firstIndex(of: second)
+            else { continue }
+            let length = ArmGeometry.distance(referenceFirst, referenceSecond)
+            guard length.isFinite else { return "Constrained projection received a nonfinite guide bone length." }
+            let firstWeight = weight(first), secondWeight = weight(second), sum = firstWeight + secondWeight
+            guard length > 0.000_1, sum > 0 else { continue }
+            bones.append(Bone(first: firstIndex, second: secondIndex, length: length, firstWeight: firstWeight,
+                              secondWeight: secondWeight, weight: sum))
+        }
+        var x = joints.map { points[$0]?.x ?? 0 }, y = joints.map { points[$0]?.y ?? 0 }
+        x.withUnsafeMutableBufferPointer { x in
+            y.withUnsafeMutableBufferPointer { y in
+                bones.withUnsafeBufferPointer { bones in
+                    var pass = 0
+                    while pass < 80 {
+                        var index = 0
+                        while index < bones.count {
+                            let bone = bones[index]
+                            index += 1
+                            let dx = x[bone.second] - x[bone.first], dy = y[bone.second] - y[bone.first]
+                            let length = hypot(dx, dy)
+                            guard length > 0.000_1 else { continue }
+                            let error = length - bone.length
+                            let correctionX = dx / length * error, correctionY = dy / length * error
+                            if bone.firstWeight > 0 {
+                                x[bone.first] += correctionX * bone.firstWeight / bone.weight
+                                y[bone.first] += correctionY * bone.firstWeight / bone.weight
+                            }
+                            if bone.secondWeight > 0 {
+                                x[bone.second] -= correctionX * bone.secondWeight / bone.weight
+                                y[bone.second] -= correctionY * bone.secondWeight / bone.weight
+                            }
+                        }
+                        pass += 1
+                    }
                 }
             }
         }
+        for (index, joint) in joints.enumerated() { points[joint] = CGPoint(x: x[index], y: y[index]) }
 
         for (first, second) in BodyPose.connections {
             guard let referenceFirst = reference[first], let referenceSecond = reference[second],

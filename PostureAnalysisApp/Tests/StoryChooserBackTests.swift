@@ -15,9 +15,8 @@ final class StoryChooserBackTests: XCTestCase {
         let chrome = try XCTUnwrap(DuoPostureFixtures.named(posture)).chrome
         let result = try SnapshotHost.render(
             DuoAuditManifest.storyScreen(model, page: page, count: count), frameId: "chooser-\(posture)",
-            dynamicTypeSize: type, settleSeconds: type.isAccessibilitySize ? 0.4 : 0.1, colorScheme: .light, chrome: chrome,
-            imageScale: name == nil ? 1 : 2)
-        if let name { StorySnapshotOutput.write(result.image, name: "chooser-\(posture)-\(name)-\(type)") }
+            dynamicTypeSize: type, settleSeconds: type.isAccessibilitySize ? 0.4 : 0, colorScheme: .light, chrome: chrome)
+        if let name { StorySnapshotOutput.write(result.drawn, name: "chooser-\(posture)-\(name)-\(type)") }
         return result
     }
 
@@ -87,7 +86,7 @@ final class StoryChooserBackTests: XCTestCase {
             let auto = try XCTUnwrap(reading.records["story.auto"], fixture.name).frame
             let history = try XCTUnwrap(reading.records["story.history"], fixture.name).frame
             XCTAssertTrue(fixture.chrome.clear(auto), "\(fixture.name): off the clock and the lens")
-            for type in [DynamicTypeSize.large, .accessibility5] {
+            for type in TestTier.cases([DynamicTypeSize.large, .accessibility5], short: [.large]) {
                 for (page, count, name) in [(StoryWorkoutChooser.Page.routines, 3, "routines"), (.quickStart, 24, "quickStartLong")] {
                     let label = "\(fixture.name) \(type) \(name)"
                     let result = try render(fixture.name, page, count: count, type: type, name: isPictured ? name : nil)
@@ -135,13 +134,13 @@ final class StoryChooserBackTests: XCTestCase {
 
     private func run(_ seconds: Double) { RunLoop.main.run(until: Date(timeIntervalSinceNow: seconds)) }
 
-    /// A chooser on its first page, running with animations.
-    private func open(_ posture: String, _ body: (UIWindow, ChromeBox, Running) throws -> Void) throws {
+    /// A chooser on its first page, running with animations unless a check reads only what is there.
+    private func open(_ posture: String, animated: Bool = true, _ body: (UIWindow, ChromeBox, Running) throws -> Void) throws {
         let registry = DesignAnchorRegistry.shared
         registry.reset()
         registry.activeScope = 72_000
         let animates = UIView.areAnimationsEnabled
-        UIView.setAnimationsEnabled(true)
+        UIView.setAnimationsEnabled(animated)
         let suite = "story.chooserBack.tests"
         let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
         defer {
@@ -157,10 +156,11 @@ final class StoryChooserBackTests: XCTestCase {
         window.windowLevel = .alert
         window.rootViewController = UIHostingController(rootView: Host(
             box: box, model: try DuoAuditManifest.storyModel(state: "chooserRoot", long: false),
-            onLaunch: { running.launches += 1 }, onCue: { running.cues.append($0) }, defaults: defaults))
+            onLaunch: { running.launches += 1 }, onCue: { running.cues.append($0) }, defaults: defaults)
+            .transaction { if !animated { $0.disablesAnimations = true } })
         window.makeKeyAndVisible()
         defer { window.isHidden = true }
-        run(0.5)
+        AtRest.wait(for: window)
         try body(window, box, running)
     }
 
@@ -181,18 +181,18 @@ final class StoryChooserBackTests: XCTestCase {
                 try open(posture) { window, _, running in
                     let label = "\(posture) \(id)"
                     try finger.tap(centre("story.workout.quickStart"), in: window)
-                    run(0.6)
+                    AtRest.wait(for: window)
                     XCTAssertTrue(isOnTheList, "\(label): the list")
                     if posture == "flat" {
                         try finger.tap(CGPoint(x: 230, y: 300), in: window)
-                        run(0.5)
+                        AtRest.wait(for: window)
                         XCTAssertTrue(isOnTheList, "\(label): a tap on the picture does nothing")
                         XCTAssertEqual(running.cues, [.menuSelect], label)
                     }
                     let back = try centre(id)
                     try finger.tap(back, in: window)
                     try finger.tap(back, in: window)
-                    run(0.6)
+                    AtRest.wait(for: window)
                     XCTAssertTrue(isOnTheFirstPage && !isOnTheList, "\(label): back, once")
                     XCTAssertEqual(running.launches, 0, "\(label): the second tap starts nothing")
                     XCTAssertEqual(running.cues, [.menuSelect, .menuBack], "\(label): one sound")
@@ -202,7 +202,7 @@ final class StoryChooserBackTests: XCTestCase {
                     run(0.08)
                     XCTAssertNotNil(DesignAnchorRegistry.shared.records[id], "\(label): there as the page opens")
                     try finger.tap(centre(id), in: window)
-                    run(0.6)
+                    AtRest.wait(for: window)
                     XCTAssertTrue(isOnTheFirstPage && !isOnTheList, "\(label): back from a page on its way")
                     XCTAssertEqual(running.launches, 0, label)
                 }
@@ -213,18 +213,17 @@ final class StoryChooserBackTests: XCTestCase {
     /// VoiceOver finds one Back, right before the page's name, and still Close and History.
     func testVoiceOverFindsOneBack() throws {
         try DuoAuditTests.withAutomation {
-            for posture in ["flat", "closed", "laptop"] {
-                try open(posture) { window, _, _ in
+            for posture in TestTier.cases(["flat", "closed", "laptop"], short: ["closed"]) {
+                try open(posture, animated: false) { window, _, _ in
                     let root = try XCTUnwrap(window.rootViewController?.view)
                     let quickStart = try XCTUnwrap(elements(in: root).first { $0.accessibilityLabel == "Quick Start" })
                     XCTAssertTrue(quickStart.accessibilityActivate())
-                    run(0.6)
+                    AtRest.wait(for: window)
                     let read = elements(in: root).compactMap(\.accessibilityLabel)
                     XCTAssertEqual(read.filter { $0 == "Back" }.count, 1, "\(posture): \(read)")
                     let back = try XCTUnwrap(read.firstIndex(of: "Back"))
                     XCTAssertEqual(read[back + 1], "Quick Start", "\(posture): \(read)")
                     XCTAssertTrue(read.contains(StoryAccessibility.close) && read.contains(StoryAccessibility.history), posture)
-                    print("XVO", posture, read.filter { !$0.hasPrefix("Exercise") })
                 }
             }
         }
@@ -240,18 +239,18 @@ final class StoryChooserBackTests: XCTestCase {
     /// Folding with a list open keeps the page; the Back in the strip comes and goes with the strip.
     func testTheStripsBackFollowsTheStripThroughAFold() throws {
         let finger = try FingerTap()
-        try open("closed") { window, box, _ in
+        try open("closed", animated: false) { window, box, _ in
             try finger.tap(centre("story.workout.quickStart"), in: window)
-            run(0.6)
+            AtRest.wait(for: window)
             for name in ["flat", "laptop", "book", "tall", "tentRight", "splitLeft", "splitBook", "closed"] {
                 let chrome = try XCTUnwrap(DuoPostureFixtures.named(name)).chrome
                 box.chrome = chrome
-                run(0.5)
+                AtRest.wait(for: window)
                 XCTAssertTrue(isOnTheList && !isOnTheFirstPage, "\(name): the page is kept")
                 XCTAssertEqual(DesignAnchorRegistry.shared.records["story.back"] != nil, chrome.strip != nil, name)
             }
             try finger.tap(centre("story.back"), in: window)
-            run(0.6)
+            AtRest.wait(for: window)
             XCTAssertTrue(isOnTheFirstPage, "it still works after the folds")
         }
     }

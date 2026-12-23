@@ -11,7 +11,7 @@ This file records current behaviour and coverage for behaviour-preserving change
 3. `python3 scripts/pbxproj.py check`.
 4. `swift test --package-path Packages/<Name> --quiet` for `AdaptiveTraining`, `Narrative` and `StoryProgress`.
 5. Full Xcode and `simctl` checks.
-6. App XCTest via `xcodebuild test -project PostureAnalysisApp.xcodeproj -scheme PostureAnalysisApp -destination '<simulator>' -derivedDataPath build/validation -parallel-testing-enabled NO CODE_SIGNING_ALLOWED=NO`.
+6. App XCTest: `xcodebuild build-for-testing`, then `test-without-building` on one simulator with `-derivedDataPath build/validation -parallel-testing-enabled NO CODE_SIGNING_ALLOWED=NO`, each timed on its own.
 
 `SIMULATOR_DESTINATION` must start with `platform=iOS Simulator,` and name an installed simulator. When unset, the script selects an iPhone 15 Pro on the newest iOS 17+ runtime that has one, because the layout references are measured on it; without one it takes an iPhone SE, then any other iPhone, never a foldable. It prefers a simulator whose iOS is no newer than the selected Xcode's SDK: an app built with an older SDK draws older tab bars on a newer iOS, which the Duo audit would report. GitHub's Mac uses the iPhone SE: drawing the Duo audit on an iPhone 16 Pro (three pixels a point) ran out of its graphics memory. An SE shows a Duo-sized window's sheet as a narrow card, so the audit leaves sheets out there; the iPhone 15 Pro run covers them. `WorkoutSessionReplayTests.testLocalRecordingsReplayToWhatThePhoneCounted` skips unless `FMP_SESSION_DIR` or `TEST_RUNNER_FMP_SESSION_DIR` names a recordings folder. CI uses Xcode 16.4 on `macos-15` and skips markdown-only changes. GitHub's runners use UTC, so date-string tests must pin a time zone; reproduce locally with `TEST_RUNNER_TZ=UTC ./scripts/validate.sh` (xcodebuild passes `TEST_RUNNER_`-prefixed variables to the test process without the prefix).
 
@@ -20,6 +20,15 @@ This file records current behaviour and coverage for behaviour-preserving change
 The short run is the default, locally and on GitHub. It draws a sample of the slow matrices. The deep run (`validate-both.sh --deep`, or `FMP_DEEP=1`) draws all of them, in local time, plus the UTC classes.
 
 Run the deep run on the top of a stack before its PRs open, and after a fix to layout or workout code.
+
+The owner's limit for the short run is 2 minutes of tests once everything is compiled; 30 seconds is the goal.
+
+What keeps it there:
+
+- **A drawing costs only what its caller uses.** `SnapshotHost.render` lays a screen out and measures it. It makes a picture only when the caller gives an `imageScale` or pictures are asked for, and a PNG or an attachment only when pictures are asked for. When a test fails after a render, its last screen is drawn and attached.
+- **Wait for a condition, not for a time.** `AtRest.wait(for:)` ends when nothing on the window has moved for a tenth of a second and three delivered frames, so a busy Mac waits longer by itself. `settleSeconds` is a maximum. For what a screen's own timer does later, give `until:` a condition.
+- **Free each window at once.** `SnapshotHost.render` does. A test that opens windows in a loop needs an `autoreleasepool` around each round, or every window stays in memory until the test ends: the audit once held 240 of them, 1.7 GB.
+- **Animate only where the check is about moving.** The hosted skip card and chooser tests take `animated: false`.
 
 A test says which tier it is in: `TestTier.cases(all, short:)` for a matrix, `skipUnlessDeep()` for a repeat. Both are in `Tests/Support/SnapshotHost.swift`. The Duo audit's short windows are `DuoPostureFixtures.sample`.
 
@@ -36,12 +45,12 @@ A test says which tier it is in: `TestTier.cases(all, short:)` for a matrix, `sk
 3. The UTC pass runs only the classes in `scripts/orchestrate/utc-classes.txt`, without the slow groups of `select_tests.py` (CI runs in UTC). `python3 scripts/orchestrate/test_split.py check`, run by the Python tests, fails when a test file that uses `Date`, `Calendar`, `TimeZone`, `DateFormatter`, `DateComponents` or `ISO8601DateFormatter` has a class missing from the list. When in doubt, add the class.
 4. The totals of both halves are added and compared with the number of tests the bundle holds (`xcodebuild -enumerate-tests`); fewer tests, a failed half or a half without a summary fails the whole run.
 
-The picture-only snapshot classes (`MenuReskinSnapshotTests`, `SettingsResultsSnapshotTests`, `CameraGlassSnapshotTests`, `LightMenuSnapshotTests`; 21 tests that write PNGs and assert only that they rendered) skip unless `FMP_PICTURES=1`. `scripts/orchestrate/pictures.sh` runs just them and writes the pictures under `build/agents/p07`, `p08`, `p09` and `p18`. `EveryScreenOpensTests` renders each main screen once from its fixture, so a crash or a layout that never settles is still caught in the normal run. CI skips them as well, because `validate.sh` leaves the flag unset; run the script when you want the pictures.
+The picture-only snapshot classes (`MenuReskinSnapshotTests`, `SettingsResultsSnapshotTests`, `CameraGlassSnapshotTests`, `LightMenuSnapshotTests`; 21 tests that write PNGs and assert only that they rendered) skip unless `FMP_PICTURES=1`. `scripts/orchestrate/pictures.sh` runs just them and writes the pictures under `build/agents/p07`, `p08`, `p09` and `p18`. Other classes that draw screens write their pictures only then too: give their names as well (`pictures.sh StoryPlayerViewTests`). `EveryScreenOpensTests` renders each main screen once from its fixture, so a crash or a layout that never settles is still caught in the normal run. CI skips them as well, because `validate.sh` leaves the flag unset; run the script when you want the pictures.
 
 Other checks:
 
 - `make design-snapshots` runs the fixed-window snapshots (393×852). Position tests were retired by issue 204. See [design.md](design.md).
-- Home matrix (package 6): `HomeViewModelTests`, `OpeningModelTests`, `ContinueStoryOverlayTests` and `HomeLayoutTests` cover Home states, the opening skip rules, Continue Story and the layout at standard, largest and iPhone SE sizes. They write PNGs under `build/agents/<name>/snapshots`. See [presentation.md](presentation.md).
+- Home matrix (package 6): `HomeViewModelTests`, `OpeningModelTests`, `ContinueStoryOverlayTests` and `HomeLayoutTests` cover Home states, the opening skip rules, Continue Story and the layout at standard, largest and iPhone SE sizes. With `pictures.sh HomeLayoutTests` they write PNGs under `build/agents/<name>/snapshots`. See [presentation.md](presentation.md).
 - `make replay-sessions` replays local recordings in `diagnostics/sessions` or `SESSION_DIR`. See [diagnostics.md](diagnostics.md); recordings stay local.
 - `make notification-character-check` checks generated character assets and runs their Python tests.
 - `make adaptive-replay FILE="export.json"` replays an adaptive-training export; optional parameters use `PARAMS`.

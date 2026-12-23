@@ -23,7 +23,7 @@ final class EveryScreenOpensTests: XCTestCase {
             ("workout-camera", AnyView(WorkoutCameraFixtures.screen(frameID: "camera-active")))
         ]
         for (name, screen) in screens {
-            let result = try SnapshotHost.render(screen, frameId: "opens-\(name)")
+            let result = try SnapshotHost.render(screen, frameId: "opens-\(name)", imageScale: 1)
             XCTAssertGreaterThan(result.image.size.width, 0, "\(name) rendered nothing")
         }
     }

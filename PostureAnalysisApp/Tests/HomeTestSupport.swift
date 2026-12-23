@@ -13,8 +13,11 @@ enum HomeSnapshotOutput {
             .appendingPathComponent("build/agents/p06/snapshots", isDirectory: true)
     }
 
+    /// Only when pictures are asked for (`scripts/orchestrate/pictures.sh`).
+    @MainActor
     @discardableResult
-    static func write(_ image: UIImage, name: String) -> URL? {
+    static func write(_ image: UIImage?, name: String) -> URL? {
+        guard SnapshotHost.wantsPictures, let image else { return nil }
         let directory = directory()
         do {
             try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)

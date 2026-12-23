@@ -100,10 +100,12 @@ class TotalsTests(unittest.TestCase):
             {"identifier": "PostureAnalysisAppTests/ClockTests/testA()"},
             {"identifier": "PostureAnalysisAppTests/ClockTests/testB()"},
             {"identifier": "PostureAnalysisAppTests/PlainTests/testC()"},
+            # A slow test, which the UTC pass skips by its method, in a class it lists.
+            {"identifier": "PostureAnalysisAppTests/DuoAuditTests/testStoryMatrix()"},
         ]}]}
-        self.assertEqual(split.expected_count(enumeration, "local"), 3)
+        self.assertEqual(split.expected_count(enumeration, "local"), 4)
         original = split.read_list
-        split.read_list = lambda path: ["ClockTests"]
+        split.read_list = lambda path: ["ClockTests", "DuoAuditTests"]
         try:
             self.assertEqual(split.expected_count(enumeration, "utc"), 2)
         finally:

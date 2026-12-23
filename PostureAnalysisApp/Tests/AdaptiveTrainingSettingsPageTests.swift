@@ -86,7 +86,7 @@ final class AdaptiveTrainingSettingsPageTests: XCTestCase {
 
     private func render<Content: View>(_ view: Content, id: String,
                                       file: StaticString = #filePath, line: UInt = #line) throws {
-        let result = try SnapshotHost.render(view, frameId: id, testCase: self)
+        let result = try SnapshotHost.render(view, frameId: id, testCase: self, imageScale: 1)
         XCTAssertGreaterThan(result.image.size.width, 0, file: file, line: line)
         XCTAssertGreaterThan(result.image.size.height, 0, file: file, line: line)
     }

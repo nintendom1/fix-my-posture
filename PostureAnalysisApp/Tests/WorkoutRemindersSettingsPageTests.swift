@@ -15,7 +15,8 @@ final class WorkoutRemindersSettingsPageTests: XCTestCase {
             let result = try SnapshotHost.render(
                 SettingsScreen(viewModel: viewModel),
                 frameId: "settings-reminders-\(style.rawValue)",
-                testCase: self
+                testCase: self,
+                imageScale: 1
             )
 
             XCTAssertGreaterThan(result.image.size.width, 0)

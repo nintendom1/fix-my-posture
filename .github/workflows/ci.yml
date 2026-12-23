@@ -38,7 +38,7 @@ jobs:
       - name: Select Xcode Version
         run: sudo xcode-select -s /Applications/Xcode_16.4.app/Contents/Developer
 
-      # SIMULATOR_DESTINATION is unset, so validate.sh picks an installed iPhone simulator (an iPhone 15 Pro when there is one).
+      # SIMULATOR_DESTINATION is unset, so validate.sh picks an iPhone 15 Pro when there is one, else an iPhone SE, which the runner has.
       - name: Run Validation Script
         # Empty on a push to main, which runs the whole short run.
         env:

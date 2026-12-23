@@ -95,11 +95,17 @@ def arguments(chosen: list[str] | None) -> list[str]:
     return [f"-skip-testing:{BUNDLE}/{test}" for name in sorted(GROUPS) if name not in chosen for test in GROUPS[name]]
 
 
-def expected_count(enumeration: dict, args: list[str]) -> int:
-    """How many of the bundle's tests (`Bundle/Class/method`) those skip arguments leave."""
+def not_skipped(tests: list[str], args: list[str]) -> list[str]:
+    """The tests those skip arguments leave. xcodebuild lists a test as `Bundle/Class/method()`; an argument has no `()`."""
     skipped = [arg.split(":", 1)[1] for arg in args if arg.startswith("-skip-testing:")]
+    return [test for test in tests
+            if not any(test.removesuffix("()") == skip or test.startswith(skip + "/") for skip in skipped)]
+
+
+def expected_count(enumeration: dict, args: list[str]) -> int:
+    """How many of the bundle's tests those skip arguments leave."""
     tests = [item["identifier"] for value in enumeration.get("values", []) for item in value.get("enabledTests", [])]
-    return sum(not any(test == skip or test.startswith(skip + "/") for skip in skipped) for test in tests)
+    return len(not_skipped(tests, args))
 
 
 def changed_paths(base: str) -> list[str]:

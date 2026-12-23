@@ -57,7 +57,8 @@ final class DuoScreenRenderTests: XCTestCase {
             .map { ($0.0, $0.1.shape, $0.1.size, $0.1.safeInsets, $0.1.chrome) }
     }
 
-    private func save(_ image: UIImage, _ name: String) {
+    private func save(_ image: UIImage?, _ name: String) {
+        guard SnapshotHost.wantsPictures, let image else { return }
         // Tent pictures are named tent-<screen>, and tentleft-<screen> with the strip on the left.
         var name = name
         if name.contains("-tentleft") {
@@ -147,8 +148,7 @@ final class DuoScreenRenderTests: XCTestCase {
         window.rootViewController = controller
         window.makeKeyAndVisible()
         func settle() {
-            RunLoop.main.run(until: Date().addingTimeInterval(0.4))
-            window.layoutIfNeeded()
+            AtRest.wait(for: window) { window.layoutIfNeeded() }
         }
         func scrollViews(_ view: UIView) -> [UIScrollView] {
             (view as? UIScrollView).map { [$0] + [] } ?? view.subviews.flatMap(scrollViews)
@@ -190,7 +190,7 @@ final class DuoScreenRenderTests: XCTestCase {
                 .windowChrome(item.chrome),
                 frameId: "duo-home-\(item.name)", testCase: self, size: item.size, motionPolicy: .reduced,
                 settleSeconds: 0.3)
-            save(result.image, "home-\(item.name)")
+            save(result.drawn, "home-\(item.name)")
             let anchors = result.snapshotMeasuredAnchors
             let buttons = ["train.hero.continue", "train.hero.primary", "train.hero.alternative"]
             switch item.shape {
@@ -252,7 +252,7 @@ final class DuoScreenRenderTests: XCTestCase {
                     .windowChrome(item.chrome),
                     frameId: "duo-story-\(item.name)-\(name)", testCase: self, size: item.size,
                     motionPolicy: .reduced, colorScheme: .light)
-                save(result.image, "story-\(item.name)-\(name)")
+                save(result.drawn, "story-\(item.name)-\(name)")
                 let anchors = result.snapshotMeasuredAnchors
                 let controls = ["story.close", "story.history", "story.auto", "story.speed", "story.skip"]
                 // The last line stays behind the chooser unseen, except on a laptop.
@@ -402,7 +402,7 @@ final class DuoScreenRenderTests: XCTestCase {
                     .environment(\.reduceMotionRequest, true)
                     .windowChrome(item.chrome),
                 frameId: "duo-rating-\(item.name)", testCase: self, size: item.size, colorScheme: .light)
-            save(result.image, "rating-\(item.name)")
+            save(result.drawn, "rating-\(item.name)")
             if case .wide(let gap) = item.shape, let days = result.snapshotMeasuredAnchors["rating.days"] {
                 let left = gap?.maxX ?? 0
                 let right = item.size.width - item.insets.trailing
@@ -424,7 +424,7 @@ final class DuoScreenRenderTests: XCTestCase {
 
     private func phone() throws -> WindowChrome { try XCTUnwrap(DuoPostureFixtures.named("pro")).chrome }
 
-    private func settle() async { try? await Task.sleep(for: .milliseconds(300)) }
+    private func settle() async { try? await Task.sleep(for: .milliseconds(120)) }
 
     private func hosted(_ model: StoryPlayerModel, _ box: LiveChromeBox, _ probe: Probe) -> UIWindow {
         let window = UIWindow(frame: CGRect(origin: .zero, size: DuoPostures.laptop.size))

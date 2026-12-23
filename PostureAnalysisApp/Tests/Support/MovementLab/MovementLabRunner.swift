@@ -101,9 +101,12 @@ struct MovementLabCountingChange: Codable, Equatable {
 struct MovementLabRun {
     let results: [MovementScenarioResult]
     let recordingLines: [String: [String]]
-    let referenceRecordingLines: [String: [String]]
+    /// The same scenarios without their mutations, for the viewer. Made when asked for: most runs only count.
+    let makeReferenceRecordingLines: @MainActor () -> [String: [String]]
     let countingChanges: [String: [MovementLabCountingChange]]
     let elapsedSeconds: TimeInterval
+
+    @MainActor var referenceRecordingLines: [String: [String]] { makeReferenceRecordingLines() }
 }
 
 /// Runs synthetic scenarios against the same pipeline and coach used by a workout.
@@ -123,7 +126,7 @@ enum MovementLabRunner {
         let started = ProcessInfo.processInfo.systemUptime
         var results: [MovementScenarioResult] = []
         var recordings: [String: [String]] = [:]
-        var references: [String: [String]] = [:]
+        var references: [(MovementScenario, MovementMaterialization)] = []
         var counts: [String: [MovementLabCountingChange]] = [:]
         for scenario in plan.scenarios {
             let generated = MovementGenerator.materialize(plan: plan, scenario: scenario)
@@ -136,7 +139,7 @@ enum MovementLabRunner {
             } else {
                 materialization = generated
             }
-            references[scenario.id] = referenceRecordingLines(plan: plan, scenario: scenario, materialization: materialization)
+            references.append((scenario, materialization))
             guard materialization.isValid else {
                 results.append(MovementScenarioResult(
                     scenarioID: scenario.id, revision: scenario.revision, outcome: .invalid,
@@ -169,9 +172,21 @@ enum MovementLabRunner {
             recordings[scenario.id] = observation.records
             counts[scenario.id] = observation.countingChanges
         }
-        return MovementLabRun(results: results, recordingLines: recordings, referenceRecordingLines: references,
-                              countingChanges: counts,
-                              elapsedSeconds: ProcessInfo.processInfo.systemUptime - started)
+        let made = references, imageSize = MovementGenerator.imageSize
+        return MovementLabRun(
+            results: results, recordingLines: recordings,
+            makeReferenceRecordingLines: {
+                let current = MovementGenerator.imageSize
+                MovementGenerator.imageSize = imageSize
+                defer { MovementGenerator.imageSize = current }
+                var lines: [String: [String]] = [:]
+                for (scenario, materialization) in made {
+                    lines[scenario.id] = referenceRecordingLines(plan: plan, scenario: scenario,
+                                                                 materialization: materialization)
+                }
+                return lines
+            },
+            countingChanges: counts, elapsedSeconds: ProcessInfo.processInfo.systemUptime - started)
     }
 
     private static func referenceRecordingLines(plan: MovementPlan, scenario: MovementScenario,

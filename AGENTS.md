@@ -71,7 +71,7 @@ For every thumbnail add, replacement, removal, rename, or material change, synch
 - Unit tests: `xcodebuild test -project PostureAnalysisApp.xcodeproj -scheme PostureAnalysisApp -destination 'platform=iOS Simulator,name=iPhone 15 Pro'`
 - Project validation entry point: `./scripts/validate.sh` (orchestrator only; agents use the focused workflow skill).
 - Register Swift files with `python3 scripts/pbxproj.py add|rename`; validation runs `check`.
-- The orchestrator runs `scripts/orchestrate/validate-both.sh` (the short run, local time and UTC). Add `--deep` before a stack's PRs open and after a layout or workout fix ([Short and deep runs](docs/baseline.md#short-and-deep-runs)).
+- The orchestrator runs `scripts/orchestrate/validate-both.sh` (the short run, local time and UTC). Add `--deep` before a stack's PRs open and after a layout or workout fix ([Short and deep runs](docs/baseline.md)).
 
 ## Commit Gate
 

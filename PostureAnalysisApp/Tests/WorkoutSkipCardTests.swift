@@ -39,7 +39,7 @@ final class WorkoutSkipCardTests: XCTestCase {
     }
 
     func testAQuickTapOpensEverythingThatAppliesNearestFirst() throws {
-        try hosting { inputs, root, change in
+        try hosting(animated: false) { inputs, root, change in
             for posture in TestTier.cases(["pro", "se", "closed", "tentLeft", "tentRight", "flat", "book", "laptop"],
                                           short: ["closed", "tentLeft", "laptop"]) {
                 change { inputs.posture = posture }
@@ -88,7 +88,7 @@ final class WorkoutSkipCardTests: XCTestCase {
 
     /// No touch and hold and no rotor: the card is the one way in. The mic keeps its own menu.
     func testTheButtonHasNoMenuAndNoCustomActions() throws {
-        try hosting { inputs, root, change in
+        try hosting(animated: false) { inputs, root, change in
             for posture in TestTier.cases(["pro", "closed", "laptop"], short: ["closed"]) {
                 change { inputs.posture = posture }
                 let window = try XCTUnwrap((root as? UIView)?.window)
@@ -120,7 +120,7 @@ final class WorkoutSkipCardTests: XCTestCase {
     }
 
     func testAChoiceRunsItAndClosesTheCard() throws {
-        try hosting { inputs, root, change in
+        try hosting(animated: false) { inputs, root, change in
             let intents: [WorkoutIntent] = [.nextSet, .nextExercise, .changeExercise, .restartSet]
             for posture in TestTier.cases(["pro", "laptop"], short: ["laptop"]) {
                 change { inputs.posture = posture }
@@ -173,13 +173,13 @@ final class WorkoutSkipCardTests: XCTestCase {
                 let skip = try middle("Next set and more"), voice = try middle("Coach voice on")
                 // The finger reaches that button when nothing is open, so a silent miss cannot pass below.
                 try finger.tap(voice, in: window)
-                self.run(0.6)
+                AtRest.wait(for: window)
                 XCTAssertEqual(inputs.intents.count, 1, "\(posture): the coach voice button")
                 inputs.intents = []
 
                 try finger.tap(skip, in: window)
                 try finger.tap(voice, in: window)
-                self.run(0.6)
+                AtRest.wait(for: window)
                 XCTAssertEqual(inputs.intents, [], posture)
                 XCTAssertEqual(self.offered(root), [], "\(posture): closed")
             }
@@ -215,7 +215,7 @@ final class WorkoutSkipCardTests: XCTestCase {
             ("camera-rest-coach-muted", false, ["Next set", "Skip to next exercise", "Switch exercise"]),
             ("camera-active", true, ["Next set", "Restart set"])
         ]
-        try hosting { inputs, root, change in
+        try hosting(animated: false) { inputs, root, change in
             for item in cases {
                 change { inputs.frameID = item.frameID; inputs.alone = item.alone }
                 let button = try self.button(root)
@@ -277,26 +277,26 @@ final class WorkoutSkipCardTests: XCTestCase {
 
     func testItClosesByItselfAfterSixSeconds() throws {
         XCTAssertEqual(WorkoutCameraScreen.skipCardSeconds, 6)
-        try hosting { inputs, root, change in
-            change { inputs.cardWait = 1.5 }
+        try hosting(animated: false) { inputs, root, change in
+            change { inputs.cardWait = 1.2 }
             let button = try self.button(root)
             change { _ = button.accessibilityActivate() }
-            self.run(0.7)
+            self.run(0.2)
             XCTAssertEqual(self.offered(root), Self.labels, "still open before the wait is over")
-            self.run(1.5)
+            self.wait { self.offered(root).isEmpty }
             XCTAssertEqual(self.offered(root), [])
             XCTAssertEqual(inputs.intents, [])
         }
     }
 
     func testItStaysOpenForVoiceOverAndSwitchControl() throws {
-        try hosting { inputs, root, change in
-            change { inputs.cardWait = 0.5 }
+        try hosting(animated: false) { inputs, root, change in
+            change { inputs.cardWait = 0.4 }
             for voiceOver in [true, false] {
                 change { inputs.voiceOver = voiceOver; inputs.switchControl = !voiceOver }
                 let button = try self.button(root)
                 change { _ = button.accessibilityActivate() }
-                self.run(1)
+                self.run(0.5)
                 XCTAssertEqual(self.offered(root), Self.labels, voiceOver ? "VoiceOver" : "Switch Control")
                 // Turned off with the card still open, it closes by itself again.
                 change {
@@ -305,7 +305,7 @@ final class WorkoutSkipCardTests: XCTestCase {
                     NotificationCenter.default.post(name: voiceOver ? UIAccessibility.voiceOverStatusDidChangeNotification
                                                         : UIAccessibility.switchControlStatusDidChangeNotification, object: nil)
                 }
-                self.run(1)
+                self.wait { self.offered(root).isEmpty }
                 XCTAssertEqual(self.offered(root), [], voiceOver ? "VoiceOver off" : "Switch Control off")
                 if !self.offered(root).isEmpty { change { _ = button.accessibilityActivate() } }
             }
@@ -321,10 +321,10 @@ final class WorkoutSkipCardTests: XCTestCase {
             change { _ = title.accessibilityActivate() }
             XCTAssertNotNil(screen.presentedViewController, "open")
             change { inputs.posture = "book" }
-            self.run(0.8)
+            self.wait { screen.presentedViewController == nil }
             XCTAssertNil(screen.presentedViewController, "closed by the fold")
             change { inputs.posture = "flat" }
-            self.run(0.8)
+            self.run(0.3)
             XCTAssertNil(screen.presentedViewController, "and stays closed")
             let again = try XCTUnwrap(self.element(beginning: "Dumbbell Shoulder Press", in: root))
             change { _ = again.accessibilityActivate() }
@@ -338,14 +338,14 @@ final class WorkoutSkipCardTests: XCTestCase {
 
     private func render(_ posture: String, frameID: String = "camera-active", alone: Bool = false,
                         open: Bool = true, size: DynamicTypeSize = .large,
-                        name: String? = nil) throws -> SnapshotResult {
+                        name: String? = nil, imageScale: CGFloat? = nil) throws -> SnapshotResult {
         let chrome = try XCTUnwrap(DuoPostureFixtures.named(posture)).chrome
         // VoiceOver keeps it open, however long the render takes.
         return try SnapshotHost.render(
             WorkoutCameraFixtures.screen(frameID: frameID, chrome: chrome, isVoiceOverRunning: { true }, alone: alone,
                                          skipCardStartsOpen: open),
             frameId: name ?? "skip-card-\(posture)-\(frameID)-\(open)", dynamicTypeSize: size, settleSeconds: 0.5,
-            chrome: chrome, imageScale: 2)
+            chrome: chrome, imageScale: imageScale)
     }
 
     func testOneCardHoldsEveryRowForOneToFourChoices() throws {
@@ -438,7 +438,8 @@ final class WorkoutSkipCardTests: XCTestCase {
 
     func testTheOtherButtonsFadeOnlyWhileTheCardIsOpen() throws {
         for posture in TestTier.cases(["pro", "closed", "tentLeft", "laptop"], short: ["closed"]) {
-            let closed = try render(posture, open: false), open = try render(posture)
+            let closed = try render(posture, open: false, imageScale: 2)
+            let open = try render(posture, imageScale: 2)
             for id in Self.others + ["camera.tool.nextSet"] {
                 let before = try brightness(closed, at: XCTUnwrap(closed.records[id], posture).frame)
                 let after = try brightness(open, at: XCTUnwrap(open.records[id], posture).frame)
@@ -453,7 +454,7 @@ final class WorkoutSkipCardTests: XCTestCase {
 
     func testVoiceOverCannotReachTheFadedButtons() throws {
         let labels = ["End workout", "Coach voice on", "Listening for voice commands", "Exercise guide"]
-        try hosting { inputs, root, change in
+        try hosting(animated: false) { inputs, root, change in
             for posture in TestTier.cases(["pro", "closed", "laptop"], short: ["closed"]) {
                 change { inputs.posture = posture }
                 @MainActor func reachable() -> [String] { labels.filter { self.element($0, in: root) != nil } }
@@ -496,8 +497,8 @@ final class WorkoutSkipCardTests: XCTestCase {
             .map { ($0 as NSString).size(withAttributes: [.font: font]).width }.max() ?? 0
     }
 
-    /// The open card in each window at both text sizes, and with two choices, written with the hardware over it to
-    /// build/design/duo/.
+    /// The open card in each window at both text sizes, and with two choices. When pictures are asked for, written with
+    /// the hardware over it to build/design/duo/.
     func testTheOpenCardIsDrawnInEveryWindowAtBothTextSizes() throws {
         let folder = URL(fileURLWithPath: #filePath)
             .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
@@ -512,13 +513,15 @@ final class WorkoutSkipCardTests: XCTestCase {
                 let words = try XCTUnwrap(result.records["camera.skipCard.\(row).label"], "\(name) \(row)").frame
                 XCTAssertGreaterThanOrEqual(words.width, try longestWordWidth(row, size: size) - 1, "\(name) \(row)")
             }
+            guard SnapshotHost.wantsPictures else { return }
             let chrome = try XCTUnwrap(DuoPostureFixtures.named(posture)).chrome
             try DuoHardwareOverlay.compose(result.image, chrome: chrome).pngData()?
                 .write(to: folder.appendingPathComponent("\(name).png"), options: .atomic)
         }
         for fixture in DuoPostureFixtures.tiered() {
+            // The largest text in the short run: on an SE, the one window where a word would break beside its icon.
             for size in [DynamicTypeSize.large, .accessibility5] where TestTier.isDeep || size == .large
-                || fixture.name == "closed" {
+                || fixture.name == "se" {
                 try write("skip-card-\(fixture.name)-\(size.isAccessibilitySize ? "ax5" : "large")", fixture.name,
                           frameID: "camera-active", size: size, rows: Self.choiceNames)
             }
@@ -543,7 +546,11 @@ final class WorkoutSkipCardTests: XCTestCase {
     private typealias Change = (@MainActor () -> Void) -> Void
 
     /// One screen in a window, which `change` alters and then lets settle.
-    private func hosting(_ body: @MainActor (Inputs, NSObject, Change) throws -> Void) throws {
+    /// - Parameter animated: false where a check reads only what is offered and where, not what moves meanwhile.
+    private func hosting(animated: Bool = true, _ body: @MainActor (Inputs, NSObject, Change) throws -> Void) throws {
+        let animates = UIView.areAnimationsEnabled
+        UIView.setAnimationsEnabled(animated)
+        defer { UIView.setAnimationsEnabled(animates) }
         let scene = try XCTUnwrap(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
         try withAutomation {
             let inputs = Inputs()
@@ -554,21 +561,28 @@ final class WorkoutSkipCardTests: XCTestCase {
                 window.frame = CGRect(origin: .zero, size: size)
             }
             resize()
-            window.rootViewController = UIHostingController(rootView: Screen(inputs: inputs))
+            window.rootViewController = UIHostingController(rootView: Screen(inputs: inputs)
+                .transaction { if !animated { $0.disablesAnimations = true } })
             window.makeKeyAndVisible()
             defer { window.isHidden = true }
-            run(0.6)
+            AtRest.wait(for: window)
             let root = try XCTUnwrap(window.rootViewController?.view)
             try body(inputs, root) { action in
                 action()
                 resize()
-                run(0.6)
+                AtRest.wait(for: window)
             }
         }
     }
 
     private func run(_ seconds: Double) {
         RunLoop.main.run(until: Date(timeIntervalSinceNow: seconds))
+    }
+
+    /// Runs until `condition` holds, for up to 3 s.
+    private func wait(until condition: () -> Bool) {
+        let end = Date(timeIntervalSinceNow: 3)
+        while !condition(), Date() < end { run(0.02) }
     }
 
     private func button(_ root: NSObject) throws -> NSObject {
