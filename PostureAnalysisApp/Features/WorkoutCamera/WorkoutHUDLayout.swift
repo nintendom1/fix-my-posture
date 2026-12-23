@@ -256,6 +256,14 @@ struct WorkoutHUDLayout: Equatable {
     /// The title's box. A tent's leaves at least 10 pt around the 202 pt text.
     var titleBox: CGSize { isTent ? CGSize(width: 226, height: 56) : CGSize(width: 202, height: 44) }
 
+    /// Where a tent's ghost stands until it is fitted to the user: between the title and the slim bar at its tallest.
+    /// Nil elsewhere, where it stands in the whole picture.
+    func ghostClear(in size: CGSize) -> CGRect? {
+        guard isTent else { return nil }
+        let top = topInset + titleBox.height
+        return CGRect(x: 0, y: top, width: size.width, height: max(0, size.height - cardClearance - top))
+    }
+
     /// A split's tooHard rect and toolbar etc. are slots; this is how "Too hard?" is placed on every shape.
     struct TooHardPlacement {
         var alignment: Alignment

@@ -176,6 +176,6 @@ Two lists in `PostureAnalysisApp/Tests/Support/` record the known problems:
 | List | Covers | Holds now |
 | --- | --- | --- |
 | `DuoAuditKnownFailures.all` (and `.fuzz`) | The Duo postures (and random windows) | The system's tab bar buttons. In `.fuzz`: the finish page on a laptop and Story's buttons in tents, with hardware no phone has reported. |
-| `DuoAuditPhoneBaseline.all` | The three ordinary iPhones | A long exercise name truncating on Workout complete. It may only shrink. |
+| `DuoAuditPhoneBaseline.all` | The three ordinary iPhones | The longest exercise name on Workout complete, which an SE shows shrunk on two lines. It may only shrink. |
 
 A violation must match its list exactly. A new one fails the run. A fixed one also fails until its entry is removed. An entry may be limited to some iOS versions (`minimumOS`, `maximumOS`), since CI runs iOS 18.

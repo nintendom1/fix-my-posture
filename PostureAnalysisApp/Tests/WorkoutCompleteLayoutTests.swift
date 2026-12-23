@@ -143,6 +143,39 @@ final class WorkoutCompleteLayoutTests: XCTestCase {
         XCTAssertGreaterThanOrEqual(done8.minY, 515.5 - 0.5, "Done stays reachable under a long list")
     }
 
+    /// An ordinary iPhone wraps a long exercise name onto a second line instead of cutting it.
+    func testALongExerciseNameWrapsOnAnOrdinaryPhone() throws {
+        let base = WorkoutCompleteFixtures.record
+        let sets = (0..<3).map { _ in RecordedSet(reps: 12, side: nil, weight: .mass(20, .pounds)) }
+        let entries = [(ExerciseID.airSquat, "Air Squat"), (.dumbbellRow, "Stiff-Legged Dumbbell Deadlift")].map {
+            WorkoutRecordEntry(exerciseID: $0.0, name: $0.1, outcome: nil, sets: sets)
+        }
+        let record = WorkoutRecord(startedAt: base.startedAt, endedAt: base.endedAt, planName: "Upper Body",
+                                   entries: entries)
+        for width in [375.0, 393.0] {
+            let result = try SnapshotHost.render(
+                WorkoutCompleteScreen(viewModel: WorkoutCompleteViewModel(record: record, router: nil), onDone: {}),
+                frameId: "complete-long-\(Int(width))", size: CGSize(width: width, height: 812), colorScheme: .light)
+            let short = try XCTUnwrap(result.snapshotMeasuredAnchors["complete.exercise.0"])
+            let long = try XCTUnwrap(result.snapshotMeasuredAnchors["complete.exercise.1"])
+            XCTAssertGreaterThan(long.height, short.height * 1.6, "\(width): two lines")
+            try? result.image.pngData()?.write(to: URL(fileURLWithPath: #filePath)
+                .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+                .appendingPathComponent("build/design/duo/complete-long-\(Int(width)).png"))
+        }
+    }
+
+    /// A name that fits one line once shrunk stays on one line, as before: the row with "/ side" on an SE.
+    func testANameThatFitsShrunkStaysOnOneLine() throws {
+        let result = try SnapshotHost.render(
+            WorkoutCompleteScreen(viewModel: WorkoutCompleteViewModel(record: WorkoutCompleteFixtures.record,
+                                                                      router: nil), onDone: {}),
+            frameId: "complete-shrunk-375", size: CGSize(width: 375, height: 667), colorScheme: .light)
+        let curl = try XCTUnwrap(result.snapshotMeasuredAnchors["complete.exercise.1"])
+        let row = try XCTUnwrap(result.snapshotMeasuredAnchors["complete.exercise.2"])
+        XCTAssertLessThan(row.height, curl.height * 1.3)
+    }
+
     func testStoryWorkoutHasNoHistoryButtonAndDoneFills() throws {
         let router = AppRouter()
         router.openStory()

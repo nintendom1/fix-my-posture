@@ -440,6 +440,77 @@ final class TentModeRenderTests: XCTestCase {
         }
     }
 
+    /// The ghost stands clear of the title and the bar until it is fitted to the user.
+    func testTheUnfittedGhostStandsBetweenTheTitleAndTheBar() throws {
+        for posture in [DuoPostures.tentRight, DuoPostures.tentLeft] {
+            let layout = WorkoutHUDLayout.make(chrome: posture.chrome)
+            let local = posture.chrome.content.size
+            let stage = layout.regions(in: local).stage
+            let clear = try XCTUnwrap(layout.ghostClear(in: local), posture.name)
+            for picture in [CameraPictureShape.standard, .wide] {
+                let aspect = CameraCapturePlan.aspectRatio(of: picture, angle: CameraRotation.ordinaryAngle)
+                let size = WorkoutStageFill.contentSize(picture: picture, aspect: aspect, stage: stage.size,
+                                                        window: posture.shape)
+                let shift = CGPoint(x: (stage.width - size.width) / 2, y: (stage.height - size.height) / 2)
+                for exercise in ExerciseCatalog.all {
+                    let motion = exercise.guide.motion
+                    for sample in [motion.startSample, motion.topSample] {
+                        let figure = WorkoutGhostGeometry.ideal(
+                            overlay: nil, motion: motion, cameraView: exercise.cameraView, containerSize: size,
+                            sample: sample, clear: clear.offsetBy(dx: -shift.x, dy: -shift.y))
+                        let ys = figure.joints.values.map { $0.y + shift.y }
+                        let label = "\(posture.name) \(picture) \(exercise.id.rawValue)"
+                        XCTAssertGreaterThanOrEqual(try XCTUnwrap(ys.min(), label), clear.minY - 0.5, label)
+                        XCTAssertLessThanOrEqual(try XCTUnwrap(ys.max(), label), clear.maxY + 0.5, label)
+                    }
+                }
+            }
+        }
+        XCTAssertNil(WorkoutHUDLayout.classic.ghostClear(in: CGSize(width: 393, height: 759)))
+    }
+
+    /// The stage hands the clear part on to the ghost: the title's and the bar's rows stay black.
+    func testTheStageDrawsTheUnfittedGhostOnlyInTheClearPart() throws {
+        let chrome = DuoPostures.tentRight.chrome
+        let layout = WorkoutHUDLayout.make(chrome: chrome)
+        let stage = layout.regions(in: chrome.content.size).stage.size
+        let clear = try XCTUnwrap(layout.ghostClear(in: chrome.content.size))
+        let exercise = ShoulderPressExercise.definition()
+        let view = WorkoutStageView(
+            visual: WorkoutCameraFixtures.viewState(frameID: "camera-ready", shape: .shortWide).visual,
+            exercise: exercise, overlay: nil, ghostFitOverlay: nil, guideMetrics: nil, thresholds: [:],
+            holdProgress: { nil }, tip: nil, hudRects: [], tipProtectedRects: { _ in [] }, picture: .wide,
+            pictureAspect: 4.0 / 3.0, ghostClear: clear) { Color.black }
+            .environment(\.windowShape, .shortWide)
+            .frame(width: stage.width, height: stage.height)
+        let renderer = ImageRenderer(content: view.environment(\.motionPolicy, .reduced))
+        renderer.scale = 1
+        let image = try XCTUnwrap(renderer.cgImage)
+        var bytes = [UInt8](repeating: 0, count: image.width * image.height)
+        let context = try XCTUnwrap(CGContext(data: &bytes, width: image.width, height: image.height,
+                                              bitsPerComponent: 8, bytesPerRow: image.width,
+                                              space: CGColorSpaceCreateDeviceGray(),
+                                              bitmapInfo: CGImageAlphaInfo.none.rawValue))
+        context.draw(image, in: CGRect(x: 0, y: 0, width: image.width, height: image.height))
+        let lit = (0..<image.height).filter { row in
+            bytes[(row * image.width)..<((row + 1) * image.width)].contains { $0 > 20 }
+        }
+        XCTAssertGreaterThanOrEqual(CGFloat(try XCTUnwrap(lit.first, "no ghost drawn")), clear.minY - 12)
+        XCTAssertLessThanOrEqual(CGFloat(try XCTUnwrap(lit.last)), clear.maxY + 12)
+    }
+
+    /// The clock is dark over a sheet or the finish page and light over the camera; an ordinary iPhone is left alone.
+    func testTheClockIsDarkOverALightPage() {
+        for posture in [DuoPostures.tentRight, DuoPostures.tall, DuoPostures.closed, DuoPostures.laptop] {
+            XCTAssertEqual(WorkoutCoachView.statusBarScheme(shape: posture.shape, showsLightPage: true), .light,
+                           posture.name)
+            XCTAssertEqual(WorkoutCoachView.statusBarScheme(shape: posture.shape, showsLightPage: false), .dark,
+                           posture.name)
+        }
+        XCTAssertNil(WorkoutCoachView.statusBarScheme(shape: .phone, showsLightPage: true))
+        XCTAssertNil(WorkoutCoachView.statusBarScheme(shape: .phone, showsLightPage: false))
+    }
+
     func testTheTiltCueUsesTheTentWording() {
         let tent = WorkoutCameraFixtures.viewState(frameID: "camera-tilt", shape: .shortWide)
         XCTAssertEqual(tent.presentation.instructionText, "Fold the phone a little more")

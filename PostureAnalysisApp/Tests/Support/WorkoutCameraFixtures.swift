@@ -248,7 +248,8 @@ private struct WorkoutCameraDesignFixture: View {
                                      containerSize: size)
                              },
                              picture: picture,
-                             pictureAspect: CameraCapturePlan.aspectRatio(of: picture, angle: CameraRotation.ordinaryAngle)) {
+                             pictureAspect: CameraCapturePlan.aspectRatio(of: picture, angle: CameraRotation.ordinaryAngle),
+                             ghostClear: layout.ghostClear(in: size)) {
                 CameraPreviewPattern().ignoresSafeArea()
             }
             .placed(in: region)

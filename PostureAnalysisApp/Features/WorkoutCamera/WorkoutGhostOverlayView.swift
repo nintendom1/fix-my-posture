@@ -7,6 +7,8 @@ struct WorkoutGhostOverlayView: View {
     let metrics: GuideMetrics?
     let motion: ArmMotion
     var cameraView: ExerciseCameraView = .front
+    /// Where the unfitted figure stands, in this view's space; a fitted one follows the user.
+    var clear: CGRect? = nil
 
     @Environment(\.effectiveReduceMotion) private var reduceMotion
     @State private var glideStart: Date?
@@ -124,7 +126,7 @@ struct WorkoutGhostOverlayView: View {
     private func figure(sample: ArmMotionSample, size: CGSize, now: TimeInterval)
         -> WorkoutGhostGeometry.Figure {
         let ideal = WorkoutGhostGeometry.ideal(overlay: liveOverlay, motion: motion, cameraView: cameraView,
-                                               containerSize: size, sample: sample)
+                                               containerSize: size, sample: sample, clear: clear)
         let progress = WorkoutGhostGeometry.glideProgress(
             since: glideStart?.timeIntervalSinceReferenceDate,
             now: now,

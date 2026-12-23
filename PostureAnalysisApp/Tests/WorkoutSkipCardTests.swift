@@ -410,6 +410,18 @@ final class WorkoutSkipCardTests: XCTestCase {
         }
     }
 
+    /// The pointer stops short of its button, in every window.
+    func testThePointerNeverTouchesItsButton() throws {
+        for fixture in DuoPostureFixtures.all {
+            let records = try render(fixture.name).records
+            let button = try XCTUnwrap(records["camera.tool.nextSet"], fixture.name).frame
+            let dot = try XCTUnwrap(records["camera.skipCard.pointer"], fixture.name).frame
+            let gap = fixture.name == "laptop" ? button.minY - dot.midY
+                : fixture.name == "tentLeft" ? dot.midX - button.maxX : button.minX - dot.midX
+            XCTAssertGreaterThanOrEqual(gap, WorkoutHUDLayout.dockButtonGap - 1, fixture.name)
+        }
+    }
+
     /// A card that had to slide from its button: the pointer follows as far as the corners let it, then leans.
     func testThePointerFollowsTheButtonAndKeepsOffTheCorners() {
         let rect = CGRect(x: 0, y: 0, width: 200, height: 180)

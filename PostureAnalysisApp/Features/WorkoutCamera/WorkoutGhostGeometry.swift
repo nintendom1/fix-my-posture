@@ -50,16 +50,18 @@ struct WorkoutGhostGeometry: Equatable {
 
     /// The figure at the spot framing wants the user, looping the guide motion.
     static func ideal(overlay: WorkoutOverlayState?, motion: ArmMotion, cameraView: ExerciseCameraView,
-                      containerSize: CGSize, sample: ArmMotionSample) -> Figure {
+                      containerSize: CGSize, sample: ArmMotionSample, clear: CGRect? = nil) -> Figure {
         let imageSize = overlay?.imageSize ?? defaultImageSize
         guard containerSize.width > 0, containerSize.height > 0,
               imageSize.width > 0, imageSize.height > 0 else { return Figure() }
         let fit = CoordinateConverter.aspectFitRect(for: imageSize, in: containerSize)
         let canvas = ExerciseDemoFigureView.canvasSize
         guard fit.width > 0, fit.height > 0 else { return Figure() }
+        let area = clear.map { fit.intersection($0) } ?? fit
+        guard !area.isNull, area.width > 0, area.height > 0 else { return Figure() }
 
         let bounds = ExerciseDemoFigureView.bounds(for: motion, cameraView: cameraView)
-        let scale = 0.9 * min(fit.width / bounds.width, fit.height / bounds.height)
+        let scale = 0.9 * min(area.width / bounds.width, area.height / bounds.height)
         guard scale > 0 else { return Figure() }
         let pose = ExerciseDemoFigureView.pose(for: sample, forearmPlane: motion.forearmPlane,
                                                cameraView: cameraView)
@@ -69,8 +71,8 @@ struct WorkoutGhostGeometry: Equatable {
             ? CGRect(x: canvas.width - bounds.maxX, y: bounds.minY,
                      width: bounds.width, height: bounds.height)
             : bounds
-        let offset = CGPoint(x: fit.midX - fittedBounds.width * scale / 2 - fittedBounds.minX * scale,
-                             y: fit.midY - fittedBounds.height * scale / 2 - fittedBounds.minY * scale)
+        let offset = CGPoint(x: area.midX - fittedBounds.width * scale / 2 - fittedBounds.minX * scale,
+                             y: area.midY - fittedBounds.height * scale / 2 - fittedBounds.minY * scale)
         func map(_ point: CGPoint) -> CGPoint {
             let x = mirrored ? canvas.width - point.x : point.x
             return CGPoint(x: offset.x + x * scale, y: offset.y + point.y * scale)
