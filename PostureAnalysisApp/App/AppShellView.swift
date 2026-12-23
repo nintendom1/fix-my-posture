@@ -295,7 +295,7 @@ struct TabChangeModifier: ViewModifier {
     @State private var arrival = TabArrival()
 
     func body(content: Content) -> some View {
-        let now = arrival.following(motionPolicy)
+        let now = arrival.following(motionPolicy, strip: windowChrome.strip?.side)
         content
             .modifier(TabMotionEffect(progress: now.isShown ? 1 : 0, offset: now.offset, blur: now.blur))
             .onChange(of: selected) { old, new in
@@ -306,7 +306,6 @@ struct TabChangeModifier: ViewModifier {
                     offset: ShellMotion.incomingOffset(
                         from: order.firstIndex(of: old) ?? 0,
                         to: order.firstIndex(of: new) ?? 0,
-                        strip: windowChrome.strip?.side,
                         reduced: motionPolicy == .reduced
                     ),
                     blur: ShellMotion.incomingBlur(reduced: motionPolicy == .reduced)
@@ -327,12 +326,10 @@ struct TabChangeModifier: ViewModifier {
 }
 
 /// Draws `ShellMotion.values` as SwiftUI moves `progress` from 0 to 1.
-struct TabMotionEffect: ViewModifier, Animatable {
+private struct TabMotionEffect: ViewModifier, Animatable {
     var progress: Double
     let offset: Double
     let blur: Double
-    /// Tests: draws the start opaque.
-    var waitingOpacity = ShellMotion.waitingOpacity
 
     var animatableData: Double {
         get { progress }
@@ -341,7 +338,7 @@ struct TabMotionEffect: ViewModifier, Animatable {
 
     func body(content: Content) -> some View {
         let values = ShellMotion.values(at: progress, offset: offset, blur: blur)
-        content.blur(radius: values.blur).opacity(max(waitingOpacity, values.opacity)).offset(x: values.xOffset)
+        content.blur(radius: values.blur).opacity(values.opacity).offset(x: values.xOffset)
     }
 }
 

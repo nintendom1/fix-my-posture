@@ -35,8 +35,8 @@ final class TabMotionTests: XCTestCase {
     func testReduceMotionTurnedOnWhileATabWaitsStopsItsSlideAndBlur() {
         var arrival = TabArrival()
         arrival.arrive(offset: 12, blur: 12)
-        XCTAssertEqual(arrival.following(.full), arrival)
-        let reduced = arrival.following(.reduced)
+        XCTAssertEqual(arrival.following(.full, strip: nil), arrival)
+        let reduced = arrival.following(.reduced, strip: .trailing)
         XCTAssertEqual(reduced.offset, 0)
         XCTAssertEqual(reduced.blur, 0)
         XCTAssertFalse(reduced.isShown, "It still waits, then fades")
@@ -76,35 +76,46 @@ final class TabMotionTests: XCTestCase {
                                     "No frame was drawn between the slow layout and the start")
     }
 
-    /// The Duo's strip is a side safe area. In either direction a moving page must reach under it from its first frame,
-    /// and must not be laid out again on the way.
-    func testAMovingPageReachesUnderTheSideStripAndKeepsItsLayout() async throws {
-        let windows: [(String, WindowChrome.Strip.Side?, UIEdgeInsets)] = [
-            ("strip right", .trailing, UIEdgeInsets(top: 0, left: 0, bottom: 34, right: 84)),
-            ("strip left", .leading, UIEdgeInsets(top: 0, left: 84, bottom: 34, right: 0)),
-            ("no strip", nil, UIEdgeInsets(top: 59, left: 0, bottom: 34, right: 0))
-        ]
-        for (name, strip, insets) in windows {
-            for (from, to) in [(0, 4), (4, 0)] {
-                let window = DesignWindow(size: CGSize(width: 466, height: 669), safeArea: insets)
-                window.backgroundColor = .white
-                var measured = EdgeInsets()
-                let offset = ShellMotion.incomingOffset(from: from, to: to, strip: strip, reduced: false)
-                window.rootViewController = UIHostingController(rootView: StripPage { measured = $0 }
-                    .modifier(TabMotionEffect(progress: 0, offset: offset, blur: 0, waitingOpacity: 1)))
-                window.makeKeyAndVisible()
-                defer { window.isHidden = true }
-                try await Task.sleep(for: .milliseconds(300))
-                let what = "\(name), tab \(from) to \(to)"
-                XCTAssertEqual(abs(offset), 12, what)
-                // The middle of a strip on either side, which no 12 pt slide uncovers.
-                for x in [42, 466 - 42] {
-                    let pixel = try pixel(of: window, x: x)
-                    XCTAssertGreaterThan(pixel[0], 250, what)
-                    XCTAssertLessThan(pixel[1], 5, "\(what): the page ends before the strip, \(pixel)")
-                }
-                XCTAssertEqual(measured.leading, insets.left, accuracy: 0.5, "\(what): laid out again")
-                XCTAssertEqual(measured.trailing, insets.right, accuracy: 0.5, "\(what): laid out again")
+    func testAWaitingTabSlidesFromTheSideTheStripIsOnNow() {
+        for offset in [12.0, -12] {
+            var arrival = TabArrival()
+            arrival.arrive(offset: offset, blur: 12)
+            XCTAssertEqual(arrival.following(.full, strip: nil).offset, offset)
+            XCTAssertEqual(arrival.following(.full, strip: .trailing).offset, 12)
+            XCTAssertEqual(arrival.following(.full, strip: .leading).offset, -12, "Turned while it waited")
+        }
+    }
+
+    /// The Duo's strip is a side safe area. A page that moved away from it lost that inset, so its background ended before
+    /// the strip and the page was laid out again when it arrived.
+    func testATabKeepsItsLayoutBesideTheStripInBothDirections() async throws {
+        let size = CGSize(width: 466, height: 669)
+        for insets in [UIEdgeInsets(top: 0, left: 0, bottom: 34, right: 84),
+                       UIEdgeInsets(top: 0, left: 84, bottom: 34, right: 0)] {
+            let model = SelectionModel()
+            model.selected = .progress
+            let record = InsetRecord()
+            let window = DesignWindow(size: size, safeArea: insets)
+            let chrome = WindowChrome(
+                size: size, safeInsets: EdgeInsets(top: 0, leading: insets.left, bottom: 34, trailing: insets.right),
+                divisions: [], occlusions: [], source: .none
+            )
+            XCTAssertNotNil(chrome.strip)
+            window.rootViewController = UIHostingController(rootView: StripTabs(model: model, record: record)
+                .environment(\.windowChrome, chrome).environment(\.motionPolicy, .full))
+            window.makeKeyAndVisible()
+            defer { window.isHidden = true }
+            try await Task.sleep(for: .milliseconds(300))
+
+            for tab in [AppTab.train, .settings, .progress, .train] {
+                record.started = false
+                record.insets = []
+                model.selected = tab
+                // Waits for the motion, not for a fixed time: a busy Mac can take seconds to draw the first screen.
+                for _ in 0..<200 where !record.started { try await Task.sleep(for: .milliseconds(50)) }
+                XCTAssertTrue(record.started, "\(tab.rawValue) did not move")
+                try await Task.sleep(for: .seconds(ShellMotion.tabChangeDuration + 0.1))
+                XCTAssertEqual(record.insets, [], "\(tab.rawValue) was laid out again, strip insets \(insets)")
             }
         }
     }
@@ -213,17 +224,29 @@ private struct SlowHarness: View {
     }
 }
 
-/// A page as the tabs show one: a navigation stack whose background reaches the screen's edges.
-private struct StripPage: View {
-    let onMeasure: (EdgeInsets) -> Void
+@MainActor
+private final class InsetRecord {
+    var insets: [EdgeInsets] = []
+    var started = false
+}
+
+/// The shell's motion on pages as the tabs show them: a navigation stack whose background reaches the screen's edges.
+private struct StripTabs: View {
+    let model: SelectionModel
+    let record: InsetRecord
 
     var body: some View {
-        NavigationStack {
-            GeometryReader { proxy in
-                Color.clear.onChange(of: proxy.safeAreaInsets, initial: true) { _, insets in onMeasure(insets) }
+        ZStack {
+            ForEach(AppTab.allCases) { tab in
+                NavigationStack {
+                    GeometryReader { proxy in
+                        Color.clear.onChange(of: proxy.safeAreaInsets) { _, insets in record.insets.append(insets) }
+                    }
+                    .background { Color.red.ignoresSafeArea() }
+                    .toolbar(.hidden, for: .navigationBar)
+                }
+                .modifier(TabChangeModifier(tab: tab, selected: model.selected, onStart: { record.started = true }))
             }
-            .background { Color(.sRGB, red: 1, green: 0, blue: 0).ignoresSafeArea() }
-            .toolbar(.hidden, for: .navigationBar)
         }
     }
 }

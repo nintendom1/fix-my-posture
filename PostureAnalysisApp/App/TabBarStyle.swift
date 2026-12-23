@@ -84,12 +84,9 @@ enum ShellMotion {
 
     /// The horizontal start offset of the incoming tab: it slides in from the side the chosen tab sits on, so
     /// choosing a tab to the right brings the screen in from the right. Zero with Reduce Motion, or when nothing changes.
-    /// Beside the Duo's strip the bar stands upright, and every screen comes from the strip's side: one that starts away
-    /// from the strip no longer reaches under it, which shows a gap beside the bar and lays the screen out twice.
-    static func incomingOffset(from previous: Int, to next: Int, strip: WindowChrome.Strip.Side? = nil,
-                               reduced: Bool) -> Double {
+    /// Beside the Duo's strip `TabArrival.following` turns it towards the strip.
+    static func incomingOffset(from previous: Int, to next: Int, reduced: Bool) -> Double {
         guard !reduced, previous != next else { return 0 }
-        if let strip { return strip == .trailing ? tabChangeOffset : -tabChangeOffset }
         return next > previous ? tabChangeOffset : -tabChangeOffset
     }
 
@@ -141,13 +138,19 @@ struct TabArrival: Equatable {
         generation += 1
     }
 
-    /// The same change without its slide and blur when Reduce Motion was turned on after the selection.
-    func following(_ policy: MotionPolicy) -> TabArrival {
-        guard policy == .reduced else { return self }
-        var still = self
-        still.offset = 0
-        still.blur = 0
-        return still
+    /// The same change under the settings and the window as they are now, which may differ from those at the selection:
+    /// without its slide and blur when Reduce Motion is on, and sliding from the strip's side beside the Duo's strip.
+    /// A screen that starts away from the strip no longer reaches under it, which shows a gap beside the bar and lays the
+    /// screen out twice.
+    func following(_ policy: MotionPolicy, strip: WindowChrome.Strip.Side?) -> TabArrival {
+        var now = self
+        if policy == .reduced {
+            now.offset = 0
+            now.blur = 0
+        } else if let strip {
+            now.offset = strip == .trailing ? abs(offset) : -abs(offset)
+        }
+        return now
     }
 
     mutating func screenWasDrawn(_ drawn: Int) {
