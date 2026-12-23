@@ -25,11 +25,11 @@ The owner's limit for the short run is 2 minutes of tests once everything is com
 
 | Run (tests only, already compiled) | Time | Within 2 minutes |
 | --- | --- | --- |
-| Short, two iPhone 15 Pro simulators (`validate-both.sh`), slower half | 115 s; 131 to 145 s with several other builds running | Yes, unless the Mac is very busy |
+| Short, two iPhone 15 Pro simulators (`validate-both.sh`), slower half | 115 s; 131 to 162 s with several other builds running | Yes, unless the Mac is very busy |
 | Short, one iPhone 15 Pro (`--serial`, `validate.sh`) | about 210 s | No |
 | Short, one iPhone SE as on GitHub: a push to `main`, or a pull request to shared code | 189 to 237 s | No |
-| Same SE, a pull request to a Story file | 114 to 153 s | Not reliably |
-| Same SE, a pull request to workout code | 118 to 177 s | Not reliably |
+| Same SE, a pull request to a Story file | 153 to 174 s | No |
+| Same SE, a pull request to a workout screen | 194 s on a very busy Mac | No |
 | Same SE, a pull request to Settings | 73 to 101 s | Yes |
 | Deep, two iPhone 15 Pro simulators, slower half | about 400 s | Not meant to |
 
@@ -38,7 +38,7 @@ These were measured on the developer's Mac in December 2026, the higher numbers 
 What keeps it there:
 
 - **A drawing costs only what its caller uses.** `SnapshotHost.render` lays a screen out and measures it. It makes a picture only when the caller gives an `imageScale` or pictures are asked for, and a PNG or an attachment only when pictures are asked for. When a test fails after a render, its last screen is drawn and attached.
-- **Wait for a condition, not for a time.** `AtRest.wait(for:)` ends when nothing on the window has moved for a tenth of a second and three delivered frames, so a busy Mac waits longer by itself. `SnapshotHost` always waits for the layout to settle. Give it `eases: true` for a screen that eases into place, and an `until:` condition for what a screen's own timer does later. A wait that runs out fails the test (3 seconds, longer only while the Mac is too busy to draw), so nothing is measured on its way. `AtRestTests` shows it with a screen that never stops.
+- **Wait for a condition, not for a time.** `AtRest.wait(for:)` ends when nothing on the window has moved for a tenth of a second and three delivered frames, so a busy Mac waits longer by itself. `SnapshotHost` always waits for the layout to settle. Give it `eases: true` for a screen that eases into place, and an `until:` condition for what a screen's own timer does later; the layout must settle again after it. A wait that runs out fails the test (3 seconds, longer only while the Mac is too busy to draw), so nothing is measured on its way. `AtRestTests` shows it with a screen that never stops.
 - **Free each window at once.** `SnapshotHost.render` does. A test that opens windows in a loop needs an `autoreleasepool` around each round, or every window stays in memory until the test ends: the audit once held 240 of them, 1.7 GB.
 - **Animate only where the check is about moving.** The hosted skip card and chooser tests take `animated: false`.
 
@@ -46,7 +46,7 @@ A test says which tier it is in: `TestTier.cases(all, short:)` for a matrix, `sk
 
 ### Selection by change
 
-`scripts/orchestrate/select_tests.py --base <ref>` compares with where the branch left `<ref>`. The quick tests always run. The slow groups run only for the paths it maps to them. A file in a feature's folder also brings the groups of every other feature that uses a type it declares: `HomeStyle.swift` brings Story's, because Story draws with it. The script reads that from the source each time, so there is no list to keep. It finds a type by its name; a file that reaches one only through an inferred value is not found, and the run on `main` is what covers that. A shared or unmapped path selects everything. A change to docs, tools or unrelated scripts needs no Xcode. GitHub compares a pull request with its own base; a push to `main` runs the whole short run. Local runs do not select: `validate-both.sh` always runs everything. A run fails unless the tests in its result are exactly the selected ones, by name, or when Xcode's list of tests is empty or has an unknown form.
+`scripts/orchestrate/select_tests.py --base <ref>` compares with where the branch left `<ref>`. The quick tests always run. The slow groups run only for the paths it maps to them. A file in a feature's folder also brings the groups of every other feature that uses a type it declares: `HomeStyle.swift` brings Story's, because Story draws with it. It follows the users of the users too: `StoryPane.swift` brings Home's drawings, because one of them draws the player around it. It stops only at the files that put every screen together, the app's shell and the Duo audit with its fixtures. About a third of the feature files select everything this way, most of them exercise definitions and analysis. The script reads that from the source each time, so there is no list to keep. It finds a type by its name; a file that reaches one only through an inferred value is not found, and the run on `main` is what covers that. A shared or unmapped path selects everything. A change to docs, tools or unrelated scripts needs no Xcode. GitHub compares a pull request with its own base; a push to `main` runs the whole short run. Local runs do not select: `validate-both.sh` always runs everything. A run fails unless the tests in its result are exactly the selected ones, by name, or when Xcode's list of tests is empty or has an unknown form.
 
 ### Fast local run
 

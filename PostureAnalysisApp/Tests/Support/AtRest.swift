@@ -29,7 +29,7 @@ enum AtRest {
     }
 
     /// Repeats `isDone` until it is, and fails the test when it is not within `limit`. A machine too busy to draw gets
-    /// longer, up to ten times: it has not had its time until it delivered twenty frames for each second.
+    /// longer, up to ten times the usual limit: it has not had its time until it delivered twenty frames for each second.
     /// - Parameter isDone: does one step, which must run the run loop, and tells whether that was the last.
     static func until(_ what: @autoclosure () -> String, atMost limit: TimeInterval? = nil, file: StaticString = #filePath,
                       line: UInt = #line, _ isDone: (FrameClock) -> Bool) {
@@ -37,7 +37,7 @@ enum AtRest {
         defer { clock.stop() }
         while !isDone(clock) {
             let spent = Date().timeIntervalSince(start)
-            guard spent < limit || (Double(clock.frames) < limit * 20 && spent < limit * 10) else {
+            guard spent < limit || (Double(clock.frames) < limit * 20 && spent < max(limit, usualLimit) * 10) else {
                 XCTFail("Waited \(String(format: "%.1f", spent)) s for \(what())", file: file, line: line)
                 return
             }

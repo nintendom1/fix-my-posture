@@ -21,6 +21,7 @@ AgentBridgeTransportTests
 AppEnvironmentConfigurationTests
 AppModelContainerTests
 AssessmentViewModelTests
+AtRestTests
 AudioSoundPreferencesTests
 BonusRepsTests
 BuiltInRoutineRepositoryTests

@@ -133,7 +133,8 @@ enum SnapshotHost {
     /// Lays the screen out and reads its frames.
     /// - Parameters:
     ///   - testCase: gets the picture as an attachment when pictures are asked for, or when the test fails.
-    ///   - condition: for something the screen starts by itself later: waits for that, for up to `patience` seconds.
+    ///   - condition: for something the screen starts by itself later: waits for that, for up to `patience` seconds, and
+    ///     for the layout to settle again.
     ///   - eases: for a screen that eases into place: waits until nothing on it moves.
     ///   - imageScale: draws it too, at this scale. Without it there is no picture.
     static func render<Content: View>(
@@ -242,25 +243,7 @@ enum SnapshotHost {
                 bottom: wanted.bottom - actual.bottom, right: wanted.right - actual.right
             )
         }
-        // Layouts that depend on a measurement (a safe-area inset, a preference) settle over several passes. Keep
-        // going until the measured frames stop changing for three passes and two real frames (a measurement that sets
-        // state from a task takes one), so a capture is never mid-settle.
-        var lastFrames = DesignAnchorRegistry.shared.frames
-        var stablePasses = 0, changedAt = 0, changed: [String] = []
-        AtRest.until("the layout to settle: \(changed.sorted().joined(separator: ", ")) still changes", file: file,
-                     line: line) { clock in
-            pass(window, count: 1, wait: 0.02)
-            let frames = DesignAnchorRegistry.shared.frames
-            if frames == lastFrames {
-                stablePasses += 1
-            } else {
-                changed = Set(frames.keys).union(lastFrames.keys).filter { frames[$0] != lastFrames[$0] }
-                (stablePasses, changedAt) = (0, clock.frames)
-            }
-            lastFrames = frames
-            return stablePasses >= 3 && clock.frames >= changedAt + 2
-        }
-
+        settle(window, file: file, line: line)
         if let condition {
             AtRest.until("what the screen starts by itself", atMost: patience, file: file, line: line) { _ in
                 if condition() { return true }
@@ -268,6 +251,8 @@ enum SnapshotHost {
                 _ = RunLoop.main.run(mode: .default, before: Date(timeIntervalSinceNow: 0.02))
                 return false
             }
+            // What it waited for can bring new content, which has not been laid out yet.
+            settle(window, file: file, line: line)
         }
         if eases { AtRest.wait(for: window, file: file, line: line) { window.layoutIfNeeded() } }
         let anchorsAtCapture = DesignAnchorRegistry.shared.frames
@@ -318,6 +303,28 @@ enum SnapshotHost {
         format.opaque = true
         return UIGraphicsImageRenderer(size: window.bounds.size, format: format).image { _ in
             window.drawHierarchy(in: window.bounds, afterScreenUpdates: true)
+        }
+    }
+
+    /// Layouts that depend on a measurement (a safe-area inset, a preference) settle over several passes. Keeps going
+    /// until the measured frames stop changing for three passes and two real frames (a measurement that sets state from a
+    /// task takes one), so a capture is never mid-settle.
+    private static func settle(_ window: UIWindow, file: StaticString, line: UInt) {
+        var lastFrames = DesignAnchorRegistry.shared.frames
+        var stablePasses = 0, changedAt = 0, changed: [String] = []
+        AtRest.until(changed.isEmpty ? "the layout to settle: hardly a frame was drawn"
+                         : "the layout to settle: \(changed.sorted().joined(separator: ", ")) still changes",
+                     file: file, line: line) { clock in
+            pass(window, count: 1, wait: 0.02)
+            let frames = DesignAnchorRegistry.shared.frames
+            if frames == lastFrames {
+                stablePasses += 1
+            } else {
+                changed = Set(frames.keys).union(lastFrames.keys).filter { frames[$0] != lastFrames[$0] }
+                (stablePasses, changedAt) = (0, clock.frames)
+            }
+            lastFrames = frames
+            return stablePasses >= 3 && clock.frames >= changedAt + 2
         }
     }
 

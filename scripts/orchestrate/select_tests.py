@@ -5,7 +5,8 @@
     select_tests.py --base <ref> --args       xcodebuild arguments, one a line (`none` when Xcode is not needed)
 
 A path no rule names selects everything. A file in a feature's folder also brings the slow groups of every other
-feature that uses a type it declares, read from the source each time: no list of shared files to keep up to date.
+feature that uses a type it declares, also through other files, read from the source each time: no list of shared files
+to keep up to date.
 """
 
 from __future__ import annotations
@@ -55,8 +56,10 @@ RULES: list[tuple[str, list[str] | None]] = [
      ["audit-other"]),
 ]
 
-# Files that only put every screen together: they use all features, so following them would always select everything.
-COMPOSITION = re.compile(APP + r"(App/App\w+\.swift|AgentBridge/|PostureAnalysisApp\.swift)")
+# Files that only put every screen together: the app's shell, and the Duo audit with its fixtures. They use all features,
+# so following them would bring unrelated ones. Each screen's part of the audit comes by its own feature's rule.
+COMPOSITION = re.compile(APP + r"(App/App\w+\.swift|AgentBridge/|PostureAnalysisApp\.swift"
+                               r"|Tests/(DuoAuditTests|Support/DuoAuditManifest)\.swift)")
 
 _MODIFIERS = (r"(?:@\w+(?:\([^)\n]*\))?\s+)*"
               r"(?:(?:public|package|internal|final|nonisolated|indirect|static|mutating|override)\s+)*")
@@ -92,23 +95,27 @@ def users(sources: dict[str, str]) -> dict[str, set[str]]:
     for path, text in code.items():
         for word in set(re.findall(r"\w+", text)):
             named_in.setdefault(word, set()).add(path)
-    return {path: set().union(*(named_in[name] for name in names), set()) - {path} for path, names in declared.items()}
+    # A package cannot use the app, nor the app its tests: there the same name is another thing.
+    return {path: {user for user in set().union(*(named_in[name] for name in names)) - {path}
+                   if _layer(user) >= _layer(path)} for path, names in declared.items()}
+
+
+def _layer(path: str) -> int:
+    return 0 if path.startswith("Packages/") else 2 if path.startswith(APP + "Tests/") else 1
 
 
 def groups_of_users(path: str, using: dict[str, set[str]]) -> dict[str, str]:
-    """The slow groups of the features that use this file, each with the file that brings it. Followed on through files
-    that belong to no feature, since a change shows wherever those are used."""
+    """The slow groups of the features and test classes that use this file, each with the file that brings it. Followed
+    on through every user, since a view's change shows wherever the view around it is drawn."""
     found: dict[str, str] = {}
     seen, waiting = {path}, [path]
     while waiting:
         for user in sorted(using.get(waiting.pop(), set()) - seen):
             seen.add(user)
-            if COMPOSITION.match(user) or user.endswith("/DuoAuditTests.swift"):
-                continue  # The audit draws every screen; each belongs to a feature, whose own rule brings its part.
-            groups = rule_groups(user)
-            if groups is None and not user.startswith(APP + "Tests/"):
-                waiting.append(user)
-            for group in groups or []:
+            if COMPOSITION.match(user):
+                continue
+            waiting.append(user)
+            for group in rule_groups(user) or []:
                 found.setdefault(group, user)
     return found
 
