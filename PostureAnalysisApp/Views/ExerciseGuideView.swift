@@ -81,7 +81,11 @@ struct ExerciseGuideView: View {
             }
             .padding(.horizontal, 20)
             .padding(.vertical, 12)
-            .background(palette.backgroundPrimary)
+            .background {
+                palette.backgroundPrimary
+                    .ignoresSafeArea()
+                    .reachesSheetEdges([.horizontal, .bottom])
+            }
         }
         .rePhaseMenuScreen()
         .fullWidthSheet(background: palette.backgroundPrimary, cornerRadius: sheetCornerRadius, showsGrabber: sheetShowsGrabber)

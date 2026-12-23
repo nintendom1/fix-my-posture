@@ -21,7 +21,7 @@ extension EnvironmentValues {
 extension View {
     /// Home's light look for a menu screen or sheet: the ambient ground, light system controls and the navy tint.
     func rePhaseMenuScreen() -> some View {
-        background { HomeBackground() }
+        background { HomeBackground().reachesSheetEdges() }
             .environment(\.colorScheme, .light)
             .tint(RePhaseColors.navSelected)
     }

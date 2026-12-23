@@ -5,7 +5,7 @@
 The story player shows a scene from `Packages/Narrative` inside Continue Story. It does not decide what plays next: `StoryProgress.plan` does, and the `Narrative` runtime walks the nodes. The player only draws what the runtime reports.
 
 - **Model** (`Features/Story/StoryPlayerModel.swift`): an `@Observable` wrapper around `NarrativeRuntime`. It owns the current line, the typewriter reveal, the stage (backdrop and sprite), the history, auto-advance, text speed and the skip rules. It reports progress, the music mood and the workout step through closures.
-- **View** (`StoryPlayerView.swift`): the backdrop, the sprite, the stage effects, the dialogue panel and the controls. It uses existing tokens (`RePhaseColors`, `rePhasePanel`, `GymBackdrop`, `CompanionSpriteView`).
+- **View** (`StoryPlayerView.swift`): the backdrop, the sprite, the stage effects, the dialogue panel and the controls. It uses existing tokens (`RePhaseColors`, `rePhasePanel`, `GymBackdrop`, `CompanionSpriteView`). Its parts have files of their own: the staging rules (`StoryStagingMath.swift`), the typed and scrolling text (`StoryText.swift`), the placement (`StoryPane.swift`), the workout chooser (`StoryWorkoutChooser.swift`), History (`StoryHistoryView.swift`) and what VoiceOver says (`StoryAccessibility.swift`).
 - **Host** (`StoryHost.swift`): asks `StoryProgress.plan` what to play, saves progress through `StoryProgressKeeper`, runs the workout step and chains the next scene (see `docs/story-mode.md`). `StoryContent.swift` loads and validates the scene files from the bundle (`Story/story.json`, `Story/scenes/*.scene`).
 - **Numbers** (`StoryPresentation.swift`): layout, staging and typing speeds come from `Story/presentation.json`, which the story editor's preview reads too. The music crossfade and the reduced fade are shared with other screens and stay in code (`MusicTiming`, `TimelineMath`); `StoryScenesTests` fails when the file differs.
 
@@ -21,7 +21,7 @@ Story time only counts while the app is active (`ActiveSleep`, `AppActivity` in 
 
 ### Layout
 
-`StoryLayout` (`Features/Story/StoryLayout.swift`) holds where everything stands, from the container size, safe insets and `WindowChrome`. `StoryPane` (in `StoryPlayerView.swift`) places the sheet, text, chooser and buttons at exactly those rectangles, so what is drawn is what the tests check. The overlay makes one `StoryLayout` and gives it to both the gym frame and the player, so they agree.
+`StoryLayout` (`Features/Story/StoryLayout.swift`) holds where everything stands, from the container size, safe insets and `WindowChrome`. `StoryPane` (`StoryPane.swift`) places the sheet, text, chooser and buttons at exactly those rectangles, so what is drawn is what the tests check. The overlay makes one `StoryLayout` and gives it to both the gym frame and the player, so they agree.
 
 There is one arrangement on every device. The window's shape only picks the sheet's **region** ([Foldable iPhones](foldable.md#story-and-home-sideways)); on an ordinary iPhone it is the whole screen.
 
