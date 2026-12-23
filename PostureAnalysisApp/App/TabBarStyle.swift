@@ -84,8 +84,12 @@ enum ShellMotion {
 
     /// The horizontal start offset of the incoming tab: it slides in from the side the chosen tab sits on, so
     /// choosing a tab to the right brings the screen in from the right. Zero with Reduce Motion, or when nothing changes.
-    static func incomingOffset(from previous: Int, to next: Int, reduced: Bool) -> Double {
+    /// Beside the Duo's strip the bar stands upright, and every screen comes from the strip's side: one that starts away
+    /// from the strip no longer reaches under it, which shows a gap beside the bar and lays the screen out twice.
+    static func incomingOffset(from previous: Int, to next: Int, strip: WindowChrome.Strip.Side? = nil,
+                               reduced: Bool) -> Double {
         guard !reduced, previous != next else { return 0 }
+        if let strip { return strip == .trailing ? tabChangeOffset : -tabChangeOffset }
         return next > previous ? tabChangeOffset : -tabChangeOffset
     }
 

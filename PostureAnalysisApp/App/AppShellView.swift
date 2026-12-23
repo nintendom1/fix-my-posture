@@ -44,9 +44,9 @@ struct AppShellView: View {
     }
 
     private var tabShell: some View {
-        // The porcelain ground sits behind the tab view so nothing flashes while an incoming tab blurs in.
+        // The pages' own ground sits behind the tab view, so nothing flashes while an incoming tab blurs in.
         ZStack {
-            RePhaseColors.porcelain.ignoresSafeArea()
+            HomeBackground()
             tabView
         }
     }
@@ -291,6 +291,7 @@ struct TabChangeModifier: ViewModifier {
     /// Tests: called when the motion starts.
     var onStart: () -> Void = {}
     @Environment(\.motionPolicy) private var motionPolicy
+    @Environment(\.windowChrome) private var windowChrome
     @State private var arrival = TabArrival()
 
     func body(content: Content) -> some View {
@@ -305,6 +306,7 @@ struct TabChangeModifier: ViewModifier {
                     offset: ShellMotion.incomingOffset(
                         from: order.firstIndex(of: old) ?? 0,
                         to: order.firstIndex(of: new) ?? 0,
+                        strip: windowChrome.strip?.side,
                         reduced: motionPolicy == .reduced
                     ),
                     blur: ShellMotion.incomingBlur(reduced: motionPolicy == .reduced)
@@ -325,10 +327,12 @@ struct TabChangeModifier: ViewModifier {
 }
 
 /// Draws `ShellMotion.values` as SwiftUI moves `progress` from 0 to 1.
-private struct TabMotionEffect: ViewModifier, Animatable {
+struct TabMotionEffect: ViewModifier, Animatable {
     var progress: Double
     let offset: Double
     let blur: Double
+    /// Tests: draws the start opaque.
+    var waitingOpacity = ShellMotion.waitingOpacity
 
     var animatableData: Double {
         get { progress }
@@ -337,7 +341,7 @@ private struct TabMotionEffect: ViewModifier, Animatable {
 
     func body(content: Content) -> some View {
         let values = ShellMotion.values(at: progress, offset: offset, blur: blur)
-        content.blur(radius: values.blur).opacity(values.opacity).offset(x: values.xOffset)
+        content.blur(radius: values.blur).opacity(max(waitingOpacity, values.opacity)).offset(x: values.xOffset)
     }
 }
 

@@ -76,6 +76,39 @@ final class TabMotionTests: XCTestCase {
                                     "No frame was drawn between the slow layout and the start")
     }
 
+    /// The Duo's strip is a side safe area. In either direction a moving page must reach under it from its first frame,
+    /// and must not be laid out again on the way.
+    func testAMovingPageReachesUnderTheSideStripAndKeepsItsLayout() async throws {
+        let windows: [(String, WindowChrome.Strip.Side?, UIEdgeInsets)] = [
+            ("strip right", .trailing, UIEdgeInsets(top: 0, left: 0, bottom: 34, right: 84)),
+            ("strip left", .leading, UIEdgeInsets(top: 0, left: 84, bottom: 34, right: 0)),
+            ("no strip", nil, UIEdgeInsets(top: 59, left: 0, bottom: 34, right: 0))
+        ]
+        for (name, strip, insets) in windows {
+            for (from, to) in [(0, 4), (4, 0)] {
+                let window = DesignWindow(size: CGSize(width: 466, height: 669), safeArea: insets)
+                window.backgroundColor = .white
+                var measured = EdgeInsets()
+                let offset = ShellMotion.incomingOffset(from: from, to: to, strip: strip, reduced: false)
+                window.rootViewController = UIHostingController(rootView: StripPage { measured = $0 }
+                    .modifier(TabMotionEffect(progress: 0, offset: offset, blur: 0, waitingOpacity: 1)))
+                window.makeKeyAndVisible()
+                defer { window.isHidden = true }
+                try await Task.sleep(for: .milliseconds(300))
+                let what = "\(name), tab \(from) to \(to)"
+                XCTAssertEqual(abs(offset), 12, what)
+                // The middle of a strip on either side, which no 12 pt slide uncovers.
+                for x in [42, 466 - 42] {
+                    let pixel = try pixel(of: window, x: x)
+                    XCTAssertGreaterThan(pixel[0], 250, what)
+                    XCTAssertLessThan(pixel[1], 5, "\(what): the page ends before the strip, \(pixel)")
+                }
+                XCTAssertEqual(measured.leading, insets.left, accuracy: 0.5, "\(what): laid out again")
+                XCTAssertEqual(measured.trailing, insets.right, accuracy: 0.5, "\(what): laid out again")
+            }
+        }
+    }
+
     func testFiveQuickChangesLeaveEveryTabAtRest() async throws {
         let model = SelectionModel()
         let window = try show(ColorTabs(model: model).environment(\.motionPolicy, .full))
@@ -97,6 +130,15 @@ final class TabMotionTests: XCTestCase {
     /// Red to the very edge: a dimmed tab is paler, and an offset or blurred one shows the white behind it at an edge.
     private func assertAtRest(_ window: UIWindow, _ what: String, line: UInt = #line) async throws {
         try await Task.sleep(for: .milliseconds(600))
+        for x in [1, Int(window.bounds.midX), Int(window.bounds.maxX) - 2] {
+            let pixel = try pixel(of: window, x: x)
+            XCTAssertGreaterThan(pixel[0], 250, "\(what) x \(x)", line: line)
+            XCTAssertLessThan(pixel[1], 5, "\(what) x \(x): \(pixel)", line: line)
+        }
+    }
+
+    /// The colour drawn 200 pt from the top.
+    private func pixel(of window: UIWindow, x: Int) throws -> [UInt8] {
         let format = UIGraphicsImageRendererFormat()
         format.scale = 1
         format.preferredRange = .standard
@@ -104,17 +146,14 @@ final class TabMotionTests: XCTestCase {
             window.drawHierarchy(in: window.bounds, afterScreenUpdates: true)
         }
         let cgImage = try XCTUnwrap(image.cgImage)
-        for x in [1, Int(window.bounds.midX), Int(window.bounds.maxX) - 2] {
-            var pixel = [UInt8](repeating: 0, count: 4)
-            let context = try XCTUnwrap(CGContext(
-                data: &pixel, width: 1, height: 1, bitsPerComponent: 8, bytesPerRow: 4,
-                space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
-            ))
-            let point = CGRect(x: -x, y: -(cgImage.height - 200), width: cgImage.width, height: cgImage.height)
-            context.draw(cgImage, in: point)
-            XCTAssertGreaterThan(pixel[0], 250, "\(what) x \(x)", line: line)
-            XCTAssertLessThan(pixel[1], 5, "\(what) x \(x): \(pixel)", line: line)
-        }
+        var pixel = [UInt8](repeating: 0, count: 4)
+        let context = try XCTUnwrap(CGContext(
+            data: &pixel, width: 1, height: 1, bitsPerComponent: 8, bytesPerRow: 4,
+            space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
+        ))
+        context.draw(cgImage, in: CGRect(x: -x, y: -(cgImage.height - 200), width: cgImage.width,
+                                         height: cgImage.height))
+        return pixel
     }
 
     private func show(_ view: some View) throws -> UIWindow {
@@ -170,6 +209,21 @@ private struct SlowHarness: View {
             Thread.sleep(forTimeInterval: 0.2)
             done()
             return Color(.sRGB, red: 1, green: 0, blue: 0)
+        }
+    }
+}
+
+/// A page as the tabs show one: a navigation stack whose background reaches the screen's edges.
+private struct StripPage: View {
+    let onMeasure: (EdgeInsets) -> Void
+
+    var body: some View {
+        NavigationStack {
+            GeometryReader { proxy in
+                Color.clear.onChange(of: proxy.safeAreaInsets, initial: true) { _, insets in onMeasure(insets) }
+            }
+            .background { Color(.sRGB, red: 1, green: 0, blue: 0).ignoresSafeArea() }
+            .toolbar(.hidden, for: .navigationBar)
         }
     }
 }

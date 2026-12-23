@@ -18,7 +18,7 @@ The stock `TabView` animates nothing, so each tab's root runs its own change whe
 
 The motion starts only after the incoming screen has been laid out and drawn once. A first visit can block the main thread for hundreds of milliseconds; a clock started at the tap would run out before anything was drawn. Until then the screen waits at opacity 0.02, not 0, so it and its blur really are drawn.
 
-`TabView` stays, so scroll positions and open screens survive. The porcelain ground sits behind it so nothing flashes. The tab takes touches at once, a new selection starts the change again, and at rest the values are exactly opacity 1, blur 0 and offset 0.
+`TabView` stays, so scroll positions and open screens survive. The pages' own ground (`HomeBackground`) sits behind it so nothing flashes. Beside the Duo's side strip every screen slides in from the strip's side, whichever tab was chosen: a screen that starts away from the strip stops reaching under it, which showed as a gap beside the bar. The tab takes touches at once, a new selection starts the change again, and at rest the values are exactly opacity 1, blur 0 and offset 0.
 
 ## Home layout
 
