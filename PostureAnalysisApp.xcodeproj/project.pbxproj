@@ -674,6 +674,9 @@
 		A10000012B00000000013090 /* DuoAuditPhoneBaseline.swift in TestSources */ = {isa = PBXBuildFile; fileRef = B10000012B00000000013090 /* DuoAuditPhoneBaseline.swift */; };
 		A10000012B00000000013091 /* DuoHardwareOverlay.swift in TestSources */ = {isa = PBXBuildFile; fileRef = B10000012B00000000013091 /* DuoHardwareOverlay.swift */; };
 		A10000012B00000000013092 /* DuoAuditTests.swift in TestSources */ = {isa = PBXBuildFile; fileRef = B10000012B00000000013092 /* DuoAuditTests.swift */; };
+		A10000012B00000000013093 /* HardwareClearance.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000012B00000000013093 /* HardwareClearance.swift */; };
+		A10000012B00000000013094 /* HardwareClearanceTests.swift in TestSources */ = {isa = PBXBuildFile; fileRef = B10000012B00000000013094 /* HardwareClearanceTests.swift */; };
+		A10000012B00000000013095 /* SettingsRowTapTests.swift in TestSources */ = {isa = PBXBuildFile; fileRef = B10000012B00000000013095 /* SettingsRowTapTests.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -1356,6 +1359,9 @@
 		B10000012B00000000013090 /* DuoAuditPhoneBaseline.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DuoAuditPhoneBaseline.swift; sourceTree = "<group>"; };
 		B10000012B00000000013091 /* DuoHardwareOverlay.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DuoHardwareOverlay.swift; sourceTree = "<group>"; };
 		B10000012B00000000013092 /* DuoAuditTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DuoAuditTests.swift; sourceTree = "<group>"; };
+		B10000012B00000000013093 /* HardwareClearance.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HardwareClearance.swift; sourceTree = "<group>"; };
+		B10000012B00000000013094 /* HardwareClearanceTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HardwareClearanceTests.swift; sourceTree = "<group>"; };
+		B10000012B00000000013095 /* SettingsRowTapTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsRowTapTests.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -1735,6 +1741,8 @@
 				B10000012B00000000013083 /* FullWidthSheetTests.swift */,
 				B10000012B00000000013085 /* WindowChromeTests.swift */,
 				B10000012B00000000013092 /* DuoAuditTests.swift */,
+				B10000012B00000000013094 /* HardwareClearanceTests.swift */,
+				B10000012B00000000013095 /* SettingsRowTapTests.swift */,
 			);
 			path = Tests;
 			sourceTree = "<group>";
@@ -1981,6 +1989,7 @@
 				B10000012B00000000013059 /* WindowShapeReader.swift */,
 				B10000012B00000000013082 /* FullWidthSheet.swift */,
 				B10000012B00000000013084 /* WindowChrome.swift */,
+				B10000012B00000000013093 /* HardwareClearance.swift */,
 			);
 			path = DesignSystem;
 			sourceTree = "<group>";
@@ -3185,6 +3194,7 @@
 				A10000012B00000000013079 /* OrientationPolicy.swift in Sources */,
 				A10000012B00000000013082 /* FullWidthSheet.swift in Sources */,
 				A10000012B00000000013084 /* WindowChrome.swift in Sources */,
+				A10000012B00000000013093 /* HardwareClearance.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -3444,6 +3454,8 @@
 				A10000012B00000000013090 /* DuoAuditPhoneBaseline.swift in TestSources */,
 				A10000012B00000000013091 /* DuoHardwareOverlay.swift in TestSources */,
 				A10000012B00000000013092 /* DuoAuditTests.swift in TestSources */,
+				A10000012B00000000013094 /* HardwareClearanceTests.swift in TestSources */,
+				A10000012B00000000013095 /* SettingsRowTapTests.swift in TestSources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

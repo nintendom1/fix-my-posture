@@ -45,6 +45,14 @@ struct AuditRequirement {
     var within: String?
     /// Surfaces it must stand clear of: a button the sheet covers cannot be tapped (rule R2).
     var clearOf: [String] = []
+    /// A button of a system bar that scroll content passes under, as the tab bar is: overlapping such content is not
+    /// a finding, and it claims no tap target.
+    var isSystemBar = false
+    /// The system's switch inside the row named by `within`. Its own size is the system's; the row's tap target must
+    /// cover the whole row, so no strip beside the switch is dead.
+    var isNativeSwitch = false
+    /// Her picture may not show within its frame: it would cross her (rule R5, judged on pixels).
+    var clearOfArt = false
 }
 
 /// The rules R1–R6 and R9 read off recorded anchors. Pure, so each rule is tested without drawing.
@@ -80,7 +88,8 @@ enum DuoAudit {
         for (id, record) in controls where !listed.contains(id) {
             add("M", id, "unlisted", "\(record.frame) is in no requirement")
         }
-        let (claimed, unanchored) = claim(tapTargets, by: controls)
+        let systemOwned = Set(required.filter { $0.isSystemBar || $0.isNativeSwitch }.map(\.id))
+        let (claimed, unanchored) = claim(tapTargets, by: controls.filter { !systemOwned.contains($0.key) })
         if !unanchored.isEmpty {
             let frames = unanchored.map { "\($0.integral)" }.sorted().joined(separator: ", ")
             add("M", "tapTarget", "unanchored", "no control anchor on \(frames)")
@@ -115,10 +124,12 @@ enum DuoAudit {
 
             // R1: nothing read or tapped within 8 pt of an occlusion, nor across an active fold.
             if onScreen, [.control, .text, .card].contains(role) {
-                for occlusion in chrome.occlusions where chrome.keepOut(occlusion).intersects(frame) {
+                // Flush with a keep-out is clear of it: a layout that steps exactly past one lands a float either side.
+                let solid = frame.insetBy(dx: 0.01, dy: 0.01)
+                for occlusion in chrome.occlusions where chrome.keepOut(occlusion).intersects(solid) {
                     add("R1", id, name(occlusion.kind), "\(frame) meets \(occlusion.frame) + 8")
                 }
-                for division in chrome.divisions where division.isActive && division.frame.intersects(frame) {
+                for division in chrome.divisions where division.isActive && division.frame.intersects(solid) {
                     add("R1", id, "division", "\(frame) crosses \(division.frame)")
                 }
             }
@@ -127,7 +138,15 @@ enum DuoAudit {
             if role == .control {
                 let whole = record.frame
                 // The size is the tappable one, which a frame around a button does not enlarge.
-                let size = claimed[id]?.size ?? whole.size
+                if requirement.isNativeSwitch {
+                    let row = requirement.within.flatMap { owner in records[owner].map { ($0.frame, claimed[owner]) } }
+                    if let (frame, target) = row, target?.insetBy(dx: -1, dy: -1).contains(frame) != true {
+                        add("R2", id, "row", "the switch at \(record.frame) has no row target covering \(frame)")
+                    }
+                }
+                let size = requirement.isNativeSwitch ? CGSize(width: AgentLayoutReport.minimumTarget,
+                                                               height: AgentLayoutReport.minimumTarget)
+                    : claimed[id]?.size ?? whole.size
                 if size.width < AgentLayoutReport.minimumTarget - 0.5
                     || size.height < AgentLayoutReport.minimumTarget - 0.5 {
                     add("R2", id, "size", "target \(size)")
@@ -184,19 +203,22 @@ enum DuoAudit {
                 }
             }
 
-            // R6: text holds all of its reference, or scrolls to it.
+            // R6: text holds all of its reference, or scrolls to it. The reference is measured in layout points, so it is
+            // scaled as the anchor was drawn.
             if role == .text {
                 let whole = record.frame
                 if !requirement.composite, (record.text?.idealWidth ?? 0) <= 0 {
                     add("M", id, "probe", "no reference text, so its fit is unchecked")
                 }
                 if let probe = record.text {
-                    // A single line is judged by its width: it may shrink (`minimumScale`) but never wrap.
-                    if !probe.singleLine, probe.wrappedHeight > whole.height + edgeTolerance {
-                        add("R6", id, "height", "needs \(probe.wrappedHeight), has \(whole.height)")
+                    // A single line may shrink (`minimumScale`) but never wrap, so it must fit that small both ways.
+                    let shrink = (probe.singleLine ? probe.minimumScale : 1) * record.scale
+                    let height = (probe.singleLine ? probe.idealHeight : probe.wrappedHeight) * shrink
+                    if height > whole.height + edgeTolerance {
+                        add("R6", id, "height", "needs \(height), has \(whole.height)")
                     }
-                    if probe.singleLine, probe.idealWidth * probe.minimumScale > whole.width + edgeTolerance {
-                        add("R6", id, "width", "needs \(probe.idealWidth) x \(probe.minimumScale), has \(whole.width)")
+                    if probe.singleLine, probe.idealWidth * shrink > whole.width + edgeTolerance {
+                        add("R6", id, "width", "needs \(probe.idealWidth) x \(shrink), has \(whole.width)")
                     }
                 }
                 if let probe = scroll(record) {
@@ -225,6 +247,10 @@ enum DuoAudit {
         for pair in report.overlaps {
             let (first, second) = (shownControls[pair[0]].0, shownControls[pair[1]].0)
             if first.within == second.id || second.within == first.id { continue }
+            // The system lays out its own items and arbitrates their touches: its glass bar overlaps them by design.
+            if first.isSystemBar && second.isSystemBar { continue }
+            if first.isSystemBar && shownControls[pair[1]].1.scroll != nil
+                || second.isSystemBar && shownControls[pair[0]].1.scroll != nil { continue }
             let names = [shownControls[pair[0]].0.id, shownControls[pair[1]].0.id].sorted()
             add("R2", names[0], names[1], "overlap")
         }

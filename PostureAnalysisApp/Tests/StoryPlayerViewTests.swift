@@ -302,7 +302,8 @@ final class StoryPlayerViewTests: XCTestCase {
         return model
     }
 
-    private func renderFirstRun(at fixture: PostureFixture, isReading: Bool = false, hidesArt: Bool = false) throws -> SnapshotResult {
+    private func renderFirstRun(at fixture: PostureFixture, isReading: Bool = false, hidesArt: Bool = false,
+                                size: DynamicTypeSize = .large) throws -> SnapshotResult {
         let model = try firstRunAtTheWorkout(isReading: isReading)
         return try SnapshotHost.render(
             GeometryReader { proxy in
@@ -312,7 +313,7 @@ final class StoryPlayerViewTests: XCTestCase {
                 .ignoresSafeArea()
                 .environment(\.reduceMotionRequest, true)
             },
-            frameId: "story-first-run-\(fixture.name)", colorScheme: .light, chrome: fixture.chrome, hidesArt: hidesArt,
+            frameId: "story-first-run-\(fixture.name)", dynamicTypeSize: size, colorScheme: .light, chrome: fixture.chrome, hidesArt: hidesArt,
             imageScale: 1)
     }
 
@@ -323,7 +324,7 @@ final class StoryPlayerViewTests: XCTestCase {
             for isReading in [true, false] {
                 let label = "\(name) \(isReading ? "reading" : "choosing")"
                 let shown = try renderFirstRun(at: fixture, isReading: isReading)
-                if isReading { StorySnapshotOutput.write(shown.image, name: "story-first-run-reading-\(name)") }
+                if isReading { StorySnapshotOutput.write(shown.image, name: "firstrun-reading-\(name)") }
                 let with = try pixels(shown.image)
                 let without = try pixels(renderFirstRun(at: fixture, isReading: isReading, hidesArt: true).image)
                 let sheet = try XCTUnwrap(shown.records["story.panel"], label).frame
@@ -341,32 +342,48 @@ final class StoryPlayerViewTests: XCTestCase {
         }
     }
 
-    /// In the real scene, as she is drawn: her chin clears the grown sheet, or her hair is as high as it may go; and the
-    /// edge where her art is cut stays behind the sheet.
+    /// The top of her hair as drawn: the first row where she changes the picture.
+    private func hairTop(_ fixture: PostureFixture, _ shown: SnapshotResult, _ size: DynamicTypeSize) throws -> CGFloat {
+        let with = try pixels(shown.image)
+        let without = try pixels(renderFirstRun(at: fixture, hidesArt: true, size: size).image)
+        let first = (0..<with.data.count / 4).first { pixel in
+            (0..<3).contains { abs(Int(with.data[pixel * 4 + $0]) - Int(without.data[pixel * 4 + $0])) > 8 }
+        }
+        return CGFloat(try XCTUnwrap(first) / with.width)
+    }
+
+    /// In the real scene, as she is drawn, her chin is clear of the chooser in every window, and where that took a
+    /// smaller close-up her hair is within its limit too. Her size is read off the picture, not asked of the layout.
     func testTheFirstRunsCloseUpKeepsHerChinClearOfTheChooser() throws {
-        // There the picture is too low for both, and her hair has the say.
-        let stillCovered: [String: CGFloat] = ["closed": 49.9, "splitFlat": 66.9, "splitBook": 66.9, "splitLeft": 54.2,
-                                               "splitLeftBook": 54.2, "tentRight": 0.8, "tentLeft": 0.8, "se": 41.2,
-                                               "pro": 7.5]
-        for fixture in DuoPostureFixtures.all {
-            let result = try renderFirstRun(at: fixture)
-            StorySnapshotOutput.write(result.image, name: "story-first-run-\(fixture.name)")
-            let label = fixture.name
-            let layout = try XCTUnwrap(result.layouts["story"] as? StoryLayout, label)
-            let sheet = try XCTUnwrap(result.records["story.panel"], label).frame
-            // The anchor is her frame before the zoom, which is about her face at 0.43 of the art.
-            let frame = try XCTUnwrap(result.records["story.sprite"], label).frame
-            func drawn(_ share: CGFloat) -> CGFloat { frame.minY + frame.height * (0.43 + 1.6 * (share - 0.43)) }
-            XCTAssertGreaterThan(drawn(1), sheet.minY + 22, "\(label): the cut edge")
-            let hair = drawn(0.113)
-            if layout.spriteRise(aspect: frame.width / frame.height, zoom: 1.6, over: sheet) > 0 {
-                XCTAssertGreaterThanOrEqual(hair, layout.spriteHighest - 0.1, "\(label): her hair")
+        let eased: [DynamicTypeSize: [String: CGFloat]] = [
+            .large: ["closed": 1.33, "splitFlat": 1.05, "splitBook": 1.05, "splitLeft": 1.31, "splitLeftBook": 1.31,
+                     "tentRight": 1.35, "tentLeft": 1.35, "se": 1.37, "pro": 1.54],
+            .accessibility5: ["closed": 1.32, "splitFlat": 1.03, "splitBook": 1.03, "splitLeft": 1.30, "splitLeftBook": 1.30,
+                             "tall": 1.57]]
+        for size in [DynamicTypeSize.large, .accessibility5] {
+            for fixture in DuoPostureFixtures.all {
+                let result = try renderFirstRun(at: fixture, size: size)
+                let label = "\(fixture.name) \(size)"
+                if size == .large { StorySnapshotOutput.write(result.image, name: "firstrun-\(fixture.name)") }
+                let layout = try XCTUnwrap(result.layouts["story"] as? StoryLayout, label)
+                let sheet = try XCTUnwrap(result.records["story.panel"], label).frame
+                // The anchor is her frame before the zoom, which is about her face at 0.43 of the art.
+                let frame = try XCTUnwrap(result.records["story.sprite"], label).frame
+                let face = frame.minY + 0.43 * frame.height
+                let hair = try hairTop(fixture, result, size)
+                let zoom = (face - hair) / (0.3165 * frame.height)
+                let chin = face + zoom * 0.174 * frame.height
+                guard let expected = eased[size]?[fixture.name] else {
+                    // The scene's own close-up, which leaves her chin clear. Flat and half open the window cuts her hair.
+                    if !["flat", "book"].contains(fixture.name), hair > 1 { XCTAssertEqual(zoom, 1.6, accuracy: 0.02, label) }
+                    if frame.midX > sheet.minX, frame.midX < sheet.maxX { XCTAssertLessThan(chin, sheet.minY - 6.5, label) }
+                    continue
+                }
+                XCTAssertEqual(zoom, expected, accuracy: 0.02, label)
+                XCTAssertLessThan(chin, sheet.minY - 6.5, "\(label): her chin")
+                XCTAssertGreaterThan(hair, layout.spriteHighest - 1.5, "\(label): her hair")
+                XCTAssertGreaterThan(face + zoom * 0.57 * frame.height, sheet.minY + 22, "\(label): the cut edge")
             }
-            // Flat and half open the sheet stands beside her, not over her.
-            let isUnder = frame.midX > sheet.minX && frame.midX < sheet.maxX
-            let covered = isUnder ? max(0, drawn(0.604) - sheet.minY) : 0
-            XCTAssertEqual(covered, stillCovered[label] ?? 0, accuracy: 0.5, "\(label): how much of her chin is covered")
-            if covered > 0.5 { XCTAssertLessThan(hair, layout.spriteHighest + 0.1, "\(label): she is as high as she may go") }
         }
     }
 
@@ -425,6 +442,27 @@ final class StoryPlayerViewTests: XCTestCase {
         XCTAssertGreaterThan(cut, 20)
         XCTAssertEqual(faded, ["laptop line true", "laptop narration true", "laptop failed false", "tentRight failed false",
                                "tentLeft failed false"], "only where one whole line fits")
+    }
+
+    /// A row left empty by two line separators is no place to end: the line above it stays whole and fades instead.
+    func testAnEmptyRowIsNeverTheCut() throws {
+        let text = "First\u{2028}\u{2028}Third\u{2028}Fourth", font = Font.system(size: 40)
+        func render(_ height: CGFloat) throws -> SnapshotResult {
+            let chrome = try XCTUnwrap(DuoPostureFixtures.named("pro")).chrome
+            return try SnapshotHost.render(
+                PeekingText(id: "peek", paragraphs: [.init(text: text, font: font)], fills: true) {
+                    Text(text).font(font).frame(maxWidth: .infinity, alignment: .leading).fixedSize(horizontal: false, vertical: true)
+                }
+                .frame(width: 300, height: height),
+                frameId: "story-empty-row", colorScheme: .light, chrome: chrome, imageScale: 1)
+        }
+        let whole = try XCTUnwrap(render(400).scrolls["peek"]).content.height
+        let row = whole / 4
+        let atEmptyRow = try render(1.9 * row)
+        XCTAssertNotNil(atEmptyRow.records["peek.fade"], "it would have ended in the empty row")
+        let atThirdRow = try render(2.8 * row)
+        XCTAssertNil(atThirdRow.records["peek.fade"])
+        XCTAssertEqual(try XCTUnwrap(atThirdRow.scrolls["peek"]).viewport.height, 2.65 * row, accuracy: 1)
     }
 
     private func largest(_ style: UIFont.TextStyle, _ design: UIFontDescriptor.SystemDesign, weight: UIFont.Weight = .regular,

@@ -73,7 +73,7 @@ struct TooHardOfferView: View {
         .padding(.top, 6)
         .frame(maxWidth: layout.kind == .split ? 580 : 360)
         .cameraCard(in: RoundedRectangle(cornerRadius: 24, style: .continuous))
-        .padding(.horizontal, layout.isTent ? 0 : (layout.kind == .book ? 8 : 24))
+        .padding(.horizontal, layout.kind == .book ? 8 : 24)
         .environment(\.colorScheme, .light)
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("tooHardOfferCard")
@@ -101,7 +101,7 @@ struct TooHardOfferView: View {
                     .multilineTextAlignment(.center)
             }
             .frame(maxWidth: .infinity, minHeight: 64)
-            .padding(.horizontal, layout.kind == .split ? 16 : (layout.isTent ? 8 : 6))
+            .padding(.horizontal, layout.kind == .split ? 16 : 6)
             .padding(.vertical, layout.kind == .split ? 0 : 8)
             .background(tint.opacity(CameraGlass.choiceFillOpacity), in: RoundedRectangle(cornerRadius: 18, style: .continuous))
             .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous).strokeBorder(tint, lineWidth: 2))

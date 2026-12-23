@@ -227,6 +227,10 @@ struct StoryPlayerView<WorkoutStep: View>: View {
     @State private var showsHistory = false
     @State private var announced: LineKey?
     @State private var asksToClose = false
+    @State private var tallestChoices = TallestChoices()
+    /// True from the chooser's opening until the scene's next stage after it, so she goes straight from the size she has
+    /// there to the scene's next, and not by way of the close-up.
+    @State private var holdsZoom = false
     @ScaledMetric(relativeTo: .title3) private var scaledDialogueHeight = StoryStagingMath.dialogueBaseHeight
 
     var body: some View {
@@ -235,9 +239,13 @@ struct StoryPlayerView<WorkoutStep: View>: View {
                 let layout = layout(in: proxy.size)
                 // Behind the pane, and laid out after it: she rises with the height the chooser turns out to have.
                 pane(layout).backgroundPreferenceValue(ChooserHeightKey.self, alignment: .topLeading) { height in
+                    let choices = ChoicesHeight(layout: layout, height: height)
+                    // Her size is chosen for the tallest page so far, so going between pages never makes her pump.
+                    let tallest = tallestChoices.height(atLeast: choices)
                     ZStack(alignment: .topLeading) {
                         flatHalf(layout)
-                        stage(layout, sheet: isAtMenu ? layout.panel(choicesHeight: height) : layout.panel)
+                        stage(layout, sheet: isAtMenu ? layout.panel(choicesHeight: height) : layout.panel,
+                              tallest: isAtMenu || holdsZoom ? layout.panel(choicesHeight: tallest) : layout.panel)
                             .frame(width: layout.backdrop.width, height: layout.backdrop.height)
                             .clipped()
                             .contentShape(Rectangle())
@@ -245,6 +253,7 @@ struct StoryPlayerView<WorkoutStep: View>: View {
                             .accessibilityHidden(true)
                         tapPad(layout)
                     }
+                    .task(id: choices) { await remember(choices) }
                 }
                 let _ = DesignAudit.publish("story", layout, enabled: designAuditEnabled)
             }
@@ -263,6 +272,7 @@ struct StoryPlayerView<WorkoutStep: View>: View {
         .onAppear {
             // The opening stage shows at once; any queued after it play once the entrance is ready.
             shown = model.takeOpeningStage()
+            holdsZoom = isAtMenu
             model.textSpeed = StoryTextSpeed(rawValue: storedSpeed) ?? .normal
             model.isAutoOn = storedAuto
             model.revealsInstantly = revealsInstantly
@@ -270,6 +280,16 @@ struct StoryPlayerView<WorkoutStep: View>: View {
         // A Skip, or a new scene resumed in place: nothing is queued, so go straight to where the model is.
         .onChange(of: JumpKey(model: ObjectIdentifier(model), jumps: model.stageJumps)) { _, _ in
             if model.queuedStages.isEmpty { shown = model.staging }
+            holdsZoom = isAtMenu
+            tallestChoices.settled = nil
+        }
+        .onChange(of: isAtMenu) { _, isAtMenu in
+            if isAtMenu {
+                holdsZoom = true
+                tallestChoices.settled = nil
+            } else if model.queuedStages.isEmpty {
+                withAnimation(reduceMotion ? nil : fade) { holdsZoom = false }
+            }
         }
         .task(id: StageKey(model: ObjectIdentifier(model), hasQueued: !model.queuedStages.isEmpty,
                            isReady: entrance.isReady)) { await playStages() }
@@ -311,9 +331,11 @@ struct StoryPlayerView<WorkoutStep: View>: View {
                                 chrome: windowChrome.fitted(size: size, safeInsets: safeInsets, shape: windowShape))
     }
 
-    private func stage(_ layout: StoryLayout, sheet: CGRect) -> some View {
+    /// - Parameters:
+    ///   - sheet: the sheet as it is now.
+    ///   - tallest: the tallest it has been since the chooser opened, which her size is chosen for.
+    private func stage(_ layout: StoryLayout, sheet: CGRect, tallest: CGRect) -> some View {
         let focus = StoryStagingMath.effectiveFocus(shown.backdrop)
-        let zoom = StoryStagingMath.zoom(shown.sprite, effect: shown.effect, reduceMotion: reduceMotion)
         return ZStack {
             // The veil is the stage before the gym appears.
             Group {
@@ -324,7 +346,7 @@ struct StoryPlayerView<WorkoutStep: View>: View {
             .frame(width: layout.backdrop.width, height: layout.backdrop.height)
             .opacity(entrance.backdropOpacity)
             // She rides the transition's own values, so she fades in with it rather than appearing at its end.
-            sprite(layout, sheet: sheet, zoom: zoom)
+            sprite(layout, sheet: sheet, tallest: tallest)
             RePhaseSheenView(flareOpacity: flare)
                 .allowsHitTesting(false)
                 .opacity(entrance.backdropOpacity)
@@ -342,11 +364,13 @@ struct StoryPlayerView<WorkoutStep: View>: View {
         }
     }
 
-    private func sprite(_ layout: StoryLayout, sheet: CGRect, zoom: CGFloat) -> some View {
+    private func sprite(_ layout: StoryLayout, sheet: CGRect, tallest: CGRect) -> some View {
         let art: RePhaseArt.SpriteArt = shown.sprite.art == .chibi ? .chibi : .full
         let base = RePhaseArt.image(at: RePhaseArt.spriteBaseURL(art))
         let aspect = base.map { $0.size.width / $0.size.height } ?? 1
         let frame = layout.spriteFrame(aspect: aspect)
+        let sceneZoom = StoryStagingMath.zoom(shown.sprite, effect: shown.effect, reduceMotion: reduceMotion)
+        let zoom = layout.spriteZoom(sceneZoom, aspect: aspect, over: tallest)
         let present = StoryStagingMath.isPresent(shown.sprite) && !isLeaving
         let place = StoryStagingMath.placement(shown.sprite, reduceMotion: reduceMotion, in: layout.stage.size)
         let shift = StoryStagingMath.presenceShift(isPresent: present, reduceMotion: reduceMotion)
@@ -643,6 +667,14 @@ struct StoryPlayerView<WorkoutStep: View>: View {
         voiceOver.announce(line.spokenText)
     }
 
+    /// Only a height the chooser rests at counts, not one it passes through while its rows are measured.
+    private func remember(_ choices: ChoicesHeight) async {
+        guard isAtMenu, choices.height > 0 else { return }
+        try? await ActiveSleep.sleep(seconds: StoryLayout.growSeconds)
+        guard !Task.isCancelled, isAtMenu else { return }
+        tallestChoices.settled = ChoicesHeight(layout: choices.layout, height: tallestChoices.height(atLeast: choices))
+    }
+
     private func playStages() async {
         guard entrance.isReady else { return }
         await StoryStagingMath.playStages(of: model, reduceMotion: reduceMotion, sleep: {
@@ -653,7 +685,12 @@ struct StoryPlayerView<WorkoutStep: View>: View {
     /// Moves the drawn staging to the stage node's, over its duration, and plays its effect.
     private func applyStaging(_ staging: StoryStaging) {
         let animation = StoryStagingMath.animation(for: staging, reduceMotion: reduceMotion, isReady: entrance.isReady)
-        withAnimation(animation?.freezingWhenInactive) { shown = staging }
+        // A stage without a duration still lets go of the size she was held at gently.
+        let release = holdsZoom && !isAtMenu && !reduceMotion && entrance.isReady ? fade : nil
+        withAnimation(animation?.freezingWhenInactive ?? release) {
+            shown = staging
+            holdsZoom = isAtMenu
+        }
         guard entrance.isReady, !reduceMotion else { return }
         switch staging.effect {
         case .flare:
@@ -710,8 +747,22 @@ struct PeekingText<Content: View>: View {
     var fills = false
     @ViewBuilder let content: Content
 
+    /// The paragraphs, one part for each hard line break. A `.scene` statement is one line of its file, but the parser lets
+    /// Unicode's own line separators through, and two of them make an empty row, which is no place to cut.
+    private var parts: [(part: LineCut.Part, paragraph: Paragraph)] {
+        paragraphs.flatMap { paragraph in
+            let rows = paragraph.text.split(omittingEmptySubsequences: false, whereSeparator: \.isNewline)
+            return rows.enumerated().map { index, row in
+                let isBlank = row.allSatisfy(\.isWhitespace)
+                return (LineCut.Part(isBlank: isBlank, spacing: index == rows.count - 1 ? spacing : nil),
+                        Paragraph(text: isBlank ? " " : String(row), font: paragraph.font))
+            }
+        }
+    }
+
     var body: some View {
-        LineCut(spacing: spacing, spill: spill, fills: fills) {
+        let parts = parts
+        LineCut(parts: parts.map(\.part), spill: spill, fills: fills) {
             ScrollView {
                 content
                     .designAuditScrollContent(id)
@@ -720,11 +771,11 @@ struct PeekingText<Content: View>: View {
             .scrollBounceBehavior(.basedOnSize)
             .designAuditScrollViewport(id)
             Color.clear.anchorPreference(key: PeekKey.self, value: .bounds) { Peek(fade: $0) }
-            // The same text again, only to measure: a whole paragraph, then one line and two of its font.
-            ForEach(Array(paragraphs.enumerated()), id: \.offset) { _, paragraph in
-                Text(paragraph.text).font(paragraph.font).hidden()
-                Text("A").font(paragraph.font).hidden()
-                Text("A\nA").font(paragraph.font).hidden()
+            // The same text again, only to measure: a whole part, then one line and two of its font.
+            ForEach(Array(parts.enumerated()), id: \.offset) { _, item in
+                Text(item.paragraph.text).font(item.paragraph.font).hidden()
+                Text("A").font(item.paragraph.font).hidden()
+                Text("A\nA").font(item.paragraph.font).hidden()
             }
         }
         .overlayPreferenceValue(PeekKey.self) { peek in
@@ -759,9 +810,16 @@ private struct PeekKey: SwiftUI.PreferenceKey {
 }
 
 /// Places a scroll view of text so that its end shows part of a line. Its subviews are the scroll view, the fade, and
-/// three measures for each paragraph (`PeekingText`).
+/// three measures for each part (`PeekingText`).
 struct LineCut: Layout {
-    var spacing: CGFloat = 0
+    /// Text up to a hard line break or a paragraph's end. After a break the next part follows as the next line does.
+    struct Part {
+        var isBlank = false
+        /// The space after a paragraph; nil at a break inside one.
+        var spacing: CGFloat?
+    }
+
+    var parts: [Part]
     var spill: CGFloat = 0
     var fills = false
 
@@ -781,21 +839,23 @@ struct LineCut: Layout {
         for measure in subviews.dropFirst(2) { measure.place(at: bounds.origin, proposal: .zero) }
     }
 
-    /// Each line's place in the scrolling text.
+    /// The place in the scrolling text of each line with something to read on it.
     private func lines(_ subviews: Subviews, width: CGFloat) -> [ClosedRange<CGFloat>] {
         var lines: [ClosedRange<CGFloat>] = []
         var top: CGFloat = 0
-        for index in stride(from: 2, to: subviews.count - 2, by: 3) {
+        for (index, part) in zip(stride(from: 2, to: subviews.count - 2, by: 3), parts) {
             let height = subviews[index].sizeThatFits(ProposedViewSize(width: width, height: nil)).height
             let one = subviews[index + 1].sizeThatFits(.unspecified).height
             let pitch = subviews[index + 2].sizeThatFits(.unspecified).height - one
             guard pitch > 0 else { continue }
             let count = max(1, Int(((height - one) / pitch).rounded()) + 1)
-            for row in 0..<count {
-                let start: CGFloat = top + CGFloat(row) * pitch
-                lines.append(start...(start + one))
+            if !part.isBlank {
+                for row in 0..<count {
+                    let start: CGFloat = top + CGFloat(row) * pitch
+                    lines.append(start...(start + one))
+                }
             }
-            top += height + spacing
+            top += height + (part.spacing ?? pitch - one)
         }
         return lines
     }
@@ -837,6 +897,21 @@ private struct BesideSheetClip: Shape {
         path.addRect(CGRect(x: span.lowerBound, y: top, width: span.upperBound - span.lowerBound,
                             height: max(0, all.maxY - top)))
         return path
+    }
+}
+
+/// The chooser's height in one window: a height measured before a fold says nothing after it.
+private struct ChoicesHeight: Equatable { var layout: StoryLayout; var height: CGFloat }
+
+/// The tallest the chooser has settled at since it opened. Not observed: it only ever repeats a height already drawn, so
+/// remembering one needs no new drawing.
+@MainActor
+private final class TallestChoices {
+    var settled: ChoicesHeight?
+
+    func height(atLeast now: ChoicesHeight) -> CGFloat {
+        guard let settled, settled.layout == now.layout else { return now.height }
+        return max(settled.height, now.height)
     }
 }
 

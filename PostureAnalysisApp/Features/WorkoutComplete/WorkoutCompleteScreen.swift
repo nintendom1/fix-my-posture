@@ -23,7 +23,7 @@ struct WorkoutCompleteScreen: View {
                 // The same scroll view in every shape, so folding keeps its position; only its frame moves.
                 ScrollView {
                     VStack(spacing: layout.isSplit ? 12 : 18) {
-                        if !layout.isSplit { header }
+                        if !layout.isSplit { header(origin: frame.origin) }
                         successHero(checkSize: layout.checkSize, compact: layout.isSplit)
                         metricGroup
                         exerciseRows
@@ -36,6 +36,7 @@ struct WorkoutCompleteScreen: View {
                     .padding(.bottom, layout.isSplit ? 0 : 28)
                     // Centres a short list in its half; nil keeps the phone page as it was.
                     .frame(minHeight: layout.isSplit ? layout.results.height : nil)
+                    .coordinateSpace(name: "complete.content")
                     .designAuditScrollContent("complete")
                 }
                 .scrollIndicators(.hidden)
@@ -66,28 +67,34 @@ struct WorkoutCompleteScreen: View {
         .lightMenuScreen()
     }
 
-    private var header: some View {
-        HStack {
+    private func header(origin: CGPoint) -> some View {
+        HStack(alignment: .top) {
             Spacer(minLength: 0)
+            // Only Close moves, and only when it would sit on the clock.
             closeButton(size: 40)
+                .frame(height: 44)
+                .restsClear(in: "complete.content", origin: origin)
         }
-        .frame(height: 44)
+        .frame(minHeight: 44)
     }
 
-    /// 40 pt in the ordinary page's 44 pt row; a split page's stands alone, so it is a full 44 pt target.
+    /// 40 pt in the ordinary page's 44 pt row; a split page's stands alone, at 44 pt. Either takes taps over 44 pt.
     private func closeButton(size: CGFloat) -> some View {
-        TapButton(cue: .menuBack, action: { finish() }) {
+        let outset = (WorkoutCompleteLayout.closeSize - size) / 2
+        let tap = EdgeInsets(top: outset, leading: outset, bottom: outset, trailing: outset)
+        return TapButton(cue: .menuBack, action: { finish() }) {
             Image(material: "close")
                 .font(.system(size: 22, weight: .bold, design: .rounded))
                 .foregroundStyle(palette.textPrimary)
                 .frame(width: size, height: size)
                 .background(RePhaseColors.controlFill, in: Circle())
-                .contentShape(Circle())
+                .tapArea(tap)
         }
         .buttonStyle(.tap(.icon))
         .accessibilityLabel("Close")
         .accessibilityIdentifier("completeCloseButton")
         .designAnchor("complete.close", role: .control)
+        .padding(tap.negated)
     }
 
     private func successHero(checkSize: CGFloat, compact: Bool) -> some View {
@@ -187,18 +194,21 @@ struct WorkoutCompleteScreen: View {
     @ViewBuilder
     private func exerciseText(_ row: WorkoutCompletionStats.ExerciseRow, index: Int) -> some View {
         let stacked = dynamicTypeSize.isAccessibilitySize
+        // A foldable's columns are narrow enough to cut a long name, so it wraps there.
+        let wraps = stacked || windowShape != .phone
         let layout = stacked
             ? AnyLayout(VStackLayout(alignment: .leading, spacing: 2)) : AnyLayout(HStackLayout(spacing: 10))
         layout {
             Text(row.name)
                 .font(HomeStyle.sans(.subheadline, weight: .medium))
                 .foregroundStyle(palette.textPrimary)
-                .lineLimit(stacked ? nil : 1)
-                .minimumScaleFactor(0.78)
+                .lineLimit(wraps ? nil : 1)
+                .minimumScaleFactor(wraps ? 1 : 0.78)
+                .fixedSize(horizontal: false, vertical: wraps)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .designAnchor("complete.exercise.\(index)", role: .text,
                               reference: Text(row.name).font(HomeStyle.sans(.subheadline, weight: .medium)),
-                              singleLine: !stacked, minimumScale: 0.78)
+                              singleLine: !wraps, minimumScale: 0.78)
             Text(row.detail)
                 .font(HomeStyle.metadata)
                 .foregroundStyle(palette.textSecondary)
@@ -224,7 +234,10 @@ struct WorkoutCompleteScreen: View {
 
     /// Today's small text button, under Done on the page.
     private var historyButton: some View {
-        historyAction(label: Text("View in history").font(HomeStyle.button).frame(height: 18))
+        // 18 pt of text, 44 pt of target: the gap to Done above is 14 pt, so the two stay apart.
+        let tap = EdgeInsets.vertical(13)
+        return historyAction(label: Text("View in history").font(HomeStyle.button).frame(height: 18), tap: tap)
+            .padding(tap.negated)
             .padding(.top, -4)
     }
 
@@ -237,7 +250,7 @@ struct WorkoutCompleteScreen: View {
             .background(RePhaseColors.controlFill, in: RePhaseButtonShape()))
     }
 
-    private func historyAction(label: some View) -> some View {
+    private func historyAction(label: some View, tap: EdgeInsets = EdgeInsets()) -> some View {
         TapButton(action: {
             onDone()
             viewModel.viewHistory()
@@ -245,7 +258,7 @@ struct WorkoutCompleteScreen: View {
             label
                 .foregroundStyle(palette.tabActive)
                 .frame(maxWidth: .infinity)
-                .contentShape(Rectangle())
+                .tapArea(tap)
                 .designAnchor("complete.history", role: .control)
         }
         .buttonStyle(.tap(.control))

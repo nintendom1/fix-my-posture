@@ -454,8 +454,23 @@ final class HomeLayoutValueTests: XCTestCase {
         for large in [false, true] {
             for shape in shapes {
                 XCTAssertEqual(HomeLayout.make(shape: shape, isAccessibilitySize: large),
-                               HomeLayout.make(isAccessibilitySize: large))
+                               HomeLayout.make(isAccessibilitySize: large), "nothing measured yet")
             }
         }
+    }
+
+    /// Where the sections would show the edge her art is cut at, she stands behind Continue Story.
+    func testHerCutEdgeIsBehindContinueOnlyWhereItWouldShow() throws {
+        for (name, raise) in [("closed", HomeLayout.behindContinue), ("splitFlat", HomeLayout.behindContinue),
+                              ("laptop", HomeLayout.behindContinue), ("flat", 0), ("book", 0), ("tall", 0),
+                              ("tentRight", 0), ("tentLeft", 0)] {
+            let entry = try XCTUnwrap(DuoPostures.all.first { $0.name == name }, name)
+            for large in [false, true] {
+                let layout = HomeLayout.make(chrome: entry.chrome, isAccessibilitySize: large)
+                XCTAssertEqual(layout.spriteRaise, raise, name)
+            }
+        }
+        XCTAssertEqual(HomeLayout.make(isAccessibilitySize: false,
+                                       window: HomeWindow(size: CGSize(width: 393, height: 852), safeTop: 59)).spriteRaise, 0)
     }
 }

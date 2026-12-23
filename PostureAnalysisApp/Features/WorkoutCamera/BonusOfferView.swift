@@ -32,14 +32,14 @@ struct BonusOfferView: View {
     }
 
     @ViewBuilder private var card: some View {
-        if layout.kind == .split {
+        if layout.kind == .split || layout.isTent {
             wideCard
         } else {
             tallCard
         }
     }
 
-    /// For a split's flat half: the wording shares a row with the voice hint, so the card stays short.
+    /// For a split's flat half and a tent's short window: the wording shares a row with the voice hint, so the card stays short.
     private var wideCard: some View {
         VStack(spacing: 10) {
             Text("That felt easy. Want one more?")
@@ -109,10 +109,10 @@ struct BonusOfferView: View {
                     .multilineTextAlignment(.center)
             }
         }
-        .padding(layout.isTent ? 16 : 20)
+        .padding(20)
         .frame(maxWidth: 360)
         .cameraCard(in: RoundedRectangle(cornerRadius: 28, style: .continuous))
-        .padding(.horizontal, layout.isTent ? 0 : 24)
+        .padding(.horizontal, 24)
         .environment(\.colorScheme, .light)
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("bonusOfferCard")
@@ -122,11 +122,10 @@ struct BonusOfferView: View {
                               identifier: String) -> some View {
         TapButton(action: action) {
             Text(title)
-                .font(.system(size: layout.isTent ? 14 : 17, weight: .black, design: .rounded))
+                .font(.system(size: 17, weight: .black, design: .rounded))
                 .foregroundStyle(palette.textPrimary)
                 .lineLimit(1)
-                .minimumScaleFactor(layout.isTent ? 0.6 : 0.8)
-                .padding(.horizontal, layout.isTent ? 8 : 0)
+                .minimumScaleFactor(0.8)
                 .frame(maxWidth: .infinity, minHeight: 68)
                 .background(tint.opacity(CameraGlass.choiceFillOpacity), in: RoundedRectangle(cornerRadius: 20, style: .continuous))
                 .overlay(RoundedRectangle(cornerRadius: 20, style: .continuous).strokeBorder(tint, lineWidth: 2))

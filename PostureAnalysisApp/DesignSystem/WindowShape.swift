@@ -52,8 +52,9 @@ enum WindowShape: Equatable {
     var cameraPicture: CameraPictureShape {
         switch self {
         case .phone, .short: return .standard
-        case .tall, .shortWide, .wide(gutter: .some): return .tall
-        case .wide(gutter: nil), .laptop: return .wide
+        case .tall, .wide(gutter: .some): return .tall
+        // A tent's stage is landscape, where covering it with a 3:4 picture would cut off head and feet.
+        case .wide(gutter: nil), .shortWide, .laptop: return .wide
         }
     }
 }

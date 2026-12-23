@@ -272,7 +272,7 @@ enum DuoAuditManifest {
         }, required: { context in
             var required = [AuditRequirement(id: "rating.letter", role: .text),
                             AuditRequirement(id: "rating.days", role: .text),
-                            AuditRequirement(id: "rating.dots", role: .art),
+                            AuditRequirement(id: "rating.dots", role: .card),
                             AuditRequirement(id: "rating.row.0", role: .text, composite: true)]
             required += ["kind", "name", "summary"].map { AuditRequirement(id: "rating.row.0.\($0)", role: .text) }
             // Continue stands on a laptop's flat half; elsewhere the card itself is tapped.
@@ -283,6 +283,17 @@ enum DuoAuditManifest {
         })]
     }
 
+    // MARK: Tab bar
+
+    /// The four native buttons of the shell's tab bar, which every tab root draws.
+    static var tabBar: [AuditRequirement] {
+        AppTab.allCases.indices.map { index in
+            var requirement = AuditRequirement(id: "tabBar.tab\(index)", role: .control)
+            requirement.isSystemBar = true
+            return requirement
+        }
+    }
+
     // MARK: Home
 
     static func home() -> [ScreenState] {
@@ -291,7 +302,10 @@ enum DuoAuditManifest {
             var present = TrainHomeFixtures.designWithToday
             present.story = StoryHomeState(cycle: 1, day: 3, filledDays: 2)
             return AnyView(TrainHomeFixtures.tabView(present))
-        }, required: { _ in
+        }, required: { context in
+            // In a tent the hero is low and she is large, so the day strip must not cross her.
+            var dots = AuditRequirement(id: "train.cycleDots", role: .other)
+            dots.clearOfArt = context.fixture.name.hasPrefix("tent")
             // The bare controls are optional: which of them Home draws follows the fixture's session.
             // The Quick Start tiles sit in a lazy grid below the fold, which draws none of them at rest.
             let optional = ["train.hero.cta", "train.hero.primary", "train.hero.alternative", "train.hero.pickAnother",
@@ -303,7 +317,8 @@ enum DuoAuditManifest {
                 + [AuditRequirement(id: "train.container", role: .container),
              AuditRequirement(id: "train.title", role: .text),
              AuditRequirement(id: "train.hero.sprite", role: .art),
-             AuditRequirement(id: "train.cycleDay", role: .text)]
+             AuditRequirement(id: "train.cycleDay", role: .text), dots]
+                + tabBar
         })]
     }
 
@@ -354,7 +369,8 @@ enum DuoAuditManifest {
                         let lead = variant == "longName" ? longestExercise : nil
                         let screen = WorkoutCameraFixtures.screen(frameID: frame, chrome: chrome, lead: lead,
                                                                   reps: variant == "count100" ? 100 : 6,
-                                                                  tooHardOfferIsOpen: state == "tooHard")
+                                                                  tooHardOfferIsOpen: state == "tooHard",
+                                                                  questionCardIsOpen: ["effort", "bonus"].contains(state))
                         let layout = WorkoutHUDLayout.make(chrome: chrome.fitted(size: chrome.size,
                                                                                  safeInsets: chrome.safeInsets,
                                                                                  shape: chrome.shape))
@@ -377,7 +393,9 @@ enum DuoAuditManifest {
         func centred(_ point: CGPoint?, _ side: CGFloat = 44) -> CGRect? {
             point.map { window(CGRect(x: $0.x - side / 2, y: $0.y - side / 2, width: side, height: side)) }
         }
-        let slots = layout.slots(in: size, showsMeasurements: false)
+        let slots = layout.slots(in: size)
+        // A question card takes the side toolbar away; a split's and a book's row of buttons stays.
+        let showsToolbar = slots == nil && !["effort", "bonus", "tooHard"].contains(state)
         required += [AuditRequirement(id: "camera.title", role: .text),
                      AuditRequirement(id: "camera.repCount", role: .text),
                      AuditRequirement(id: "camera.statePill", role: .text, optional: true, composite: true),
@@ -397,13 +415,14 @@ enum DuoAuditManifest {
                                       centreOnly: true),
                      AuditRequirement(id: "camera.primary", role: .control,
                                       planned: slots.map { window($0.pause) }, centreOnly: true)]
-        if slots == nil {
+        if showsToolbar {
             let centre = layout.kind == .dock ? layout.toolbarCenter(in: size, isVisible: true) : nil
             required.append(AuditRequirement(id: "camera.toolbar", role: .other, planned: centred(centre),
                                              dock: true, centreOnly: true))
         }
         // The column's buttons in the flow, or the eight along their slot (close, speaker and mic are listed above).
-        for tool in ["exerciseGuide", "restartSet", "nextSet", "changeExercise", "showMeasurements"] {
+        for tool in ["exerciseGuide", "restartSet", "nextSet", "changeExercise", "showMeasurements"]
+        where showsToolbar || slots != nil {
             required.append(AuditRequirement(id: "camera.tool.\(tool)", role: .control))
         }
         func buttons(_ names: [String]) -> [AuditRequirement] {
@@ -490,6 +509,13 @@ enum DuoAuditManifest {
                     "Developer diagnostics"]
         let settings = ["settings.done", "settings.slider.settingsMusicVolume",
                         "settings.slider.settingsEffectsVolume"] + rows.map { "settings.row.\($0)" }
+        let switches = ["Spoken coaching", "Voice commands", "Music", "Effects", "Start by holding position",
+                        "Tilt warnings"].map { rowSwitch in
+            var requirement = AuditRequirement(id: "settings.row.\(rowSwitch).switch", role: .control)
+            requirement.within = "settings.row.\(rowSwitch)"
+            requirement.isNativeSwitch = true
+            return requirement
+        }
         let roots: [(String, [String], @MainActor () -> AnyView)] = [
             ("routines", routines + cards.flatMap { ["\($0).menu", "\($0).start"] },
              { AnyView(RoutinesFixtures.designTabView) }),
@@ -498,9 +524,12 @@ enum DuoAuditManifest {
             ("settings", settings, { AnyView(SettingsFixtures.screen()) })
         ]
         return roots.map { screen, controls, make in
-            ScreenState(screen: screen, state: "root", variant: "base", sizes: standardOnly, make: { _, _ in make() },
+            ScreenState(screen: screen, state: "root", variant: "base", sizes: large, make: { _, _ in make() },
                         required: { _ in
-                [AuditRequirement(id: "\(screen).title", role: .text)]
+                // Settings is presented over the tabs.
+                (screen == "settings" ? [] : tabBar)
+                    + [AuditRequirement(id: "\(screen).title", role: .text)]
+                    + (screen == "settings" ? switches : [])
                     + controls.map { id in
                         var requirement = AuditRequirement(id: id, role: .control)
                         // A routine card is one button, with its menu and Start drawn on top of it on purpose.
@@ -523,6 +552,7 @@ enum DuoAuditManifest {
             })
         }, required: { _ in
             [AuditRequirement(id: "adaptive.title", role: .text),
+             AuditRequirement(id: "adaptive.body", role: .text),
              AuditRequirement(id: "adaptive.accept", role: .control),
              AuditRequirement(id: "adaptive.notNow", role: .control)]
         })]

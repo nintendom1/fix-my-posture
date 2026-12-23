@@ -244,6 +244,7 @@ struct WorkoutCoachView: View {
                                     endNotice: WorkoutEndNotice.message(for: model.session, savesHistory: savesHistory,
                                                                         hasOpenQuestion: model.effortCard != nil),
                                     layout: layout,
+                                    questionCardIsOpen: model.effortCard != nil || model.bonusOffer != nil,
                                     onIntent: sendHUDIntent)
 
                 // Over the camera but clear of the bottom controls, so the next set can start while it is open.

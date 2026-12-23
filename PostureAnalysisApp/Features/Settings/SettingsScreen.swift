@@ -36,20 +36,23 @@ struct SettingsScreen: View {
                                 .foregroundStyle(ColorTokens.palette(for: .light).tabActive)
                                 .lineLimit(1)
                                 .fixedSize()
-                                .frame(minWidth: 44, minHeight: 20)
+                                .frame(minWidth: 44, minHeight: 44)
+                                .contentShape(Rectangle())
                                 .designAnchor("settings.done", role: .control)
                         }
                         .frame(minWidth: 44, minHeight: 44)
                         .buttonStyle(.tap(.control))
                         .accessibilityIdentifier("settingsDoneButton")
+                        .restsClear(in: "settings.content")
                     }
 
                     Text("Settings")
                         .font(HomeStyle.homeTitle)
                         .foregroundStyle(ColorTokens.palette(for: .light).textPrimary)
-                        .frame(maxWidth: .infinity, alignment: .leading)
                         .designAnchor("settings.title", role: .text,
                                       reference: Text("Settings").font(HomeStyle.homeTitle))
+                        .restsClear(in: "settings.content")
+                        .frame(maxWidth: .infinity, alignment: .leading)
                         .padding(.top, 8)
 
                     if viewModel.homeSections.contains(.adaptiveTraining),
@@ -64,7 +67,9 @@ struct SettingsScreen: View {
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(.horizontal, 20)
+                .hardwareColumn(margin: 20)
                 .padding(.bottom, 28)
+                .coordinateSpace(name: "settings.content")
                 .designAuditScrollContent("settings")
             }
             .scrollIndicators(.hidden)
@@ -324,6 +329,7 @@ struct SettingsScreen: View {
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
+        .restsClear(in: "settings.content")
         .padding(.top, 18)
     }
 

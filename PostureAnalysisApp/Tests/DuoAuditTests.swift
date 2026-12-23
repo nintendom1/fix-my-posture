@@ -54,11 +54,18 @@ final class DuoAuditTests: XCTestCase {
         var renders = 0
         for state in states {
             for fixture in fixtures {
+                var standard: Data?
                 for size in state.sizes {
                     let cell = Cell(screen: state.screen, state: state.state, variant: state.variant,
                                     posture: fixture.name, size: size)
-                    let (found, count) = try audit(state, fixture: fixture, size: size)
+                    let (found, count, drawn) = try audit(state, fixture: fixture, size: size)
                     renders += count
+                    // Every screen scales, so two sizes drawn alike mean the larger one never reached it.
+                    if size.isAccessibilitySize, drawn == standard {
+                        failures.append("\(cell.screen)-\(cell.state)-\(cell.variant)-\(cell.posture): draws the same at "
+                                        + "both text sizes, so the largest text was never audited")
+                    }
+                    if size == .large { standard = drawn }
                     let ledger = fixture.isDuo ? DuoAuditKnownFailures.all : DuoAuditPhoneBaseline.all
                     let entries = ledger.filter {
                         $0.matches(screen: cell.screen, state: cell.state, variant: cell.variant, posture: cell.posture,
@@ -99,9 +106,10 @@ final class DuoAuditTests: XCTestCase {
         XCTAssertTrue(failures.isEmpty, "\(failures.count) audit mismatches:\n" + failures.joined(separator: "\n"))
     }
 
-    /// One cell's violations; a second render without her art when her cut edge is inside the window.
+    /// One cell's violations, the renders it took and the pixels drawn; a second render without her art when her cut
+    /// edge is inside the window.
     private func audit(_ state: ScreenState, fixture: PostureFixture,
-                       size: DynamicTypeSize) throws -> ([DuoViolation], Int) {
+                       size: DynamicTypeSize) throws -> ([DuoViolation], Int, Data?) {
         let chrome = fixture.chrome
         let pictures = Self.savesPictures
         let key = "\(state.key)-\(fixture.name)-\(Self.sizeName(size))"
@@ -109,23 +117,36 @@ final class DuoAuditTests: XCTestCase {
                                              dynamicTypeSize: size, settleSeconds: state.settleSeconds,
                                              colorScheme: state.colorScheme, chrome: chrome, imageScale: 1)
         let context = AuditContext(fixture: fixture, records: result.records, layouts: result.layouts)
+        let required = state.required(context)
         var violations = DuoAudit.violations(records: result.records, scrolls: result.scrolls,
-                                             required: state.required(context), chrome: chrome,
+                                             required: required, chrome: chrome,
                                              isHandheld: fixture.isHandheld,
                                              isAccessibilitySize: size.isAccessibilitySize,
                                              tapTargets: result.tapTargets)
         var renders = 1
-        if size == .large, let art = state.art, let frame = result.records[art]?.frame,
-           let mask = Self.cutEdgeMask(art: frame, window: chrome.size) {
+        // Where she may not show, on pixels: under her cut edge, and in anything that must not cross her.
+        var masks: [(ViolationID, CGRect)] = []
+        if let art = state.art, let frame = result.records[art]?.frame {
+            if size == .large, let mask = Self.cutEdgeMask(art: frame, window: chrome.size) {
+                masks.append((ViolationID("R5", art, "cutEdge"), mask))
+            }
+            for requirement in required where requirement.clearOfArt {
+                guard let strip = result.records[requirement.id]?.frame else { continue }
+                masks.append((ViolationID("R5", requirement.id, "art"),
+                              strip.intersection(CGRect(origin: .zero, size: chrome.size))))
+            }
+        }
+        if !masks.isEmpty {
             let hidden = try SnapshotHost.render(try state.make(fixture, size), frameId: "duo-audit-\(key)-hidden",
                                                  dynamicTypeSize: size, settleSeconds: state.settleSeconds,
                                                  colorScheme: state.colorScheme, chrome: chrome, hidesArt: true,
                                                  imageScale: 1)
             renders += 1
-            let changed = Self.differingPixels(result.image, hidden.image, in: mask)
-            if changed.count > max(4, changed.total / 500) {
-                violations.append(DuoViolation(id: ViolationID("R5", art, "cutEdge"),
-                                                detail: "\(changed.count) of \(changed.total) pixels show her in \(mask)"))
+            for (id, mask) in masks {
+                let changed = Self.differingPixels(result.image, hidden.image, in: mask)
+                if changed.count > max(4, changed.total / 500) {
+                    violations.append(DuoViolation(id: id, detail: "\(changed.count) of \(changed.total) pixels show her in \(mask)"))
+                }
             }
         }
         if pictures {
@@ -138,7 +159,7 @@ final class DuoAuditTests: XCTestCase {
             let image = DuoHardwareOverlay.compose(sharp.image, chrome: chrome)
             try image.pngData()?.write(to: url.appendingPathComponent("\(key).png"), options: .atomic)
         }
-        return (violations, renders)
+        return (violations, renders, result.image.cgImage?.dataProvider?.data as Data?)
     }
 
     /// The last 12 pt of her picture above its cut edge, inside the window: it must be covered (rule R5). Nil when
@@ -280,9 +301,10 @@ final class DuoAuditTests: XCTestCase {
     /// The pure rules on literal frames: each one fires on a planted defect and stays quiet on a clean frame.
     func testEachRuleFiresOnAPlantedDefect() throws {
         let chrome = try XCTUnwrap(DuoPostureFixtures.named("closed")).chrome
-        func record(_ frame: CGRect, _ role: DesignAnchorRole, count: Int = 1,
-                    text: DesignTextProbe? = nil) -> DesignAnchorRecord {
-            DesignAnchorRecord(frame: frame, role: role, planned: nil, count: count, text: text, scroll: nil)
+        func record(_ frame: CGRect, _ role: DesignAnchorRole, count: Int = 1, text: DesignTextProbe? = nil,
+                    scroll: String? = nil, scale: CGFloat = 1) -> DesignAnchorRecord {
+            DesignAnchorRecord(frame: frame, role: role, planned: nil, count: count, text: text, scroll: scroll,
+                               scale: scale)
         }
         let column = try XCTUnwrap(chrome.dockColumn(count: 1))
         let records: [String: DesignAnchorRecord] = [
@@ -298,8 +320,33 @@ final class DuoAuditTests: XCTestCase {
                                 text: DesignTextProbe(wrappedHeight: 20, idealWidth: 180, singleLine: true)),
             "farSide": record(CGRect(x: 20, y: 250, width: 44, height: 44), .control),
             "covered": record(CGRect(x: 40, y: 480, width: 44, height: 44), .control),
-            "twice": record(CGRect(x: 100, y: 100, width: 10, height: 10), .other, count: 2)
+            "twice": record(CGRect(x: 100, y: 100, width: 10, height: 10), .other, count: 2),
+            // F7: a single line that fits sideways but not upright, even at its smallest scale.
+            "squashed": record(CGRect(x: 20, y: 560, width: 200, height: 5), .text,
+                               text: DesignTextProbe(wrappedHeight: 80, idealWidth: 200, singleLine: true,
+                                                     minimumScale: 0.2, idealHeight: 80)),
+            // Drawn scaled, as iOS 27 draws a sheet: its layout frame holds its text, and the same text too tall fails.
+            "scaled": record(CGRect(x: 20, y: 580, width: 192, height: 32.3), .text,
+                             text: DesignTextProbe(wrappedHeight: 33.6, idealWidth: 200, singleLine: false), scale: 0.96),
+            "scaledShort": record(CGRect(x: 20, y: 620, width: 192, height: 30), .text,
+                                  text: DesignTextProbe(wrappedHeight: 33.6, idealWidth: 200, singleLine: false),
+                                  scale: 0.96),
+            // F1: a system tab button on the clock is judged like any control; scroll content may pass under it.
+            "tabOnClock": record(CGRect(x: 390, y: 100, width: 60, height: 48), .control),
+            "tabOverList": record(CGRect(x: 120, y: 620, width: 60, height: 48), .control),
+            "listRow": record(CGRect(x: 100, y: 630, width: 100, height: 44), .control, scroll: "list"),
+            // F9: a switch whose row takes taps only on its label has dead strips beside the switch.
+            "deadRow": record(CGRect(x: 120, y: 120, width: 240, height: 52), .control),
+            "deadRow.switch": record(CGRect(x: 300, y: 130, width: 51, height: 31), .control),
+            "liveRow": record(CGRect(x: 120, y: 420, width: 240, height: 52), .control),
+            "liveRow.switch": record(CGRect(x: 300, y: 430, width: 51, height: 31), .control)
         ]
+        func nativeSwitch(of row: String) -> AuditRequirement {
+            var requirement = AuditRequirement(id: "\(row).switch", role: .control)
+            requirement.within = row
+            requirement.isNativeSwitch = true
+            return requirement
+        }
         let required = [
             AuditRequirement(id: "clean", role: .control, planned: column, dock: true),
             AuditRequirement(id: "onCutout", role: .control),
@@ -313,10 +360,21 @@ final class DuoAuditTests: XCTestCase {
             AuditRequirement(id: "farSide", role: .control, dock: true),
             AuditRequirement(id: "covered", role: .control, clearOf: ["short"]),
             AuditRequirement(id: "twice", role: .other),
-            AuditRequirement(id: "absent", role: .text)
+            AuditRequirement(id: "absent", role: .text),
+            AuditRequirement(id: "squashed", role: .text),
+            AuditRequirement(id: "scaled", role: .text),
+            AuditRequirement(id: "scaledShort", role: .text),
+            AuditRequirement(id: "tabOnClock", role: .control, isSystemBar: true),
+            AuditRequirement(id: "tabOverList", role: .control, isSystemBar: true),
+            AuditRequirement(id: "listRow", role: .control),
+            AuditRequirement(id: "tabAbsent", role: .control, isSystemBar: true),
+            AuditRequirement(id: "deadRow", role: .control), nativeSwitch(of: "deadRow"),
+            AuditRequirement(id: "liveRow", role: .control), nativeSwitch(of: "liveRow")
         ]
+        // The label's share of the first row, and the whole of the second.
+        let taps = [CGRect(x: 120, y: 120, width: 180, height: 52), CGRect(x: 120, y: 420, width: 240, height: 52)]
         let ids = Set(DuoAudit.violations(records: records, scrolls: [:], required: required, chrome: chrome,
-                                          isHandheld: true, isAccessibilitySize: false).map(\.id))
+                                          isHandheld: true, isAccessibilitySize: false, tapTargets: taps).map(\.id))
         let expected: Set<ViolationID> = [
             ViolationID("R1", "onCutout", "cutout"), ViolationID("R1", "onCutout", "clock"),
             ViolationID("R2", "small", "size"), ViolationID("R2", "overlapA", "overlapB"),
@@ -324,7 +382,10 @@ final class DuoAuditTests: XCTestCase {
             ViolationID("R3", "moved", "planned"), ViolationID("R4", "underStrip", "strip"),
             ViolationID("R5", "short", "bottom"), ViolationID("R6", "truncated", "width"),
             ViolationID("R4", "farSide", "strip"), ViolationID("R9", "farSide", "strip"),
-            ViolationID("M", "twice", "duplicate"), ViolationID("M", "absent", "missing")
+            ViolationID("M", "twice", "duplicate"), ViolationID("M", "absent", "missing"),
+            ViolationID("R6", "squashed", "height"), ViolationID("R6", "scaledShort", "height"),
+            ViolationID("R1", "tabOnClock", "clock"), ViolationID("M", "tabAbsent", "missing"),
+            ViolationID("R2", "deadRow.switch", "row")
         ]
         XCTAssertEqual(ids, expected)
     }
@@ -361,6 +422,19 @@ final class DuoAuditTests: XCTestCase {
             ViolationID("M", "counter", "probe")
         ]
         XCTAssertEqual(ids, expected)
+    }
+
+    /// The tab bar probe is real: the shell's four buttons are found where the system draws them, along the bottom.
+    func testTheNativeTabBarButtonsAreMeasured() throws {
+        let fixture = try XCTUnwrap(DuoPostureFixtures.named("pro"))
+        let result = try SnapshotHost.render(PostureFixtures.designTabView(), frameId: "duo-proof-tab-bar",
+                                             chrome: fixture.chrome, imageScale: 1)
+        let tabs = result.records.filter { $0.key.hasPrefix("tabBar.") }.sorted { $0.key < $1.key }.map(\.value.frame)
+        XCTAssertEqual(tabs.count, 4, "\(tabs)")
+        for tab in tabs {
+            XCTAssertGreaterThan(tab.midY, fixture.chrome.size.height * 0.8, "\(tabs)")
+        }
+        XCTAssertEqual(tabs.map(\.midX), tabs.map(\.midX).sorted(), "\(tabs)")
     }
 
     /// The probe is real: a drawn `TapButton` without an anchor is found, and an anchored one is not reported.
@@ -711,40 +785,128 @@ final class DuoAuditTests: XCTestCase {
         [layer.convert(layer.bounds, to: nil)] + (layer.sublayers ?? []).flatMap(layerFrames)
     }
 
-    /// SwiftUI builds its accessibility tree only for an assistive technology or automation.
-    private func setAutomation(_ isOn: Bool) {
+    /// SwiftUI builds its accessibility tree only for an assistive technology or automation, and offers no public way to
+    /// turn it on. Skips the test, saying so, where the private calls are gone.
+    private func withAutomation(_ body: @MainActor () throws -> Void) throws {
+        typealias Get = @convention(c) () -> Int32
+        typealias Set = @convention(c) (Int32) -> Void
         guard let library = dlopen("/usr/lib/libAccessibility.dylib", RTLD_LAZY),
-              let symbol = dlsym(library, "_AXSSetAutomationEnabled") else { return }
-        unsafeBitCast(symbol, to: (@convention(c) (Int32) -> Void).self)(isOn ? 1 : 0)
+              let get = dlsym(library, "_AXSAutomationEnabled"), let set = dlsym(library, "_AXSSetAutomationEnabled")
+        else { throw XCTSkip("libAccessibility has no automation switch here, so no button can be pressed") }
+        let setEnabled = unsafeBitCast(set, to: Set.self), before = unsafeBitCast(get, to: Get.self)()
+        setEnabled(1)
+        defer { setEnabled(before) }
+        try body()
+    }
+
+    /// The first run's last line before its workout, where she is drawn 1.6 times larger.
+    private func firstRun() throws -> StoryPlayerModel {
+        let content = try XCTUnwrap(StoryContent.bundled())
+        let model = StoryPlayerModel(script: content.script, speakerNames: content.speakerNames, seed: 3)
+        model.revealsInstantly = true
+        model.resume(scene: "first-run", node: "fr-058", picks: [:], result: nil)
+        model.revealAll()
+        return model
+    }
+
+    /// How tall her picture is drawn right now: the largest layer with a picture of her art's shape.
+    private func drawnHeight(_ layer: CALayer) -> CGFloat {
+        let frame = layer.convert(layer.bounds, to: nil)
+        let isHers = layer.contents != nil && frame.height > 100 && abs(frame.width / frame.height - 1011.0 / 1145) < 0.01
+        return (layer.sublayers ?? []).map(drawnHeight).reduce(isHers ? frame.height : 0, max)
+    }
+
+    /// Lets animations run: an earlier snapshot leaves them off.
+    private func withAnimations(_ body: @MainActor () throws -> Void) rethrows {
+        let animates = UIView.areAnimationsEnabled, hidesActions = CATransaction.disableActions()
+        UIView.setAnimationsEnabled(true)
+        CATransaction.setDisableActions(false)
+        defer {
+            UIView.setAnimationsEnabled(animates)
+            CATransaction.setDisableActions(hidesActions)
+        }
+        try body()
+    }
+
+    /// The first run's close-up, eased for the chooser: she only ever gets smaller on the way in, keeps her size from page
+    /// to page, and goes straight on to the scene's next size when the chooser closes.
+    func testHerCloseUpNeverPumps() throws {
+        let scene = try XCTUnwrap(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
+        let frames: [String: CGFloat] = ["closed": 447.5, "splitFlat": 441.5]
+        try withAnimations { try withAutomation {
+            for posture in ["closed", "splitFlat"] {
+                let model = try firstRun()
+                let box = ChromeBox(chrome: try XCTUnwrap(DuoPostureFixtures.named(posture)).chrome)
+                box.page = .root
+                let window = UIWindow(windowScene: scene)
+                window.frame = CGRect(x: 0, y: 0, width: 951, height: 951)
+                window.windowLevel = .alert
+                window.rootViewController = UIHostingController(rootView: ChromeStoryHost(box: box, model: model, reduceMotion: false))
+                window.makeKeyAndVisible()
+                defer { window.isHidden = true }
+                @MainActor func sizes(for seconds: Double) -> [CGFloat] {
+                    let end = Date(timeIntervalSinceNow: seconds)
+                    var sizes: [CGFloat] = []
+                    while Date() < end {
+                        RunLoop.main.run(until: Date(timeIntervalSinceNow: 0.015))
+                        sizes.append(drawnHeight(window.layer))
+                    }
+                    return sizes
+                }
+                @MainActor func press(_ label: String) throws {
+                    let root = try XCTUnwrap(window.rootViewController?.view)
+                    XCTAssertTrue(try XCTUnwrap(element(label, in: root), label).accessibilityActivate())
+                }
+                let reading = try XCTUnwrap(sizes(for: 0.8).last)
+                _ = model.tap()
+                let opening = sizes(for: 1)
+                try press("Quick Start")
+                let list = sizes(for: 1)
+                try press("Back")
+                let back = sizes(for: 1)
+                model.completeWorkout(.rough)
+                let closing = sizes(for: 1.5)
+                for (name, sizes) in [("opening", opening), ("the list", list), ("back", back), ("closing", closing)] {
+                    for (before, after) in zip(sizes, sizes.dropFirst()) {
+                        XCTAssertLessThanOrEqual(after, before + 0.5, "\(posture), \(name): she never grows")
+                    }
+                }
+                let usual = try XCTUnwrap(frames[posture])
+                XCTAssertEqual(reading, 1.6 * usual, accuracy: 2, "\(posture): the scene's close-up")
+                XCTAssertLessThan(try XCTUnwrap(opening.last), 1.4 * usual, "\(posture): eased")
+                // The list is a little taller than the first page, so she gives way once and stays so on the way back.
+                XCTAssertEqual(try XCTUnwrap(list.last), try XCTUnwrap(opening.last), accuracy: 5, posture)
+                XCTAssertEqual(try XCTUnwrap(back.last), try XCTUnwrap(list.last), accuracy: 0.5, "\(posture): going back")
+                XCTAssertEqual(try XCTUnwrap(closing.first), try XCTUnwrap(back.last), accuracy: 30, "\(posture): no jump")
+                XCTAssertEqual(try XCTUnwrap(closing.last), usual, accuracy: 1, "\(posture): the scene's next size")
+            }
+        } }
     }
 
     /// With Reduce Motion off, the phone is folded part way through the sheet's 0.35 s growth: as the chooser opens, and
     /// as Quick Start does. Everything ends at the new posture's planned rectangles, and the picture is the one a phone
     /// that was never folded shows.
     func testAFoldDuringTheSheetsGrowthSettlesOnTheNewPosture() throws {
+        try withAnimations { try withAutomation(foldDuringTheSheetsGrowth) }
+    }
+
+    private func foldDuringTheSheetsGrowth() throws {
         let scene = try XCTUnwrap(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
         let registry = DesignAnchorRegistry.shared
         var scope = 71_000
-        // An earlier snapshot leaves them off.
-        let animates = UIView.areAnimationsEnabled, hidesActions = CATransaction.disableActions()
-        UIView.setAnimationsEnabled(true)
-        CATransaction.setDisableActions(false)
-        setAutomation(true)
         defer {
-            setAutomation(false)
-            UIView.setAnimationsEnabled(animates)
-            CATransaction.setDisableActions(hidesActions)
             registry.activeScope = 0
             registry.reset()
         }
         func run(_ seconds: Double) { RunLoop.main.run(until: Date(timeIntervalSinceNow: seconds)) }
-        func open(_ posture: String, reduceMotion: Bool = false) throws -> (UIWindow, ChromeBox, StoryPlayerModel) {
+        func open(_ posture: String, reduceMotion: Bool = false,
+                  page: StoryWorkoutChooser.Page = .root) throws -> (UIWindow, ChromeBox, StoryPlayerModel) {
             scope += 1
             registry.reset()
             registry.activeScope = scope
-            let model = try DuoAuditManifest.storyModel(state: "narration", long: false)
+            let model = try firstRun()
             let box = ChromeBox(chrome: try XCTUnwrap(DuoPostureFixtures.named(posture)).chrome)
-            box.page = .root
+            box.page = page
             let window = UIWindow(windowScene: scene)
             window.frame = CGRect(x: 0, y: 0, width: 951, height: 951)
             window.windowLevel = .alert
@@ -774,10 +936,13 @@ final class DuoAuditTests: XCTestCase {
                 let grown = layerFrames(still.layer)
                 still.isHidden = true
                 let end = try XCTUnwrap(walk.last)
-                let (reference, _, referenceModel) = try open(end, reduceMotion: true)
+                // Her size is the tallest page's in that window: back in the first posture that includes the first page.
+                let sawFirstPage = toList && end == walk[0]
+                let (reference, _, referenceModel) = try open(end, reduceMotion: true,
+                                                              page: toList && !sawFirstPage ? .quickStart : .root)
                 _ = referenceModel.tap()
-                run(0.4)
-                if toList { try grow(reference, referenceModel, toList: true); run(0.8) }
+                run(0.8)
+                if sawFirstPage { try grow(reference, referenceModel, toList: true); run(0.8) }
                 let expected = try picture(reference)
                 reference.isHidden = true
 
@@ -814,9 +979,16 @@ final class DuoAuditTests: XCTestCase {
                 XCTAssertEqual(registry.records["story.workout.today"] != nil, !toList, "\(label): the page is kept")
                 let context = AuditContext(fixture: try XCTUnwrap(DuoPostureFixtures.named(end)), records: registry.records,
                                            layouts: registry.layouts)
+                // The manifest plans her at her usual size; this scene's close-up is eased for the sheet.
+                let layout = try XCTUnwrap(registry.layouts["story"] as? StoryLayout, label)
+                let sheet = try XCTUnwrap(registry.records["story.panel"], label).frame
+                let zoom = layout.spriteZoom(1.6, aspect: 1011.0 / 1145, over: sheet)
+                let her = layout.spriteFrame(aspect: 1011.0 / 1145)
+                    .offsetBy(dx: 0, dy: -layout.spriteRise(aspect: 1011.0 / 1145, zoom: zoom, over: sheet))
+                XCTAssertEqual(drawnHeight(window.layer) / her.height, zoom, accuracy: 0.01, "\(label): her size")
                 var compared = 0
                 for requirement in DuoAuditManifest.storyRequired(context, state: toList ? "chooserList" : "chooserRoot") {
-                    guard let planned = requirement.planned else { continue }
+                    guard let planned = requirement.id == "story.sprite" ? her : requirement.planned else { continue }
                     let frame = try XCTUnwrap(registry.records[requirement.id], "\(label): \(requirement.id)").frame
                     compared += 1
                     XCTAssertEqual(frame.minX, planned.minX, accuracy: 0.5, "\(label): \(requirement.id)")
