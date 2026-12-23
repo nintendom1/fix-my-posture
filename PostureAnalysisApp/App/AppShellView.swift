@@ -245,6 +245,7 @@ struct AppShellView: View {
             soundDidChange: { [weak environment] in environment?.audioDirector.preferencesChanged() },
             endStoryWeek: { [weak environment] in environment?.storyKeeper.resetWeek() },
             advanceStoryDay: { [weak environment] in environment?.storyKeeper.advanceDay() ?? "" },
+            restartStory: { [weak environment] in environment?.storyKeeper.resetStory() },
             makeCalibration: { [weak environment] kind, onFinish in
                 environment?.makeCalibrationViewModel(kind: kind, onFinish: onFinish)
             }

@@ -280,6 +280,8 @@ final class AgentCommandHandler {
             router.selectedTab = .train
             router.setPath([], for: .train)
             router.openStory(scene: scene)
+        case "resetStory":
+            environment.storyKeeper.resetStory()
         case "storyAdvance":
             // Finishes typing the line, then moves to the next one.
             environment.story.model?.revealAll()
@@ -311,7 +313,7 @@ final class AgentCommandHandler {
             environment.storyKeeper.workoutSaved(StoryWorkoutFacts(record: record))
         default:
             return .failure(n: n, command: "action",
-                            "Unknown action. Use selectTab, popToRoot, dismissFullScreen, continueStory, closeStory, openScene, storyAdvance, storySkip, storyWorkout, storyRatingContinue, seedWorkout or skipOpening.")
+                            "Unknown action. Use selectTab, popToRoot, dismissFullScreen, continueStory, closeStory, openScene, resetStory, storyAdvance, storySkip, storyWorkout, storyRatingContinue, seedWorkout or skipOpening.")
         }
         return state(n: n).with(command: "action")
     }

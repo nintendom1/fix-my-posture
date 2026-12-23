@@ -86,6 +86,13 @@ final class StoryProgressKeeper: StoryWorkoutSink, StoryVoiceProviding {
         apply(.resetWeek)
     }
 
+    /// Developer: starts the story over from `first-run`. Workouts that started before now never count toward it.
+    /// The saved visit (the resume point) is part of the state, so it goes too; the committed change refreshes Home
+    /// and replans her notification voice.
+    func resetStory() {
+        apply(.newPlaythrough)
+    }
+
     /// Developer: today counts as the next story day. History is taken in first, so no unseen workout lands on
     /// the new day. Returns where the story now is.
     func advanceDay() -> String {
