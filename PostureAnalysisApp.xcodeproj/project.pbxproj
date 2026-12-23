@@ -680,8 +680,14 @@
 		A10000012B00000000013096 /* WorkoutButtonsTests.swift in TestSources */ = {isa = PBXBuildFile; fileRef = B10000012B00000000013096 /* WorkoutButtonsTests.swift */; };
 		A10000012B00000000013097 /* StoryChooserBackTests.swift in TestSources */ = {isa = PBXBuildFile; fileRef = B10000012B00000000013097 /* StoryChooserBackTests.swift */; };
 		A10000012B00000000013098 /* FingerTap.swift in TestSources */ = {isa = PBXBuildFile; fileRef = B10000012B00000000013098 /* FingerTap.swift */; };
-		A10000012B00000000013099 /* WorkoutFan.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000012B00000000013099 /* WorkoutFan.swift */; };
-		A10000012B00000000013100 /* WorkoutFanTests.swift in TestSources */ = {isa = PBXBuildFile; fileRef = B10000012B00000000013100 /* WorkoutFanTests.swift */; };
+		A10000012B00000000013099 /* WorkoutSkipCard.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000012B00000000013099 /* WorkoutSkipCard.swift */; };
+		A10000012B00000000013100 /* WorkoutSkipCardTests.swift in TestSources */ = {isa = PBXBuildFile; fileRef = B10000012B00000000013100 /* WorkoutSkipCardTests.swift */; };
+		A10000012B00000000013101 /* WorkoutCameraSharedParts.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000012B00000000013101 /* WorkoutCameraSharedParts.swift */; };
+		A10000012B00000000013102 /* WorkoutCameraFlowingHUD.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000012B00000000013102 /* WorkoutCameraFlowingHUD.swift */; };
+		A10000012B00000000013103 /* WorkoutCameraPlacedHUD.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000012B00000000013103 /* WorkoutCameraPlacedHUD.swift */; };
+		A10000012B00000000013104 /* WorkoutCameraSkipCardLayer.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000012B00000000013104 /* WorkoutCameraSkipCardLayer.swift */; };
+		A10000012B00000000013105 /* EndWorkoutConfirmationSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000012B00000000013105 /* EndWorkoutConfirmationSheet.swift */; };
+		A10000012B00000000013106 /* WorkoutHUDRects.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000012B00000000013106 /* WorkoutHUDRects.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -1370,8 +1376,14 @@
 		B10000012B00000000013096 /* WorkoutButtonsTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WorkoutButtonsTests.swift; sourceTree = "<group>"; };
 		B10000012B00000000013097 /* StoryChooserBackTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StoryChooserBackTests.swift; sourceTree = "<group>"; };
 		B10000012B00000000013098 /* FingerTap.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FingerTap.swift; sourceTree = "<group>"; };
-		B10000012B00000000013099 /* WorkoutFan.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WorkoutFan.swift; sourceTree = "<group>"; };
-		B10000012B00000000013100 /* WorkoutFanTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WorkoutFanTests.swift; sourceTree = "<group>"; };
+		B10000012B00000000013099 /* WorkoutSkipCard.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WorkoutSkipCard.swift; sourceTree = "<group>"; };
+		B10000012B00000000013100 /* WorkoutSkipCardTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WorkoutSkipCardTests.swift; sourceTree = "<group>"; };
+		B10000012B00000000013101 /* WorkoutCameraSharedParts.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WorkoutCameraSharedParts.swift; sourceTree = "<group>"; };
+		B10000012B00000000013102 /* WorkoutCameraFlowingHUD.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WorkoutCameraFlowingHUD.swift; sourceTree = "<group>"; };
+		B10000012B00000000013103 /* WorkoutCameraPlacedHUD.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WorkoutCameraPlacedHUD.swift; sourceTree = "<group>"; };
+		B10000012B00000000013104 /* WorkoutCameraSkipCardLayer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WorkoutCameraSkipCardLayer.swift; sourceTree = "<group>"; };
+		B10000012B00000000013105 /* EndWorkoutConfirmationSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EndWorkoutConfirmationSheet.swift; sourceTree = "<group>"; };
+		B10000012B00000000013106 /* WorkoutHUDRects.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WorkoutHUDRects.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -1755,7 +1767,7 @@
 				B10000012B00000000013095 /* SettingsRowTapTests.swift */,
 				B10000012B00000000013096 /* WorkoutButtonsTests.swift */,
 				B10000012B00000000013097 /* StoryChooserBackTests.swift */,
-				B10000012B00000000013100 /* WorkoutFanTests.swift */,
+				B10000012B00000000013100 /* WorkoutSkipCardTests.swift */,
 			);
 			path = Tests;
 			sourceTree = "<group>";
@@ -2278,7 +2290,13 @@
 				B10000012B00000000000472 /* TooHardOfferView.swift */,
 				B10000012B00000000013064 /* WorkoutHUDLayout.swift */,
 				B10000012B00000000013065 /* WorkoutStageView.swift */,
-				B10000012B00000000013099 /* WorkoutFan.swift */,
+				B10000012B00000000013101 /* WorkoutCameraSharedParts.swift */,
+				B10000012B00000000013102 /* WorkoutCameraFlowingHUD.swift */,
+				B10000012B00000000013103 /* WorkoutCameraPlacedHUD.swift */,
+				B10000012B00000000013104 /* WorkoutCameraSkipCardLayer.swift */,
+				B10000012B00000000013105 /* EndWorkoutConfirmationSheet.swift */,
+				B10000012B00000000013106 /* WorkoutHUDRects.swift */,
+				B10000012B00000000013099 /* WorkoutSkipCard.swift */,
 			);
 			path = WorkoutCamera;
 			sourceTree = "<group>";
@@ -3210,7 +3228,13 @@
 				A10000012B00000000013082 /* FullWidthSheet.swift in Sources */,
 				A10000012B00000000013084 /* WindowChrome.swift in Sources */,
 				A10000012B00000000013093 /* HardwareClearance.swift in Sources */,
-				A10000012B00000000013099 /* WorkoutFan.swift in Sources */,
+				A10000012B00000000013101 /* WorkoutCameraSharedParts.swift in Sources */,
+				A10000012B00000000013102 /* WorkoutCameraFlowingHUD.swift in Sources */,
+				A10000012B00000000013103 /* WorkoutCameraPlacedHUD.swift in Sources */,
+				A10000012B00000000013104 /* WorkoutCameraSkipCardLayer.swift in Sources */,
+				A10000012B00000000013105 /* EndWorkoutConfirmationSheet.swift in Sources */,
+				A10000012B00000000013106 /* WorkoutHUDRects.swift in Sources */,
+				A10000012B00000000013099 /* WorkoutSkipCard.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -3475,7 +3499,7 @@
 				A10000012B00000000013096 /* WorkoutButtonsTests.swift in TestSources */,
 				A10000012B00000000013097 /* StoryChooserBackTests.swift in TestSources */,
 				A10000012B00000000013098 /* FingerTap.swift in TestSources */,
-				A10000012B00000000013100 /* WorkoutFanTests.swift in TestSources */,
+				A10000012B00000000013100 /* WorkoutSkipCardTests.swift in TestSources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

@@ -925,10 +925,10 @@ final class DuoAuditTests: XCTestCase {
     func testStoryTurnsLikeAFreshWindow() throws { try checkTurns(DuoAuditManifest.story().filter { $0.variant == "base" }) }
     func testWorkoutTurnsLikeAFreshWindow() throws {
         let states = DuoAuditManifest.workout().filter { $0.variant == "base" }
-        XCTAssertTrue(states.contains { $0.state == "fan" })
+        XCTAssertTrue(states.contains { $0.state == "skipCard" })
         // A turn closes the skip button's card and leaves the set as it was.
         try checkTurns(states) { state, fixture in
-            guard state.state == "fan" else { return nil }
+            guard state.state == "skipCard" else { return nil }
             return AnyView(WorkoutCameraFixtures.screen(frameID: "camera-active", chrome: fixture.chrome,
                                                         isVoiceOverRunning: { true }))
         }

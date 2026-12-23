@@ -84,7 +84,7 @@ struct WorkoutCoachView: View {
     @State private var showVoiceCommandsAfterGuide = false
     /// Top and bottom HUD frames, which tips keep clear of.
     @State private var hudRects: [CGRect] = []
-    @State private var fanIsOpen = false
+    @State private var skipCardIsOpen = false
     @State private var startedAt = Date()
     /// `startedAt` is re-read from the app's clock once, when the screen first appears.
     @State private var startStamped = false
@@ -248,8 +248,8 @@ struct WorkoutCoachView: View {
                                     questionCardIsOpen: model.effortCard != nil || model.bonusOffer != nil,
                                     openOverlays: overlaysOverTheCamera,
                                     onIntent: sendHUDIntent)
-                    // A split's and a book's card opens beside the buttons, so an open fan stands above it.
-                    .zIndex(fanIsOpen && layout.placesElements ? 1 : 0)
+                    // A split's and a book's card opens beside the buttons, so an open skip card stands above it.
+                    .zIndex(skipCardIsOpen && layout.placesElements ? 1 : 0)
 
                 // Over the camera but clear of the bottom controls, so the next set can start while it is open.
                 // The three question cards fade on opacity: blurring them over the live preview costs more than it shows.
@@ -308,7 +308,7 @@ struct WorkoutCoachView: View {
             }
             .coordinateSpace(name: Self.coordinateSpace)
             .onPreferenceChange(WorkoutHUDRects.self) { hudRects = $0 }
-            .onPreferenceChange(WorkoutFanIsOpen.self) { fanIsOpen = $0 }
+            .onPreferenceChange(WorkoutSkipCardIsOpen.self) { skipCardIsOpen = $0 }
             .animation(reduceMotion ? nil : .easeInOut(duration: 0.3), value: model.showsCompletionCard)
             .animation(reduceMotion ? nil : .easeInOut(duration: 0.2), value: model.effortCard?.id)
             .animation(reduceMotion ? nil : .easeInOut(duration: 0.2), value: model.bonusOffer?.id)

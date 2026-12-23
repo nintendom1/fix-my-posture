@@ -393,24 +393,25 @@ enum DuoAuditManifest {
         }
         // The skip button's card, open over a set: the only workout state whose own text follows Dynamic Type.
         states.append(ScreenState(
-            screen: "workout", state: "fan", variant: "base", sizes: large, settleSeconds: 0.5,
+            screen: "workout", state: "skipCard", variant: "base", sizes: large, settleSeconds: 0.5,
             make: { fixture, _ in
-                // VoiceOver keeps it open, so no earlier cell's fan times out and publishes its layout into a later one.
+                // VoiceOver keeps it open, so no earlier cell's card times out and publishes its layout into a later
+                // one.
                 AnyView(WorkoutCameraFixtures.screen(frameID: "camera-active", chrome: fixture.chrome,
-                                                     isVoiceOverRunning: { true }, fanStartsOpen: true))
+                                                     isVoiceOverRunning: { true }, skipCardStartsOpen: true))
             },
             required: { context in
                 var required = workoutRequired(context, state: "active")
-                var card = AuditRequirement(id: "camera.fan", role: .card)
+                var card = AuditRequirement(id: "camera.skipCard", role: .card)
                 card.clearOf = ["camera.primary", "camera.tool.nextSet"]
                 card.keepsEdgeMargin = true
                 required.append(card)
                 for choice in ["nextSet", "skipExercise", "changeExercise", "restartSet"] {
-                    var button = AuditRequirement(id: "camera.fan.\(choice)", role: .control)
+                    var button = AuditRequirement(id: "camera.skipCard.\(choice)", role: .control)
                     button.clearOf = ["camera.primary", "camera.tool.nextSet"]
                     button.mayCover = ["camera.tooHard"]
                     button.keepsEdgeMargin = true
-                    required += [button, AuditRequirement(id: "camera.fan.\(choice).label", role: .text)]
+                    required += [button, AuditRequirement(id: "camera.skipCard.\(choice).label", role: .text)]
                 }
                 return required
             }))

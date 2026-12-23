@@ -5,7 +5,7 @@ import XCTest
 /// The card that a tap on the skip button opens: what it offers, where it stands and what closes it. Read as VoiceOver
 /// reads it, in a real window, and as it is drawn.
 @MainActor
-final class WorkoutFanTests: XCTestCase {
+final class WorkoutSkipCardTests: XCTestCase {
     private static let labels = ["Next set", "Skip to Next Exercise", "Switch exercise", "Restart set"]
 
     @Observable final class Inputs {
@@ -83,7 +83,7 @@ final class WorkoutFanTests: XCTestCase {
         }
     }
 
-    /// No touch and hold and no rotor: the fan is the one way in. The mic keeps its own menu.
+    /// No touch and hold and no rotor: the card is the one way in. The mic keeps its own menu.
     func testTheButtonHasNoMenuAndNoCustomActions() throws {
         try hosting { inputs, root, change in
             for posture in ["pro", "closed", "laptop"] {
@@ -99,8 +99,8 @@ final class WorkoutFanTests: XCTestCase {
         }
     }
 
-    /// The guide is hidden from VoiceOver while the card is open. When it is back, a fold must not leave the skip button
-    /// with the outline of both.
+    /// The guide is hidden from VoiceOver while the card is open. When it is back, a fold must not leave the skip
+    /// button with the outline of both.
     func testTheButtonKeepsItsOwnOutlineAfterTheCardClosesAndTheWindowChanges() throws {
         try hosting { inputs, root, change in
             for posture in ["pro", "closed", "tentLeft", "laptop", "book", "pro"] {
@@ -115,7 +115,7 @@ final class WorkoutFanTests: XCTestCase {
         }
     }
 
-    func testAChoiceRunsItAndClosesTheFan() throws {
+    func testAChoiceRunsItAndClosesTheCard() throws {
         try hosting { inputs, root, change in
             let intents: [WorkoutIntent] = [.nextSet, .nextExercise, .changeExercise, .restartSet]
             for posture in ["pro", "laptop"] {
@@ -189,18 +189,18 @@ final class WorkoutFanTests: XCTestCase {
             @MainActor func records(_ direction: LayoutDirection) throws -> [String: DesignAnchorRecord] {
                 try SnapshotHost.render(
                     WorkoutCameraFixtures.screen(frameID: "camera-active", chrome: chrome, direction: direction,
-                                                 isVoiceOverRunning: { true }, fanStartsOpen: true),
-                    frameId: "fan-direction-\(posture)-\(direction)", dynamicTypeSize: .large, settleSeconds: 0.5,
+                                                 isVoiceOverRunning: { true }, skipCardStartsOpen: true),
+                    frameId: "skip-card-direction-\(posture)-\(direction)", dynamicTypeSize: .large, settleSeconds: 0.5,
                     chrome: chrome).records
             }
             let usual = try records(.leftToRight), mirrored = try records(.rightToLeft)
-            for id in ["camera.fan", "camera.fan.pointer", "camera.tool.nextSet"] {
+            for id in ["camera.skipCard", "camera.skipCard.pointer", "camera.tool.nextSet"] {
                 let before = try XCTUnwrap(usual[id], posture).frame, after = try XCTUnwrap(mirrored[id], posture).frame
                 XCTAssertEqual(after.midX, before.midX, accuracy: 1, "\(posture) \(id)")
                 XCTAssertEqual(after.midY, before.midY, accuracy: 1, "\(posture) \(id)")
             }
-            let row = try XCTUnwrap(mirrored["camera.fan.nextSet"], posture).frame
-            let words = try XCTUnwrap(mirrored["camera.fan.nextSet.label"], posture).frame
+            let row = try XCTUnwrap(mirrored["camera.skipCard.nextSet"], posture).frame
+            let words = try XCTUnwrap(mirrored["camera.skipCard.nextSet.label"], posture).frame
             XCTAssertGreaterThan(words.midX, row.midX, "\(posture): the words start at the right")
         }
     }
@@ -229,7 +229,7 @@ final class WorkoutFanTests: XCTestCase {
         }
     }
 
-    func testAnOpenFanFollowsTheSetAndAChoiceThatNoLongerAppliesDoesNotFire() throws {
+    func testAnOpenCardFollowsTheSetAndAChoiceThatNoLongerAppliesDoesNotFire() throws {
         try hosting { inputs, root, change in
             let button = try self.button(root)
             change { _ = button.accessibilityActivate() }
@@ -336,8 +336,8 @@ final class WorkoutFanTests: XCTestCase {
         // VoiceOver keeps it open, however long the render takes.
         return try SnapshotHost.render(
             WorkoutCameraFixtures.screen(frameID: frameID, chrome: chrome, isVoiceOverRunning: { true }, alone: alone,
-                                         fanStartsOpen: open),
-            frameId: name ?? "fan-\(posture)-\(frameID)-\(open)", dynamicTypeSize: size, settleSeconds: 0.5,
+                                         skipCardStartsOpen: open),
+            frameId: name ?? "skip-card-\(posture)-\(frameID)-\(open)", dynamicTypeSize: size, settleSeconds: 0.5,
             chrome: chrome, imageScale: 2)
     }
 
@@ -352,12 +352,12 @@ final class WorkoutFanTests: XCTestCase {
             for item in cases {
                 let records = try render(posture, frameID: item.frameID, alone: item.alone).records
                 let label = "\(posture) \(item.rows.count) choices"
-                let card = try XCTUnwrap(records["camera.fan"], label)
+                let card = try XCTUnwrap(records["camera.skipCard"], label)
                 XCTAssertEqual(card.count, 1, label)
-                XCTAssertEqual(Self.choiceNames.filter { records["camera.fan.\($0)"] != nil }, item.rows, label)
+                XCTAssertEqual(Self.choiceNames.filter { records["camera.skipCard.\($0)"] != nil }, item.rows, label)
                 let inside = card.frame.insetBy(dx: -0.5, dy: -0.5)
                 for row in item.rows {
-                    let frame = try XCTUnwrap(records["camera.fan.\(row)"], label).frame
+                    let frame = try XCTUnwrap(records["camera.skipCard.\(row)"], label).frame
                     XCTAssertTrue(inside.contains(frame), "\(label) \(row): \(frame) outside \(card.frame)")
                     XCTAssertGreaterThanOrEqual(frame.height, 43.5, label)
                 }
@@ -365,14 +365,14 @@ final class WorkoutFanTests: XCTestCase {
         }
     }
 
-    /// `camera.fan` is the card without its pointer, whose tip reaches out from one edge.
+    /// `camera.skipCard` is the card without its pointer, whose tip reaches out from one edge.
     func testThePointerAimsAtTheButtonInEveryWindow() throws {
-        let inset = WorkoutFanCard.pointerInset, length = WorkoutFanCard.pointerLength
+        let inset = WorkoutSkipCardOutline.pointerInset, length = WorkoutSkipCardOutline.pointerLength
         for fixture in DuoPostureFixtures.all {
             let records = try render(fixture.name).records
-            let card = try XCTUnwrap(records["camera.fan"], fixture.name).frame
+            let card = try XCTUnwrap(records["camera.skipCard"], fixture.name).frame
             let button = try XCTUnwrap(records["camera.tool.nextSet"], fixture.name).frame
-            let dot = try XCTUnwrap(records["camera.fan.pointer"], fixture.name).frame
+            let dot = try XCTUnwrap(records["camera.skipCard.pointer"], fixture.name).frame
             let tip = CGPoint(x: dot.midX, y: dot.midY)
             let label = "\(fixture.name): tip \(tip), card \(card), button \(button)"
             if fixture.name == "laptop" {
@@ -407,9 +407,9 @@ final class WorkoutFanTests: XCTestCase {
     func testThePointerFollowsTheButtonAndKeepsOffTheCorners() {
         let rect = CGRect(x: 0, y: 0, width: 200, height: 180)
         func tip(_ pointer: Edge, _ x: CGFloat, _ y: CGFloat) -> CGPoint {
-            WorkoutFanCard.pointerCorners(in: rect, pointer: pointer, target: CGPoint(x: x, y: y)).tip
+            WorkoutSkipCardOutline.pointerCorners(in: rect, pointer: pointer, target: CGPoint(x: x, y: y)).tip
         }
-        let low = WorkoutFanCard.pointerInset, lean = WorkoutFanCard.pointerLength
+        let low = WorkoutSkipCardOutline.pointerInset, lean = WorkoutSkipCardOutline.pointerLength
         XCTAssertEqual(tip(.trailing, 230, 90), CGPoint(x: 200, y: 90))
         XCTAssertEqual(tip(.leading, -30, 90), CGPoint(x: 0, y: 90))
         // Held off the corner, the tip leans by as much as aims it at the button: 18 across, 40 out, 10 long.
@@ -419,7 +419,7 @@ final class WorkoutFanTests: XCTestCase {
         XCTAssertEqual(tip(.bottom, 90, 260), CGPoint(x: 90, y: 180))
         XCTAssertEqual(tip(.bottom, 320, 260), CGPoint(x: 200 - low + lean, y: 180))
         // One outline: the tip and the body are both inside it, a corner beside the pointer is not.
-        let path = WorkoutFanCard(pointer: .trailing, target: CGPoint(x: 230, y: 90)).path(in: rect).cgPath
+        let path = WorkoutSkipCardOutline(pointer: .trailing, target: CGPoint(x: 230, y: 90)).path(in: rect).cgPath
         XCTAssertTrue(path.contains(CGPoint(x: 197, y: 90)))
         XCTAssertTrue(path.contains(CGPoint(x: 100, y: 90)))
         XCTAssertFalse(path.contains(CGPoint(x: 197, y: 40)))
@@ -478,7 +478,7 @@ final class WorkoutFanTests: XCTestCase {
     private func longestWordWidth(_ row: String, size: DynamicTypeSize) throws -> CGFloat {
         let choice: [String: WorkoutCameraControl] = ["nextSet": .nextSet, "skipExercise": .skipExercise,
                                                       "changeExercise": .changeExercise, "restartSet": .restartSet]
-        let title = WorkoutFan.title(try XCTUnwrap(choice[row]))
+        let title = WorkoutSkipCard.title(try XCTUnwrap(choice[row]))
         let category: UIContentSizeCategory = size.isAccessibilitySize ? .accessibilityExtraExtraExtraLarge : .large
         let points = UIFont.preferredFont(forTextStyle: .headline,
                                           compatibleWith: UITraitCollection(preferredContentSizeCategory: category))
@@ -500,9 +500,9 @@ final class WorkoutFanTests: XCTestCase {
                    rows: [String]) throws {
             let result = try render(posture, frameID: frameID, size: size, name: name)
             for row in rows {
-                XCTAssertNotNil(result.records["camera.fan.\(row)"], "\(name) \(row)")
+                XCTAssertNotNil(result.records["camera.skipCard.\(row)"], "\(name) \(row)")
                 // No word breaks: the words are at least as wide as the longest of them.
-                let words = try XCTUnwrap(result.records["camera.fan.\(row).label"], "\(name) \(row)").frame
+                let words = try XCTUnwrap(result.records["camera.skipCard.\(row).label"], "\(name) \(row)").frame
                 XCTAssertGreaterThanOrEqual(words.width, try longestWordWidth(row, size: size) - 1, "\(name) \(row)")
             }
             let chrome = try XCTUnwrap(DuoPostureFixtures.named(posture)).chrome
@@ -511,19 +511,19 @@ final class WorkoutFanTests: XCTestCase {
         }
         for fixture in DuoPostureFixtures.all {
             for size in [DynamicTypeSize.large, .accessibility5] {
-                try write("fan-\(fixture.name)-\(size.isAccessibilitySize ? "ax5" : "large")", fixture.name,
+                try write("skip-card-\(fixture.name)-\(size.isAccessibilitySize ? "ax5" : "large")", fixture.name,
                           frameID: "camera-active", size: size, rows: Self.choiceNames)
             }
         }
-        try write("fan-pro-two", "pro", frameID: "camera-ready", size: .large,
+        try write("skip-card-pro-two", "pro", frameID: "camera-ready", size: .large,
                   rows: ["skipExercise", "changeExercise"])
     }
 
     /// The layer that takes the taps outside covers everything but the button.
-    func testTheLayerOutsideTheFanLeavesOnlyTheButton() {
+    func testTheLayerOutsideTheCardLeavesOnlyTheButton() {
         let window = CGRect(x: 0, y: 0, width: 400, height: 800)
         let button = CGRect(x: 340, y: 400, width: 44, height: 44)
-        let path = WorkoutFanDismissLayer.Outside(hole: button).path(in: window).cgPath
+        let path = WorkoutSkipCardDismissLayer.Outside(hole: button).path(in: window).cgPath
         XCTAssertFalse(path.contains(CGPoint(x: button.midX, y: button.midY), using: .evenOdd))
         for point in [CGPoint(x: 10, y: 10), CGPoint(x: 340, y: 760), CGPoint(x: 362, y: 360)] {
             XCTAssertTrue(path.contains(point, using: .evenOdd), "\(point)")
@@ -567,7 +567,7 @@ final class WorkoutFanTests: XCTestCase {
         try XCTUnwrap(element("Next set and more", in: root))
     }
 
-    /// The fan's choices that are up, from the one nearest the button.
+    /// The card's choices that are up, from the one nearest the button.
     private func offered(_ root: NSObject) -> [String] {
         Self.labels.compactMap { label in element(label, in: root).map { (label, $0.accessibilityFrame.maxY) } }
             .sorted { $0.1 > $1.1 }

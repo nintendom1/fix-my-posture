@@ -5,7 +5,7 @@ struct EdgeToolbar: View {
     let isVisible: Bool
     let nextSet: NextSetButton
     /// The skip button's card is open, so the guide stands back.
-    var isFanOpen = false
+    var isSkipCardOpen = false
     let onAction: (WorkoutCameraControl) -> Void
     let onReveal: () -> Void
 
@@ -14,7 +14,7 @@ struct EdgeToolbar: View {
             if isVisible {
                 VStack(spacing: WorkoutHUDLayout.dockButtonGap) {
                     item("menu_book", label: "Exercise guide", control: .exerciseGuide)
-                        .fadedByFan(isFanOpen)
+                        .fadedBySkipCard(isSkipCardOpen)
                     nextSet
                 }
                 // Opacity, not blur: this sits over the live camera preview.

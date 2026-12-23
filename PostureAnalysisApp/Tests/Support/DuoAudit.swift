@@ -43,7 +43,7 @@ struct AuditRequirement {
     var composite = false
     /// A control drawn on top of a larger one by design, such as a card's own menu: that pair may overlap.
     var within: String?
-    /// Controls it may lie over, as an open fan does "Too hard?".
+    /// Controls it may lie over, as an open skip card does "Too hard?".
     var mayCover: Set<String> = []
     /// Keeps the dock's margin from the window's edges wherever it stands (rule R4).
     var keepsEdgeMargin = false
