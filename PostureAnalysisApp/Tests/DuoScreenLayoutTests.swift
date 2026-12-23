@@ -110,7 +110,7 @@ final class DuoScreenLayoutTests: XCTestCase {
             assertEqual(layout.text, CGRect(x: 531.5, y: 457, width: 317.5, height: 170), "text")
             XCTAssertEqual(layout.pad, .zero)
             let tallest = layout.panel(choicesHeight: 5000)
-            assertEqual(tallest, CGRect(x: 513.5, y: 301.05, width: 353.5, height: 367.95), "55% of 669")
+            assertEqual(tallest, CGRect(x: 513.5, y: 70, width: 353.5, height: 599), "up to 8 pt under the camera")
             XCTAssertFalse(tallest.intersects(gutter))
             // Her head is in the upper half and on screen.
             let sprite = layout.spriteFrame(aspect: 0.5)

@@ -1,3 +1,4 @@
+import AVFoundation
 import XCTest
 @testable import PostureAnalysisApp
 
@@ -125,19 +126,19 @@ final class CameraRotationTests: XCTestCase {
         defer { CameraRotationState.shared.clearApplied(for: session) }
         // Capture starts at 270; the preview may show that at once, before any overlay exists.
         CameraRotationState.shared.publishApplied(angle: 270, for: session)
-        XCTAssertEqual(CameraRotationState.shared.previewAngle(for: session, device: nil), 270)
+        XCTAssertEqual(CameraRotationState.shared.previewAngle(for: session), 270)
         // The capture queue turns to 0 and publishes. The pause is still queued on the main actor, so a layout pass
         // here must not turn the preview over the old skeleton.
         CameraRotationState.shared.publishApplied(angle: 0, for: session)
         XCTAssertEqual(CameraRotationState.shared.applied(for: session)?.angle, 0)
-        XCTAssertEqual(CameraRotationState.shared.previewAngle(for: session, device: nil), 270)
+        XCTAssertEqual(CameraRotationState.shared.previewAngle(for: session), 270)
         // The ordered main-queue callback acknowledges, and only then does the preview turn.
         let turned = CameraRotationState.shared.applied(for: session)!
         MainActor.assumeIsolated { CameraRotationState.shared.acknowledge(turned, for: session) }
-        XCTAssertEqual(CameraRotationState.shared.previewAngle(for: session, device: nil), 0)
+        XCTAssertEqual(CameraRotationState.shared.previewAngle(for: session), 0)
         // A second turn waits for its own acknowledgement.
         CameraRotationState.shared.publishApplied(angle: 90, for: session)
-        XCTAssertEqual(CameraRotationState.shared.previewAngle(for: session, device: nil), 0)
+        XCTAssertEqual(CameraRotationState.shared.previewAngle(for: session), 0)
     }
 
     func testFoldingTwiceQuicklyAcknowledgesOneTurnAtATime() {
@@ -149,9 +150,9 @@ final class CameraRotationTests: XCTestCase {
         let second = state.publishApplied(angle: 180, for: session)
         // The first callback runs after capture's second turn, whose pause is still queued.
         MainActor.assumeIsolated { state.acknowledge(first, for: session) }
-        XCTAssertEqual(state.previewAngle(for: session, device: nil), 0)
+        XCTAssertEqual(state.previewAngle(for: session), 0)
         MainActor.assumeIsolated { state.acknowledge(second, for: session) }
-        XCTAssertEqual(state.previewAngle(for: session, device: nil), 180)
+        XCTAssertEqual(state.previewAngle(for: session), 180)
         // A callback left over from before a stop changes nothing.
         state.clearApplied(for: session)
         MainActor.assumeIsolated { state.acknowledge(second, for: session) }
@@ -159,7 +160,7 @@ final class CameraRotationTests: XCTestCase {
         // Nor does it after a restart at another angle.
         state.publishApplied(angle: 90, for: session)
         MainActor.assumeIsolated { state.acknowledge(second, for: session) }
-        XCTAssertEqual(state.previewAngle(for: session, device: nil), 90)
+        XCTAssertEqual(state.previewAngle(for: session), 90)
     }
 
     func testAFirstReportLeftOverFromBeforeARestartIsIgnored() {
@@ -170,7 +171,7 @@ final class CameraRotationTests: XCTestCase {
         state.clearApplied(for: session)
         state.publishApplied(angle: 90, for: session)
         MainActor.assumeIsolated { state.acknowledge(old, for: session) }
-        XCTAssertEqual(state.previewAngle(for: session, device: nil), 90)
+        XCTAssertEqual(state.previewAngle(for: session), 90)
     }
 
     func testAStoppedSessionFallsBackToTheWantedAngleAndARestartCannotKeepAStaleOne() {
@@ -180,18 +181,49 @@ final class CameraRotationTests: XCTestCase {
         CameraRotationState.shared.publishApplied(angle: 0, for: session)
         CameraRotationState.shared.clearApplied(for: session)
         XCTAssertNil(CameraRotationState.shared.acknowledged(for: session))
-        XCTAssertEqual(CameraRotationState.shared.previewAngle(for: session, device: nil), 90, "No capture: the wanted angle.")
+        XCTAssertEqual(CameraRotationState.shared.previewAngle(for: session), 90, "No capture: the wanted angle.")
         // A restart at another angle shows that angle from its first report, not the one before the stop.
         CameraRotationState.shared.publishApplied(angle: 270, for: session)
-        XCTAssertEqual(CameraRotationState.shared.previewAngle(for: session, device: nil), 270)
+        XCTAssertEqual(CameraRotationState.shared.previewAngle(for: session), 270)
     }
 
     func testAnOrdinaryIPhoneStaysAt90FromTheFirstFrame() {
         let session = NSObject()
         defer { CameraRotationState.shared.clearApplied(for: session) }
-        XCTAssertEqual(CameraRotationState.shared.previewAngle(for: session, device: nil), 90)
+        XCTAssertEqual(CameraRotationState.shared.previewAngle(for: session), 90)
         CameraRotationState.shared.publishApplied(angle: 90, for: session)
-        XCTAssertEqual(CameraRotationState.shared.previewAngle(for: session, device: nil), 90)
+        XCTAssertEqual(CameraRotationState.shared.previewAngle(for: session), 90)
+    }
+
+    func testACameraIsNotedOnlyForTheSessionThatIsStillAlive() {
+        var memo = SessionMemo<String>()
+        let kept = NSObject()
+        memo.note("front", for: kept)
+        autoreleasepool {
+            let gone = NSObject()
+            memo.note("back", for: gone)
+            XCTAssertEqual(memo.value(for: gone), "back")
+        }
+        let next = NSObject()
+        memo.note("other", for: next)
+        XCTAssertEqual(memo.count, 2, "the dead session's entry is gone, so its address inherits nothing")
+        XCTAssertEqual(memo.value(for: kept), "front")
+        memo.forget(kept)
+        XCTAssertNil(memo.value(for: kept))
+    }
+
+    /// The simulator has no camera, so every setup here fails.
+    func testAFailedCameraSetupLeavesNoCameraNoted() {
+        final class Delegate: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {}
+        let session = AVCaptureSession()
+        let state = CameraRotationState.shared
+        state.noteDevice(NSObject(), for: session)
+        XCTAssertNotNil(state.notedDevice(for: session))
+        let failure = PortraitCameraSession.configure(session: session, output: AVCaptureVideoDataOutput(),
+                                                      position: .front, delegate: Delegate(),
+                                                      queue: DispatchQueue(label: "test.camera"))
+        XCTAssertNotNil(failure)
+        XCTAssertNil(state.notedDevice(for: session))
     }
 
     func testFramesBeforeATurnAreStaleAndStatusesAreNot() {
@@ -204,5 +236,71 @@ final class CameraRotationTests: XCTestCase {
         XCTAssertTrue(gate.shouldDeliver(revision: gate.currentRevision, isFrame: true))
         XCTAssertFalse(gate.acceptsCapture(at: 99.9), "taken before the turn, handed over after it")
         XCTAssertTrue(gate.acceptsCapture(at: 100))
+    }
+
+    /// Counts what the preview asks a session for. A running session answers only under its own lock.
+    private final class AskedSession: AVCaptureSession {
+        var inputsAsked = 0
+        override var inputs: [AVCaptureInput] {
+            inputsAsked += 1
+            return super.inputs
+        }
+    }
+
+    /// Lays the preview out again while it turns, as the camera does.
+    private final class RelayoutConnection: CameraConnectionConfigurable {
+        let isVideoMirroringSupported = true
+        var automaticallyAdjustsVideoMirroring = true
+        var isVideoMirrored = false
+        var turns: [CGFloat] = []
+        var onTurn: () -> Void = {}
+        var videoRotationAngle: CGFloat = 90 {
+            didSet {
+                turns.append(videoRotationAngle)
+                onTurn()
+            }
+        }
+        func isVideoRotationAngleSupported(_ angle: CGFloat) -> Bool { true }
+    }
+
+    private final class StandInPreview: CameraPreviewUIView {
+        var standIn: RelayoutConnection?
+        override var connection: (any CameraConnectionConfigurable)? { standIn }
+    }
+
+    /// The app froze here: the main thread asked the session for its inputs while the session, starting on its own
+    /// queue, waited for the preview layer.
+    @MainActor func testTurningThePreviewNeverAsksTheSessionAndNeverNests() async {
+        let state = CameraRotationState.shared
+        let session = AskedSession()
+        defer { state.clearApplied(for: session) }
+        let preview = StandInPreview()
+        preview.previewLayer.session = session
+        let connection = RelayoutConnection()
+        connection.onTurn = { preview.layoutSubviews() }
+        preview.standIn = connection
+        session.inputsAsked = 0
+
+        preview.configureConnection()
+        XCTAssertEqual(session.inputsAsked, 0, "with no capture yet, as at the start of a workout")
+        state.publishApplied(angle: 270, for: session)
+        preview.configureConnection()
+        XCTAssertEqual(connection.turns, [270])
+        XCTAssertEqual(session.inputsAsked, 0)
+
+        // A new angle that arrives while the preview turns is taken up right after, not inside the turn.
+        let next = state.publishApplied(angle: 0, for: session)
+        let last = state.publishApplied(angle: 180, for: session)
+        state.acknowledge(next, for: session)
+        connection.onTurn = {
+            if connection.videoRotationAngle == 0 { state.acknowledge(last, for: session) }
+            preview.layoutSubviews()
+            if connection.videoRotationAngle == 0 { XCTAssertEqual(connection.turns, [270, 0], "no turn inside a turn") }
+        }
+        preview.configureConnection()
+        XCTAssertEqual(connection.turns, [270, 0])
+        await withCheckedContinuation { done in DispatchQueue.main.async { done.resume() } }
+        XCTAssertEqual(connection.turns, [270, 0, 180])
+        XCTAssertEqual(session.inputsAsked, 0)
     }
 }

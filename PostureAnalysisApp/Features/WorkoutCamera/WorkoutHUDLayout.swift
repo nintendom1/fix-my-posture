@@ -47,7 +47,7 @@ struct WorkoutHUDLayout: Equatable {
         var setLine: CGRect
         /// The small measurements row.
         var measurements: CGRect
-        /// The eight buttons: Close, sound, mic, guide, restart, skip, change exercise, measurements.
+        /// The buttons (`Control`), where no strip holds them; empty in a book that has one.
         var buttons: CGRect
         var buttonsAxis: Axis
         /// Where the effort, bonus and Too hard cards open.
@@ -75,10 +75,8 @@ struct WorkoutHUDLayout: Equatable {
     static let edgeToolbarGap: CGFloat = 14
     /// The width the toolbar column and its gap take from the rep card, so the two never overlap in a split.
     static let toolbarColumn: CGFloat = 64
-    /// The gap between a dock's buttons, and the column's padding, where the strip has room.
+    /// The gap between the buttons of a column, in the side toolbar and in a dock strip.
     static let dockButtonGap: CGFloat = 10
-    /// A dock's eight buttons with those gaps and the padding above the first.
-    static let dockColumnHeight: CGFloat = 8 * controlButton + 8 * dockButtonGap
     /// Pause on a dock, a split or a book, larger than the classic `Metrics.Size.cameraPrimary`.
     static let largePrimarySize: CGFloat = 96
     /// Pause on a split or a book, where the control half has room for it.
@@ -119,9 +117,12 @@ struct WorkoutHUDLayout: Equatable {
     /// The clock block and the camera cutout in window space, from the window's chrome; nil on a classic screen.
     var clock: CGRect?
     var cutout: CGRect?
-    /// A dock's stretch of the window: the largest the occlusions leave of its strip, so the column starts below a
-    /// clock at the top and ends above one at the bottom.
-    var dockStretch: ClosedRange<CGFloat>?
+    /// Every block a foldable's hardware covers, in window space, whatever the kind: the skip button's card keeps clear
+    /// of it.
+    var hardware: [CGRect] = []
+    /// Where a strip holds the buttons, in window space: a column against its clock block (`WindowChrome.dockColumn`).
+    /// Nil leaves them in the bar and the side toolbar, or in a split's or a book's own place for them.
+    var column: CGRect?
 
     static let classic = WorkoutHUDLayout()
 
@@ -145,7 +146,7 @@ struct WorkoutHUDLayout: Equatable {
             // A book stays a book although its strip is on the trailing edge.
             let local = band.offsetBy(dx: -safeInsets.leading, dy: -safeInsets.top)
             layout = WorkoutHUDLayout(kind: .book, insets: safeInsets, fold: local, gutter: local)
-            layout.takeStrip(of: chrome, buttons: TopBarControl.allCases.count)
+            layout.takeStrip(of: chrome)
         case .phone, .short, .tall, .wide(gutter: nil), .shortWide:
             // The closed screen, the flat screen, a split and a tent all keep a strip down one side.
             let kind: Kind = chrome.strip != nil ? .dock : .classic
@@ -164,7 +165,7 @@ struct WorkoutHUDLayout: Equatable {
                 layout.topBarClearance = max(WindowChrome.clearance,
                                              chrome.topClearance(over: content.minX...content.maxX))
             }
-            if kind == .dock { layout.takeStrip(of: chrome, buttons: 8) }
+            if kind == .dock { layout.takeStrip(of: chrome) }
             if layout.kind == .dock {
                 // A clock beside the content still reaches into it by the clearance. One point more, so that rounding
                 // cannot put a card back inside it.
@@ -177,6 +178,8 @@ struct WorkoutHUDLayout: Equatable {
                     .max() ?? 0
             }
         }
+        // An ordinary iPhone's island is inside its safe area, and its layouts ignore it.
+        if chrome.shape != .phone { layout.hardware = chrome.occlusions.map(\.frame) }
         if layout.kind != .classic {
             layout.clock = chrome.clock
             layout.cutout = chrome.cutout
@@ -184,19 +187,15 @@ struct WorkoutHUDLayout: Equatable {
         return layout
     }
 
-    /// Gives `buttons` the largest stretch the occlusions leave of the strip. Where that cannot hold them at 44 pt they
-    /// stay off it, floating as on a window without one: no phone measured so far has so little.
-    private mutating func takeStrip(of chrome: WindowChrome, buttons: Int) {
-        guard let strip = chrome.strip else { return }
-        let x = strip.rect.midX - Self.controlButton / 2
-        dockStretch = chrome.freeSpans(over: x...x + Self.controlButton, margin: 0)
-            .max { $0.upperBound - $0.lowerBound < $1.upperBound - $1.lowerBound }
-        isMirrored = chrome.isMirrored
-        if (dockStrip(in: chrome.content.size)?.height ?? 0) < CGFloat(buttons) * Self.controlButton {
-            dockStretch = nil
-            isMirrored = false
+    /// Puts the buttons in the strip. A strip that cannot hold them clear of the hardware and the window's edges (no
+    /// measured phone's) leaves them floating, as on a window without one.
+    private mutating func takeStrip(of chrome: WindowChrome) {
+        column = chrome.dockColumn(count: Control.allCases.count, target: Self.controlButton, gap: Self.dockButtonGap)
+        guard column != nil else {
             if kind == .dock { kind = .classic }
+            return
         }
+        isMirrored = chrome.isMirrored
     }
 
     /// True for the two layouts that put every element in a place of its own.
@@ -242,9 +241,9 @@ struct WorkoutHUDLayout: Equatable {
     /// of a split, or the left half of a book. Nil means the whole screen, as on every ordinary iPhone.
     func overlayRoom(in size: CGSize) -> CGRect? {
         guard placesElements else { return nil }
-        // A book's room stops short of the buttons column, so the large overlays never cover it.
-        if kind == .book, let column = slots(in: size)?.buttons {
-            return CGRect(x: 0, y: 0, width: column.minX - 8, height: size.height)
+        // A book's room stops where its cards' does, short of a buttons column.
+        if kind == .book, let cards = slots(in: size)?.cardRoom {
+            return CGRect(x: 0, y: 0, width: cards.maxX, height: size.height)
         }
         return regions(in: size).controls
     }
@@ -351,20 +350,11 @@ struct WorkoutHUDLayout: Equatable {
         }
     }
 
-    /// The part of the strip the column may use, in the screen's space.
+    /// The strip's stretch that the column takes, in the screen's space.
     private func dockStrip(in size: CGSize) -> CGRect? {
-        guard let dockStretch else { return nil }
-        let window = windowSize(for: size)
-        var top = max(0, dockStretch.lowerBound - insets.top)
-        // Its end is the window's bottom, or the clearance above whatever stands lower in the strip.
-        var bottom = size.height + insets.bottom
-        if dockStretch.upperBound < window.height {
-            bottom = dockStretch.upperBound - insets.top - WindowChrome.clearance
-        }
-        // A short strip (a tent's) closes its gaps, so the clearance below a clock is kept here instead.
-        if top > 0, bottom - top < Self.dockColumnHeight { top = (top + WindowChrome.clearance).rounded(.up) }
-        return CGRect(x: isMirrored ? -insets.leading : size.width, y: top,
-                      width: isMirrored ? insets.leading : insets.trailing, height: max(0, bottom - top))
+        guard let column else { return nil }
+        return CGRect(x: isMirrored ? -insets.leading : size.width, y: column.minY - insets.top,
+                      width: isMirrored ? insets.leading : insets.trailing, height: column.height)
     }
 
     /// The whole screen; `tall` also takes the safe area above it, so the picture runs behind the clock, and a tent the
@@ -376,49 +366,31 @@ struct WorkoutHUDLayout: Equatable {
         return CGRect(x: 0, y: 0, width: size.width, height: size.height + (isTent ? insets.bottom : 0))
     }
 
-    /// The gap between the dock's buttons: the usual one, or what a short strip leaves for eight of them.
-    func dockGap(in size: CGSize) -> CGFloat {
-        guard kind == .dock, let strip = regions(in: size).dock, strip.height < Self.dockColumnHeight else {
-            return Self.dockButtonGap
-        }
-        // Seven gaps between the eight buttons, and one above and one below.
-        return max(0, (strip.height - 8 * Self.controlButton) / 9)
-    }
-
-    /// Centre of the edge toolbar. Classic tucks it against the trailing edge, a little further out when hidden; a
-    /// dock puts it in the strip below the top-bar controls. A split and a book put the buttons in `Slots`.
+    /// Centre of the edge toolbar. A dock or a book puts it in the strip, under the three top-bar controls; classic
+    /// tucks it against the trailing edge, a little further out when hidden.
     func toolbarCenter(in size: CGSize, isVisible: Bool) -> CGPoint {
-        switch kind {
-        case .classic, .split, .book:
-            return CGPoint(x: size.width - Self.edgeToolbarGap - (isVisible ? 22 : 14), y: size.height / 2 - 2)
-        case .dock:
-            let strip = regions(in: size).dock ?? .zero
-            let gap = dockGap(in: size)
-            // Below the padding and the three top-bar controls; five buttons and four gaps tall.
-            let top = strip.minY + gap + 3 * (Self.controlButton + gap)
-            return CGPoint(x: strip.midX, y: top + (5 * Self.controlButton + 4 * gap) / 2)
+        let docked = Control.toolbar.compactMap { dockedControlCenter($0, in: size) }
+        if let first = docked.first, let last = docked.last {
+            return CGPoint(x: first.x, y: (first.y + last.y) / 2)
         }
+        return CGPoint(x: size.width - Self.edgeToolbarGap - (isVisible ? 22 : 14), y: size.height / 2 - 2)
     }
 
-    /// Where the Close, sound and mic buttons sit when the strip takes them, as a centre in the screen's space.
-    /// Without a strip they stay in the bar, or in a split's or a book's row of buttons, and this returns nil.
-    func dockedControlCenter(_ control: TopBarControl, in size: CGSize) -> CGPoint? {
+    /// Where a button sits when the strip takes it, as a centre in the screen's space. Without a strip the buttons stay
+    /// in the bar and the side toolbar, or in a split's or a book's row of them, and this returns nil.
+    func dockedControlCenter(_ control: Control, in size: CGSize) -> CGPoint? {
         guard let strip = regions(in: size).dock else { return nil }
-        let gap = dockGap(in: size)
-        return CGPoint(x: strip.midX,
-                       y: strip.minY + gap + Self.controlButton / 2 + CGFloat(control.dockSlot) * (Self.controlButton + gap))
+        let pitch = Self.controlButton + Self.dockButtonGap
+        return CGPoint(x: strip.midX, y: strip.minY + Self.controlButton / 2 + CGFloat(control.rawValue) * pitch)
     }
 
-    enum TopBarControl: CaseIterable {
-        case close, speaker, microphone
+    /// The workout's buttons, in order down a strip and along a split's row. Every count of them comes from here.
+    enum Control: Int, CaseIterable {
+        case close, speaker, microphone, exerciseGuide, nextSet
 
-        var dockSlot: Int {
-            switch self {
-            case .close: return 0
-            case .speaker: return 1
-            case .microphone: return 2
-            }
-        }
+        /// The top bar's, then the side toolbar's.
+        static let topBar: [Control] = [.close, .speaker, .microphone]
+        static let toolbar: [Control] = [.exerciseGuide, .nextSet]
     }
 
     // MARK: Split and book slots
@@ -464,16 +436,17 @@ struct WorkoutHUDLayout: Equatable {
     private func bookSlots(in size: CGSize) -> Slots {
         let margin = Self.sideMargin
         let controls = regions(in: size).controls
-        let columnWidth = Self.controlButton
-        let columnX = controls.maxX - columnWidth
-        // Left of the buttons column, with a gap.
-        let textWidth = columnX - 8 - margin
-        let buttons = CGRect(x: columnX, y: 12, width: columnWidth, height: size.height - 24)
+        // Without a strip the buttons stand in a column by the fold, and everything else ends a gap short of it.
+        let buttons = column == nil
+            ? CGRect(x: controls.maxX - Self.controlButton, y: 12, width: Self.controlButton, height: size.height - 24)
+            : .zero
+        let rightEdge = column == nil ? buttons.minX - 8 : controls.maxX
+        let textWidth = rightEdge - margin
         let pause = CGRect(x: margin, y: size.height - 16 - Self.splitPrimarySize,
                            width: Self.splitPrimarySize, height: Self.splitPrimarySize)
         let barX = pause.maxX + 16
         let progress = CGRect(x: barX, y: pause.midY - Self.progressHeight / 2,
-                              width: max(0, columnX - 12 - barX), height: Self.progressHeight)
+                              width: max(0, rightEdge - 4 - barX), height: Self.progressHeight)
         // Room for the set line and the next line to stack when they don't fit on one row.
         let setLine = CGRect(x: barX, y: progress.minY - 6 - Self.bookSetLineHeight, width: progress.width,
                              height: Self.bookSetLineHeight)
@@ -482,9 +455,8 @@ struct WorkoutHUDLayout: Equatable {
         let measurements = CGRect(x: margin, y: pause.minY - 8 - 40, width: textWidth, height: 40)
         let countTop = chips.maxY + 4
         let count = CGRect(x: margin, y: countTop, width: 190, height: measurements.minY - 4 - countTop)
-        let tooHard = CGRect(x: count.maxX + 8, y: count.midY - 26, width: max(0, columnX - 8 - count.maxX - 8),
-                             height: 52)
-        let room = CGRect(x: 0, y: 12, width: columnX - 8, height: max(0, pause.minY - 8 - 12))
+        let tooHard = CGRect(x: count.maxX + 8, y: count.midY - 26, width: max(0, rightEdge - count.maxX - 8), height: 52)
+        let room = CGRect(x: 0, y: 12, width: rightEdge, height: max(0, pause.minY - 8 - 12))
         // On the stage, below the clock block and the cutout.
         let stage = regions(in: size).stage
         let belowClock = max(clockBottom, cutout?.maxY ?? 0) + 8 - insets.top

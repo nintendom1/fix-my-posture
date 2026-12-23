@@ -173,6 +173,7 @@ enum StoryStagingMath {
 enum StoryAccessibility {
     static let close = HomeAccessibility.closeStory
     static let history = "History"
+    static let back = "Back"
     static let skip = "Skip"
     static let continueHint = "Double tap to continue"
     /// On a laptop's flat half. VoiceOver skips it: the dialogue panel is the one way to advance.
@@ -231,6 +232,8 @@ struct StoryPlayerView<WorkoutStep: View>: View {
     /// True from the chooser's opening until the scene's next stage after it, so she goes straight from the size she has
     /// there to the scene's next, and not by way of the close-up.
     @State private var holdsZoom = false
+    /// The chooser's page while there is one, for the Back in the dock strip.
+    @State private var chooserPages: StoryChooserPages?
     @ScaledMetric(relativeTo: .title3) private var scaledDialogueHeight = StoryStagingMath.dialogueBaseHeight
 
     var body: some View {
@@ -238,9 +241,11 @@ struct StoryPlayerView<WorkoutStep: View>: View {
             ZStack(alignment: .topLeading) {
                 let layout = layout(in: proxy.size)
                 // Behind the pane, and laid out after it: she rises with the height the chooser turns out to have.
-                pane(layout).backgroundPreferenceValue(ChooserHeightKey.self, alignment: .topLeading) { height in
-                    let choices = ChoicesHeight(layout: layout, height: height)
+                pane(layout).backgroundPreferenceValue(ChooserKey.self, alignment: .topLeading) { chooser in
+                    let height = chooser.height
+                    let choices = ChoicesHeight(layout: layout, page: chooser.page, height: height)
                     // Her size is chosen for the tallest page so far, so going between pages never makes her pump.
+                    let _ = tallestChoices.show(choices)
                     let tallest = tallestChoices.height(atLeast: choices)
                     ZStack(alignment: .topLeading) {
                         flatHalf(layout)
@@ -395,6 +400,9 @@ struct StoryPlayerView<WorkoutStep: View>: View {
                 .padding(.top, frame.minY)
                 .offset(y: -layout.spriteRise(aspect: aspect, zoom: zoom, over: sheet))
                 .frame(width: layout.backdrop.width, height: layout.backdrop.height, alignment: .topLeading)
+                // A layer of her own for the clip to stand on. Without it the system draws the clip in her frame's place and
+                // leaves it there when a turn moves her, so she came back from a tent cut down the middle.
+                .compositingGroup()
                 .clipShape(BesideSheetClip(top: sheet.minY, span: layout.spriteSpanUnderSheet))
                 // With the sheet, which hides her cut edge all the way. With Reduce Motion both are there at once.
                 .animation(reduceMotion ? nil : fade, value: isAtMenu)
@@ -443,23 +451,26 @@ struct StoryPlayerView<WorkoutStep: View>: View {
     /// the chooser's page stay.
     private func pane(_ layout: StoryLayout) -> some View {
         StoryPane(layout: layout, isAtMenu: isAtMenu) {
-            controls
+            controls(layout)
             sheet(layout).layoutValue(key: StoryPane.PartKey.self, value: .sheet)
             text(layout).layoutValue(key: StoryPane.PartKey.self, value: .text)
             if isAtMenu {
                 menu
+                    .environment(\.storyChoicesFillTheirRegion, layout.choicesFillRegion)
                     .designAnchor("story.choices", role: .panel)
                     .background(GeometryReader { proxy in
-                        Color.clear.preference(key: ChooserHeightKey.self, value: proxy.size.height)
+                        Color.clear.preference(key: ChooserKey.self, value: ChooserKey.Value(height: proxy.size.height))
                     })
                     .offset(y: entrance.dialogueYOffset)
                     .opacity(entrance.dialogueOpacity)
                     .layoutValue(key: StoryPane.PartKey.self, value: .choices)
-                    .transition(reduceMotion ? .opacity.animation(fade) : .rising(from: layout.text.height))
+                    .transition(reduceMotion ? .opacity.animation(fade)
+                        : .growing(from: layout.text.height, down: layout.keepsTextAtMenu))
             }
         }
         // With Reduce Motion nothing slides: the sheet is at its new height at once and its contents cross-fade.
         .animation(reduceMotion ? nil : fade, value: isAtMenu)
+        .onPreferenceChange(ChooserPagesKey.self) { chooserPages = $0 }
     }
 
     /// The change between the text and what takes its place.
@@ -511,9 +522,10 @@ struct StoryPlayerView<WorkoutStep: View>: View {
         if case .failed(let message) = model.phase { problemPanel(message) } else { workoutStep() }
     }
 
-    /// Close, then the reading controls. At the workout step and on a broken scene only Close and History apply.
+    /// Close, then the reading controls. At the workout step and on a broken scene only Close and History apply, and in a
+    /// dock strip a Back on the chooser's list pages.
     @ViewBuilder
-    private var controls: some View {
+    private func controls(_ layout: StoryLayout) -> some View {
         controlButton(.close, "xmark", label: StoryAccessibility.close, id: "story.close",
                       cue: .menuBack) { asksToClose = true }
         if !isAtMenu {
@@ -523,6 +535,12 @@ struct StoryPlayerView<WorkoutStep: View>: View {
             }
             controlButton(.speed, "gauge.with.dots.needle.50percent", label: StoryAccessibility.speed(model.textSpeed),
                           id: "story.speed") { model.textSpeed = model.textSpeed.next }
+        } else if layout.stripBack != nil, let pages = chooserPages, pages.page != .root {
+            // Auto's place. VoiceOver has the Back beside the title, which every posture has, right before the page's name.
+            controlButton(.auto, "chevron.left", label: StoryAccessibility.back, id: "story.back", cue: nil) {
+                pages.back(animation: reduceMotion ? nil : fade, play: playCue)
+            }
+            .accessibilityHidden(true)
         }
         controlButton(.history, "text.bubble", label: StoryAccessibility.history, id: "story.history") {
             showsHistory = true
@@ -534,7 +552,7 @@ struct StoryPlayerView<WorkoutStep: View>: View {
     }
 
     private func controlButton(_ control: StoryControl, _ symbol: String, label: String, id: String,
-                               cue: SynthCue = .menuSelect, action: @escaping () -> Void) -> some View {
+                               cue: SynthCue? = .menuSelect, action: @escaping () -> Void) -> some View {
         TapButton(cue: cue, action: action) {
             Image(systemName: symbol)
                 .font(.system(size: 17, weight: .medium))
@@ -667,12 +685,13 @@ struct StoryPlayerView<WorkoutStep: View>: View {
         voiceOver.announce(line.spokenText)
     }
 
-    /// Only a height the chooser rests at counts, not one it passes through while its rows are measured.
+    /// Only a height the chooser rests at counts, not one it passes through while its rows are measured: that one is
+    /// replaced, and this task cancelled, before it gets to run.
     private func remember(_ choices: ChoicesHeight) async {
         guard isAtMenu, choices.height > 0 else { return }
-        try? await ActiveSleep.sleep(seconds: StoryLayout.growSeconds)
+        if !reduceMotion { try? await ActiveSleep.sleep(seconds: StoryLayout.growSeconds) }
         guard !Task.isCancelled, isAtMenu else { return }
-        tallestChoices.settled = ChoicesHeight(layout: choices.layout, height: tallestChoices.height(atLeast: choices))
+        tallestChoices.remember(choices)
     }
 
     private func playStages() async {
@@ -864,7 +883,7 @@ struct LineCut: Layout {
     ///
     /// Text that fits has all its room. Longer text ends between half and two thirds of the way down a line, where the
     /// letters show but are plainly cut, using `spill` if that shows more. Where only the first line would be left to
-    /// cut, it stays whole and the end fades instead.
+    /// cut, it stays whole and the end fades instead: the end of that line, if only empty rows show under it.
     static func end(of lines: [ClosedRange<CGFloat>], room: CGFloat, spill: CGFloat) -> (height: CGFloat, fade: CGFloat) {
         guard let first = lines.first, let last = lines.last, last.upperBound > room + 0.5 else { return (room, 0) }
         func depth(_ line: ClosedRange<CGFloat>, _ share: CGFloat) -> CGFloat {
@@ -874,7 +893,10 @@ struct LineCut: Layout {
         if let line = lines.dropFirst().last(where: { depth($0, 0.5) <= most }) {
             return (min(most, depth(line, 0.65)), 0)
         }
-        return (most, min(most, 0.35 * (first.upperBound - first.lowerBound)))
+        let fade = 0.35 * (first.upperBound - first.lowerBound)
+        let isEmptyBelow = lines.count > 1 && lines[1].lowerBound - first.upperBound > fade
+        let height = isEmptyBelow ? min(most, first.upperBound) : most
+        return (height, min(height, fade))
     }
 }
 
@@ -900,25 +922,31 @@ private struct BesideSheetClip: Shape {
     }
 }
 
-/// The chooser's height in one window: a height measured before a fold says nothing after it.
-private struct ChoicesHeight: Equatable { var layout: StoryLayout; var height: CGFloat }
+/// The height of one of the chooser's pages in one window: a height measured before a fold says nothing after it.
+private struct ChoicesHeight: Equatable { var layout: StoryLayout; var page: StoryWorkoutChooser.Page?; var height: CGFloat }
 
 /// The tallest the chooser has settled at since it opened. Not observed: it only ever repeats a height already drawn, so
 /// remembering one needs no new drawing.
 @MainActor
 private final class TallestChoices {
     var settled: ChoicesHeight?
+    private var shown: ChoicesHeight?
+
+    /// The last height a page had is its final one, so leaving it, for another page or for good, remembers that however
+    /// short the visit was.
+    func show(_ now: ChoicesHeight) {
+        if let shown, shown.height > 0, shown.page != now.page || now.height == 0 { remember(shown) }
+        shown = now
+    }
+
+    func remember(_ choices: ChoicesHeight) {
+        settled = ChoicesHeight(layout: choices.layout, page: choices.page, height: height(atLeast: choices))
+    }
 
     func height(atLeast now: ChoicesHeight) -> CGFloat {
         guard let settled, settled.layout == now.layout else { return now.height }
         return max(settled.height, now.height)
     }
-}
-
-/// The height of the chooser's box as drawn; 0 while reading.
-private struct ChooserHeightKey: SwiftUI.PreferenceKey {
-    static let defaultValue: CGFloat = 0
-    static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) { value = max(value, nextValue()) }
 }
 
 /// Places the player's parts at the rectangles `StoryLayout` plans, in the container's own coordinates. Only the
@@ -956,11 +984,12 @@ private struct StoryPane: Layout {
 }
 
 /// The part of the chooser the growing sheet has reached: its top is cut by what the sheet has yet to grow, so it never
-/// shows over the picture.
+/// shows over the picture. On a laptop it grows down from the buttons and its bottom is cut.
 private struct SheetReveal: Shape {
     var progress: CGFloat
     /// The height the sheet's box grows from.
     let start: CGFloat
+    let down: Bool
 
     var animatableData: CGFloat {
         get { progress }
@@ -970,7 +999,7 @@ private struct SheetReveal: Shape {
     func path(in rect: CGRect) -> Path {
         let hidden = (1 - progress) * max(0, rect.height - start)
         // Out to the sheet's edges, so the box keeps its shadow.
-        return Path(CGRect(x: rect.minX - StoryLayout.margin, y: rect.minY - StoryStagingMath.floorTopPadding + hidden,
+        return Path(CGRect(x: rect.minX - StoryLayout.margin, y: rect.minY - StoryStagingMath.floorTopPadding + (down ? 0 : hidden),
                            width: rect.width + 2 * StoryLayout.margin,
                            height: rect.height - hidden + StoryStagingMath.floorTopPadding + StoryLayout.margin))
     }
@@ -979,15 +1008,18 @@ private struct SheetReveal: Shape {
 private struct SheetRevealModifier: ViewModifier {
     let progress: CGFloat
     let start: CGFloat
+    let down: Bool
 
-    func body(content: Content) -> some View { content.clipShape(SheetReveal(progress: progress, start: start)) }
+    func body(content: Content) -> some View {
+        content.clipShape(SheetReveal(progress: progress, start: start, down: down))
+    }
 }
 
 private extension AnyTransition {
     /// Fades in at the pace the sheet grows from a box of this height.
-    static func rising(from start: CGFloat) -> AnyTransition {
-        .modifier(active: SheetRevealModifier(progress: 0, start: start),
-                  identity: SheetRevealModifier(progress: 1, start: start)).combined(with: .opacity)
+    static func growing(from start: CGFloat, down: Bool) -> AnyTransition {
+        .modifier(active: SheetRevealModifier(progress: 0, start: start, down: down),
+                  identity: SheetRevealModifier(progress: 1, start: start, down: down)).combined(with: .opacity)
     }
 }
 

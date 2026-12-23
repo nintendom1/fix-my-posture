@@ -114,12 +114,28 @@ enum DuoAuditManifest {
     @MainActor
     static func chooser(page: StoryWorkoutChooser.Page, longName: Bool, count: Int = 3) -> StoryWorkoutChooser {
         let exercises = (longName ? [longestExercise.displayName] : [])
-            + ["Shoulder Press", "Hammer Curl", "Air Squat"] + (4...12).map { "Exercise \($0)" }
+            + ["Shoulder Press", "Hammer Curl", "Air Squat"] + (4...30).map { "Exercise \($0)" }
         return StoryWorkoutChooser(
             today: StoryWorkoutEntry(title: "Today's Session", option: .todaySession),
             routines: routines,
             exercises: exercises.prefix(count).map { StoryWorkoutEntry(title: $0, option: .routine(UUID())) },
             page: page, onLaunch: { _ in }, onNotToday: {})
+    }
+
+    @MainActor
+    static func storyScreen(_ model: StoryPlayerModel, page: StoryWorkoutChooser.Page = .root,
+                            longName: Bool = false, count: Int = 3) -> AnyView {
+        AnyView(GeometryReader { proxy in
+            ZStack {
+                RePhaseColors.porcelain.ignoresSafeArea()
+                StoryPlayerView(model: model, safeInsets: proxy.safeAreaInsets, onClose: {}) {
+                    chooser(page: page, longName: longName, count: count)
+                }
+                .ignoresSafeArea()
+                // The sheet at its height at once, never on its way there.
+                .environment(\.reduceMotionRequest, true)
+            }
+        })
     }
 
     static func story() -> [ScreenState] {
@@ -134,17 +150,7 @@ enum DuoAuditManifest {
                     screen: "story", state: state, variant: variant, sizes: large, art: "story.sprite",
                     make: { _, _ in
                         let model = try storyModel(state: state, long: variant == "long")
-                        return AnyView(GeometryReader { proxy in
-                            ZStack {
-                                RePhaseColors.porcelain.ignoresSafeArea()
-                                StoryPlayerView(model: model, safeInsets: proxy.safeAreaInsets, onClose: {}) {
-                                    chooser(page: page, longName: variant == "longName")
-                                }
-                                .ignoresSafeArea()
-                                // The sheet at its height at once, never on its way there.
-                                .environment(\.reduceMotionRequest, true)
-                            }
-                        })
+                        return storyScreen(model, page: page, longName: variant == "longName")
                     },
                     required: { storyRequired($0, state: state) }))
             }
@@ -239,6 +245,12 @@ enum DuoAuditManifest {
                                              : ["entry0", "entry1", "entry2"]
         if state != "chooserRoot" {
             required.append(AuditRequirement(id: "story.workout.back", role: .control))
+            // The second Back, in the strip right under Close.
+            if chrome.strip != nil {
+                let slot = storyControlSlots(layout, sheet: sheet, fold: fold, ids: ["story.auto"])["story.auto"]
+                required.append(AuditRequirement(id: "story.back", role: .control, planned: slot.map(window), dock: true,
+                                                 clearOf: ["story.panel", "story.choices", "story.close", "story.history"]))
+            }
         }
         for button in buttons {
             required.append(AuditRequirement(id: "story.workout.\(button)", role: .control))
@@ -380,6 +392,29 @@ enum DuoAuditManifest {
                     required: { workoutRequired($0, state: state) }))
             }
         }
+        // The skip button's card, open over a set: the only workout state whose own text follows Dynamic Type.
+        states.append(ScreenState(
+            screen: "workout", state: "fan", variant: "base", sizes: large, settleSeconds: 0.5,
+            make: { fixture, _ in
+                // VoiceOver keeps it open, so no earlier cell's fan times out and publishes its layout into a later one.
+                AnyView(WorkoutCameraFixtures.screen(frameID: "camera-active", chrome: fixture.chrome,
+                                                     isVoiceOverRunning: { true }, fanStartsOpen: true))
+            },
+            required: { context in
+                var required = workoutRequired(context, state: "active")
+                var card = AuditRequirement(id: "camera.fan", role: .card)
+                card.clearOf = ["camera.primary", "camera.tool.nextSet"]
+                card.keepsEdgeMargin = true
+                required.append(card)
+                for choice in ["nextSet", "skipExercise", "changeExercise", "restartSet"] {
+                    var button = AuditRequirement(id: "camera.fan.\(choice)", role: .control)
+                    button.clearOf = ["camera.primary", "camera.tool.nextSet"]
+                    button.mayCover = ["camera.tooHard"]
+                    button.keepsEdgeMargin = true
+                    required += [button, AuditRequirement(id: "camera.fan.\(choice).label", role: .text)]
+                }
+                return required
+            }))
         return states
     }
 
@@ -394,8 +429,9 @@ enum DuoAuditManifest {
             point.map { window(CGRect(x: $0.x - side / 2, y: $0.y - side / 2, width: side, height: side)) }
         }
         let slots = layout.slots(in: size)
-        // A question card takes the side toolbar away; a split's and a book's row of buttons stays.
-        let showsToolbar = slots == nil && !["effort", "bonus", "tooHard"].contains(state)
+        // A question card takes the side toolbar away; a split's row and a book's column stay.
+        let isCard = ["effort", "bonus", "tooHard"].contains(state)
+        let showsToolbar = slots == nil ? !isCard : layout.column != nil
         required += [AuditRequirement(id: "camera.title", role: .text),
                      AuditRequirement(id: "camera.repCount", role: .text),
                      AuditRequirement(id: "camera.statePill", role: .text, optional: true, composite: true),
@@ -416,12 +452,12 @@ enum DuoAuditManifest {
                      AuditRequirement(id: "camera.primary", role: .control,
                                       planned: slots.map { window($0.pause) }, centreOnly: true)]
         if showsToolbar {
-            let centre = layout.kind == .dock ? layout.toolbarCenter(in: size, isVisible: true) : nil
+            let centre = layout.column != nil ? layout.toolbarCenter(in: size, isVisible: true) : nil
             required.append(AuditRequirement(id: "camera.toolbar", role: .other, planned: centred(centre),
                                              dock: true, centreOnly: true))
         }
-        // The column's buttons in the flow, or the eight along their slot (close, speaker and mic are listed above).
-        for tool in ["exerciseGuide", "restartSet", "nextSet", "changeExercise", "showMeasurements"]
+        // The column's buttons, or the row's along its slot (close, speaker and mic are listed above).
+        for tool in ["exerciseGuide", "nextSet"]
         where showsToolbar || slots != nil {
             required.append(AuditRequirement(id: "camera.tool.\(tool)", role: .control))
         }
@@ -504,13 +540,14 @@ enum DuoAuditManifest {
         let progress = ["progress.seeAll", "progress.workout.upperBody", "progress.workout.quickStrength",
                         "progress.workout.recent2", "progress.posture"]
         let rows = ["Spoken coaching", "Voice commands", "What you can say", "Rest between sets", "Music", "Effects",
-                    "Weight units", "Start by holding position", "Workout reminders", "Camera & framing",
+                    "Weight units", "Start by holding position", "Joint angles",
+                    "Workout reminders", "Camera & framing",
                     "Tilt warnings", "Posture display", "Privacy", "About & medical notice", "Acknowledgements",
                     "Developer diagnostics"]
         let settings = ["settings.done", "settings.slider.settingsMusicVolume",
                         "settings.slider.settingsEffectsVolume"] + rows.map { "settings.row.\($0)" }
         let switches = ["Spoken coaching", "Voice commands", "Music", "Effects", "Start by holding position",
-                        "Tilt warnings"].map { rowSwitch in
+                        "Joint angles", "Tilt warnings"].map { rowSwitch in
             var requirement = AuditRequirement(id: "settings.row.\(rowSwitch).switch", role: .control)
             requirement.within = "settings.row.\(rowSwitch)"
             requirement.isNativeSwitch = true

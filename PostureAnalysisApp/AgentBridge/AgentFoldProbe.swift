@@ -146,19 +146,18 @@ final class AgentFoldProbe {
         var result: [AgentJSON] = []
         if let preview = layer as? AVCaptureVideoPreviewLayer, let connection = preview.connection {
             let picture = preview.layerRectConverted(fromMetadataOutputRect: CGRect(x: 0, y: 0, width: 1, height: 1))
-            let outputs = preview.session?.outputs.flatMap(\.connections).map(\.videoRotationAngle) ?? []
+            // Never ask the session itself: a running one answers only under its own lock, and would stall the main thread.
             // What capture applied, and what the preview was allowed to follow: the stage fills by the latter.
             let applied = CameraRotationState.shared.applied(for: preview.session)
             let acknowledged = CameraRotationState.shared.acknowledged(for: preview.session)
+            let camera = CameraRotationState.shared.notedDevice(for: preview.session) as? AVCaptureDevice
             result.append(.object([
                 "appliedPicture": .string(applied.map { String(describing: $0.picture) } ?? "none"),
                 "acknowledgedPicture": .string(acknowledged.map { String(describing: $0.picture) } ?? "none"),
                 "angle": .double(Double(connection.videoRotationAngle)),
                 "mirrored": .bool(connection.isVideoMirrored),
-                "outputAngles": .array(outputs.map { .double(Double($0)) }),
-                "cameras": .array((preview.session?.inputs ?? []).compactMap {
-                    ($0 as? AVCaptureDeviceInput).map { .string($0.device.localizedName) }
-                }),
+                "outputAngles": .array(applied.map { [.double(Double($0.angle))] } ?? []),
+                "cameras": .array(camera.map { [.string($0.localizedName)] } ?? []),
                 "layer": rect(preview.convert(preview.bounds, to: window.layer)),
                 "picture": rect(preview.convert(picture, to: window.layer))
             ]))

@@ -11,10 +11,22 @@ struct WorkoutCameraScreen: View {
     @Environment(\.effectiveReduceMotion) private var reduceMotion
     @Environment(\.designAuditEnabled) private var designAuditEnabled
     @Environment(\.layoutDirection) private var layoutDirection
+    @Environment(\.playCue) private var playCue
     /// Where the parts go. A change of window shape moves them; it never rebuilds the screen.
     let layout: WorkoutHUDLayout
     /// An effort or bonus card is over the screen. The "Too hard?" offer is already in `state`.
     private let questionCardIsOpen: Bool
+    /// Cards, sheets and screens that the owner draws over this one, by name: a new one closes the fan.
+    private let openOverlays: Set<String>
+    private let isVoiceOverRunning: () -> Bool
+    private let isSwitchControlRunning: () -> Bool
+    @State private var isFanOpen: Bool
+    @State private var assistiveChanges = 0
+    /// What the fan offers as of the latest update, which a choice made from an older one is held to.
+    @State private var offeredNow: [WorkoutCameraControl] = []
+    @AccessibilityFocusState private var fanFocus: WorkoutFanFocus?
+    /// How long the fan stays open untouched, in active time.
+    private static let fanSeconds: Double = 6
     @State private var toolbarVisibility: EdgeToolbarVisibilityController
     @State private var confirmingEnd = false
     @State private var showingCameraViewPicker = false
@@ -22,14 +34,21 @@ struct WorkoutCameraScreen: View {
     init(state: WorkoutHUDViewState,
          scheduler: (any Scheduling)? = nil,
          isVoiceOverRunning: @escaping () -> Bool = { UIAccessibility.isVoiceOverRunning },
+         isSwitchControlRunning: @escaping () -> Bool = { UIAccessibility.isSwitchControlRunning },
          endNotice: String = "Your finished sets are saved to workout history.",
          layout: WorkoutHUDLayout = .classic,
          questionCardIsOpen: Bool = false,
+         openOverlays: Set<String> = [],
+         fanStartsOpen: Bool = false,
          onIntent: @escaping (WorkoutIntent) -> Void) {
         self.state = state
         self.endNotice = endNotice
         self.layout = layout
         self.questionCardIsOpen = questionCardIsOpen
+        self.openOverlays = openOverlays
+        self.isVoiceOverRunning = isVoiceOverRunning
+        self.isSwitchControlRunning = isSwitchControlRunning
+        _isFanOpen = State(initialValue: fanStartsOpen)
         self.onIntent = onIntent
         _toolbarVisibility = State(initialValue: EdgeToolbarVisibilityController(
             scheduler: scheduler,
@@ -102,7 +121,10 @@ struct WorkoutCameraScreen: View {
                     // The top row is wider than a closed screen or a split, and would widen the stack the dock's
                     // column is positioned in.
                     .frame(width: layout.kind == .dock ? geometry.size.width : nil)
+                }
 
+                // The side toolbar, and the strip's column where there is one. A split's row holds them all.
+                if slots == nil || layout.column != nil {
                     dockColumn(in: geometry.size)
                 }
 
@@ -128,6 +150,29 @@ struct WorkoutCameraScreen: View {
                 let _ = DesignAudit.publish("camera", layout, enabled: designAuditEnabled)
             }
             .frame(width: geometry.size.width, height: geometry.size.height)
+            .overlayPreferenceValue(WorkoutFanAnchors.self) { anchors in
+                fanLayer(anchors)
+            }
+            .preference(key: WorkoutFanIsOpen.self, value: isFanOpen)
+            // A fold or a turn, a new card or screen, and nothing left to offer each close the fan. A fold can also replace
+            // the title that the Camera view choices open from, so they close with it.
+            .onChange(of: layout) { _, _ in
+                closeFan()
+                showingCameraViewPicker = false
+            }
+            .onChange(of: geometry.size) { _, _ in closeFan() }
+            .onChange(of: overlaysInFront) { old, new in
+                if !new.isSubset(of: old) { closeFan() }
+            }
+            .onChange(of: fanChoices, initial: true) { _, choices in
+                offeredNow = choices
+                if choices.isEmpty { closeFan() }
+            }
+            .task(id: FanWait(isOpen: isFanOpen, assistiveChanges: assistiveChanges)) {
+                guard isFanOpen, !fanWaitsForAChoice else { return }
+                do { try await ActiveSleep.sleep(seconds: Self.fanSeconds) } catch { return }
+                if !fanWaitsForAChoice { closeFan() }
+            }
             // The view the layout was made for: its regions and slots are relative to this.
             .designAnchor("camera.container", role: .container)
             .environment(\.colorScheme, .light)
@@ -144,10 +189,15 @@ struct WorkoutCameraScreen: View {
                 .fullWidthSheet(background: RePhaseColors.porcelain, cornerRadius: 32, showsGrabber: false)
             }
             .onAppear { toolbarVisibility.onAppear() }
-            .onChange(of: hidesToolbar, initial: true) { _, hidden in toolbarVisibility.setSuspended(hidden) }
+            // An open fan holds the side toolbar, whose button it opens from.
+            .onChange(of: hidesToolbar || isFanOpen, initial: true) { _, held in toolbarVisibility.setSuspended(held) }
             .onDisappear { toolbarVisibility.disappear() }
             .onReceive(NotificationCenter.default.publisher(for: UIAccessibility.voiceOverStatusDidChangeNotification)) { _ in
                 toolbarVisibility.voiceOverStatusChanged()
+                assistiveChanges += 1
+            }
+            .onReceive(NotificationCenter.default.publisher(for: UIAccessibility.switchControlStatusDidChangeNotification)) { _ in
+                assistiveChanges += 1
             }
         }
     }
@@ -280,20 +330,17 @@ struct WorkoutCameraScreen: View {
         .padding(.horizontal, 16)
     }
 
-    /// The edge toolbar and, in a dock, Close, sound and mic above it. A dock's strip is a side of the hardware, and
-    /// `position` mirrors in a right-to-left language, so a dock places them left-to-right.
+    /// The edge toolbar and, where a strip holds them, Close, sound and mic above it. A strip is a side of the
+    /// hardware, and `position` mirrors in a right-to-left language, so its column is placed left-to-right.
     private func dockColumn(in size: CGSize) -> some View {
         ZStack {
             stripTopControls(in: size)
 
-            if !hidesToolbar {
+            // A book's cards open beside the strip, not over it, so its column stays.
+            if !hidesToolbar || layout.placesElements {
                 EdgeToolbar(isVisible: toolbarVisibility.isVisible || layout.pinsToolbar,
-                            canRestartSet: state.presentation.isSetInProgress,
-                            canAdvanceSet: state.presentation.canAdvanceSet,
-                            canSkipExercise: state.isFollowingPlan,
-                            canChangeExercise: state.exerciseOptions.count > 1,
-                            showsMeasurements: state.showsMeasurements,
-                            spacing: layout.dockGap(in: size),
+                            nextSet: nextSetButton,
+                            isFanOpen: isFanOpen,
                             onAction: sendControl,
                             onReveal: { toolbarVisibility.interact() })
                     .environment(\.layoutDirection, layoutDirection)
@@ -303,7 +350,91 @@ struct WorkoutCameraScreen: View {
                     .animation(reduceMotion ? nil : .easeInOut(duration: 0.18), value: toolbarVisibility.isVisible)
             }
         }
-        .environment(\.layoutDirection, layout.kind == .dock ? .leftToRight : layoutDirection)
+        .environment(\.layoutDirection, layout.column != nil ? .leftToRight : layoutDirection)
+    }
+
+    // MARK: The skip button's fan
+
+    private var fanChoices: [WorkoutCameraControl] {
+        WorkoutCameraControl.fanChoices(canAdvanceSet: state.presentation.canAdvanceSet,
+                                        isFollowingPlan: state.isFollowingPlan,
+                                        exerciseCount: state.exerciseOptions.count,
+                                        isSetInProgress: state.presentation.isSetInProgress)
+    }
+
+    private var overlaysInFront: Set<String> {
+        var open = openOverlays
+        if questionCardIsOpen { open.insert("question") }
+        if state.tooHardOfferIsOpen { open.insert("tooHard") }
+        if state.visual.showsExerciseChooser { open.insert("chooser") }
+        if confirmingEnd { open.insert("end") }
+        if showingCameraViewPicker { open.insert("cameraView") }
+        return open
+    }
+
+    /// What the timer of an open fan starts over for.
+    private struct FanWait: Equatable {
+        let isOpen: Bool
+        let assistiveChanges: Int
+    }
+
+    /// Moving through the rows with VoiceOver or Switch Control takes longer than the fan's timer allows.
+    private var fanWaitsForAChoice: Bool { isVoiceOverRunning() || isSwitchControlRunning() }
+
+    private var nextSetButton: NextSetButton {
+        NextSetButton(isEnabled: !fanChoices.isEmpty, isExpanded: isFanOpen, focus: $fanFocus, onToggle: {
+            if isFanOpen {
+                closeFan(returningFocus: true)
+            } else {
+                toolbarVisibility.interact()
+                isFanOpen = true
+            }
+        }, onEscape: { closeFan(returningFocus: true) })
+    }
+
+    private func closeFan(returningFocus: Bool = false) {
+        guard isFanOpen else { return }
+        isFanOpen = false
+        if returningFocus { fanFocus = .button }
+    }
+
+    @ViewBuilder private func fanLayer(_ anchors: [WorkoutFanAnchors.Part: Anchor<CGRect>]) -> some View {
+        GeometryReader { screen in
+            if isFanOpen, !fanChoices.isEmpty, let anchor = anchors[.button] {
+                let button = screen[anchor]
+                let window = CGRect(origin: CGPoint(x: -layout.insets.leading, y: -layout.insets.top),
+                                    size: layout.windowSize(for: screen.size))
+                // Its own view, whole from the first frame: inside the growing card it would leave the buttons far from
+                // the card open to a quick tap.
+                WorkoutFanDismissLayer(button: button, window: window) { closeFan(returningFocus: true) }
+                    .transition(.identity)
+                WorkoutFan(choices: fanChoices,
+                           button: button,
+                           placement: layout.fanPlacement(button: button, pause: anchors[.pause].map { screen[$0] },
+                                                          title: anchors[.title].map { screen[$0] },
+                                                          in: screen.size),
+                           contentDirection: layoutDirection,
+                           focus: $fanFocus,
+                           onChoose: { choice in
+                               // Once, and only what still applies: the card can be tapped while it fades out, and
+                               // the set may have moved on under the finger.
+                               guard isFanOpen, offeredNow.contains(choice) else { return }
+                               TapButton<EmptyView>.fire(cue: .menuSelect, play: { playCue($0) }) {
+                                   closeFan(returningFocus: true)
+                                   sendControl(choice)
+                               }
+                           },
+                           onClose: { closeFan(returningFocus: true) })
+                    // The card grows out of the button's side of itself, in one piece.
+                    .transition(reduceMotion ? .opacity
+                                : .scale(scale: 0.3, anchor: UnitPoint(x: button.midX / screen.size.width,
+                                                                       y: button.midY / screen.size.height))
+                                    .combined(with: .opacity))
+            }
+        }
+        .animation(.easeOut(duration: 0.18), value: isFanOpen)
+        // The frames are the screen's own, which `position` and `offset` would mirror right to left.
+        .environment(\.layoutDirection, .leftToRight)
     }
 
     /// Close, sound and mic at their places in the strip, on a layout that has one.
@@ -326,6 +457,7 @@ struct WorkoutCameraScreen: View {
             toolbarVisibility.interact()
             confirmingEnd = true
         }
+        .fadedByFan(isFanOpen)
         .designAnchor("camera.close", role: .control)
     }
 
@@ -336,6 +468,7 @@ struct WorkoutCameraScreen: View {
                       accessibilityIdentifier: "workoutCoachVoiceButton") {
             sendControl(.coachMute)
         }
+        .fadedByFan(isFanOpen)
         .designAnchor("camera.speaker", role: .control)
     }
 
@@ -361,6 +494,7 @@ struct WorkoutCameraScreen: View {
                 }
             }
         }
+        .fadedByFan(isFanOpen)
         .designAnchor("camera.mic", role: .control)
     }
 
@@ -382,6 +516,7 @@ struct WorkoutCameraScreen: View {
                 titleLabel
             }
         }
+        .anchorPreference(key: WorkoutFanAnchors.self, value: .bounds) { [.title: $0] }
         .confirmationDialog("Camera view", isPresented: $showingCameraViewPicker, titleVisibility: .visible) {
             cameraViewChoice("Auto", preference: .auto)
             cameraViewChoice("Front", preference: .locked(.facing))
@@ -620,13 +755,12 @@ struct WorkoutCameraScreen: View {
                 .designAnchor("camera.setLine", role: .text)
                 .placed(in: slots.setLine, alignment: isSplit ? .center : .bottomLeading)
 
-            controlButtons(slots, in: size)
-                .designAnchor("camera.controlStrip")
-                .placed(in: slots.buttons)
-
-            // A book with a side strip keeps these three in it rather than in its panel.
-            ZStack { stripTopControls(in: size) }
-                .environment(\.layoutDirection, .leftToRight)
+            // A book with a side strip keeps its buttons there, as the same screen does when flat.
+            if layout.column == nil {
+                controlButtons(slots)
+                    .designAnchor("camera.controlStrip")
+                    .placed(in: slots.buttons)
+            }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
@@ -738,56 +872,38 @@ struct WorkoutCameraScreen: View {
         }
     }
 
-    /// Close, sound, mic, guide, restart, skip, change exercise and measurements, spread along their slot. The first
-    /// three are left out where the strip has them.
-    private func controlButtons(_ slots: WorkoutHUDLayout.Slots, in size: CGSize) -> some View {
-        let topBar = layout.dockedControlCenter(.close, in: size) == nil
-            ? [AnyView(closeButton), AnyView(speakerButton), AnyView(micButton)] : []
-        let items: [AnyView] = topBar + [
-            AnyView(toolbarButton("menu_book", label: "Exercise guide", control: .exerciseGuide)),
-            AnyView(toolbarButton("restart_alt", label: "Restart set", control: .restartSet,
-                                  enabled: state.presentation.isSetInProgress)),
-            AnyView(HUDIconButton(icon: "skip_next",
-                                  label: "Next set",
-                                  isEnabled: state.presentation.canAdvanceSet,
-                                  accessibilityIdentifier: "workoutToolbar.next_set") {
-                sendControl(.nextSet)
-            }
-            .contextMenu {
-                if state.isFollowingPlan {
-                    Button { sendControl(.skipExercise) } label: {
-                        Label("Skip to Next Exercise", systemImage: "forward.fill")
-                    }
-                }
-            }
-            .designAnchor("camera.tool.nextSet", role: .control)),
-            AnyView(toolbarButton("swap_horiz", label: "Change exercise", control: .changeExercise,
-                                  enabled: state.exerciseOptions.count > 1)),
-            AnyView(toolbarButton("straighten",
-                                  label: state.showsMeasurements ? "Hide measurements" : "Show measurements",
-                                  control: .showMeasurements, selected: state.showsMeasurements)),
-        ]
+    /// The buttons spread along their slot, for a split, or a book without a strip.
+    private func controlButtons(_ slots: WorkoutHUDLayout.Slots) -> some View {
+        let controls = WorkoutHUDLayout.Control.allCases
         let button = WorkoutHUDLayout.controlButton
         let horizontal = slots.buttonsAxis == .horizontal
         // Evenly spread along the slot, the first and last flush with its ends.
         return GeometryReader { box in
             let length = horizontal ? box.size.width : box.size.height
-            let pitch = (length - button) / CGFloat(items.count - 1)
-            ForEach(items.indices, id: \.self) { index in
-                let along = button / 2 + pitch * CGFloat(index)
-                items[index]
+            let pitch = (length - button) / CGFloat(controls.count - 1)
+            ForEach(controls, id: \.self) { control in
+                let along = button / 2 + pitch * CGFloat(control.rawValue)
+                rowButton(control)
                     .position(x: horizontal ? along : box.size.width / 2,
                               y: horizontal ? box.size.height / 2 : along)
             }
         }
     }
 
-    private func toolbarButton(_ icon: String, label: String, control: WorkoutCameraControl,
-                               enabled: Bool = true, selected: Bool = false) -> some View {
+    @ViewBuilder private func rowButton(_ control: WorkoutHUDLayout.Control) -> some View {
+        switch control {
+        case .close: closeButton
+        case .speaker: speakerButton
+        case .microphone: micButton
+        case .exerciseGuide:
+            toolbarButton("menu_book", label: "Exercise guide", control: .exerciseGuide).fadedByFan(isFanOpen)
+        case .nextSet: nextSetButton
+        }
+    }
+
+    private func toolbarButton(_ icon: String, label: String, control: WorkoutCameraControl) -> some View {
         HUDIconButton(icon: icon,
                       label: label,
-                      isSelected: selected,
-                      isEnabled: enabled,
                       accessibilityIdentifier: "workoutToolbar.\(label.lowercased().replacingOccurrences(of: " ", with: "_"))") {
             sendControl(control)
         }
@@ -893,6 +1009,7 @@ struct WorkoutCameraScreen: View {
         .disabled(state.presentation.primaryAction == nil)
         .accessibilityLabel(state.presentation.primaryActionLabel ?? "Workout complete")
         .accessibilityIdentifier("workoutPrimaryButton")
+        .anchorPreference(key: WorkoutFanAnchors.self, value: .bounds) { [.pause: $0] }
         .designAnchor("camera.primary", role: .control)
     }
 

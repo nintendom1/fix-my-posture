@@ -677,6 +677,11 @@
 		A10000012B00000000013093 /* HardwareClearance.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000012B00000000013093 /* HardwareClearance.swift */; };
 		A10000012B00000000013094 /* HardwareClearanceTests.swift in TestSources */ = {isa = PBXBuildFile; fileRef = B10000012B00000000013094 /* HardwareClearanceTests.swift */; };
 		A10000012B00000000013095 /* SettingsRowTapTests.swift in TestSources */ = {isa = PBXBuildFile; fileRef = B10000012B00000000013095 /* SettingsRowTapTests.swift */; };
+		A10000012B00000000013096 /* WorkoutButtonsTests.swift in TestSources */ = {isa = PBXBuildFile; fileRef = B10000012B00000000013096 /* WorkoutButtonsTests.swift */; };
+		A10000012B00000000013097 /* StoryChooserBackTests.swift in TestSources */ = {isa = PBXBuildFile; fileRef = B10000012B00000000013097 /* StoryChooserBackTests.swift */; };
+		A10000012B00000000013098 /* FingerTap.swift in TestSources */ = {isa = PBXBuildFile; fileRef = B10000012B00000000013098 /* FingerTap.swift */; };
+		A10000012B00000000013099 /* WorkoutFan.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000012B00000000013099 /* WorkoutFan.swift */; };
+		A10000012B00000000013100 /* WorkoutFanTests.swift in TestSources */ = {isa = PBXBuildFile; fileRef = B10000012B00000000013100 /* WorkoutFanTests.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -1362,6 +1367,11 @@
 		B10000012B00000000013093 /* HardwareClearance.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HardwareClearance.swift; sourceTree = "<group>"; };
 		B10000012B00000000013094 /* HardwareClearanceTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HardwareClearanceTests.swift; sourceTree = "<group>"; };
 		B10000012B00000000013095 /* SettingsRowTapTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsRowTapTests.swift; sourceTree = "<group>"; };
+		B10000012B00000000013096 /* WorkoutButtonsTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WorkoutButtonsTests.swift; sourceTree = "<group>"; };
+		B10000012B00000000013097 /* StoryChooserBackTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StoryChooserBackTests.swift; sourceTree = "<group>"; };
+		B10000012B00000000013098 /* FingerTap.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FingerTap.swift; sourceTree = "<group>"; };
+		B10000012B00000000013099 /* WorkoutFan.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WorkoutFan.swift; sourceTree = "<group>"; };
+		B10000012B00000000013100 /* WorkoutFanTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WorkoutFanTests.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -1743,6 +1753,9 @@
 				B10000012B00000000013092 /* DuoAuditTests.swift */,
 				B10000012B00000000013094 /* HardwareClearanceTests.swift */,
 				B10000012B00000000013095 /* SettingsRowTapTests.swift */,
+				B10000012B00000000013096 /* WorkoutButtonsTests.swift */,
+				B10000012B00000000013097 /* StoryChooserBackTests.swift */,
+				B10000012B00000000013100 /* WorkoutFanTests.swift */,
 			);
 			path = Tests;
 			sourceTree = "<group>";
@@ -2026,6 +2039,7 @@
 				B10000012B00000000013089 /* DuoAuditKnownFailures.swift */,
 				B10000012B00000000013090 /* DuoAuditPhoneBaseline.swift */,
 				B10000012B00000000013091 /* DuoHardwareOverlay.swift */,
+				B10000012B00000000013098 /* FingerTap.swift */,
 			);
 			path = Support;
 			sourceTree = "<group>";
@@ -2264,6 +2278,7 @@
 				B10000012B00000000000472 /* TooHardOfferView.swift */,
 				B10000012B00000000013064 /* WorkoutHUDLayout.swift */,
 				B10000012B00000000013065 /* WorkoutStageView.swift */,
+				B10000012B00000000013099 /* WorkoutFan.swift */,
 			);
 			path = WorkoutCamera;
 			sourceTree = "<group>";
@@ -3195,6 +3210,7 @@
 				A10000012B00000000013082 /* FullWidthSheet.swift in Sources */,
 				A10000012B00000000013084 /* WindowChrome.swift in Sources */,
 				A10000012B00000000013093 /* HardwareClearance.swift in Sources */,
+				A10000012B00000000013099 /* WorkoutFan.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -3456,6 +3472,10 @@
 				A10000012B00000000013092 /* DuoAuditTests.swift in TestSources */,
 				A10000012B00000000013094 /* HardwareClearanceTests.swift in TestSources */,
 				A10000012B00000000013095 /* SettingsRowTapTests.swift in TestSources */,
+				A10000012B00000000013096 /* WorkoutButtonsTests.swift in TestSources */,
+				A10000012B00000000013097 /* StoryChooserBackTests.swift in TestSources */,
+				A10000012B00000000013098 /* FingerTap.swift in TestSources */,
+				A10000012B00000000013100 /* WorkoutFanTests.swift in TestSources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

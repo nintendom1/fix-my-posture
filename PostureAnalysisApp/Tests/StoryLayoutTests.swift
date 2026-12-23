@@ -85,7 +85,8 @@ final class StoryLayoutTests: XCTestCase {
         XCTAssertEqual(story(DuoPostures.flat, 170), story(DuoPostures.book, 170), "flat and half open look the same")
     }
 
-    /// The chooser is the same sheet grown upward: same x, width and bottom edge, never past 55% of its region or under
+    /// The chooser is the same sheet grown upward: same x, width and bottom edge, never past 55% of its region (but as
+    /// tall as it needs beside her) or under
     /// what the system puts at the top, never in the strip, and never on a button.
     func testTheChooserIsTheSameSheetGrownUpward() {
         for entry in DuoPostures.all {
@@ -99,7 +100,9 @@ final class StoryLayoutTests: XCTestCase {
                         XCTAssertEqual(sheet.width, layout.panel.width, label)
                         XCTAssertEqual(sheet.maxY, entry.size.height, accuracy: 0.01, label)
                         XCTAssertLessThanOrEqual(sheet.minY, layout.panel.minY + 0.01, "\(label): it only grows")
-                        XCTAssertLessThanOrEqual(sheet.height, 0.55 * entry.size.height + 0.01, label)
+                        if !layout.choicesFillRegion {
+                            XCTAssertLessThanOrEqual(sheet.height, 0.55 * entry.size.height + 0.01, label)
+                        }
                         XCTAssertGreaterThanOrEqual(sheet.minY, chrome.topClearance(over: sheet.minX...sheet.maxX), label)
                         XCTAssertEqual(box.minY, sheet.minY + 12, accuracy: 0.01, label)
                         XCTAssertEqual(box.minX, layout.text.minX, accuracy: 0.01, label)
@@ -125,13 +128,44 @@ final class StoryLayoutTests: XCTestCase {
         }
     }
 
-    /// A laptop's chooser stands on the flat half: past the fold's margin, on the window's bottom edge, at most 55% of it.
+    /// Beside her the chooser grows up to 8 pt under the camera, or to the safe area where that is lower.
+    func testBesideHerTheChooserGrowsUpToTheCamera() {
+        for entry in [DuoPostures.flat, DuoPostures.book] {
+            let layout = story(entry, 170)
+            XCTAssertTrue(layout.choicesFillRegion)
+            assertEqual(layout.panel(choicesHeight: 5000), CGRect(x: 513.5, y: 70, width: 353.5, height: 599), entry.name)
+            assertEqual(layout.choices(height: 5000), CGRect(x: 531.5, y: 82, width: 317.5, height: 545), entry.name)
+            assertEqual(layout.choices(height: 240), CGRect(x: 531.5, y: 387, width: 317.5, height: 240), "\(entry.name) short")
+            var insets = entry.safeInsets
+            insets.top = 90
+            let lower = StoryLayout.make(container: entry.size, safeInsets: insets, scaledDialogueHeight: 170, chrome: entry.chrome)
+            XCTAssertEqual(lower.panel(choicesHeight: 5000).minY, 90, accuracy: 0.01, "\(entry.name): the safe area is lower")
+        }
+        let others = DuoPostures.all.filter { story($0, 170).choicesFillRegion }.map(\.name)
+        XCTAssertEqual(others, ["flat", "book", "laptop"], "every other posture keeps its cap")
+    }
+
+    /// The strip's Back has Auto's place, and exists only where there is a strip.
+    func testTheStripsBackStandsUnderClose() throws {
+        for entry in DuoPostures.all {
+            let layout = story(entry, 170)
+            guard entry.chrome.strip != nil else { XCTAssertNil(layout.stripBack, entry.name); continue }
+            let back = try XCTUnwrap(layout.stripBack, entry.name)
+            XCTAssertEqual(back, layout.place(.auto, over: layout.panel, atMenu: false), entry.name)
+            XCTAssertEqual(back.minY, layout.place(.close, over: layout.panel, atMenu: true).maxY + layout.columnGap,
+                           accuracy: 0.01, entry.name)
+        }
+    }
+
+    /// A laptop's chooser has the flat half: from under the buttons down to the usual bottom margin, and a short one hangs
+    /// from the buttons.
     func testTheLaptopsChooserStandsOnTheFlatHalf() {
         let layout = story(DuoPostures.laptop, 170)
         XCTAssertTrue(layout.keepsTextAtMenu)
         assertEqual(layout.choicesRegion, CGRect(x: 0, y: 495.5, width: 669, height: 455.5), "the flat half")
-        assertEqual(layout.choices(height: 5000), CGRect(x: 18, y: 712.475, width: 633, height: 196.525), "capped")
-        assertEqual(layout.choices(height: 178), CGRect(x: 18, y: 731, width: 633, height: 178), "as tall as its content")
+        assertEqual(layout.choices(height: 5000), CGRect(x: 18, y: 567.5, width: 633, height: 341.5), "all of it")
+        assertEqual(layout.choices(height: 5000), layout.pad, "the tap pad's place")
+        assertEqual(layout.choices(height: 178), CGRect(x: 18, y: 567.5, width: 633, height: 178), "as tall as its content")
         assertEqual(layout.panel(choicesHeight: 178), layout.panel, "the line's sheet stays")
     }
 
@@ -304,10 +338,12 @@ final class StoryLayoutTests: XCTestCase {
             XCTAssertEqual(end.fade, fade, accuracy: 0.01, "\(room) + \(spill)")
         }
         XCTAssertEqual(LineCut.end(of: [], room: 90, spill: 12).height, 90, "nothing to read")
-        // An empty second row is no line: the first stays whole and fades, or the third is cut.
+        // An empty second row is no line: the end is the first line's, faded, or the third is cut.
         let gap = [lines[0], lines[2], lines[3]]
-        XCTAssertEqual(LineCut.end(of: gap, room: 120, spill: 12).height, 132)
-        XCTAssertEqual(LineCut.end(of: gap, room: 120, spill: 12).fade, 21, accuracy: 0.01)
+        for (room, height) in [(CGFloat(120), CGFloat(60)), (100, 60), (52, 60), (40, 52)] {
+            XCTAssertEqual(LineCut.end(of: gap, room: room, spill: 12).height, height, accuracy: 0.01, "\(room)")
+            XCTAssertEqual(LineCut.end(of: gap, room: room, spill: 12).fade, 21, accuracy: 0.01, "\(room)")
+        }
         XCTAssertEqual(LineCut.end(of: gap, room: 160, spill: 0).height, 159, accuracy: 0.01)
     }
 

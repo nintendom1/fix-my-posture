@@ -193,7 +193,9 @@ struct SettingsScreen: View {
     }
 
     private var workoutGroup: some View {
-        settingsGroup(title: "Workout", titleAnchor: "settings.workoutGroup") {
+        settingsGroup(title: "Workout", titleAnchor: "settings.workoutGroup",
+                      footer: "Joint angles shows each side's joint angle and rep position, the weight, "
+                          + "and your last rep's form readings during a workout.") {
             SettingsRow(
                 icon: "scale",
                 title: "Weight units",
@@ -212,6 +214,15 @@ struct SettingsScreen: View {
                 showsSeparator: true
             )
             .designAnchor("settings.startByHolding")
+
+            SettingsRow(
+                icon: "straighten",
+                title: "Joint angles",
+                iconColor: workoutOrange,
+                toggle: binding(\.showsJointAngles),
+                showsSeparator: true
+            )
+            .designAnchor("settings.jointAngles")
 
             SettingsRow(
                 icon: "notifications",

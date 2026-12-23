@@ -390,6 +390,28 @@ final class DuoAuditTests: XCTestCase {
         XCTAssertEqual(ids, expected)
     }
 
+    /// A tent's squeezed column started 2.7 pt from the screen's top edge, and no rule said so.
+    func testAButtonNearTheWindowsEdgeIsFound() throws {
+        let chrome = try XCTUnwrap(DuoPostureFixtures.named("tentRight")).chrome
+        let strip = try XCTUnwrap(chrome.strip)
+        let x = strip.rect.midX - 22
+        func record(_ x: CGFloat, _ y: CGFloat) -> DesignAnchorRecord {
+            DesignAnchorRecord(frame: CGRect(x: x, y: y, width: 44, height: 44), role: .control, planned: nil, count: 1,
+                               text: nil, scroll: nil)
+        }
+        let records = ["clear": record(x, 20), "top": record(x, 2.7), "side": record(x + 8, 120),
+                       "homeIndicator": record(x, 400),
+                       // In the content, where nothing is a dock button.
+                       "elsewhere": record(20, 2)]
+        let ids = Set(DuoAudit.violations(
+            records: records, scrolls: [:],
+            required: records.keys.sorted().map { AuditRequirement(id: $0, role: .control) },
+            chrome: chrome, isHandheld: false, isAccessibilitySize: false
+        ).map(\.id).filter { $0.counterpart == "edge" })
+        XCTAssertEqual(ids, [ViolationID("R4", "top", "edge"), ViolationID("R4", "side", "edge"),
+                             ViolationID("R4", "homeIndicator", "edge")])
+    }
+
     /// What the audit used to miss: a control nothing requires, a small target's waiver hiding that it left the window,
     /// a target its scroll view can never show, and text with nothing to measure it by.
     func testTheAuditCatchesDefectsItUsedToMiss() throws {
@@ -579,8 +601,8 @@ final class DuoAuditTests: XCTestCase {
                            height: chrome.size.height - chrome.safeInsets.top - chrome.safeInsets.bottom)
         finite(hud.regions(in: local), "hud.regions")
         if let slots = hud.slots(in: local) { finite(slots, "hud.slots") }
-        if hud.kind == .dock {
-            let controls = WorkoutHUDLayout.TopBarControl.allCases.compactMap { control -> (String, CGRect)? in
+        if hud.column != nil {
+            let controls = WorkoutHUDLayout.Control.allCases.compactMap { control -> (String, CGRect)? in
                 hud.dockedControlCenter(control, in: local).map {
                     ("\(control)", CGRect(x: $0.x - 22 + chrome.safeInsets.leading, y: $0.y - 22 + chrome.safeInsets.top,
                                           width: 44, height: 44))
@@ -699,6 +721,8 @@ final class DuoAuditTests: XCTestCase {
         func checkPage(_ label: String) {
             XCTAssertNotNil(registry.records["story.workout.entry11"], "\(label): still Quick Start's twelve")
             XCTAssertNil(registry.records["story.workout.today"], "\(label): not the first page")
+            let layout = registry.layouts["story"] as? StoryLayout
+            XCTAssertEqual(registry.records["story.back"]?.frame, layout?.stripBack, "\(label): the strip's Back")
         }
 
         let scroll = try chooserScroll("start")
@@ -745,6 +769,206 @@ final class DuoAuditTests: XCTestCase {
         }
     }
 
+    // MARK: Turned like fresh
+
+    private struct NeverRested: Error, CustomStringConvertible { let description: String }
+
+    /// The screen once it is at rest: drawn, and exactly the same a tenth of a second later. Throws where that never comes.
+    /// Every audited screen does rest: Reduce Motion stops the workout's ghost, and no layout here moves by itself.
+    private func rested(_ screen: TurningScreen, _ label: String, attempts: Int = 40) throws -> [UInt8] {
+        var isDrawn = false
+        var last = try picture(screen.window)
+        for _ in 0..<attempts {
+            screen.settle(for: 0.1)
+            let now = try picture(screen.window)
+            isDrawn = stride(from: 0, to: now.count, by: 404).contains { now[$0] != now[0] }
+            if isDrawn, now == last { return now }
+            last = now
+        }
+        throw NeverRested(description: "\(label): \(isDrawn ? "never came to rest" : "was never drawn")")
+    }
+
+    /// Two blank windows are alike, so a blank one must fail and not count as a match.
+    func testABlankScreenIsNotAtRest() throws {
+        let state = try XCTUnwrap(DuoAuditManifest.story().first)
+        let blank = try TurningScreen(state, in: XCTUnwrap(DuoPostureFixtures.named("closed")), content: AnyView(Color.white.ignoresSafeArea()))
+        defer { blank.close() }
+        XCTAssertThrowsError(try rested(blank, "blank closed", attempts: 5)) { XCTAssertEqual("\($0)", "blank closed: was never drawn") }
+    }
+
+    /// The pictures show an animation on its way, so a screen that keeps moving is not at rest.
+    func testAMovingScreenIsNotAtRest() throws {
+        let state = try XCTUnwrap(DuoAuditManifest.story().first)
+        let screen = try TurningScreen(state, in: XCTUnwrap(DuoPostureFixtures.named("closed")), content: AnyView(Color.white.ignoresSafeArea()))
+        defer { screen.close() }
+        let dot = UIView(frame: CGRect(x: 0, y: 100, width: 60, height: 60))
+        dot.backgroundColor = .black
+        screen.window.addSubview(dot)
+        let slide = CABasicAnimation(keyPath: "position.x")
+        slide.fromValue = 30
+        slide.toValue = 400
+        slide.duration = 7
+        slide.repeatCount = .infinity
+        dot.layer.add(slide, forKey: "slide")
+        XCTAssertThrowsError(try rested(screen, "moving closed", attempts: 5)) {
+            XCTAssertEqual("\($0)", "moving closed: never came to rest")
+        }
+    }
+
+    /// Auto left on in the app would move the story on during a walk.
+    func testTheTurningScreensIgnoreTheSavedAuto() throws {
+        let saved = UserDefaults.standard.object(forKey: "story.autoAdvance")
+        UserDefaults.standard.set(true, forKey: "story.autoAdvance")
+        defer { UserDefaults.standard.set(saved, forKey: "story.autoAdvance") }
+        let state = try XCTUnwrap(DuoAuditManifest.story().first), model = try DuoAuditManifest.storyModel(state: "line", long: false)
+        let screen = try TurningScreen(state, in: XCTUnwrap(DuoPostureFixtures.named("closed")), content: DuoAuditManifest.storyScreen(model))
+        XCTAssertFalse(model.isAutoOn)
+        screen.close()
+        let window = host(ChromeStoryHost(box: ChromeBox(chrome: DuoPostureFixtures.duo[0].chrome), model: model))
+        XCTAssertFalse(model.isAutoOn)
+        window.isHidden = true
+    }
+
+    /// One audit screen in a running window that is folded and turned as the phone does it: the window's size, its safe
+    /// area and its hardware change one after the other, each with a layout of its own.
+    @MainActor
+    private final class TurningScreen {
+        let window: TurningWindow
+        private let state: ScreenState
+        private let box: TurnBox
+        private let previousKey: UIWindow?
+
+        init(_ state: ScreenState, in fixture: PostureFixture, content: AnyView? = nil) throws {
+            self.state = state
+            previousKey = UIApplication.shared.connectedScenes.compactMap { ($0 as? UIWindowScene)?.keyWindow }.first
+            box = TurnBox(chrome: fixture.chrome, content: try content ?? state.make(fixture, .large))
+            let scene = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first
+            window = try TurningWindow(windowScene: XCTUnwrap(scene))
+            window.insets = fixture.chrome.uiInsets
+            window.frame = CGRect(origin: .zero, size: fixture.chrome.size)
+            window.overrideUserInterfaceStyle = state.colorScheme == .dark ? .dark : .light
+            window.rootViewController = UIHostingController(rootView: TurnHost(box: box, colorScheme: state.colorScheme))
+            window.makeKeyAndVisible()
+            settle(for: 0.25)
+        }
+
+        /// - Parameter order: which of the six orders the three changes come in.
+        func turn(to fixture: PostureFixture, order: Int) throws {
+            let orders = [[0, 1, 2], [2, 1, 0], [1, 0, 2], [0, 2, 1], [1, 2, 0], [2, 0, 1]]
+            for step in orders[order % orders.count] {
+                switch step {
+                case 0: window.frame.size = fixture.chrome.size
+                case 1: window.insets = fixture.chrome.uiInsets
+                default:
+                    box.chrome = fixture.chrome
+                    // The workout's fixture is a picture of one posture, so it is made again; every other screen lives on.
+                    if state.screen == "workout" { box.content = try state.make(fixture, .large) }
+                }
+                pass()
+            }
+        }
+
+        func settle(for seconds: Double) {
+            let end = Date(timeIntervalSinceNow: seconds)
+            repeat { pass() } while Date() < end
+        }
+
+        private func pass() {
+            window.pinSafeArea()
+            window.setNeedsLayout()
+            window.layoutIfNeeded()
+            window.rootViewController?.view.setNeedsLayout()
+            window.rootViewController?.view.layoutIfNeeded()
+            _ = RunLoop.main.run(mode: .default, before: Date(timeIntervalSinceNow: 0.01))
+        }
+
+        func close() {
+            window.rootViewController?.presentedViewController?.dismiss(animated: false)
+            window.isHidden = true
+            previousKey?.makeKey()
+        }
+    }
+
+    /// The turns, from closed: to each tent and back, then through the inner screen's postures and splits.
+    private static let turns = ["tentLeft", "closed", "tentRight", "closed", "laptop", "book", "laptop", "flat", "closed",
+                                "splitFlat", "splitLeft", "closed"]
+
+    /// Every screen of the audit, folded and turned while it runs, ends drawn exactly as a window opened in that posture.
+    /// Anchors cannot show this: they tell where a view was put, not what the system still draws of it.
+    /// - Parameter expecting: what a window opened in that posture shows, for a state that a turn ends; nil for the state.
+    private func checkTurns(_ states: [ScreenState],
+                            expecting: (ScreenState, PostureFixture) -> AnyView? = { _, _ in nil }) throws {
+        try withAnimations {
+            for (index, state) in states.enumerated() {
+                var expected: [String: [UInt8]] = [:]
+                for name in Set(Self.turns) {
+                    let fixture = try XCTUnwrap(DuoPostureFixtures.named(name))
+                    let fresh = try TurningScreen(state, in: fixture, content: expecting(state, fixture))
+                    expected[name] = try rested(fresh, "\(state.key), new in \(name)")
+                    fresh.close()
+                }
+                let screen = try TurningScreen(state, in: XCTUnwrap(DuoPostureFixtures.named("closed")))
+                defer { screen.close() }
+                var from = "closed", bad: [String] = []
+                for (turn, name) in Self.turns.enumerated() {
+                    try screen.turn(to: XCTUnwrap(DuoPostureFixtures.named(name)), order: turn + index)
+                    let off = difference(try XCTUnwrap(expected[name]), try rested(screen, "\(state.key), \(from) to \(name)"))
+                    if off > 20 { bad.append("\(from) to \(name): \(off) pixels") }
+                    from = name
+                }
+                XCTAssertTrue(bad.isEmpty, "\(state.key) is not drawn as a fresh window: \(bad.joined(separator: ", "))")
+            }
+        }
+    }
+
+    func testStoryTurnsLikeAFreshWindow() throws { try checkTurns(DuoAuditManifest.story().filter { $0.variant == "base" }) }
+    func testWorkoutTurnsLikeAFreshWindow() throws {
+        let states = DuoAuditManifest.workout().filter { $0.variant == "base" }
+        XCTAssertTrue(states.contains { $0.state == "fan" })
+        // A turn closes the skip button's card and leaves the set as it was.
+        try checkTurns(states) { state, fixture in
+            guard state.state == "fan" else { return nil }
+            return AnyView(WorkoutCameraFixtures.screen(frameID: "camera-active", chrome: fixture.chrome,
+                                                        isVoiceOverRunning: { true }))
+        }
+    }
+    /// Not the sheet: the system places it by the real scene, which a test's window does not turn.
+    /// On a simulated Duo that goes for the tab bar too, so this needs an ordinary iPhone, like the matrices.
+    func testOtherScreensTurnLikeAFreshWindow() throws {
+        try checkTurns((DuoAuditManifest.rating() + DuoAuditManifest.home() + DuoAuditManifest.complete()
+                        + DuoAuditManifest.roots()).filter { $0.variant == "base" })
+    }
+
+    /// The line after a turn: what the turn left wrong, a new line does not put right.
+    func testTheNextLineAfterATurnIsDrawnLikeAFreshWindow() throws {
+        let closed = try XCTUnwrap(DuoPostureFixtures.named("closed"))
+        let state = try XCTUnwrap(DuoAuditManifest.story().first { $0.state == "line" && $0.variant == "base" })
+        @MainActor func open() throws -> (TurningScreen, StoryPlayerModel) {
+            let model = try DuoAuditManifest.storyModel(state: "line", long: false)
+            return (try TurningScreen(state, in: closed, content: DuoAuditManifest.storyScreen(model)), model)
+        }
+        @MainActor func advance(_ screen: TurningScreen, _ model: StoryPlayerModel) throws -> [UInt8] {
+            XCTAssertTrue(model.tap())
+            model.revealAll()
+            XCTAssertEqual(model.line?.text, "The gym is quiet this early.")
+            return try rested(screen, "the next line")
+        }
+        try withAnimations {
+            let (fresh, freshModel) = try open()
+            let expected = try advance(fresh, freshModel)
+            fresh.close()
+            for tent in ["tentLeft", "tentRight"] {
+                for order in 0..<6 {
+                    let (screen, model) = try open()
+                    try screen.turn(to: XCTUnwrap(DuoPostureFixtures.named(tent)), order: order)
+                    try screen.turn(to: closed, order: order)
+                    XCTAssertLessThan(difference(expected, try advance(screen, model)), 20, "\(tent) and back, order \(order)")
+                    screen.close()
+                }
+            }
+        }
+    }
+
     // MARK: A fold during the sheet's growth
 
     /// The picture as it is now, animations and all: anchors only ever report where a view is going.
@@ -752,7 +976,9 @@ final class DuoAuditTests: XCTestCase {
         let format = UIGraphicsImageRendererFormat()
         format.scale = 1
         let image = UIGraphicsImageRenderer(size: window.bounds.size, format: format).image { _ in
-            window.drawHierarchy(in: window.bounds, afterScreenUpdates: false)
+            // Not the window's last drawing: on iOS 27 that one comes in two versions a shade apart in turn, though
+            // nothing on the screen moves.
+            window.drawHierarchy(in: window.bounds, afterScreenUpdates: true)
         }
         let cgImage = try XCTUnwrap(image.cgImage)
         var data = [UInt8](repeating: 0, count: cgImage.width * cgImage.height * 4)
@@ -766,6 +992,8 @@ final class DuoAuditTests: XCTestCase {
     /// How many pixels differ by more than a shade.
     private func difference(_ first: [UInt8], _ second: [UInt8]) -> Int {
         guard first.count == second.count else { return .max }
+        // Nearly always alike, and counting is slow in a debug build.
+        if first == second { return 0 }
         return stride(from: 0, to: first.count, by: 4).reduce(0) { sum, index in
             sum + ((0..<3).contains { abs(Int(first[index + $0]) - Int(second[index + $0])) > 6 } ? 1 : 0)
         }
@@ -787,7 +1015,7 @@ final class DuoAuditTests: XCTestCase {
 
     /// SwiftUI builds its accessibility tree only for an assistive technology or automation, and offers no public way to
     /// turn it on. Skips the test, saying so, where the private calls are gone.
-    private func withAutomation(_ body: @MainActor () throws -> Void) throws {
+    static func withAutomation(_ body: @MainActor () throws -> Void) throws {
         typealias Get = @convention(c) () -> Int32
         typealias Set = @convention(c) (Int32) -> Void
         guard let library = dlopen("/usr/lib/libAccessibility.dylib", RTLD_LAZY),
@@ -833,7 +1061,7 @@ final class DuoAuditTests: XCTestCase {
     func testHerCloseUpNeverPumps() throws {
         let scene = try XCTUnwrap(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
         let frames: [String: CGFloat] = ["closed": 447.5, "splitFlat": 441.5]
-        try withAnimations { try withAutomation {
+        try withAnimations { try Self.withAutomation {
             for posture in ["closed", "splitFlat"] {
                 let model = try firstRun()
                 let box = ChromeBox(chrome: try XCTUnwrap(DuoPostureFixtures.named(posture)).chrome)
@@ -883,11 +1111,73 @@ final class DuoAuditTests: XCTestCase {
         } }
     }
 
+    /// A look at a taller page shorter than the sheet's growth: she takes that page's size and keeps it on the way back,
+    /// and a chooser closed as quickly does not send her back to the close-up. With Reduce Motion on and off.
+    func testAQuickLookAtAPageDoesNotPumpHer() throws {
+        let scene = try XCTUnwrap(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
+        try withAnimations { try Self.withAutomation {
+            for (posture, reduceMotion) in [("closed", false), ("closed", true), ("splitFlat", false), ("splitFlat", true)] {
+                let label = "\(posture), Reduce Motion \(reduceMotion)"
+                @MainActor func open() throws -> (UIWindow, StoryPlayerModel) {
+                    let model = try firstRun()
+                    let box = ChromeBox(chrome: try XCTUnwrap(DuoPostureFixtures.named(posture)).chrome)
+                    box.page = .root
+                    let window = UIWindow(windowScene: scene)
+                    window.frame = CGRect(x: 0, y: 0, width: 951, height: 951)
+                    window.windowLevel = .alert
+                    window.rootViewController = UIHostingController(
+                        rootView: ChromeStoryHost(box: box, model: model, reduceMotion: reduceMotion))
+                    window.makeKeyAndVisible()
+                    return (window, model)
+                }
+                @MainActor func sizes(_ window: UIWindow, for seconds: Double) -> [CGFloat] {
+                    let end = Date(timeIntervalSinceNow: seconds)
+                    var sizes: [CGFloat] = []
+                    while Date() < end {
+                        RunLoop.main.run(until: Date(timeIntervalSinceNow: 0.015))
+                        sizes.append(drawnHeight(window.layer))
+                    }
+                    return sizes
+                }
+                @MainActor func press(_ name: String, in window: UIWindow) throws {
+                    let root = try XCTUnwrap(window.rootViewController?.view)
+                    XCTAssertTrue(try XCTUnwrap(element(name, in: root), name).accessibilityActivate())
+                }
+                @MainActor func neverGrows(_ sizes: [CGFloat], _ step: String) {
+                    let most = zip(sizes, sizes.dropFirst()).map { $1 - $0 }.max() ?? 0
+                    XCTAssertLessThanOrEqual(most, 0.5, "\(label), \(step): she never grows")
+                }
+                let (window, model) = try open()
+                defer { window.isHidden = true }
+                _ = sizes(window, for: 0.8)
+                _ = model.tap()
+                let first = try XCTUnwrap(sizes(window, for: 1).last)
+                try press("Quick Start", in: window)
+                let look = sizes(window, for: 0.1)
+                try press("Back", in: window)
+                let back = sizes(window, for: 1)
+                neverGrows(look + back, "a quick look")
+                try press("Quick Start", in: window)
+                let list = try XCTUnwrap(sizes(window, for: 1).last)
+                XCTAssertLessThan(list, first - 1, "\(label): the list needs her smaller")
+                XCTAssertEqual(try XCTUnwrap(back.last), list, accuracy: 0.5, "\(label): the size of the page she saw")
+
+                let (second, secondModel) = try open()
+                defer { second.isHidden = true }
+                _ = sizes(second, for: 0.8)
+                _ = secondModel.tap()
+                let opening = sizes(second, for: 0.1)
+                secondModel.completeWorkout(.rough)
+                neverGrows(opening + sizes(second, for: 1), "a quick close")
+            }
+        } }
+    }
+
     /// With Reduce Motion off, the phone is folded part way through the sheet's 0.35 s growth: as the chooser opens, and
     /// as Quick Start does. Everything ends at the new posture's planned rectangles, and the picture is the one a phone
     /// that was never folded shows.
     func testAFoldDuringTheSheetsGrowthSettlesOnTheNewPosture() throws {
-        try withAnimations { try withAutomation(foldDuringTheSheetsGrowth) }
+        try withAnimations { try Self.withAutomation(foldDuringTheSheetsGrowth) }
     }
 
     private func foldDuringTheSheetsGrowth() throws {
@@ -958,6 +1248,7 @@ final class DuoAuditTests: XCTestCase {
                         let isOnItsWay = layerFrames(window.layer).contains { frame in
                             frame.width > 200 && !(start + grown).contains {
                                 abs($0.minY - frame.minY) < 4 && abs($0.width - frame.width) < 4
+                                    && abs($0.height - frame.height) < 4
                             }
                         }
                         if isOnItsWay { caught = (window, box, model) }
@@ -1030,6 +1321,54 @@ final class DuoAuditTests: XCTestCase {
     }
 }
 
+/// A window whose safe area can change with it, as a turning phone's does.
+private final class TurningWindow: UIWindow {
+    var insets = UIEdgeInsets.zero
+    override var safeAreaInsets: UIEdgeInsets { insets }
+
+    /// Gives the content exactly these insets, whatever the simulator's own status bar adds.
+    func pinSafeArea() {
+        guard let controller = rootViewController else { return }
+        let actual = controller.view.safeAreaInsets, added = controller.additionalSafeAreaInsets
+        let wanted = UIEdgeInsets(top: insets.top - actual.top + added.top, left: insets.left - actual.left + added.left,
+                                  bottom: insets.bottom - actual.bottom + added.bottom,
+                                  right: insets.right - actual.right + added.right)
+        if wanted != added { controller.additionalSafeAreaInsets = wanted }
+    }
+}
+
+private extension WindowChrome {
+    var uiInsets: UIEdgeInsets {
+        UIEdgeInsets(top: safeInsets.top, left: safeInsets.leading, bottom: safeInsets.bottom, right: safeInsets.trailing)
+    }
+}
+
+@Observable
+private final class TurnBox {
+    var chrome: WindowChrome
+    var content: AnyView
+    init(chrome: WindowChrome, content: AnyView) {
+        self.chrome = chrome
+        self.content = content
+    }
+}
+
+private struct TurnHost: View {
+    let box: TurnBox
+    let colorScheme: ColorScheme
+
+    var body: some View {
+        box.content
+            .environment(\.dynamicTypeSize, .large)
+            .environment(\.motionPolicy, .reduced)
+            // The ghost never stops moving otherwise.
+            .environment(\.reduceMotionRequest, true)
+            .preferredColorScheme(colorScheme)
+            .windowChrome(box.chrome)
+            .defaultAppStorage(.untouched)
+    }
+}
+
 /// The posture a live host is in; changing it is folding or turning the phone.
 @Observable
 final class ChromeBox {
@@ -1049,14 +1388,25 @@ private struct ChromeStoryHost: View {
         let chrome = box.chrome
         ZStack(alignment: .topLeading) {
             StoryPlayerView(model: model, safeInsets: chrome.safeInsets, onClose: {}) {
-                DuoAuditManifest.chooser(page: box.page, longName: false, count: 12)
+                DuoAuditManifest.chooser(page: box.page, longName: false, count: 24)
             }
         }
         .frame(width: chrome.size.width, height: chrome.size.height)
         .windowChrome(chrome)
         .environment(\.reduceMotionRequest, reduceMotion)
+        .defaultAppStorage(.untouched)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .ignoresSafeArea()
+    }
+}
+
+private extension UserDefaults {
+    /// An empty store of its own, so what the app has saved, such as Auto, never moves a running screen on.
+    static var untouched: UserDefaults {
+        let name = "duo.audit.tests"
+        let store = UserDefaults(suiteName: name) ?? .standard
+        store.removePersistentDomain(forName: name)
+        return store
     }
 }
 

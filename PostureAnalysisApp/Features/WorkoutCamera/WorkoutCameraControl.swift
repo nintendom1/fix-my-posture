@@ -8,11 +8,21 @@ enum WorkoutCameraControl: Equatable {
     case nextSet
     case skipExercise
     case changeExercise
-    case showMeasurements
     case coachMute
     case microphone
     case voiceCommands
     case endWorkout
+
+    /// What the skip button's fan offers now, nearest the button first.
+    static func fanChoices(canAdvanceSet: Bool, isFollowingPlan: Bool, exerciseCount: Int,
+                           isSetInProgress: Bool) -> [WorkoutCameraControl] {
+        var choices: [WorkoutCameraControl] = []
+        if canAdvanceSet { choices.append(.nextSet) }
+        if isFollowingPlan { choices.append(.skipExercise) }
+        if exerciseCount > 1 { choices.append(.changeExercise) }
+        if isSetInProgress { choices.append(.restartSet) }
+        return choices
+    }
 
     static func intent(for control: WorkoutCameraControl,
                        presentation: WorkoutHUDPresentation) -> WorkoutIntent? {
@@ -23,7 +33,6 @@ enum WorkoutCameraControl: Equatable {
         case .nextSet: return .nextSet
         case .skipExercise: return .nextExercise
         case .changeExercise: return .changeExercise
-        case .showMeasurements: return .toggleMeasurements
         case .coachMute: return .toggleCoachMute
         case .microphone: return .microphoneTapped
         case .voiceCommands: return .showVoiceHelp

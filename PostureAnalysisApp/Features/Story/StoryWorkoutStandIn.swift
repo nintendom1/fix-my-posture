@@ -1,5 +1,28 @@
 import SwiftUI
 
+/// Which page of the chooser is open. The chooser owns it and hands it to the player, whose Back in the dock strip and
+/// the chooser's own beside the title then do one and the same thing.
+@MainActor @Observable
+final class StoryChooserPages {
+    private(set) var page: StoryWorkoutChooser.Page
+
+    init(_ page: StoryWorkoutChooser.Page) { self.page = page }
+
+    func open(_ next: StoryWorkoutChooser.Page) { page = next }
+
+    /// Back to the first page, with the sound of it. On it already nothing happens: a Back that is fading out still takes a
+    /// second quick tap.
+    func back(animation: Animation?, play: PlayCueAction) {
+        guard page != .root else { return }
+        play(.menuBack)
+        withAnimation(animation) { page = .root }
+    }
+}
+
+extension StoryChooserPages: Equatable {
+    nonisolated static func == (first: StoryChooserPages, second: StoryChooserPages) -> Bool { first === second }
+}
+
 /// The workout step's chooser, shown while the scene waits: Today's Session, a routine, Quick Start, today's unused
 /// workout, or "Not today". Every list has Back at its top, and the first page has "Never mind", which leaves the
 /// step without recording anything; both stay put while the choices scroll. The same on every iPhone: only the width it
@@ -17,9 +40,11 @@ struct StoryWorkoutChooser: View {
     let onNotToday: () -> Void
     var onNeverMind: () -> Void = {}
 
-    @State private var page = Page.root
+    @State private var pages: StoryChooserPages
     @Environment(\.effectiveReduceMotion) private var reduceMotion
     @Environment(\.dynamicTypeSize) private var typeSize
+    @Environment(\.storyChoicesFillTheirRegion) private var fillsRegion
+    @Environment(\.playCue) private var playCue
     /// Where the choices and ways out stand in the scrolling content, for cutting it part way through one.
     @State private var rows: [ClosedRange<CGFloat>] = []
     /// Three choices stand side by side only where each gets this much, more at larger text.
@@ -27,7 +52,8 @@ struct StoryWorkoutChooser: View {
 
     static let choiceHeight: CGFloat = 56
     static let gap: CGFloat = 10
-    /// A list shows at most three and a half rows, about as tall as the first page.
+    /// A list shows at most three and a half rows, about as tall as the first page, unless the chooser has a region of its
+    /// own to fill.
     private static let listHeight = 3.5 * choiceHeight + 3 * gap
 
     init(today: StoryWorkoutEntry? = nil, routines: [StoryWorkoutEntry] = [], exercises: [StoryWorkoutEntry] = [],
@@ -39,19 +65,21 @@ struct StoryWorkoutChooser: View {
         self.exercises = exercises
         self.unused = unused
         self.problem = problem
-        _page = State(initialValue: page)
+        _pages = State(initialValue: StoryChooserPages(page))
         self.onLaunch = onLaunch
         self.onUse = onUse
         self.onNotToday = onNotToday
         self.onNeverMind = onNeverMind
     }
 
+    private var page: Page { pages.page }
+
     var body: some View {
         // At the accessibility sizes the title and the ways out would leave the choices no room, so all of it scrolls.
         let scrollsAll = typeSize.isAccessibilitySize
         VStack(alignment: .leading, spacing: Self.gap) {
             if !scrollsAll { header }
-            CappedHeight(maximum: page == .root || scrollsAll ? .infinity : Self.listHeight, rows: rows) {
+            CappedHeight(maximum: page == .root || scrollsAll || fillsRegion ? .infinity : Self.listHeight, rows: rows) {
                 ScrollView {
                     VStack(alignment: .leading, spacing: Self.gap) {
                         if scrollsAll { header }
@@ -75,6 +103,8 @@ struct StoryWorkoutChooser: View {
         .padding(16)
         .modifier(ChooserBox())
         .rePhasePanel()
+        .preference(key: ChooserKey.self, value: ChooserKey.Value(page: page))
+        .preference(key: ChooserPagesKey.self, value: pages)
         .designAnchor("story.workout")
         .accessibilityElement(children: .contain)
         .accessibilityLabel(title)
@@ -90,7 +120,7 @@ struct StoryWorkoutChooser: View {
     @ViewBuilder
     private var headerParts: some View {
         if page != .root {
-            TapButton(cue: .menuBack, action: { open(.root) }) {
+            TapButton(cue: nil, action: { pages.back(animation: growth, play: playCue) }) {
                 Label("Back", systemImage: "chevron.left")
                     .font(HomeStyle.body.weight(.semibold))
                     .foregroundStyle(HomeStyle.ink)
@@ -127,7 +157,7 @@ struct StoryWorkoutChooser: View {
     }
 
     /// The sheet grows or shrinks to the page.
-    private func open(_ next: Page) { withAnimation(growth) { page = next } }
+    private func open(_ next: Page) { withAnimation(growth) { pages.open(next) } }
 
     private var growth: Animation? {
         reduceMotion ? nil : .easeInOut(duration: StoryLayout.growSeconds).freezingWhenInactive
@@ -193,6 +223,18 @@ struct StoryWorkoutChooser: View {
     }
 }
 
+private struct StoryChoicesFillTheirRegionKey: EnvironmentKey {
+    static let defaultValue = false
+}
+
+extension EnvironmentValues {
+    /// True where the chooser covers nothing (`StoryLayout.choicesFillRegion`): a list may be as long as the room there.
+    var storyChoicesFillTheirRegion: Bool {
+        get { self[StoryChoicesFillTheirRegionKey.self] }
+        set { self[StoryChoicesFillTheirRegionKey.self] = newValue }
+    }
+}
+
 /// The choices in rows of equal cells: three across where the width holds three of `minimumColumn` and their gaps, else
 /// one above the other.
 private struct ChoiceRows: Layout {
@@ -225,6 +267,28 @@ private struct ChoiceRows: Layout {
             subview.place(at: CGPoint(x: bounds.minX + frame.minX, y: bounds.minY + frame.minY),
                           proposal: ProposedViewSize(frame.size))
         }
+    }
+}
+
+/// The chooser's page, which it says itself, and its box's height as drawn, which the player measures; 0 while reading.
+struct ChooserKey: SwiftUI.PreferenceKey {
+    struct Value: Equatable {
+        var page: StoryWorkoutChooser.Page?
+        var height: CGFloat = 0
+    }
+
+    static let defaultValue = Value()
+    static func reduce(value: inout Value, nextValue: () -> Value) {
+        let next = nextValue()
+        value = Value(page: value.page ?? next.page, height: max(value.height, next.height))
+    }
+}
+
+/// The chooser's open page, for the player's Back in the dock strip; nil without a chooser.
+struct ChooserPagesKey: SwiftUI.PreferenceKey {
+    static let defaultValue: StoryChooserPages? = nil
+    static func reduce(value: inout StoryChooserPages?, nextValue: () -> StoryChooserPages?) {
+        value = value ?? nextValue()
     }
 }
 

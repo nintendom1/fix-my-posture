@@ -29,7 +29,8 @@ struct StoryLayout: Equatable {
     static let minimumShortDialogue: CGFloat = 118
     /// The text box's height on a laptop's upright half, which leaves her the rest of it.
     static let laptopDialogueHeight: CGFloat = 110
-    /// The most of its region's height the chooser's sheet takes; its content scrolls past that.
+    /// The most of its region's height the chooser's sheet takes; its content scrolls past that. Not where the chooser
+    /// covers nothing (`choicesFillRegion`).
     static let choicesShare: CGFloat = 0.55
     /// How long the sheet takes to grow between the text and the choices.
     static let growSeconds = 0.35
@@ -64,10 +65,13 @@ struct StoryLayout: Equatable {
     /// the top of a laptop's flat half.
     let controls: CGRect
     let controlsAxis: Axis
-    /// The large tap pad on a laptop's flat half, under the buttons; empty elsewhere.
+    /// The large tap pad on a laptop's flat half, under the buttons, and the most the chooser fills there; empty elsewhere.
     let pad: CGRect
     /// True on a laptop: the chooser has the flat half, so the last line stays up.
     let keepsTextAtMenu: Bool
+    /// True where the chooser covers nothing, so it may be as tall as its content and the room there: on a laptop's flat
+    /// half, and beside her when wide.
+    let choicesFillRegion: Bool
     /// Her eyes sit `spriteEyeShare` of the way from here to `spriteFloorTop`, where her art is cut: the sheet's top, or
     /// the window's bottom when she stands beside the sheet.
     let spriteSafeTop: CGFloat
@@ -138,10 +142,17 @@ struct StoryLayout: Equatable {
         let panel = CGRect(x: region.minX, y: region.maxY - panelHeight, width: region.width, height: panelHeight)
         let text = CGRect(x: panel.minX + margin, y: panel.minY + topPadding, width: max(0, panel.width - 2 * margin),
                           height: textBox)
-        // The chooser's sheet stays below what the system puts at the top of the window, and below a laptop's buttons.
+        // The chooser's sheet stays below what the system puts at the top of the window.
         let choices = choicesRegion ?? region
-        let highest = flatRow.map { $0.maxY + controlsGap }
-            ?? chrome.topClearance(over: region.minX...max(region.minX, region.maxX))
+        let highest = chrome.topClearance(over: region.minX...max(region.minX, region.maxX))
+        let choicesCap: CGFloat
+        if flatRow != nil {
+            choicesCap = topPadding + pad.height + edgePadding
+        } else if isWide {
+            choicesCap = choices.maxY - max(highest, safeInsets.top, WindowChrome.clearance)
+        } else {
+            choicesCap = min(choicesShare * choices.height, choices.maxY - highest)
+        }
         let isSideways = isWide || chrome.shape == .shortWide
         let row = CGRect(x: panel.minX + margin, y: panel.minY - controlsGap - controlsHeight,
                          width: max(0, panel.width - 2 * margin), height: controlsHeight)
@@ -150,11 +161,12 @@ struct StoryLayout: Equatable {
         let head = (stage.midX - stage.width / 4)...(stage.midX + stage.width / 4)
         return StoryLayout(
             container: container, backdrop: backdrop, stage: stage, panel: panel, text: text,
-            choicesRegion: choices, choicesCap: min(choicesShare * choices.height, choices.maxY - highest),
+            choicesRegion: choices,
+            choicesCap: choicesCap,
             choicesBottomPadding: edgePadding,
             controls: chrome.strip.map { column(in: $0.rect, chrome: chrome) } ?? flatRow ?? row,
             controlsAxis: chrome.strip == nil ? .horizontal : .vertical, pad: pad,
-            keepsTextAtMenu: choicesRegion != nil,
+            keepsTextAtMenu: choicesRegion != nil, choicesFillRegion: isWide || choicesRegion != nil,
             spriteSafeTop: safeTop,
             spriteFloorTop: isWide ? container.height : panel.minY,
             spriteEyeShare: isSideways ? wideEyeShare : 0.5,
@@ -219,14 +231,22 @@ struct StoryLayout: Equatable {
         return CGRect(origin: CGPoint(x: x, y: y), size: size)
     }
 
+    /// The chooser's second Back: a round button in the dock strip, right under Close, where Auto stands while reading.
+    /// Nil where there is no strip.
+    var stripBack: CGRect? {
+        controlsAxis == .vertical ? place(.auto, over: panel, atMenu: true) : nil
+    }
+
     // MARK: The sheet at the chooser
 
     /// The chooser's (or the failed scene's) box for content this tall: in the text box's place, never shorter than
-    /// it, and as tall as the sheet's cap lets it grow.
+    /// it, and as tall as the sheet's cap lets it grow. On a laptop it hangs from the buttons, so its title and choices
+    /// keep their place from page to page and what is spare is below them.
     func choices(height: CGFloat) -> CGRect {
         let tallest = choicesCap - StoryStagingMath.floorTopPadding - choicesBottomPadding
         let height = max(text.height, min(height, tallest))
-        return CGRect(x: choicesRegion.minX + Self.margin, y: choicesRegion.maxY - choicesBottomPadding - height,
+        let y = keepsTextAtMenu ? pad.minY : choicesRegion.maxY - choicesBottomPadding - height
+        return CGRect(x: choicesRegion.minX + Self.margin, y: y,
                       width: max(0, choicesRegion.width - 2 * Self.margin), height: height)
     }
 
