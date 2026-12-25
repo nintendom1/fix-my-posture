@@ -81,6 +81,7 @@ struct TapButton<Label: View>: View {
         } label: {
             label()
         }
+        .designAuditTapTarget()
     }
 
     static func fire(cue: SynthCue?, play: (SynthCue) -> Void, action: () -> Void) {

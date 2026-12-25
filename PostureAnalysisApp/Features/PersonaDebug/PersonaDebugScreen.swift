@@ -20,6 +20,7 @@ struct PersonaDebugScreen: View {
                 otherCandidates: viewModel.otherCandidates(for: trace),
                 viewModel: viewModel
             )
+            .fullWidthSheet()
         }
         .alert("Reset Persona?", isPresented: $isResetConfirmationPresented) {
             Button("Reset", role: .destructive) {
@@ -90,9 +91,7 @@ struct PersonaDebugScreen: View {
     }
 
     private var availabilityLabel: String {
-        if viewModel.loadError != nil { return "Content unavailable" }
-        if viewModel.status.isActive { return "Active" }
-        return viewModel.status.extraPersonableEnabled ? "Reminders off or Plain style" : "Inactive"
+        viewModel.status.availabilityLabel(contentLoadFailed: viewModel.loadError != nil)
     }
 
     private var sentSection: some View {

@@ -11,6 +11,7 @@ Native SwiftUI app for iPhone: camera-guided workouts with a story companion, an
 - Geometric posture measurements, baseline comparisons, and manual landmark editing.
 - Optional on-device workout reminders, including a notification character.
 - Live posture feedback from the front or rear camera.
+- Layouts for foldable iPhones ([Foldable iPhones](docs/foldable.md)).
 
 ## Requirements
 

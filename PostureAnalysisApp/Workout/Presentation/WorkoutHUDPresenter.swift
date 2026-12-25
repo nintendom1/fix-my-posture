@@ -142,6 +142,8 @@ struct WorkoutHUDInputs: Equatable {
     let cameraViewTag: String?
     /// Seconds left in a timed hold that is running or paused.
     let holdRemaining: TimeInterval?
+    /// The tilt cue's text; tent mode words it differently.
+    var tiltInstruction = PhoneTiltPolicy.message
 
     init(visual: WorkoutVisualInputs, exercise: WorkoutHUDExercise?, voiceCommandsAvailable: Bool,
          currentSetNumber: Int, currentSide: BodySide?, repCount: Int, repEventCount: Int,
@@ -450,7 +452,7 @@ enum WorkoutHUDPresenter {
         case .lost:
             return "Step back so both arms are in view"
         case .tilt:
-            return "The phone is tilted. Stand it upright."
+            return inputs.tiltInstruction
         case .complete:
             return nil
         }

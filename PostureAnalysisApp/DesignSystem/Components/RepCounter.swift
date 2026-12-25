@@ -31,7 +31,14 @@ struct RepCounter: View {
                     .foregroundStyle(CameraGlass.ink)
                     .contentTransition(.numericText())
                     .scaleEffect(repPulse ? 1.08 : 1, anchor: .bottomLeading)
-                    .designAnchor("camera.repCount")
+                    .designAnchor("camera.repCount", role: .text,
+                                  reference: Text(count)
+                                      .font(isResting
+                                            ? .system(size: 84, weight: .heavy, design: .rounded)
+                                            : Typography.repCounter)
+                                      .tracking(isResting ? -1.7 : -3)
+                                      .monospacedDigit(),
+                                  singleLine: true)
                     .accessibilityLabel(isResting ? "Rest countdown \(count)" : "\(count) reps")
 
                 if let target {

@@ -12,6 +12,7 @@ final class EdgeToolbarVisibilityController {
     @ObservationIgnored private let scheduler: any Scheduling
     @ObservationIgnored private let isVoiceOverRunning: () -> Bool
     @ObservationIgnored private var hideTask: (any Cancellable)?
+    @ObservationIgnored private var isSuspended = false
 
     init(scheduler: (any Scheduling)? = nil,
          isVoiceOverRunning: @escaping () -> Bool) {
@@ -26,6 +27,7 @@ final class EdgeToolbarVisibilityController {
 
     /// Called for any camera-screen interaction, including a toolbar button or the reveal handle.
     func interact() {
+        guard !isSuspended else { return }
         isVisible = true
         scheduleHide()
     }
@@ -40,13 +42,25 @@ final class EdgeToolbarVisibilityController {
         }
     }
 
+    /// While a question card shows, the screen leaves the toolbar out. Its state is held, so it comes back as it was,
+    /// with a fresh three seconds if it was showing.
+    func setSuspended(_ suspended: Bool) {
+        guard suspended != isSuspended else { return }
+        isSuspended = suspended
+        if suspended {
+            cancelHide()
+        } else if isVisible {
+            scheduleHide()
+        }
+    }
+
     func disappear() {
         cancelHide()
     }
 
     private func scheduleHide() {
         cancelHide()
-        guard !isVoiceOverRunning() else { return }
+        guard !isSuspended, !isVoiceOverRunning() else { return }
         hideTask = scheduler.schedule(after: Self.hideDelay) { [weak self] in
             guard let self else { return }
             self.hideTask = nil

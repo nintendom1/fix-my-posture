@@ -5,25 +5,15 @@ import SwiftUI
 /// the right when the companion is present; when she is away the gym is shown alone and the same text and button
 /// stay balanced. Direct Training does not depend on any of it.
 struct HomeCompanionHeroView<Header: View>: View {
-    /// Height of the hero below the status bar, 270-300 pt.
-    static var height: CGFloat { 285 }
-    /// How far the gym reaches above the hero, to run behind the status bar (the tallest is about 60 pt).
-    static var lift: CGFloat { 100 }
-    /// Height of the sprite inside it. The art ends at the waist, so its bottom edge sits on the hero's bottom edge.
-    static var spriteHeight: CGFloat { 255 }
-    /// Height of the picture when the hero stacks at accessibility text sizes.
-    static var stackedPictureHeight: CGFloat { 220 }
-
     let story: StoryHomeState
     let header: Header
     let onContinue: () -> Void
-
-    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
-    @Environment(\.effectiveReduceMotion) private var reduceMotion
+    /// Where the hero's parts stand, made by the screen from the window's shape.
+    let layout: HomeLayout
 
     var body: some View {
         Group {
-            if dynamicTypeSize.isAccessibilitySize {
+            if layout.stacksHero {
                 stacked
             } else {
                 overlaid
@@ -38,32 +28,28 @@ struct HomeCompanionHeroView<Header: View>: View {
             VStack(alignment: .leading, spacing: 0) {
                 header
                     .padding(.horizontal, HomeStyle.margin)
-                    .padding(.top, 4)
+                    .padding(.top, 4 + layout.headerClearance)
                 Spacer(minLength: 0)
-                HomeCycleRecordView(story: story)
-                    .padding(.horizontal, HomeStyle.margin)
-                    .openingLayer(3)
-                continueButton
-                    .padding(.horizontal, HomeStyle.margin)
-                    .padding(.top, 10)
-                    .padding(.bottom, 14)
-                    .openingLayer(1)
+                HomeHeroActions(story: story, onContinue: onContinue, stacked: false,
+                                compactsRecord: layout.compactsRecord)
             }
+            .padding(.horizontal, layout.sideInset)
+            // Sideways, the picture stands on the left and these take the column on the right.
+            .padding(.leading, layout.columnLeading)
         }
         .frame(maxWidth: .infinity)
-        .frame(height: Self.height, alignment: .top)
+        // Sideways the hero is only as tall as its content, so nothing sits between the heading and the Day strip.
+        .frame(height: layout.hugsHero ? nil : layout.heroHeight, alignment: .top)
         .background(alignment: .bottom) {
             // The gym runs up behind the status bar and the heading. The picture is taller than the hero by `lift`
             // and bottom aligned, so it overflows upward; the scroll view's own bounds (the screen top) trim it, and
             // nothing needs to know how tall the status bar is. It takes no touches.
-            GeometryReader { proxy in
-                ZStack(alignment: .bottom) {
-                    picture(width: proxy.size.width)
-                    scrims
-                }
-            }
-            .frame(height: Self.height + Self.lift)
-            .clipShape(Self.edge)
+            HomeHeroPicture(story: story, layout: layout)
+                .frame(width: layout.pictureWidth, height: layout.pictureHeight)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .clipShape(Self.edge)
+                .offset(x: -layout.pictureBleed)
+                .pinned(layout.pinsPicture)
             .allowsHitTesting(false)
             .openingLayer(1)
         }
@@ -73,20 +59,17 @@ struct HomeCompanionHeroView<Header: View>: View {
         VStack(alignment: .leading, spacing: HomeStyle.tightSpacing) {
             header
                 .padding(.horizontal, HomeStyle.margin)
-            GeometryReader { proxy in
-                picture(width: proxy.size.width)
-                    .overlay { scrims }
-            }
-            .frame(height: Self.stackedPictureHeight)
-            .clipShape(Self.edge)
+                .padding(.horizontal, layout.sideInset)
+                .padding(.leading, layout.columnLeading)
+            HomeHeroPicture(story: story, layout: layout)
+                .frame(width: layout.pictureWidth, height: layout.stackedPictureHeight)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .clipShape(Self.edge)
             .allowsHitTesting(false)
             .openingLayer(1)
-            HomeCycleRecordView(story: story)
-                .padding(.horizontal, HomeStyle.margin)
-                .openingLayer(3)
-            continueButton
-                .padding(.horizontal, HomeStyle.margin)
-                .openingLayer(1)
+            HomeHeroActions(story: story, onContinue: onContinue, stacked: true)
+                .padding(.horizontal, layout.sideInset)
+                .padding(.leading, layout.columnLeading)
         }
     }
 
@@ -95,15 +78,44 @@ struct HomeCompanionHeroView<Header: View>: View {
     private static var edge: UnevenRoundedRectangle {
         UnevenRoundedRectangle(bottomLeadingRadius: 24, bottomTrailingRadius: 24, style: .continuous)
     }
+}
 
-    /// The gym, and the sprite on the right when she is present. Pure picture: it takes no touches.
+extension View {
+    /// Keeps the view at the top of the window as the scroll view moves under it; with `false` it scrolls as usual.
+    fileprivate func pinned(_ isPinned: Bool) -> some View {
+        visualEffect { content, proxy in
+            content.offset(y: isPinned ? -proxy.frame(in: .global).minY : 0)
+        }
+    }
+}
+
+/// The gym, and the sprite on the right when she is present, under the scrims that carry the text. Pure picture: it
+/// takes no touches.
+struct HomeHeroPicture: View {
+    let story: StoryHomeState
+    let layout: HomeLayout
+
+    @Environment(\.effectiveReduceMotion) private var reduceMotion
+
+    var body: some View {
+        GeometryReader { proxy in
+            ZStack(alignment: .bottom) {
+                picture(width: proxy.size.width)
+                scrims
+            }
+        }
+    }
+
     private func picture(width: CGFloat) -> some View {
         ZStack(alignment: .bottomTrailing) {
             GymBackdrop(focus: 1, overlayOpacity: 0.2)
             if story.isCompanionPresent {
                 // Her face sits in the right half, clear of the heading on the left.
                 CompanionSpriteView(art: .full, expression: "smile")
-                    .frame(width: width * 0.6, height: Self.spriteHeight)
+                    .frame(width: width * layout.spriteWidthShare, height: layout.spriteHeight)
+                    .designAnchor("train.hero.sprite", role: .art)
+                    // Stacked, the button is under the picture, not over it.
+                    .padding(.bottom, layout.stacksHero ? 0 : layout.spriteRaise)
                     // She never pops: a fade with a small slide, or only the fade with Reduce Motion.
                     .transition(reduceMotion
                         ? .blurFade
@@ -149,6 +161,44 @@ struct HomeCompanionHeroView<Header: View>: View {
             endPoint: .bottom
         )
     }
+}
+
+/// The cycle record and the Continue Story button.
+struct HomeHeroActions: View {
+    let story: StoryHomeState
+    let onContinue: () -> Void
+    /// Stacked, they sit in flow; over the picture the button has room above and below it.
+    let stacked: Bool
+    var compactsRecord = false
+
+    /// The room under the button when it lies over the picture.
+    static let bottomPadding: CGFloat = 14
+
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+
+    var body: some View {
+        if stacked {
+            VStack(alignment: .leading, spacing: HomeStyle.tightSpacing) {
+                record
+                continueButton.padding(.horizontal, HomeStyle.margin).openingLayer(1)
+            }
+        } else {
+            VStack(alignment: .leading, spacing: 0) {
+                record
+                continueButton
+                    .padding(.horizontal, HomeStyle.margin)
+                    .padding(.top, 10)
+                    .padding(.bottom, Self.bottomPadding)
+                    .openingLayer(1)
+            }
+        }
+    }
+
+    private var record: some View {
+        HomeCycleRecordView(story: story, isCompact: compactsRecord)
+            .padding(.horizontal, HomeStyle.margin)
+            .openingLayer(3)
+    }
 
     private var continueButton: some View {
         // No cue of its own: the shell plays .storyContinue when the story opens.
@@ -168,6 +218,6 @@ struct HomeCompanionHeroView<Header: View>: View {
         .buttonStyle(.rePhasePrimary)
         .accessibilityIdentifier("home.continueStory")
         .accessibilityLabel(HomeAccessibility.continueStory(isTodayDone: story.isTodayDone))
-        .designAnchor("train.hero.continue")
+        .designAnchor("train.hero.continue", role: .control)
     }
 }

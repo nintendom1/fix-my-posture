@@ -303,7 +303,22 @@ final class WorkoutReminderAppDelegate: NSObject, UIApplicationDelegate, UNUserN
     ) -> Bool {
         UNUserNotificationCenter.current().delegate = self
         NotificationCategoryRegistrar.register()
+        // A foldable's answer arrives later, from its hinge; turning is then re-read.
+        MainActor.assumeIsolated { FoldableProbe.shared.onFoldable = { FoldableProbe.refreshSupportedOrientations() } }
         return true
+    }
+
+    /// From iOS 27 only a scene delegate can widen Info.plist's portrait. SwiftUI keeps running the scene; this adds
+    /// one answer to it.
+    func application(_ application: UIApplication, configurationForConnecting session: UISceneSession,
+                     options: UIScene.ConnectionOptions) -> UISceneConfiguration {
+        let configuration = UISceneConfiguration(name: session.configuration.name, sessionRole: session.role)
+        #if compiler(>=6.4)
+        if #available(iOS 27.1, *), session.role == .windowApplication {
+            configuration.delegateClass = TurningSceneDelegate.self
+        }
+        #endif
+        return configuration
     }
 
     /// Called only while the app is open. Without this, iOS delivers the notification silently.

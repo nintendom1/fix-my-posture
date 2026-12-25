@@ -85,6 +85,18 @@ Scenes name a **mood**, never a file.
 - To change where a mood starts, move that scene's `[music warmth]` line. `[music keep]` keeps the current track. The mood `silence` fades the music out.
 - Keep the table and the scenes in step: `StoryScenesTests` (app) and `ShippedStoryTests` (Narrative package) fail when a scene plays a mood that is not in `storyMoods`, or a mood names a file that is not shipped.
 
+## Developer actions
+
+Settings → Developer diagnostics has three story buttons. The bridge (`action` command) has `resetStory`, and `openScene` plays any scene.
+
+| Button | What it does | What it keeps |
+| --- | --- | --- |
+| Reset week | Ends the current week now, rates it, and starts the next at Day 1. | The whole story: scenes seen, ratings, her memory. Workouts. |
+| Next day | Treats today as the next story day: every stored day key moves back one. | Real workout dates and history. |
+| Reset story | Starts the story over: `StoryEvent.newPlaythrough` sets `StoryState()` and stamps `playthroughStartedAt`. Continue Story plays `first-run`; the saved visit (resume point) goes; her notification voice replans and is plain again. | Workouts, routines, posture history, persona, reminder settings and the Adaptive invitation. Workouts that started before the reset stay in history but `StoryProgress` never credits them to the new story, on any later launch either. |
+
+Dialogue history is not stored: `StoryPlayerModel.history` lives only while a scene is on screen.
+
 ## Tests
 
 - `swift test --package-path Packages/Narrative`: `ShippedStoryTests` loads the shipped story through `SceneLibrary` with zero problems and checks moods, speakers and scene structure; `ScreenplayTests` checks the parser, the preview walker and that the syntax section below matches the code.

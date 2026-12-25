@@ -140,6 +140,7 @@ private struct CardStyle: ViewModifier {
             .padding(20)
             .frame(maxWidth: 360)
             .cameraCard(in: RoundedRectangle(cornerRadius: 28, style: .continuous))
+            .designAnchor("camera.complete")
             .padding(24)
             .environment(\.colorScheme, .light)
     }

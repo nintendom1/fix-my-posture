@@ -76,6 +76,7 @@ struct StoryRatingView: View {
     }
 
     @Environment(\.effectiveReduceMotion) private var reduceMotion
+    @Environment(\.windowShape) private var windowShape
     @ScaledMetric(relativeTo: .largeTitle) private var letterSize: CGFloat = 96
     @State private var reveal = StoryRatingReveal()
     @State private var playedFanfare = false
@@ -91,15 +92,27 @@ struct StoryRatingView: View {
 
     var body: some View {
         GeometryReader { proxy in
-            ScrollView {
-                content
-                    .padding(.horizontal, HomeStyle.margin)
-                    .padding(.vertical, HomeStyle.sectionSpacing)
-                    .frame(maxWidth: .infinity, minHeight: proxy.size.height)
-                    .contentShape(Rectangle())
-                    .onTapGesture { advance() }
+            let frame = proxy.frame(in: .global)
+            let layout = StoryRatingLayout.make(frame: frame, shape: windowShape)
+            ZStack(alignment: .topLeading) {
+                ScrollView {
+                    content(origin: frame.origin)
+                        .frame(maxWidth: layout.maxContentWidth)
+                        .padding(.horizontal, HomeStyle.margin)
+                        .padding(.vertical, HomeStyle.sectionSpacing)
+                        .padding(.leading, layout.leadingReserve)
+                        .frame(maxWidth: .infinity, minHeight: max(0, proxy.size.height - layout.bottomReserve))
+                        .contentShape(Rectangle())
+                        .onTapGesture { advance() }
+                        .coordinateSpace(name: "rating.content")
+                        .designAuditScrollContent("rating")
+                }
+                .scrollBounceBehavior(.basedOnSize)
+                // Keeps the card on the upright half of a laptop.
+                .frame(height: max(0, proxy.size.height - layout.bottomReserve))
+                .designAuditScrollViewport("rating")
+                continueButton(layout.continueButton)
             }
-            .scrollBounceBehavior(.basedOnSize)
         }
         .background { GymBackdrop(focus: 0).ignoresSafeArea() }
         .accessibilityElement(children: .ignore)
@@ -118,21 +131,40 @@ struct StoryRatingView: View {
         .task { await play() }
     }
 
-    private var content: some View {
+    /// On a laptop's flat half, under the card. Empty elsewhere; VoiceOver has the whole screen's own action.
+    private func continueButton(_ rect: CGRect) -> some View {
+        TapButton(cue: .menuSelect, action: advance) {
+            Text("Continue")
+                .frame(maxWidth: .infinity, minHeight: rect.height)
+        }
+        .buttonStyle(.rePhasePrimary)
+        .frame(width: rect.width, height: rect.height)
+        .designAnchor("rating.continue", role: .control)
+        .environment(\.designAuditIgnoresControls, rect.isEmpty)
+        .offset(x: rect.minX, y: rect.minY)
+        .opacity(rect.isEmpty ? 0 : 1)
+        .allowsHitTesting(!rect.isEmpty)
+        .accessibilityHidden(true)
+    }
+
+    private func content(origin: CGPoint) -> some View {
         VStack(spacing: HomeStyle.sectionSpacing) {
             VStack(spacing: HomeStyle.tightSpacing) {
-                dots
+                // At the largest text the card starts at the top, where a side camera can sit on the dots.
+                dots.restsClear(in: "rating.content", origin: origin)
                 Text(StoryRatingText.days(rating.score))
                     .font(HomeStyle.sectionHeading)
                     .foregroundStyle(HomeStyle.ink)
                     .multilineTextAlignment(.center)
                     .fixedSize(horizontal: false, vertical: true)
-                    .designAnchor("rating.days")
+                    .designAnchor("rating.days", role: .text,
+                                  reference: Text(StoryRatingText.days(rating.score)).font(HomeStyle.sectionHeading))
                 if let grade = rating.grade {
                     Text(grade)
                         .font(.system(size: letterSize, design: .serif))
                         .foregroundStyle(HomeStyle.ink)
-                        .designAnchor("rating.letter")
+                        .designAnchor("rating.letter", role: .text,
+                                      reference: Text(grade).font(.system(size: letterSize, design: .serif)))
                         .opacity(shown.showsLetter ? 1 : 0)
                         .scaleEffect(shown.showsLetter ? 1 : 1.25)
                 }
@@ -144,7 +176,7 @@ struct StoryRatingView: View {
             if !highlights.isEmpty {
                 VStack(spacing: HomeStyle.tightSpacing) {
                     ForEach(Array(highlights.prefix(3).enumerated()), id: \.offset) { index, highlight in
-                        row(highlight).designAnchor("rating.row.\(index)")
+                        row(highlight, index: index).designAnchor("rating.row.\(index)", role: .text)
                     }
                 }
                 .opacity(shown.showsHighlights ? 1 : 0)
@@ -162,20 +194,26 @@ struct StoryRatingView: View {
                     .frame(width: 26, height: 26)
             }
         }
-        .designAnchor("rating.dots")
+        .designAnchor("rating.dots", role: .card)
     }
 
-    private func row(_ highlight: StoryHighlight) -> some View {
+    private func row(_ highlight: StoryHighlight, index: Int) -> some View {
         VStack(alignment: .leading, spacing: 4) {
             Text(StoryRatingText.kind(highlight.kind))
                 .font(HomeStyle.caption)
                 .foregroundStyle(HomeStyle.muted)
+                .designAnchor("rating.row.\(index).kind", role: .text,
+                              reference: Text(StoryRatingText.kind(highlight.kind)).font(HomeStyle.caption))
             Text(highlight.exerciseName)
                 .font(HomeStyle.serif(.title3))
                 .foregroundStyle(HomeStyle.ink)
+                .designAnchor("rating.row.\(index).name", role: .text,
+                              reference: Text(highlight.exerciseName).font(HomeStyle.serif(.title3)))
             Text(highlight.setSummary)
                 .font(HomeStyle.body)
                 .foregroundStyle(HomeStyle.ink)
+                .designAnchor("rating.row.\(index).summary", role: .text,
+                              reference: Text(highlight.setSummary).font(HomeStyle.body))
         }
         .fixedSize(horizontal: false, vertical: true)
         .padding(14)

@@ -168,6 +168,17 @@ final class SettingsViewModelTests: XCTestCase {
         XCTAssertEqual(viewModel.weightUnit, .kg)
     }
 
+    /// The workout's old ruler button wrote this key, so whoever turned it on there keeps it.
+    func testJointAnglesKeepsTheChoiceMadeOnTheWorkoutScreen() {
+        let preferences = InMemoryPreferences()
+        preferences.workoutCoachShowMeasurements = true
+        let viewModel = makeViewModel(preferences: preferences)
+
+        XCTAssertTrue(viewModel.showsJointAngles)
+        viewModel.showsJointAngles = false
+        XCTAssertFalse(preferences.workoutCoachShowMeasurements)
+    }
+
     func testWorkoutSettingRowsExposeTheirCurrentValues() {
         let preferences = InMemoryPreferences()
         let viewModel = makeViewModel(preferences: preferences)

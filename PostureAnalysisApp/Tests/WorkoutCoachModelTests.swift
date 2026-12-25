@@ -182,6 +182,135 @@ final class WorkoutCoachModelTests: XCTestCase {
         XCTAssertFalse(harness.model.isPhoneTilted)
     }
 
+    func testTiltWarningAppearsAfterASecondSpeaksOnceAndClears() {
+        let harness = WorkoutCoachHarness.make(preferences: InMemoryPreferences())
+        harness.model.onAppear(isApplicationActive: true)
+        harness.camera.emit(.running)
+        func tiltLines() -> Int { harness.speech.utterances.filter { $0.text.contains("phone is tilted") }.count }
+
+        harness.tilt.latestTilt = PhoneTilt(pitchDegrees: 20)
+        harness.scheduler.advance(by: 0.5)
+        XCTAssertFalse(harness.model.isPhoneTilted, "A bump doesn't warn.")
+        harness.scheduler.advance(by: 1.5)
+        XCTAssertTrue(harness.model.isPhoneTilted)
+        XCTAssertEqual(tiltLines(), 1)
+
+        harness.tilt.latestTilt = PhoneTilt(pitchDegrees: 2)
+        harness.scheduler.advance(by: 0.5)
+        XCTAssertFalse(harness.model.isPhoneTilted)
+        XCTAssertEqual(tiltLines(), 1)
+    }
+
+    func testTheModelSpeaksTheTentTiltCueOnlyWhileInTentShape() {
+        let harness = WorkoutCoachHarness.make(preferences: InMemoryPreferences())
+        harness.model.onAppear(isApplicationActive: true)
+        harness.camera.emit(.running)
+        let tent = "Fold the phone a little more"
+        let ordinary = "Your phone is tilted. Stand it upright so your reps are measured accurately."
+        func count(_ text: String) -> Int { harness.speech.utterances.filter { $0.text == text }.count }
+
+        harness.model.windowShape = .shortWide
+        harness.tilt.latestTilt = PhoneTilt(pitchDegrees: 40)
+        harness.scheduler.advance(by: 2)
+        XCTAssertTrue(harness.model.isPhoneTilted)
+        XCTAssertEqual(count(tent), 1, "Tent shape speaks the fold wording.")
+        XCTAssertEqual(count(ordinary), 0)
+
+        harness.model.windowShape = .phone
+        harness.tilt.latestTilt = PhoneTilt(pitchDegrees: 2)
+        harness.scheduler.advance(by: 1)
+        XCTAssertFalse(harness.model.isPhoneTilted)
+        harness.scheduler.advance(by: 30)   // past the warning's rate limit
+        harness.tilt.latestTilt = PhoneTilt(pitchDegrees: 40)
+        harness.scheduler.advance(by: 2)
+        XCTAssertEqual(count(ordinary), 1, "An ordinary shape gives the ordinary cue again.")
+        XCTAssertEqual(count(tent), 1)
+    }
+
+    func testFoldingIntoATentMidSetChangesTheCueAndTheLimitsWithoutStoppingTheSet() {
+        let harness = WorkoutCoachHarness.make(preferences: InMemoryPreferences())
+        harness.model.onAppear(isApplicationActive: true)
+        harness.camera.emit(.running)
+        harness.model.send(.start)
+        XCTAssertEqual(harness.model.session.phase, .exercising)
+
+        harness.model.windowShape = .shortWide
+        XCTAssertEqual(harness.model.session.phoneStand, .tent)
+        XCTAssertEqual(harness.model.session.phase, .exercising)
+        harness.tilt.latestTilt = PhoneTilt(pitchDegrees: 20)
+        harness.scheduler.advance(by: 2)
+        XCTAssertFalse(harness.model.isPhoneTilted, "A tent's own lean is not a tilt.")
+        harness.tilt.latestTilt = PhoneTilt(pitchDegrees: 40)
+        harness.scheduler.advance(by: 2)
+        XCTAssertEqual(harness.model.hud.presentation.instructionText, "Fold the phone a little more")
+
+        harness.model.windowShape = .phone
+        XCTAssertEqual(harness.model.session.phoneStand, .handheld)
+        XCTAssertEqual(harness.model.hud.presentation.instructionText, "The phone is tilted. Stand it upright.")
+    }
+
+    func testARecordingSaysWhenThePhoneStandsInATentAndNothingWhileHandheld() throws {
+        /// The stands a recording holds, for a workout that opens in `shape` and then folds into each of `folds`.
+        func stands(opening shape: WindowShape, folds: [WindowShape] = []) throws -> [String] {
+            let store = MemoryWorkoutRecordingStore()
+            let app = WorkoutSessionLines.AppInfo(version: "1.0", build: "7", configuration: "Debug",
+                                                  deviceModel: "iPhone", systemVersion: "27.0")
+            let harness = WorkoutCoachHarness.make(
+                preferences: InMemoryPreferences(),
+                recorder: WorkoutSessionRecorder(id: UUID(), store: store, app: app, now: { Date(timeIntervalSince1970: 0) }))
+            harness.model.windowShape = shape
+            harness.model.onAppear(isApplicationActive: true)
+            folds.forEach { harness.model.windowShape = $0 }
+            let events = try XCTUnwrap(store.writers.values.first).objects(kind: "e")
+            return events.filter { $0["type"] as? String == "phoneStand" }.compactMap { $0["stand"] as? String }
+        }
+
+        XCTAssertEqual(try stands(opening: .phone, folds: [.laptop(fold: .zero), .phone]), [],
+                       "A handheld workout records what it did before.")
+        XCTAssertEqual(try stands(opening: .shortWide), ["tent"], "A workout that opens in a tent says so.")
+        XCTAssertEqual(try stands(opening: .phone, folds: [.shortWide, .phone]), ["tent", "handheld"])
+    }
+
+    func testHalfFoldingClearsTheTiltWarningAndKeepsItQuiet() {
+        let harness = WorkoutCoachHarness.make(preferences: InMemoryPreferences())
+        harness.model.onAppear(isApplicationActive: true)
+        harness.camera.emit(.running)
+        harness.tilt.latestTilt = PhoneTilt(pitchDegrees: 40)
+        harness.scheduler.advance(by: 2)
+        XCTAssertTrue(harness.model.isPhoneTilted)
+
+        harness.model.isHalfFolded = true
+        harness.scheduler.advance(by: 3)
+        XCTAssertFalse(harness.model.isPhoneTilted)
+
+        harness.model.isHalfFolded = false
+        harness.scheduler.advance(by: 2)
+        XCTAssertTrue(harness.model.isPhoneTilted, "Flat again, the lean counts.")
+    }
+
+    func testAPhoneOnTheFloorForPushUpsIsNotCalledTilted() {
+        let floor = PushUpExercise.definition(view: .floor)
+        XCTAssertFalse(floor.warnsAboutTilt)
+        let harness = WorkoutCoachHarness.make(showing: floor)
+        harness.model.onAppear(isApplicationActive: true)
+        harness.camera.emit(.running)
+        harness.tilt.latestTilt = PhoneTilt(pitchDegrees: 60)
+        harness.scheduler.advance(by: 3)
+        XCTAssertFalse(harness.model.isPhoneTilted)
+    }
+
+    func testTheTiltMonitorRunsOnlyWhileTheCameraDoes() {
+        let harness = WorkoutCoachHarness.make(preferences: InMemoryPreferences())
+        XCTAssertEqual(harness.tilt.startCount, 0)
+        harness.model.onAppear(isApplicationActive: true)
+        XCTAssertEqual(harness.tilt.startCount, 1)
+        let stops = harness.tilt.stopCount
+        harness.model.setGuidePresented(true)
+        XCTAssertEqual(harness.tilt.stopCount, stops + 1)
+        harness.model.setGuidePresented(false)
+        XCTAssertEqual(harness.tilt.startCount, 2)
+    }
+
     // MARK: - Frames delivered late, after a main-thread stall
 
     func testABacklogCannotCompleteTheStartHoldOnPoseItsLaterFramesContradict() throws {
@@ -300,6 +429,61 @@ final class WorkoutCoachModelTests: XCTestCase {
         for step in 1...20 { capture = emit(harness, Self.pressDemo(at: 0.2 * Double(step)), after: capture) }
         for _ in 0..<3 { capture = emit(harness, Self.pressDemo(at: 0), after: capture) }
         XCTAssertEqual(harness.model.session.repCount, 1)
+    }
+
+    /// The phone folds mid-set while capture is busy: frames queued at the old angle must not reach the model.
+    func testFoldingMidSetDropsOldAngleFramesPausesKeepsRepsAndRecovers() throws {
+        let harness = try makeHarness()
+        var capture = try startSet(harness)
+        for step in 1...15 { capture = emit(harness, Self.pressDemo(at: 1 + 0.2 * Double(step)), after: capture) }
+        for _ in 0..<3 { capture = emit(harness, Self.pressDemo(at: 0), after: capture) }
+        XCTAssertEqual(harness.model.session.repCount, 1)
+
+        // Capture is delayed: a whole second rep waits in the queue at the old angle when the turn is applied.
+        let gate = RotationFrameGate()
+        typealias Queued = (revision: Int, event: PoseFrameSourceEvent)
+        var queue: [Queued] = (1...10).map { step in
+            (gate.currentRevision, .frame(ReadyPoseFixtures.frame(Self.pressDemo(at: 1 + 0.4 * Double(step)),
+                                                                   at: capture + Double(step) / 10)))
+        }
+        gate.rotationApplied(at: 50)
+        queue.append((gate.currentRevision, .interrupted(reason: nil)))
+        queue.append((gate.currentRevision, .running))
+        for step in 11...13 {
+            queue.append((gate.currentRevision, .frame(ReadyPoseFixtures.frame(Self.pressDemo(at: 0),
+                                                                                 at: capture + Double(step) / 10))))
+        }
+        var delivered: [String] = []
+        for item in queue {
+            var isFrame = false
+            if case .frame = item.event { isFrame = true }
+            guard gate.shouldDeliver(revision: item.revision, isFrame: isFrame) else { continue }
+            switch item.event {
+            case .interrupted: delivered.append("interrupted")
+            case .running: delivered.append("running")
+            case .frame: delivered.append("frame")
+            case .failed: delivered.append("failed")
+            }
+            if case .interrupted = item.event {
+                harness.camera.emit(item.event)
+                XCTAssertEqual(harness.model.session.phase, .paused(.interruption))
+            } else {
+                harness.camera.emit(item.event)
+            }
+        }
+
+        XCTAssertEqual(delivered, ["interrupted", "running", "frame", "frame", "frame"],
+                       "No old-angle frame is delivered, and the pause comes before the first new one.")
+        XCTAssertEqual(harness.model.session.repCount, 1, "The reps already counted are kept and no false one appears.")
+        XCTAssertEqual(harness.model.session.phase, .paused(.interruption), "The turn pauses the set until Resume.")
+
+        // Resume continues counting from the reps already kept.
+        harness.model.send(.resume)
+        XCTAssertEqual(harness.model.session.phase, .exercising)
+        var later = capture + 1.5
+        for step in 1...20 { later = emit(harness, Self.pressDemo(at: 0.2 * Double(step)), after: later) }
+        for _ in 0..<3 { later = emit(harness, Self.pressDemo(at: 0), after: later) }
+        XCTAssertEqual(harness.model.session.repCount, 2, "Counting goes on after Resume.")
     }
 
     private func makeHarness() throws -> WorkoutCoachHarness {

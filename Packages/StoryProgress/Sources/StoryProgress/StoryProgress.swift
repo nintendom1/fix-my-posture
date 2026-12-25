@@ -68,6 +68,7 @@ public enum StoryProgress {
             expireIfNeeded(&s, now: now, calendar: calendar, config: config)
         case .newPlaythrough:
             s = StoryState()
+            s.playthroughStartedAt = now
         }
         return finish(s, now: now, config: config)
     }
@@ -203,7 +204,10 @@ public enum StoryProgress {
         calendar: Calendar,
         config: StoryConfig
     ) {
-        let ordered = records.sorted { ($0.startedAt, $0.id) < ($1.startedAt, $1.id) }
+        // Workouts from before "Reset story" belong to the old playthrough.
+        let ordered = records
+            .filter { r in s.playthroughStartedAt.map { r.startedAt >= $0 } ?? true }
+            .sorted { ($0.startedAt, $0.id) < ($1.startedAt, $1.id) }
         guard s.introDone else {
             stash(ordered, &s, now: now, calendar: calendar)
             return

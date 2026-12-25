@@ -400,8 +400,6 @@ enum WorkoutSessionLines {
             fields = [("type", "ui.guide"), ("shown", .bool(shown))]
         case .helpPresented(let shown):
             fields = [("type", "ui.help"), ("shown", .bool(shown))]
-        case .measurementsShown(let shown):
-            fields = [("type", "ui.measurements"), ("shown", .bool(shown))]
         }
         return .object([("k", "e"), ("t", time(t))] + fields)
     }
@@ -486,6 +484,7 @@ enum WorkoutSessionLines {
                     ("sides", .strings(rep.sides.map(\.rawValue)))]
         case .startPositionChanged(let held): return [("type", "startPosition"), ("held", .bool(held))]
         case .phoneTiltChanged(let tilted): return [("type", "tilt"), ("tilted", .bool(tilted))]
+        case .phoneStandChanged(let stand): return [("type", "phoneStand"), ("stand", .string(stand.rawValue))]
         case .appBackgrounded: return [("type", "app.background")]
         case .appForegrounded: return [("type", "app.foreground")]
         case .appInactivated: return [("type", "app.inactive")]

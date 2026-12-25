@@ -51,6 +51,10 @@ final class SettingsViewModel {
         didSet { preferences.startByHolding = startByHoldingEnabled }
     }
 
+    var showsJointAngles: Bool {
+        didSet { preferences.workoutCoachShowMeasurements = showsJointAngles }
+    }
+
     var cameraTiltCompensationEnabled: Bool {
         didSet { preferences.cameraTiltCompensationEnabled = cameraTiltCompensationEnabled }
     }
@@ -116,6 +120,7 @@ final class SettingsViewModel {
     private(set) var isPersonaResetConfirmationPresented = false
     private(set) var isWeekResetConfirmationPresented = false
     private(set) var isNextDayConfirmationPresented = false
+    private(set) var isStoryResetConfirmationPresented = false
     /// Where the story is after the last "Next day".
     private(set) var storyDayNote: String?
 
@@ -141,6 +146,9 @@ final class SettingsViewModel {
     /// Moves the story on a day and says where it is; nil where there is no story.
     private let advanceStoryDay: (@MainActor () -> String)?
     var canAdvanceDay: Bool { advanceStoryDay != nil }
+    /// Starts the story over; nil where there is no story, and the button is then hidden.
+    private let restartStory: (@MainActor () -> Void)?
+    var canResetStory: Bool { restartStory != nil }
 
     private let preferences: any AppPreferencesStoring
     private let router: AppRouter
@@ -162,6 +170,7 @@ final class SettingsViewModel {
         soundDidChange: (@MainActor () -> Void)? = nil,
         endStoryWeek: (@MainActor () -> Void)? = nil,
         advanceStoryDay: (@MainActor () -> String)? = nil,
+        restartStory: (@MainActor () -> Void)? = nil,
         makeCalibration: ((CalibrationKind, @escaping @MainActor () -> Void) -> CalibrationViewModel?)? = nil
     ) {
         self.preferences = preferences
@@ -177,6 +186,7 @@ final class SettingsViewModel {
         self.soundDidChange = soundDidChange
         self.endStoryWeek = endStoryWeek
         self.advanceStoryDay = advanceStoryDay
+        self.restartStory = restartStory
         musicEnabled = preferences.musicEnabled
         effectsEnabled = preferences.effectsEnabled
         musicDuringWorkouts = preferences.musicDuringWorkouts
@@ -187,6 +197,7 @@ final class SettingsViewModel {
         restPolicy = preferences.restPolicy
         weightUnit = preferences.weightUnit
         startByHoldingEnabled = preferences.startByHolding
+        showsJointAngles = preferences.workoutCoachShowMeasurements
         cameraTiltCompensationEnabled = preferences.cameraTiltCompensationEnabled
         showHorizonLine = preferences.showHorizonLine
         showAlignmentTargets = preferences.showAlignmentTargets
@@ -314,6 +325,25 @@ final class SettingsViewModel {
 
     func cancelNextDay() {
         isNextDayConfirmationPresented = false
+    }
+
+    static let storyResetMessage = "The story starts over from the beginning: Continue Story plays the first scene "
+        + "again. Your workouts and history stay, but workouts before now no longer count toward the story. Her "
+        + "notifications use the plain voice again until you finish a story scene after a workout. "
+        + "This cannot be undone."
+
+    func requestStoryReset() {
+        isStoryResetConfirmationPresented = true
+    }
+
+    func confirmStoryReset() {
+        isStoryResetConfirmationPresented = false
+        storyDayNote = nil
+        restartStory?()
+    }
+
+    func cancelStoryReset() {
+        isStoryResetConfirmationPresented = false
     }
 
     func refreshReminderAuthorization() async {

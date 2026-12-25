@@ -25,6 +25,8 @@ struct SettingsVolumeRow: View {
                 .accessibilityLabel(title)
                 .accessibilityValue("\(Int((value * 100).rounded())) percent")
                 .accessibilityIdentifier(identifier)
+                .designAuditTapTarget()
+                .designAnchor("settings.slider.\(identifier)", role: .control)
         }
         .padding(.horizontal, 14)
         .padding(.vertical, 10)

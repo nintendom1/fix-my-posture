@@ -64,6 +64,7 @@ struct WorkoutTipOverlayView: View {
                 if let tip, let placed, placed.id == tip.id {
                     WorkoutTipBubble(cue: tip.cue, compact: placed.isCompact, borderTint: borderTint)
                         .frame(width: placed.frame.width, height: placed.frame.height)
+                        .designAnchor("tip.bubble", role: .card)
                         .position(x: placed.frame.midX, y: placed.frame.midY)
                         // Opacity, not blur: this sits over the live preview.
                         .transition(.opacity)

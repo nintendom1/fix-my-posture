@@ -16,7 +16,7 @@ extension TrainHomeScreen {
                 .foregroundStyle(RePhaseColors.navSelected)
                 .frame(minHeight: 44)
                 .contentShape(Rectangle())
-                .designAnchor("train.quickStart.all")
+                .designAnchor("train.quickStart.all", role: .control)
         }
         .buttonStyle(.tap(.control))
         .accessibilityLabel(HomeAccessibility.allExercises)
@@ -46,19 +46,13 @@ extension TrainHomeScreen {
                 }
                 .buttonStyle(.tap(.card))
                 .accessibilityLabel(HomeAccessibility.exerciseTile(name: exercise.name, target: exercise.target))
-                .designAnchor("train.quickStart.tile\(index)")
+                .designAnchor("train.quickStart.tile\(index)", role: .control)
             }
         }
     }
 
     private var tileColumns: [GridItem] {
-        if dynamicTypeSize.isAccessibilitySize {
-            return [GridItem(.flexible())]
-        }
-        return [
-            GridItem(.flexible(), spacing: HomeStyle.tightSpacing),
-            GridItem(.flexible(), spacing: HomeStyle.tightSpacing)
-        ]
+        Array(repeating: GridItem(.flexible(), spacing: HomeStyle.tightSpacing), count: homeLayout.tileColumns)
     }
 }
 

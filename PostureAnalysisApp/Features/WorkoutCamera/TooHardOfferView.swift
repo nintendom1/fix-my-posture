@@ -24,19 +24,13 @@ struct TooHardOfferView: View {
     let onEasierVersion: () -> Void
     let onDismiss: () -> Void
 
+    var layout: WorkoutHUDLayout = .classic
+
     private let palette = ColorTokens.palette(for: .light)
 
     var body: some View {
-        VStack(spacing: 0) {
-            Spacer(minLength: 0)
-                .allowsHitTesting(false)
-            card
-            // The bottom controls (Done, Pause, rest) stay reachable.
-            Spacer()
-                .frame(height: 196)
-                .allowsHitTesting(false)
-        }
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        card.designAnchor("camera.tooHardCard", role: .card)
+            .modifier(WorkoutCardPlacement(layout: layout, classicTop: 0, hugsBottom: true))
     }
 
     private var card: some View {
@@ -58,6 +52,7 @@ struct TooHardOfferView: View {
                 .accessibilityLabel("Close")
                 .accessibilityHint("Closes this offer. Your set keeps going.")
                 .accessibilityIdentifier("tooHardDismissButton")
+                .designAnchor("camera.tooHardDismissButton", role: .control)
             }
 
             HStack(spacing: 10) {
@@ -76,9 +71,9 @@ struct TooHardOfferView: View {
         .padding(.horizontal, 16)
         .padding(.bottom, 14)
         .padding(.top, 6)
-        .frame(maxWidth: 360)
+        .frame(maxWidth: layout.kind == .split ? 580 : 360)
         .cameraCard(in: RoundedRectangle(cornerRadius: 24, style: .continuous))
-        .padding(.horizontal, 24)
+        .padding(.horizontal, layout.kind == .book ? 8 : 24)
         .environment(\.colorScheme, .light)
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("tooHardOfferCard")
@@ -106,7 +101,8 @@ struct TooHardOfferView: View {
                     .multilineTextAlignment(.center)
             }
             .frame(maxWidth: .infinity, minHeight: 64)
-            .padding(.horizontal, 6)
+            .padding(.horizontal, layout.kind == .split ? 16 : 6)
+            .padding(.vertical, layout.kind == .split ? 0 : 8)
             .background(tint.opacity(CameraGlass.choiceFillOpacity), in: RoundedRectangle(cornerRadius: 18, style: .continuous))
             .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous).strokeBorder(tint, lineWidth: 2))
             .contentShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
@@ -115,5 +111,6 @@ struct TooHardOfferView: View {
         .accessibilityLabel(title)
         .accessibilityHint(hint)
         .accessibilityIdentifier(identifier)
+        .designAnchor("camera.\(identifier)", role: .control)
     }
 }

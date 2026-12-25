@@ -17,8 +17,9 @@ extension TrainHomeScreen {
                         .foregroundStyle(HomeStyle.ink.opacity(0.7))
                     titleRow
                 }
+                .restsClear(in: "train.content")
             },
-            largeTrailing: { settingsButton(anchor: "train.settings") },
+            largeTrailing: { settingsButton(anchor: "train.settings").restsClear(in: "train.content") },
             compactTrailing: { settingsButton(anchor: "train.compactBar.settings") }
         )
         if compact { header.compactBar } else { header }
@@ -30,7 +31,7 @@ extension TrainHomeScreen {
             .font(HomeStyle.homeTitle)
             .foregroundStyle(HomeStyle.ink)
             .accessibilityAddTraits(.isHeader)
-            .designAnchor("train.title")
+            .designAnchor("train.title", role: .text, reference: Text("Home").font(HomeStyle.homeTitle))
             .tabRootTitleFrame(in: "train.content")
     }
 
@@ -43,7 +44,7 @@ extension TrainHomeScreen {
                 .background(Color.white.opacity(0.7), in: Circle())
                 .overlay(Circle().strokeBorder(Color.white, lineWidth: 1))
                 .contentShape(Circle())
-                .designAnchor(anchor)
+                .designAnchor(anchor, role: .control)
         }
         .buttonStyle(.tap(.icon))
         .accessibilityLabel(HomeAccessibility.settings)

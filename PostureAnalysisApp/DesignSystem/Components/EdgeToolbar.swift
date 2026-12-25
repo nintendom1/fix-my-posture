@@ -1,28 +1,21 @@
 import SwiftUI
 
-/// The five one-tap controls on the camera's right edge, plus a reveal target when collapsed.
+/// The two controls on the camera's right edge, plus a reveal target when collapsed.
 struct EdgeToolbar: View {
     let isVisible: Bool
-    let canRestartSet: Bool
-    let canAdvanceSet: Bool
-    let canSkipExercise: Bool
-    let canChangeExercise: Bool
-    let showsMeasurements: Bool
+    let nextSet: NextSetButton
+    /// The skip button's card is open, so the guide stands back.
+    var isSkipCardOpen = false
     let onAction: (WorkoutCameraControl) -> Void
     let onReveal: () -> Void
 
     var body: some View {
         Group {
             if isVisible {
-                VStack(spacing: 10) {
+                VStack(spacing: WorkoutHUDLayout.dockButtonGap) {
                     item("menu_book", label: "Exercise guide", control: .exerciseGuide)
-                    item("restart_alt", label: "Restart set", control: .restartSet, enabled: canRestartSet)
-                    nextSetItem
-                    item("swap_horiz", label: "Change exercise", control: .changeExercise, enabled: canChangeExercise)
-                    item("straighten",
-                         label: showsMeasurements ? "Hide measurements" : "Show measurements",
-                         control: .showMeasurements,
-                         selected: showsMeasurements)
+                        .fadedBySkipCard(isSkipCardOpen)
+                    nextSet
                 }
                 // Opacity, not blur: this sits over the live camera preview.
                 .transition(.opacity)
@@ -42,6 +35,7 @@ struct EdgeToolbar: View {
                 }
                 .buttonStyle(.tap(.icon))
                 .accessibilityLabel("Show workout controls")
+                .designAnchor("camera.tool.reveal", role: .control)
                 .transition(.opacity)
             }
         }
@@ -49,30 +43,12 @@ struct EdgeToolbar: View {
         .accessibilityIdentifier("workoutEdgeToolbar")
     }
 
-    private func item(_ icon: String, label: String, control: WorkoutCameraControl,
-                      enabled: Bool = true, selected: Bool = false) -> some View {
+    private func item(_ icon: String, label: String, control: WorkoutCameraControl) -> some View {
         HUDIconButton(icon: icon,
                       label: label,
-                      isSelected: selected,
-                      isEnabled: enabled,
                       accessibilityIdentifier: "workoutToolbar.\(label.lowercased().replacingOccurrences(of: " ", with: "_"))") {
             onAction(control)
         }
-    }
-
-    private var nextSetItem: some View {
-        HUDIconButton(icon: "skip_next",
-                      label: "Next set",
-                      isEnabled: canAdvanceSet,
-                      accessibilityIdentifier: "workoutToolbar.next_set") {
-            onAction(.nextSet)
-        }
-        .contextMenu {
-            if canSkipExercise {
-                Button { onAction(.skipExercise) } label: {
-                    Label("Skip to Next Exercise", systemImage: "forward.fill")
-                }
-            }
-        }
+        .designAnchor("camera.tool.\(control)", role: .control)
     }
 }

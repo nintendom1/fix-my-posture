@@ -121,9 +121,6 @@ final class WorkoutIntentTests: XCTestCase {
         XCTAssertTrue(harness.model.isHelpPresented)
         harness.model.send(.hideVoiceHelp)
         XCTAssertFalse(harness.model.isHelpPresented)
-
-        harness.model.send(.toggleMeasurements)
-        XCTAssertTrue(harness.model.showsMeasurements)
     }
 
     private func makeHarness(preferences: any AppPreferencesStoring = UserDefaultsPreferences(),

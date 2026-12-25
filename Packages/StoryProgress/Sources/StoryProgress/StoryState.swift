@@ -270,6 +270,9 @@ public struct StoryState: Codable, Equatable, Sendable {
     public var workoutStartDates: [String: Date] = [:]
     /// Workouts started at or before this moment belong to weeks that were trimmed. Nil until the first trim.
     public var ignoredThrough: Date?
+    /// When "Reset story" started this playthrough. Workouts that started before it never count. Nil for a story
+    /// that was never reset.
+    public var playthroughStartedAt: Date?
 
     public init(
         schemaVersion: Int = StoryState.currentSchemaVersion,
@@ -334,7 +337,7 @@ public struct StoryState: Codable, Equatable, Sendable {
         case daySevenUnlocked, storyWorkoutCount, ratedCycleNumbers, activeVisit, storyDoneDayKeys, usedWorkoutIDs
         case savedResults, totalCreditedDays, lastScore, storyFamiliarity, lastSeenDate, preIntroWorkouts, workoutDayKeys
         case savedPicks, workoutResults, metAt, metCycleNumber, seenCycleNumber, seenDayKey, notTodayDayKey
-        case workoutStartDates, ignoredThrough
+        case workoutStartDates, ignoredThrough, playthroughStartedAt
     }
 
     /// Every key is optional so a file missing any of them still loads.
@@ -369,5 +372,6 @@ public struct StoryState: Codable, Equatable, Sendable {
         notTodayDayKey = try c.decodeIfPresent(String.self, forKey: .notTodayDayKey)
         workoutStartDates = try c.decodeIfPresent([String: Date].self, forKey: .workoutStartDates) ?? [:]
         ignoredThrough = try c.decodeIfPresent(Date.self, forKey: .ignoredThrough)
+        playthroughStartedAt = try c.decodeIfPresent(Date.self, forKey: .playthroughStartedAt)
     }
 }

@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import * as layout from "../public/layout.mjs";
+import { readFileSync } from "node:fs";
 import { presentation as p } from "./temporary-root.mjs";
 
 const close = (actual, expected) => assert.ok(Math.abs(actual - expected) < 0.001, `${actual} is not ${expected}`);
@@ -41,4 +42,21 @@ test("the numbers come from presentation.json", () => {
   changed.sprite.hiddenExtra = 0;
   assert.equal(layout.floorTop(changed), 698);
   close(layout.offset(changed, sprite({ y: 1 })).y, 852 * 0.66);
+});
+
+// The same rectangles StoryLayoutTests.swift checks, so the preview and the app agree on the phone layout.
+test("the phone layout matches the file the Swift test reads", () => {
+  const file = JSON.parse(readFileSync(new URL("fixtures/phone-story-layout.json", import.meta.url), "utf8"));
+  for (const item of file.cases) {
+    const q = structuredClone(p);
+    q.screen = { width: item.width, height: item.height, safeTop: item.safeTop, safeBottom: item.safeBottom };
+    const top = layout.floorTop(q);
+    close(layout.dialogueHeight(q), item.text.height);
+    close(top, item.ground.y);
+    close(item.height - top, item.ground.height);
+    close(top + q.dialogue.floorTopPadding, item.text.y);
+    close(top - file.controlsGap - file.controlsHeight, item.controls.y);
+    const frame = layout.spriteFrame(q, item.spriteAspect);
+    for (const key of ["x", "y", "width", "height"]) close(frame[key], item.sprite[key]);
+  }
 });

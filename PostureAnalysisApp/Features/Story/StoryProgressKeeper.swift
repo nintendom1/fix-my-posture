@@ -86,6 +86,13 @@ final class StoryProgressKeeper: StoryWorkoutSink, StoryVoiceProviding {
         apply(.resetWeek)
     }
 
+    /// Developer: starts the story over from `first-run`. Workouts that started before now never count toward it.
+    /// The saved visit (the resume point) is part of the state, so it goes too; the committed change refreshes Home
+    /// and replans her notification voice.
+    func resetStory() {
+        apply(.newPlaythrough)
+    }
+
     /// Developer: today counts as the next story day. History is taken in first, so no unseen workout lands on
     /// the new day. Returns where the story now is.
     func advanceDay() -> String {
@@ -199,8 +206,15 @@ final class StoryProgressKeeper: StoryWorkoutSink, StoryVoiceProviding {
               let end = calendar.date(byAdding: .day, value: 1, to: last) else { return [] }
         let resetBefore = state.archivedCycles.filter { $0.number < cycleNumber }.compactMap(\.endedEarlyAt).max()
         let endedEarly = state.archivedCycles.first { $0.number == cycleNumber }?.endedEarlyAt
+        let startedOver = state.playthroughStartedAt
         let records = (history?() ?? []).compactMap { record -> WorkoutRecord? in
-            let dated = onStoredDay(record)
+            var dated = onStoredDay(record)
+            // From before "Reset story": never this playthrough's highlight, though its sets are still what later ones
+            // are compared with, so it is dated just before the week.
+            if let startedOver, record.startedAt < startedOver {
+                dated.startedAt = min(dated.startedAt, first.addingTimeInterval(-1))
+                return dated
+            }
             if let resetBefore, dated.startedAt >= first, record.startedAt < resetBefore { return nil }
             if let endedEarly, record.startedAt >= endedEarly { return nil }
             // A trimmed week's workout has no stored day left, and belongs to no kept week.

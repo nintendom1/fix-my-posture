@@ -71,6 +71,7 @@ public struct RealtimeCorrectionView: View {
             cameraModel.setDetailsPresented(false)
         }) {
             detailsSheet
+                .fullWidthSheet()
         }
     }
 
@@ -408,7 +409,8 @@ public struct RealtimeCameraPreview: UIViewRepresentable {
     }
 
     public func updateUIView(_ uiView: CameraPreviewUIView, context: Context) {
-        uiView.previewLayer.session = session
+        // Handing over the same session again would still take the camera's locks.
+        if uiView.previewLayer.session !== session { uiView.previewLayer.session = session }
         uiView.isMirrored = isMirrored
         uiView.configureConnection()
     }
@@ -416,21 +418,82 @@ public struct RealtimeCameraPreview: UIViewRepresentable {
 
 public class CameraPreviewUIView: UIView {
     var isMirrored = true
+    private var rotationObserver: NSObjectProtocol?
+    private var windowObserver: NSObjectProtocol?
+    private var isConfiguring = false
+    private var needsConfiguring = false
+
+    /// The angle last asked for, before any fallback.
+    private var configuredAngle: CGFloat?
+
+    public override func didMoveToWindow() {
+        super.didMoveToWindow()
+        // The preview is how the app learns how the window is held, for capture and preview alike.
+        if let window { CameraRotationState.shared.update(from: window) }
+        if window != nil, rotationObserver == nil {
+            // The preview turns when capture has, not when the window does, so both always show the same angle. Hopping
+            // through the main queue keeps it behind the capture queue's own status events.
+            rotationObserver = NotificationCenter.default.addObserver(
+                forName: CameraRotationState.appliedDidChange, object: nil, queue: nil) { [weak self] note in
+                let session = note.object as AnyObject?
+                let rotation = note.userInfo?[CameraRotationState.appliedRotationKey] as? AppliedCameraRotation
+                DispatchQueue.main.async {
+                    MainActor.assumeIsolated {
+                        guard let self, session == nil || session === self.previewLayer.session else { return }
+                        // This block is queued behind the status events, so the overlays are already cleared.
+                        if let session, let rotation { CameraRotationState.shared.acknowledge(rotation, for: session) }
+                        self.configureConnection()
+                    }
+                }
+            }
+            // With no capture running there is nothing applied to follow, so the window's own angle rules.
+            windowObserver = NotificationCenter.default.addObserver(
+                forName: CameraRotationState.didChange, object: nil, queue: .main) { [weak self] _ in
+                MainActor.assumeIsolated { self?.configureConnection() }
+            }
+        } else if window == nil, let observer = rotationObserver {
+            NotificationCenter.default.removeObserver(observer)
+            rotationObserver = nil
+            if let windowObserver { NotificationCenter.default.removeObserver(windowObserver) }
+            windowObserver = nil
+        }
+    }
 
     public override func layoutSubviews() {
         super.layoutSubviews()
+        if let window { CameraRotationState.shared.update(from: window) }
         configureConnection()
     }
 
+    /// The preview's connection, as tests can stand in for it.
+    var connection: (any CameraConnectionConfigurable)? { previewLayer.connection }
+
+    /// Turning the preview makes the camera lay this view out again at once, while it holds the layer's lock. The
+    /// session, starting on its own queue, holds its lock and waits for the layer's. So nothing here may ask the session
+    /// for anything (its `inputs` froze the app that way), and that inner layout leaves the turn to the outer one.
     func configureConnection() {
-        guard let connection = previewLayer.connection else { return }
-        if connection.isVideoMirroringSupported {
-            connection.automaticallyAdjustsVideoMirroring = false
-            connection.isVideoMirrored = isMirrored
+        guard !isConfiguring else {
+            needsConfiguring = true
+            return
         }
-        if connection.isVideoRotationAngleSupported(90) {
-            connection.videoRotationAngle = 90
+        guard let connection else { return }
+        isConfiguring = true
+        defer {
+            isConfiguring = false
+            if needsConfiguring {
+                needsConfiguring = false
+                // The inner call may have come with a new window angle. Settles, as an unchanged angle turns nothing.
+                if CameraRotationState.shared.previewAngle(for: previewLayer.session) != configuredAngle {
+                    DispatchQueue.main.async { [weak self] in self?.configureConnection() }
+                }
+            }
         }
+        // Follow what capture applied and the main queue acknowledged. With no capture running, use the wanted angle.
+        let wanted = CameraRotationState.shared.previewAngle(for: previewLayer.session)
+        configuredAngle = wanted
+        let angle = CameraConnectionSettings.supportedAngle(wanted: wanted, on: connection)
+            ?? CameraConnectionSettings.portraitRotationAngle
+        CameraConnectionSettings.preview(isMirrored: isMirrored, rotationAngle: angle).apply(to: connection)
     }
 
     public override class var layerClass: AnyClass {

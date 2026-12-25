@@ -26,6 +26,8 @@ public final class CoreMotionHorizonMonitor: HorizonMonitoring, @unchecked Senda
     private let motionManager = CMMotionManager()
     private let queue = OperationQueue()
     private let lock = NSLock()
+    /// Measures gravity in the window's own axes (iOS 27), so the roll is right on a foldable's inner screen.
+    private lazy var windowMotion = WindowMotionBinder(manager: motionManager)
 
     private var smoothedGravity: CMAcceleration?
     private var cachedReading: HorizonReading?
@@ -64,6 +66,7 @@ public final class CoreMotionHorizonMonitor: HorizonMonitoring, @unchecked Senda
         guard motionManager.isDeviceMotionAvailable else { return }
         motionManager.deviceMotionUpdateInterval = 1.0 / 30.0
         isUpdating = true
+        windowMotion.attach()
 
         motionManager.startDeviceMotionUpdates(to: queue) { [weak self] motion, error in
             guard let self, let motion, error == nil else { return }
@@ -76,6 +79,7 @@ public final class CoreMotionHorizonMonitor: HorizonMonitoring, @unchecked Senda
         defer { lock.unlock() }
         guard isUpdating else { return }
         isUpdating = false
+        windowMotion.detach()
         if motionManager.isDeviceMotionActive {
             motionManager.stopDeviceMotionUpdates()
         }

@@ -32,6 +32,7 @@ struct AppShellView: View {
         // Above the whole stack, so the overlays' buttons sound too, not only the tab shell's.
         .environment(\.playCue, PlayCueAction { [weak environment] in environment?.audioDirector.play($0) })
         .modifier(ShellMotionModifier())
+        .readsWindowShape()
         .environment(\.openingModel, environment.opening)
         .animation(overlayFade, value: router.isStoryOpen)
         .animation(overlayFade, value: environment.opening.isActive)
@@ -244,6 +245,7 @@ struct AppShellView: View {
             soundDidChange: { [weak environment] in environment?.audioDirector.preferencesChanged() },
             endStoryWeek: { [weak environment] in environment?.storyKeeper.resetWeek() },
             advanceStoryDay: { [weak environment] in environment?.storyKeeper.advanceDay() ?? "" },
+            restartStory: { [weak environment] in environment?.storyKeeper.resetStory() },
             makeCalibration: { [weak environment] kind, onFinish in
                 environment?.makeCalibrationViewModel(kind: kind, onFinish: onFinish)
             }

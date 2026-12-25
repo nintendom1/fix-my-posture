@@ -36,19 +36,23 @@ struct SettingsScreen: View {
                                 .foregroundStyle(ColorTokens.palette(for: .light).tabActive)
                                 .lineLimit(1)
                                 .fixedSize()
-                                .frame(minWidth: 44, minHeight: 20)
-                                .designAnchor("settings.done")
+                                .frame(minWidth: 44, minHeight: 44)
+                                .contentShape(Rectangle())
+                                .designAnchor("settings.done", role: .control)
                         }
                         .frame(minWidth: 44, minHeight: 44)
                         .buttonStyle(.tap(.control))
                         .accessibilityIdentifier("settingsDoneButton")
+                        .restsClear(in: "settings.content")
                     }
 
                     Text("Settings")
                         .font(HomeStyle.homeTitle)
                         .foregroundStyle(ColorTokens.palette(for: .light).textPrimary)
+                        .designAnchor("settings.title", role: .text,
+                                      reference: Text("Settings").font(HomeStyle.homeTitle))
+                        .restsClear(in: "settings.content")
                         .frame(maxWidth: .infinity, alignment: .leading)
-                        .designAnchor("settings.title")
                         .padding(.top, 8)
 
                     if viewModel.homeSections.contains(.adaptiveTraining),
@@ -63,9 +67,13 @@ struct SettingsScreen: View {
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(.horizontal, 20)
+                .hardwareColumn(margin: 20)
                 .padding(.bottom, 28)
+                .coordinateSpace(name: "settings.content")
+                .designAuditScrollContent("settings")
             }
             .scrollIndicators(.hidden)
+            .designAuditScrollViewport("settings")
         }
         .lightMenuScreen()
         .toolbar(.hidden, for: .navigationBar)
@@ -185,7 +193,9 @@ struct SettingsScreen: View {
     }
 
     private var workoutGroup: some View {
-        settingsGroup(title: "Workout", titleAnchor: "settings.workoutGroup") {
+        settingsGroup(title: "Workout", titleAnchor: "settings.workoutGroup",
+                      footer: "Joint angles shows each side's joint angle and rep position, the weight, "
+                          + "and your last rep's form readings during a workout.") {
             SettingsRow(
                 icon: "scale",
                 title: "Weight units",
@@ -204,6 +214,15 @@ struct SettingsScreen: View {
                 showsSeparator: true
             )
             .designAnchor("settings.startByHolding")
+
+            SettingsRow(
+                icon: "straighten",
+                title: "Joint angles",
+                iconColor: workoutOrange,
+                toggle: binding(\.showsJointAngles),
+                showsSeparator: true
+            )
+            .designAnchor("settings.jointAngles")
 
             SettingsRow(
                 icon: "notifications",
@@ -321,6 +340,7 @@ struct SettingsScreen: View {
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
+        .restsClear(in: "settings.content")
         .padding(.top, 18)
     }
 

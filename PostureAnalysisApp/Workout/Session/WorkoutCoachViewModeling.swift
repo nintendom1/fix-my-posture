@@ -81,6 +81,10 @@ protocol WorkoutCoachViewModeling: AnyObject, Observable {
     var exercises: [ExerciseDefinition] { get }
     /// While recording, voice markers work and the Voice Commands list shows them.
     var isRecording: Bool { get }
+    /// True while a foldable is half open, which keeps the tilt warning quiet.
+    var isHalfFolded: Bool { get set }
+    /// The window's shape, for the tilt limits and wording.
+    var windowShape: WindowShape { get set }
     var captureSession: AVCaptureSession? { get }
     var hasOpened: Bool { get }
     var isCoachSpeaking: Bool { get }

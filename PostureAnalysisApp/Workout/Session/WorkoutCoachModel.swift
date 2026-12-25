@@ -38,7 +38,8 @@ final class WorkoutCoachModel: WorkoutCoachViewModeling {
     private(set) var activeTip: CoachingTip?
     /// The last rep's form values, for Show Measurements.
     private(set) var formReadings: [FormReading] = []
-    private(set) var showsMeasurements: Bool
+    /// The Joint angles setting, read when the workout opens.
+    let showsMeasurements: Bool
     private(set) var isGuidePresented = false
     /// The REC chip's state while a developer session recording runs; nil when not recording.
     private(set) var recordingHUD: WorkoutRecordingHUD?
@@ -66,11 +67,10 @@ final class WorkoutCoachModel: WorkoutCoachViewModeling {
             hasPose: hasPoseFrame
         )
         let visual = WorkoutVisualState.derive(visualInputs)
-        let presentation = WorkoutHUDPresenter.derive(WorkoutHUDInputs(
-            session: session,
-            visual: visualInputs,
-            voiceCommandsAvailable: micStatus.isUsable
-        ))
+        var hudInputs = WorkoutHUDInputs(session: session, visual: visualInputs,
+                                         voiceCommandsAvailable: micStatus.isUsable)
+        hudInputs.tiltInstruction = PhoneTiltPolicy.message(for: session.phoneStand)
+        let presentation = WorkoutHUDPresenter.derive(hudInputs)
         return WorkoutHUDViewState(
             presentation: presentation,
             visual: visual,
@@ -103,6 +103,17 @@ final class WorkoutCoachModel: WorkoutCoachViewModeling {
     @ObservationIgnored private let speech: SpeechCoaching
     @ObservationIgnored private let audio: AudioSessionControlling?
     @ObservationIgnored private let tiltMonitor: PhoneTiltMonitoring?
+    /// True while a foldable is half open. The phone leans on purpose then, so the tilt warning has no pitch to judge.
+    @ObservationIgnored var isHalfFolded = false
+    /// The window's shape. The workout keeps only how the phone stands, which sets the tilt limits and wording.
+    @ObservationIgnored var windowShape: WindowShape = .phone {
+        didSet {
+            let stand = Self.phoneStand(for: windowShape)
+            if stand != session.phoneStand { dispatch(.phoneStandChanged(stand)) }
+        }
+    }
+
+    nonisolated static func phoneStand(for shape: WindowShape) -> PhoneStand { shape == .shortWide ? .tent : .handheld }
     @ObservationIgnored private let voice: VoiceControlling?
     @ObservationIgnored private let preferences: any AppPreferencesStoring
     @ObservationIgnored private let clock: Clock
@@ -394,10 +405,6 @@ final class WorkoutCoachModel: WorkoutCoachViewModeling {
             presentHelp(false)
         case .retryVoice:
             retryVoice()
-        case .toggleMeasurements:
-            showsMeasurements.toggle()
-            preferences.workoutCoachShowMeasurements = showsMeasurements
-            recorder?.recordEvent(.measurementsShown(showsMeasurements), at: clock.now)
         case .dropMarker:
             dropMarker(WorkoutMarkerRequest(source: .tap))
         case .dismissTip:
@@ -605,11 +612,11 @@ final class WorkoutCoachModel: WorkoutCoachViewModeling {
             hasPoseFrame = false
             overlay = nil
             ghostFitOverlay = nil
-            recorder?.recordFrame(frame, output: nil, pitchDegrees: tiltMonitor?.latestTilt?.pitchDegrees, at: clock.now)
+            recorder?.recordFrame(frame, output: nil, pitchDegrees: reportedPitch, at: clock.now)
             return
         }
         guard let time = frameTime, time >= analysisStart else {
-            recorder?.recordFrame(frame, output: nil, pitchDegrees: tiltMonitor?.latestTilt?.pitchDegrees, at: clock.now)
+            recorder?.recordFrame(frame, output: nil, pitchDegrees: reportedPitch, at: clock.now)
             return
         }
         hasPoseFrame = true
@@ -617,7 +624,7 @@ final class WorkoutCoachModel: WorkoutCoachViewModeling {
         applyControl(.exercise(session.exercise, analyzerEpoch: session.analyzerEpoch))
         let output = framePipeline.process(frame: frame, at: clock.now)
         // Before this frame's events, so the controls they cause follow it in the recording.
-        recorder?.recordFrame(frame, output: output, pitchDegrees: tiltMonitor?.latestTilt?.pitchDegrees, at: clock.now)
+        recorder?.recordFrame(frame, output: output, pitchDegrees: reportedPitch, at: clock.now)
         overlay = output.overlay
         ghostFitOverlay = output.ghostFitOverlay
         guideMetrics = output.guideMetrics
@@ -1146,6 +1153,10 @@ final class WorkoutCoachModel: WorkoutCoachViewModeling {
         framePipeline.collectsDiagnostics = true
         recordingHUD = WorkoutRecordingHUD(markerCount: 0, confirmation: nil)
         voice?.acceptsMarkers = true
+        // A workout that opens in a tent was told so before there was a recording to hold it.
+        if session.phoneStand == .tent {
+            recorder.recordEvent(.input(.phoneStandChanged(.tent)), at: clock.now)
+        }
         recordState()
     }
 
@@ -1225,13 +1236,15 @@ final class WorkoutCoachModel: WorkoutCoachViewModeling {
         tickTimer = nil
     }
 
+    private var reportedPitch: Double? { isHalfFolded ? nil : tiltMonitor?.latestTilt?.pitchDegrees }
+
     private func tick() {
         now = clock.now
         if let recorder, recorder.duration(at: now) >= WorkoutSessionRecorder.maximumDuration {
             endRecording(.timeLimit)
         }
         if preferences.tiltWarningsEnabled {
-            if let event = framePipeline.processTiltSample(pitchDegrees: tiltMonitor?.latestTilt?.pitchDegrees, at: now) {
+            if let event = framePipeline.processTiltSample(pitchDegrees: reportedPitch, at: now, stand: session.phoneStand) {
                 if case .phoneTiltChanged(let tilted) = event { isPhoneTilted = tilted }
                 dispatch(event, at: now)
             }

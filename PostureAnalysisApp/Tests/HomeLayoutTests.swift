@@ -39,7 +39,7 @@ final class HomeLayoutTests: XCTestCase {
         let hero = try XCTUnwrap(result.snapshotMeasuredAnchors["train.hero"])
         XCTAssertEqual(hero.minX, 0, accuracy: 0.5)
         XCTAssertEqual(hero.width, standard.width, accuracy: 0.5)
-        XCTAssertEqual(hero.height, HomeCompanionHeroView<EmptyView>.height, accuracy: 0.5)
+        XCTAssertEqual(hero.height, HomeLayout.make(chrome: .unknown, isAccessibilitySize: false).heroHeight, accuracy: 0.5)
 
         let adaptive = try XCTUnwrap(result.snapshotMeasuredAnchors["train.adaptive"])
         XCTAssertEqual(adaptive.minX, HomeStyle.margin, accuracy: 0.5)
@@ -97,7 +97,7 @@ final class HomeLayoutTests: XCTestCase {
             state.story = story
             let result = try render(state, id: "home-companion-\(name)", motionPolicy: .full)
             let hero = try XCTUnwrap(result.snapshotMeasuredAnchors["train.hero"])
-            XCTAssertEqual(hero.height, HomeCompanionHeroView<EmptyView>.height, accuracy: 0.5, name)
+            XCTAssertEqual(hero.height, HomeLayout.make(chrome: .unknown, isAccessibilitySize: false).heroHeight, accuracy: 0.5, name)
             try assertInsideHero(result, label: name)
             let button = try XCTUnwrap(result.snapshotMeasuredAnchors["train.hero.continue"])
             XCTAssertEqual(button.minX, HomeStyle.margin, accuracy: 0.5, "\(name): Continue Story keeps its place")
@@ -427,5 +427,51 @@ final class HomeLayoutTests: XCTestCase {
         for (name, frame) in frames where name.hasPrefix("train.quickStart.tile") {
             XCTAssertGreaterThanOrEqual(frame.minY, 0, label)
         }
+    }
+}
+
+/// The hero and tile numbers as pure values, with literal expectations.
+final class HomeLayoutValueTests: XCTestCase {
+    func testPhoneNumbersAtStandardTextSize() {
+        let layout = HomeLayout.make(chrome: .unknown, isAccessibilitySize: false)
+        XCTAssertEqual(layout.heroHeight, 285)
+        XCTAssertEqual(layout.heroLift, 100)
+        XCTAssertEqual(layout.spriteHeight, 255)
+        XCTAssertEqual(layout.spriteWidthShare, 0.6)
+        XCTAssertFalse(layout.stacksHero)
+        XCTAssertEqual(layout.tileColumns, 2)
+    }
+
+    func testAccessibilitySizesStackTheHeroAndUseOneColumn() {
+        let layout = HomeLayout.make(chrome: .unknown, isAccessibilitySize: true)
+        XCTAssertTrue(layout.stacksHero)
+        XCTAssertEqual(layout.stackedPictureHeight, 220)
+        XCTAssertEqual(layout.tileColumns, 1)
+    }
+
+    func testEveryShapeResolvesToThePhoneLayout() {
+        let shapes: [WindowShape] = [.short, .wide(gutter: nil), DuoPostures.laptop.shape]
+        for large in [false, true] {
+            for shape in shapes {
+                XCTAssertEqual(HomeLayout.make(chrome: DuoPostureFixtures.chrome(.zero, shape: shape),
+                                               isAccessibilitySize: large),
+                               HomeLayout.make(chrome: .unknown, isAccessibilitySize: large), "nothing measured yet")
+            }
+        }
+    }
+
+    /// Where the sections would show the edge her art is cut at, she stands behind Continue Story.
+    func testHerCutEdgeIsBehindContinueOnlyWhereItWouldShow() throws {
+        for (name, raise) in [("closed", HomeLayout.behindContinue), ("splitFlat", HomeLayout.behindContinue),
+                              ("laptop", HomeLayout.behindContinue), ("flat", 0), ("book", 0), ("tall", 0),
+                              ("tentRight", 0), ("tentLeft", 0)] {
+            let entry = try XCTUnwrap(DuoPostures.all.first { $0.name == name }, name)
+            for large in [false, true] {
+                let layout = HomeLayout.make(chrome: entry.chrome, isAccessibilitySize: large)
+                XCTAssertEqual(layout.spriteRaise, raise, name)
+            }
+        }
+        let phone = try XCTUnwrap(DuoPostureFixtures.named("pro"))
+        XCTAssertEqual(HomeLayout.make(chrome: phone.chrome, isAccessibilitySize: false).spriteRaise, 0)
     }
 }

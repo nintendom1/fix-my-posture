@@ -33,12 +33,14 @@ enum AgentRouteName {
         // These can start a session, a calibration or the camera, so the real data stays out of reach.
         case "calibration": return (.route(.calibration), true)
         case "livePostureCheck": return (.route(.livePostureCheck), true)
+        case "workout":
+            return (.route(.workout(exerciseID: ExerciseID(rawValue: "air_squat"), routineID: nil)), true)
         default: return nil
         }
     }
 
     static let names = ["root", "dismiss", "continueStory", "closeStory", "train", "home", "routines", "progress", "posture", "library", "history",
-                        "postureHistory", "settings", "calibration", "livePostureCheck"]
+                        "postureHistory", "settings", "calibration", "livePostureCheck", "workout"]
 }
 
 /// Runs one command against the live app. Everything it reads is a count or a screen fact, never record contents.
@@ -50,6 +52,7 @@ final class AgentCommandHandler {
     let paths: AgentPaths
     let frames: AgentFrameMonitor
     private let window: () -> UIWindow?
+    private let foldProbe = AgentFoldProbe()
 
     private static let sandboxRequired = ["action", "animation", "story", "setNow"]
 
@@ -75,6 +78,7 @@ final class AgentCommandHandler {
         case "route": return route(command, n: n)
         case "action": return action(command, n: n)
         case "layout": return layout(n: n)
+        case "fold": return fold(command, n: n)
         case "animation":
             return .unsupported(n: n, command: name, note: "Animation timelines are not wired yet.")
         case "story": return .success(n: n, command: name, data: storyData())
@@ -198,6 +202,18 @@ final class AgentCommandHandler {
         return .success(n: n, command: "layout", data: report.json)
     }
 
+    /// `argument` (`portrait`, `left` or `right`) also asks the window to turn first.
+    private func fold(_ command: AgentCommand, n: String) -> AgentResponse {
+        guard let window = window() else { return .failure(n: n, command: "fold", "No window is on screen.") }
+        switch command.argument {
+        case "portrait": foldProbe.turn(to: .portrait, window: window)
+        case "left": foldProbe.turn(to: .landscapeLeft, window: window)
+        case "right": foldProbe.turn(to: .landscapeRight, window: window)
+        default: break
+        }
+        return .success(n: n, command: "fold", data: foldProbe.report(window: window))
+    }
+
     // MARK: navigation
 
     private func route(_ command: AgentCommand, n: String) -> AgentResponse {
@@ -264,6 +280,8 @@ final class AgentCommandHandler {
             router.selectedTab = .train
             router.setPath([], for: .train)
             router.openStory(scene: scene)
+        case "resetStory":
+            environment.storyKeeper.resetStory()
         case "storyAdvance":
             // Finishes typing the line, then moves to the next one.
             environment.story.model?.revealAll()
@@ -295,7 +313,7 @@ final class AgentCommandHandler {
             environment.storyKeeper.workoutSaved(StoryWorkoutFacts(record: record))
         default:
             return .failure(n: n, command: "action",
-                            "Unknown action. Use selectTab, popToRoot, dismissFullScreen, continueStory, closeStory, openScene, storyAdvance, storySkip, storyWorkout, storyRatingContinue, seedWorkout or skipOpening.")
+                            "Unknown action. Use selectTab, popToRoot, dismissFullScreen, continueStory, closeStory, openScene, resetStory, storyAdvance, storySkip, storyWorkout, storyRatingContinue, seedWorkout or skipOpening.")
         }
         return state(n: n).with(command: "action")
     }

@@ -167,8 +167,6 @@ final class WorkoutTraceRecorder: WorkoutSessionRecording {
             record("guide \(presented ? "shown" : "hidden")")
         case .helpPresented(let presented):
             record("help \(presented ? "shown" : "hidden")")
-        case .measurementsShown(let shown):
-            record("measurements \(shown ? "shown" : "hidden")")
         case .cameraRunning, .cameraInterrupted, .cameraFailed, .audioInterruptionBegan, .audioInterruptionEnded,
              .audioInterruptionDiagnostic, .audioRouteDiagnostic, .audioSessionOperation, .audioWork:
             // Echoes of an input the scenario already wrote.
@@ -252,6 +250,7 @@ final class WorkoutTraceRecorder: WorkoutSessionRecording {
             return "rep epoch=\(rep.epoch) sides=\(rep.sides.map(\.rawValue).sorted().joined(separator: ","))"
         case .startPositionChanged(let held): return "startPosition \(held)"
         case .phoneTiltChanged(let tilted): return "phoneTilt \(tilted)"
+        case .phoneStandChanged(let stand): return "phoneStand \(stand.rawValue)"
         case .tick: return "tick"
         case .appBackgrounded: return "appBackgrounded"
         case .appForegrounded: return "appForegrounded"

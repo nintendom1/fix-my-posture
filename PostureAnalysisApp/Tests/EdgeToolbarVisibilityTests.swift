@@ -65,6 +65,28 @@ final class EdgeToolbarVisibilityTests: XCTestCase {
         XCTAssertTrue(fixture.visibility.isVisible)
     }
 
+    func testSuspendingForAQuestionCardHoldsTheStateItHad() {
+        let shown = makeFixture()
+        shown.visibility.onAppear()
+        shown.scheduler.advance(by: 2)
+        shown.visibility.setSuspended(true)
+        shown.scheduler.advance(by: 30)
+        XCTAssertTrue(shown.visibility.isVisible, "no hide runs while the card is open")
+        shown.visibility.setSuspended(false)
+        shown.scheduler.advance(by: 2.99)
+        XCTAssertTrue(shown.visibility.isVisible)
+        shown.scheduler.advance(by: 0.01)
+        XCTAssertFalse(shown.visibility.isVisible)
+
+        let hidden = makeFixture()
+        hidden.visibility.onAppear()
+        hidden.scheduler.advance(by: 3)
+        hidden.visibility.setSuspended(true)
+        hidden.visibility.interact()
+        hidden.visibility.setSuspended(false)
+        XCTAssertFalse(hidden.visibility.isVisible, "a tap behind the card does not bring it out")
+    }
+
     private func makeFixture(isVoiceOverRunning: @escaping () -> Bool = { false }) -> Fixture {
         let clock = ManualClock()
         let scheduler = ManualScheduler(clock: clock)

@@ -7,13 +7,13 @@ This file records current behaviour and coverage for behaviour-preserving change
 `./scripts/validate.sh` is the full validation entry point. It runs:
 
 1. `python3 -m unittest discover -s scripts/tests -q`.
-2. `node --test tools/session-replay/test/*.test.mjs` (Node 20 or later).
+2. `node --test tools/session-replay/test/*.test.mjs` and `node --test tools/story-editor/test/*.test.mjs` (Node 20 or later).
 3. `python3 scripts/pbxproj.py check`.
-4. `swift test --package-path Packages/AdaptiveTraining --quiet` and `swift test --package-path Packages/Narrative --quiet`.
+4. `swift test --package-path Packages/<Name> --quiet` for `AdaptiveTraining`, `Narrative` and `StoryProgress`.
 5. Full Xcode and `simctl` checks.
 6. App XCTest via `xcodebuild test -project PostureAnalysisApp.xcodeproj -scheme PostureAnalysisApp -destination '<simulator>' -derivedDataPath build/validation -parallel-testing-enabled NO CODE_SIGNING_ALLOWED=NO`.
 
-`SIMULATOR_DESTINATION` must start with `platform=iOS Simulator,` and name an installed simulator. When unset, the script selects an available iPhone on the newest iOS 17+ runtime, preferring iPhone 15 Pro within that runtime. `WorkoutSessionReplayTests.testLocalRecordingsReplayToWhatThePhoneCounted` skips unless `FMP_SESSION_DIR` or `TEST_RUNNER_FMP_SESSION_DIR` names a recordings folder. CI uses Xcode 16.4 on `macos-15` and skips markdown-only changes. GitHub's runners use UTC, so date-string tests must pin a time zone; reproduce locally with `TEST_RUNNER_TZ=UTC ./scripts/validate.sh` (xcodebuild passes `TEST_RUNNER_`-prefixed variables to the test process without the prefix).
+`SIMULATOR_DESTINATION` must start with `platform=iOS Simulator,` and name an installed simulator. When unset, the script selects an iPhone 15 Pro on the newest iOS 17+ runtime that has one, because the layout references are measured on it; without one it takes an iPhone SE, then any other iPhone, never a foldable. It prefers a simulator whose iOS is no newer than the selected Xcode's SDK: an app built with an older SDK draws older tab bars on a newer iOS, which the Duo audit would report. GitHub's Mac uses the iPhone SE: drawing the Duo audit on an iPhone 16 Pro (three pixels a point) ran out of its graphics memory. An SE shows a Duo-sized window's sheet as a narrow card, so the audit leaves sheets out there; the iPhone 15 Pro run covers them. `WorkoutSessionReplayTests.testLocalRecordingsReplayToWhatThePhoneCounted` skips unless `FMP_SESSION_DIR` or `TEST_RUNNER_FMP_SESSION_DIR` names a recordings folder. CI uses Xcode 16.4 on `macos-15` and skips markdown-only changes. GitHub's runners use UTC, so date-string tests must pin a time zone; reproduce locally with `TEST_RUNNER_TZ=UTC ./scripts/validate.sh` (xcodebuild passes `TEST_RUNNER_`-prefixed variables to the test process without the prefix).
 
 Other checks:
 

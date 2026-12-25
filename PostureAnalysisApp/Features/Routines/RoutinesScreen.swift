@@ -25,19 +25,20 @@ struct RoutinesScreen: View {
                     }
 
                     ForEach(Array(state.routines.enumerated()), id: \.element.id) { index, routine in
-                        routineCard(routine, index: index)
+                        routineCard(routine, index: index).restsClear(in: "routines.content")
                     }
 
-                    createRoutineTile
+                    createRoutineTile.restsClear(in: "routines.content")
 
                     if !state.starterRoutines.isEmpty {
                         SectionHeader(title: "Starter routines", appearance: .light)
                         ForEach(Array(state.starterRoutines.enumerated()), id: \.element.id) { index, routine in
-                            routineCard(routine, index: index)
+                            routineCard(routine, index: index).restsClear(in: "routines.content")
                         }
                     }
                 }
                 .padding(.horizontal, Metrics.Spacing.screenMargin)
+                .hardwareColumn(margin: Metrics.Spacing.screenMargin)
                 .padding(.top, 4)
                 .padding(.bottom, 20)
                 .coordinateSpace(name: "routines.content")
@@ -49,12 +50,15 @@ struct RoutinesScreen: View {
                         )
                     }
                 }
+                .designAuditScrollContent("routines")
             }
             .coordinateSpace(name: "routines.scroll")
             .scrollIndicators(.hidden)
+            .designAuditScrollViewport("routines")
 
             if isTabRootHeaderCollapsed {
                 tabRootHeader(compact: true)
+                    .hardwareColumn(margin: Metrics.Spacing.screenMargin)
                     .transition(.blurFade)
                     .zIndex(1)
             }
@@ -95,7 +99,9 @@ struct RoutinesScreen: View {
                     .lineLimit(1)
                     .fixedSize(horizontal: true, vertical: false)
                     .frame(minHeight: 40, alignment: .leading)
-                    .designAnchor("routines.title")
+                    .designAnchor("routines.title", role: .text, reference: Text("Routines").font(HomeStyle.homeTitle),
+                                  singleLine: true)
+                    .restsClear(in: "routines.content")
                     .tabRootTitleFrame(in: "routines.content")
                     .padding(.top, 20)
             },
@@ -113,7 +119,7 @@ struct RoutinesScreen: View {
                 .frame(width: 44, height: 44)
                 .background(RePhaseColors.buttonGradient, in: Circle())
                 .contentShape(Circle())
-                .designAnchor(anchor)
+                .designAnchor(anchor, role: .control)
         }
         .buttonStyle(.tap(.icon))
         .accessibilityLabel("New routine")
@@ -141,7 +147,7 @@ struct RoutinesScreen: View {
                     .stroke(palette.tabActive.opacity(0.5), style: StrokeStyle(lineWidth: 1.5, dash: [7, 6]))
             }
             .contentShape(RePhasePanelShape())
-            .designAnchor("routines.emptyState")
+            .designAnchor("routines.emptyState", role: .control)
         }
         .buttonStyle(.tap(.card))
         .accessibilityLabel("Create Routine")
@@ -185,6 +191,9 @@ struct RoutinesScreen: View {
 }
 
 private struct RoutineCardView: View {
+    /// Makes the 36 by 32 pt actions menu a 44 pt target.
+    static let menuOutset = EdgeInsets(top: 6, leading: 4, bottom: 6, trailing: 4)
+
     let routine: RoutineCardPresentation
     let anchor: String
     let open: () -> Void
@@ -263,7 +272,7 @@ private struct RoutineCardView: View {
             .frame(maxWidth: .infinity, minHeight: cardHeight, alignment: .topLeading)
             .rePhasePanel()
             .contentShape(RePhasePanelShape())
-            .designAnchor(anchor)
+            .designAnchor(anchor, role: .control)
         }
         .buttonStyle(.tap(.card))
         .overlay(alignment: .topTrailing) {
@@ -285,9 +294,12 @@ private struct RoutineCardView: View {
                     .font(.system(size: 20, weight: .bold, design: .rounded))
                     .foregroundStyle(palette.textMuted)
                     .frame(width: 36, height: 32)
-                    .contentShape(Rectangle())
+                    .tapArea(RoutineCardView.menuOutset)
             }
             .accessibilityLabel("Routine actions")
+            .designAuditTapTarget()
+            .designAnchor("\(anchor).menu", role: .control)
+            .padding(RoutineCardView.menuOutset.negated)
             .padding(.top, 19)
             .padding(.trailing, 10)
         }
@@ -295,6 +307,8 @@ private struct RoutineCardView: View {
             RoutineStartButton(action: start)
                 .disabled(!routine.canStart)
                 .opacity(routine.canStart ? 1 : 0.55)
+                .designAnchor("\(anchor).start", role: .control)
+                .padding(RoutineStartButton.outset.negated)
                 .padding(.trailing, 12)
                 .padding(.bottom, 14)
         }
@@ -317,10 +331,13 @@ private struct RoutineStartLabel: View {
 }
 
 private struct RoutineStartButton: View {
+    /// Makes the 40 pt tall button a 44 pt target; the card takes it off again.
+    static let outset = EdgeInsets.vertical(2)
+
     let action: () -> Void
 
     var body: some View {
-        TapButton(action: action) { RoutineStartLabel() }
+        TapButton(action: action) { RoutineStartLabel().tapArea(Self.outset) }
             .buttonStyle(.tap(.control))
             .accessibilityLabel("Start routine")
     }

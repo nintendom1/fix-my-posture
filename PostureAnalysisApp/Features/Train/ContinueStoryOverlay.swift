@@ -60,6 +60,8 @@ struct ContinueStoryOverlay: View {
     let onClose: () -> Void
 
     @Environment(\.motionPolicy) private var motionPolicy
+    @Environment(\.windowChrome) private var windowChrome
+    @ScaledMetric(relativeTo: .title3) private var scaledDialogueHeight = StoryStagingMath.dialogueBaseHeight
     @State private var isReady = false
     @State private var isLeaving = false
 
@@ -67,14 +69,20 @@ struct ContinueStoryOverlay: View {
         let reduced = motionPolicy == .reduced
         // The outer reader keeps the real safe area, which the full-bleed art below ignores.
         GeometryReader { outer in
+            // One layout for the gym here and the player in it, so they never disagree about where things stand.
+            let container = CGSize(width: outer.size.width + outer.safeAreaInsets.leading + outer.safeAreaInsets.trailing,
+                                   height: outer.size.height + outer.safeAreaInsets.top + outer.safeAreaInsets.bottom)
+            let layout = StoryLayout.make(
+                container: container, safeInsets: outer.safeAreaInsets, scaledDialogueHeight: scaledDialogueHeight,
+                chrome: windowChrome.fitted(size: container, safeInsets: outer.safeAreaInsets))
             let paused = isReady || !AppActivity.shared.isActive
             TimelineView(.animation(minimumInterval: nil, paused: paused)) { context in
                 let elapsed = max(0, AppActivity.shared.activeElapsed(since: openedAt, at: context.date))
                 let t = isReady ? StoryTransitionTimeline.readyAt : elapsed
                 let frame = StoryTransitionTimeline.frame(at: t, reduced: reduced)
-                ContinueStoryFrameView(frame: frame, opensWithoutGym: opensWithoutGym) { entrance in
+                ContinueStoryFrameView(frame: frame, opensWithoutGym: opensWithoutGym, layout: layout) { entrance in
                     StoryOverlayScene(host: host, entrance: entrance, safeInsets: outer.safeAreaInsets,
-                                      isLeaving: isLeaving, onClose: close, onNeverMind: close)
+                                      layout: layout, isLeaving: isLeaving, onClose: close, onNeverMind: close)
                 }
                 .onChange(of: frame.isReady) { _, ready in
                     if ready { isReady = true }
@@ -134,6 +142,7 @@ private struct StoryOverlayScene: View {
     let host: StoryHost?
     let entrance: StoryEntrance
     let safeInsets: EdgeInsets
+    let layout: StoryLayout
     let isLeaving: Bool
     let onClose: () -> Void
     /// Leaves the workout step: nothing is recorded and the visit stays open.
@@ -159,6 +168,8 @@ private struct StoryOverlayScene: View {
                                 onContinue: host.continueAfterRating)
                     .safeAreaPadding(.top, safeInsets.top)
                     .safeAreaPadding(.bottom, safeInsets.bottom)
+                    // Centred left of the dock strip, clear of the camera cutout in it.
+                    .safeAreaPadding(.trailing, safeInsets.trailing)
                     .opacity(isLeaving ? 0 : entrance.dialogueOpacity)
                     .animation(.easeOut(duration: StoryStagingMath.presenceSeconds).freezingWhenInactive,
                                value: isLeaving)
@@ -168,7 +179,7 @@ private struct StoryOverlayScene: View {
             }
         } else if let host, let model = host.model {
             StoryPlayerView(model: model, entrance: entrance, safeInsets: safeInsets, isLeaving: isLeaving,
-                            onClose: onClose) {
+                            layout: layout, onClose: onClose) {
                 StoryWorkoutChooser(
                     today: host.launcher?.todaySessionEntry,
                     routines: host.launcher?.routineEntries ?? [],
@@ -211,12 +222,15 @@ struct ContinueStoryFrameView<Scene: View>: View {
     let frame: StoryTransitionTimeline.Frame
     /// Fades in the player's plain ground in place of the gym.
     let opensWithoutGym: Bool
+    /// Where the gym stands; nil fills the view, which is where every layout puts it today.
+    let layout: StoryLayout?
     let scene: (StoryEntrance) -> Scene
 
-    init(frame: StoryTransitionTimeline.Frame, opensWithoutGym: Bool = false,
+    init(frame: StoryTransitionTimeline.Frame, opensWithoutGym: Bool = false, layout: StoryLayout? = nil,
          @ViewBuilder scene: @escaping (StoryEntrance) -> Scene) {
         self.frame = frame
         self.opensWithoutGym = opensWithoutGym
+        self.layout = layout
         self.scene = scene
     }
 
@@ -234,6 +248,9 @@ struct ContinueStoryFrameView<Scene: View>: View {
                         )
                     }
                 }
+                .frame(width: layout?.backdrop.width, height: layout?.backdrop.height)
+                // Top left, so a laptop's upright half stays above the fold; the same as centred when it fills the view.
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
                 .opacity(frame.gymOpacity)
 
                 scene(StoryEntrance(frame: frame))

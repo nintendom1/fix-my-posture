@@ -9,19 +9,45 @@ enum WorkoutCameraFixtures {
 
     @MainActor
     static func screen(frameID: String) -> some View {
-        WorkoutCameraDesignFixture(frameID: frameID)
+        WorkoutCameraDesignFixture(frameID: frameID, shape: .phone, insets: nil)
     }
 
-    static func viewState(frameID: String) -> WorkoutHUDViewState {
-        let press = ShoulderPressExercise.definition()
+    /// The screen in a posture's window, laid out from its chrome as `WorkoutCoachView` does. `lead` replaces the
+    /// first exercise and `reps` the six reference reps (the audit's long-name and three-digit variants).
+    /// `tooHardOfferIsOpen` is set where the audit draws that offer, whose card replaces the button, and
+    /// `questionCardIsOpen` where it draws the effort or bonus card. `direction` is what the screen inherits; the
+    /// window it sits in stays as the hardware has it. `picture` is the camera's applied picture, as production hands
+    /// it to the stage; its synthetic pose is made in the same aspect so overlays and picture agree.
+    @MainActor
+    static func screen(frameID: String, chrome: WindowChrome, picture: CameraPictureShape = .standard,
+                       lead: ExerciseDefinition? = nil,
+                       reps: Int = 6, tooHardOfferIsOpen: Bool = false, questionCardIsOpen: Bool = false,
+                       direction: LayoutDirection = .leftToRight,
+                       isVoiceOverRunning: @escaping () -> Bool = { false },
+                       isSwitchControlRunning: @escaping () -> Bool = { false }, alone: Bool = false,
+                       skipCardStartsOpen: Bool = false,
+                       onIntent: @escaping (WorkoutIntent) -> Void = { _ in }) -> some View {
+        WorkoutCameraDesignFixture(frameID: frameID, shape: chrome.shape, insets: chrome.safeInsets,
+                                   picture: picture, chrome: chrome, lead: lead, reps: reps, tooHardOfferIsOpen: tooHardOfferIsOpen,
+                                   questionCardIsOpen: questionCardIsOpen, direction: direction,
+                                   isVoiceOverRunning: isVoiceOverRunning,
+                                   isSwitchControlRunning: isSwitchControlRunning, alone: alone,
+                                   skipCardStartsOpen: skipCardStartsOpen,
+                                   onIntent: onIntent)
+    }
+
+    static func viewState(frameID: String, shape: WindowShape = .phone, lead: ExerciseDefinition? = nil,
+                          reps: Int = 6, alone: Bool = false) -> WorkoutHUDViewState {
+        let press = lead ?? ShoulderPressExercise.definition()
         let row = DumbbellRowExercise.definition()
         let curl = HammerCurlExercise.definition()
         let triceps = TricepsExtensionExercise.definition()
-        let exercises = [press, row, curl, triceps]
+        let exercises = alone ? [press] : [press, row, curl, triceps]
         let plan = WorkoutPlan(name: "Upper Body", items: exercises.map {
             WorkoutPlanItem(id: UUID(), exerciseID: $0.id, sets: 2, targetReps: $0.targetReps)
         })
-        var session = WorkoutSession(exercises: exercises, initialExercise: nil, plan: plan)
+        var session = WorkoutSession(exercises: exercises, initialExercise: alone ? press.id : nil,
+                                     plan: alone ? nil : plan)
         _ = session.handle(.opened, at: 0)
         _ = session.handle(.framingChanged(FramingStatus(isReliable: true, guidance: nil)), at: 1)
 
@@ -33,11 +59,11 @@ enum WorkoutCameraFixtures {
             _ = session.handle(.command(.nextSet), at: 3)
         case "camera-paused":
             _ = session.handle(.command(.start), at: 2)
-            addReferenceReps(to: &session)
+            addReferenceReps(to: &session, count: reps)
             _ = session.handle(.command(.pause), at: 3)
         default:
             _ = session.handle(.command(.start), at: 2)
-            if frameID != "camera-ready" { addReferenceReps(to: &session) }
+            if frameID != "camera-ready" { addReferenceReps(to: &session, count: reps) }
         }
 
         let now: TimeInterval = frameID == "camera-rest-coach-muted" ? 35 : 4
@@ -53,11 +79,10 @@ enum WorkoutCameraFixtures {
         let visual = WorkoutVisualState.derive(visualInputs)
         let isMicMuted = frameID == "camera-lost-mic-off"
         let micStatus: VoiceStatus = isMicMuted ? .off : .listening
-        let presentation = WorkoutHUDPresenter.derive(WorkoutHUDInputs(
-            session: session,
-            visual: visualInputs,
-            voiceCommandsAvailable: !isMicMuted
-        ))
+        // The model words the tilt cue by shape; so does the fixture.
+        var hudInputs = WorkoutHUDInputs(session: session, visual: visualInputs, voiceCommandsAvailable: !isMicMuted)
+        hudInputs.tiltInstruction = PhoneTiltPolicy.message(for: WorkoutCoachModel.phoneStand(for: shape))
+        let presentation = WorkoutHUDPresenter.derive(hudInputs)
 
         return WorkoutHUDViewState(
             presentation: presentation,
@@ -83,17 +108,23 @@ enum WorkoutCameraFixtures {
         )
     }
 
-    private static func addReferenceReps(to session: inout WorkoutSession) {
-        for rep in 1...6 {
-            let time = 2 + Double(rep) * 0.1
+    private static func addReferenceReps(to session: inout WorkoutSession, count: Int = 6) {
+        for rep in 1...max(1, count) {
+            let time = 2 + Double(rep) * (count > 6 ? 0.005 : 0.1)
             _ = session.handle(.repCompleted(RepEvent(epoch: session.analyzerEpoch,
                                                        timestamp: time,
                                                        sides: [.left, .right])), at: time)
         }
     }
 
-    static func overlay() -> WorkoutOverlayState {
-        let size = CGSize(width: 390, height: 360)
+    static func overlay(picture: CameraPictureShape = .standard) -> WorkoutOverlayState {
+        // The standard picture keeps the fixture's long-standing size so existing goldens hold.
+        let size: CGSize
+        switch picture {
+        case .standard: size = CGSize(width: 390, height: 360)
+        case .tall: size = CGSize(width: 360, height: 480)
+        case .wide: size = CGSize(width: 480, height: 360)
+        }
         let locations: [LandmarkType: CGPoint] = [
             .nose: CGPoint(x: 0.5, y: 0.91),
             .neck: CGPoint(x: 0.5, y: 0.79),
@@ -132,58 +163,105 @@ enum WorkoutCameraFixtures {
 @MainActor
 private struct WorkoutCameraDesignFixture: View {
     let frameID: String
+    let shape: WindowShape
+    /// Nil keeps the window's own safe area; set, the fixture draws under it and applies these instead.
+    let insets: EdgeInsets?
+    var picture: CameraPictureShape = .standard
+    /// Set, the layout comes from this chrome fitted to the window, as in the app.
+    var chrome: WindowChrome?
+    var lead: ExerciseDefinition?
+    var reps = 6
+    var tooHardOfferIsOpen = false
+    var questionCardIsOpen = false
+    var direction = LayoutDirection.leftToRight
+    var isVoiceOverRunning: () -> Bool = { false }
+    var isSwitchControlRunning: () -> Bool = { false }
+    /// One exercise and no plan.
+    var alone = false
+    var skipCardStartsOpen = false
+    var onIntent: (WorkoutIntent) -> Void = { _ in }
 
     @State private var hudRects: [CGRect] = []
 
-    private var state: WorkoutHUDViewState { WorkoutCameraFixtures.viewState(frameID: frameID) }
-    private var exercise: ExerciseDefinition { ShoulderPressExercise.definition() }
-    private var overlay: WorkoutOverlayState { WorkoutCameraFixtures.overlay() }
+    private var state: WorkoutHUDViewState {
+        var state = WorkoutCameraFixtures.viewState(frameID: frameID, shape: shape, lead: lead, reps: reps,
+                                                      alone: alone)
+        state.tooHardOfferIsOpen = tooHardOfferIsOpen
+        return state
+    }
+    private var exercise: ExerciseDefinition { lead ?? ShoulderPressExercise.definition() }
+    private var overlay: WorkoutOverlayState { WorkoutCameraFixtures.overlay(picture: picture) }
     private var metrics: GuideMetrics { GuideMetrics(upperArm: 82, forearm: 72) }
-    private var coachingTip: CoachingTip? { frameID == "camera-tip" ? WorkoutCameraFixtures.tip() : nil }
+    /// Held back until the HUD's measured rects have arrived, so the tip is always placed against the real exclusions
+    /// and never keeps a slot chosen while they were still empty.
+    private var coachingTip: CoachingTip? {
+        frameID == "camera-tip" && !hudRects.isEmpty ? WorkoutCameraFixtures.tip() : nil
+    }
 
     var body: some View {
-        GeometryReader { geometry in
-            ZStack {
-                CameraPreviewPattern().ignoresSafeArea()
-
-                if state.visual.overlay == .ghostDemo {
-                    WorkoutGhostOverlayView(liveOverlay: overlay,
-                                            fitOverlay: overlay,
-                                            metrics: metrics,
-                                            motion: exercise.guide.motion,
-                                            cameraView: exercise.cameraView)
-                        .frame(width: geometry.size.width, height: geometry.size.height)
-                }
-                if state.visual.overlay == .repThresholds {
-                    RepThresholdOverlayView(thresholds: state.thresholds, imageSize: overlay.imageSize)
-                        .frame(width: geometry.size.width, height: geometry.size.height)
-                }
-
-                WorkoutJointOverlayView(overlay: overlay, visualState: state.visual)
-                    .frame(width: geometry.size.width, height: geometry.size.height)
-                    .opacity(state.visual.primary == .lost ? 0.2 : 1)
-
-                WorkoutTipOverlayView(tip: coachingTip,
-                                      protectedRects: WorkoutTipLayout.protectedRects(
-                                        pose: overlay.pose,
-                                        envelope: WorkoutTipLayout.envelopeRect(exercise.motionEnvelope,
-                                                                               overlay: overlay,
-                                                                               metrics: metrics,
-                                                                               containerSize: geometry.size),
-                                        containerSize: geometry.size),
-                                      hudRects: hudRects,
-                                      borderTint: coachingTip == nil ? nil : CameraGlass.warning)
-                    .frame(width: geometry.size.width, height: geometry.size.height)
-
-                WorkoutCameraScreen(state: state,
-                                    scheduler: ManualScheduler(clock: ManualClock()),
-                                    isVoiceOverRunning: { false },
-                                    onIntent: { _ in })
+        if let insets {
+            GeometryReader { window in
+                let local = CGSize(width: window.size.width - insets.leading - insets.trailing,
+                                   height: window.size.height - insets.top - insets.bottom)
+                stage(in: local, insets: insets, window: window.size)
+                    .frame(width: local.width, height: local.height)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+                    .offset(x: insets.leading, y: insets.top)
             }
-            .coordinateSpace(name: WorkoutCoachView.coordinateSpace)
-            .onPreferenceChange(WorkoutHUDRects.self) { hudRects = $0 }
+            .ignoresSafeArea()
+            .environment(\.motionPolicy, .reduced)
+        } else {
+            GeometryReader { geometry in
+                stage(in: geometry.size, insets: geometry.safeAreaInsets, window: nil)
+            }
+            .environment(\.motionPolicy, .reduced)
         }
-        .environment(\.motionPolicy, .reduced)
+    }
+
+    private func stage(in size: CGSize, insets: EdgeInsets, window: CGSize?) -> some View {
+        let full = window ?? CGSize(width: size.width + insets.leading + insets.trailing,
+                                    height: size.height + insets.top + insets.bottom)
+        let layout = chrome.map { WorkoutHUDLayout.make(chrome: $0.fitted(size: full, safeInsets: insets)) }
+            ?? WorkoutHUDLayout.make(chrome: DuoPostureFixtures.chrome(full, insets, shape: shape))
+        let region = layout.regions(in: size).stage
+        return ZStack {
+            WorkoutStageView(visual: state.visual,
+                             exercise: exercise,
+                             overlay: overlay,
+                             ghostFitOverlay: overlay,
+                             guideMetrics: metrics,
+                             thresholds: state.thresholds,
+                             holdProgress: { nil },
+                             tip: coachingTip,
+                             // Measured on the screen, placed on the stage, as WorkoutCoachView does.
+                             hudRects: WorkoutHUDLayout.onStage(hudRects, stage: region),
+                             tipProtectedRects: { size in
+                                 WorkoutTipLayout.protectedRects(
+                                     pose: overlay.pose,
+                                     envelope: WorkoutTipLayout.envelopeRect(exercise.motionEnvelope,
+                                                                            overlay: overlay,
+                                                                            metrics: metrics,
+                                                                            containerSize: size),
+                                     containerSize: size)
+                             },
+                             picture: picture,
+                             pictureAspect: CameraCapturePlan.aspectRatio(of: picture, angle: CameraRotation.ordinaryAngle)) {
+                CameraPreviewPattern().ignoresSafeArea()
+            }
+            .placed(in: region)
+
+            WorkoutCameraScreen(state: state,
+                                scheduler: ManualScheduler(clock: ManualClock()),
+                                isVoiceOverRunning: isVoiceOverRunning,
+                                isSwitchControlRunning: isSwitchControlRunning,
+                                layout: layout,
+                                questionCardIsOpen: questionCardIsOpen,
+                                skipCardStartsOpen: skipCardStartsOpen,
+                                onIntent: onIntent)
+                .environment(\.layoutDirection, direction)
+        }
+        .coordinateSpace(name: WorkoutCoachView.coordinateSpace)
+        .onPreferenceChange(WorkoutHUDRects.self) { hudRects = $0 }
     }
 }
 

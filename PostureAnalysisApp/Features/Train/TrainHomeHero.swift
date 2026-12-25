@@ -7,7 +7,8 @@ extension TrainHomeScreen {
         HomeCompanionHeroView(
             story: state.story,
             header: tabRootHeader(compact: false).openingLayer(0),
-            onContinue: { send(.continueStory) }
+            onContinue: { send(.continueStory) },
+            layout: homeLayout
         )
         .designAnchor("train.hero")
     }
@@ -88,7 +89,7 @@ extension TrainHomeScreen {
             .buttonStyle(.rePhaseStart)
             .accessibilityLabel(actionTitle)
             .accessibilityIdentifier("train.hero.primary")
-            .designAnchor("train.hero.primary")
+            .designAnchor("train.hero.primary", role: .control)
         } else if hero.kind == .completed, let routine {
             TapButton(action: { send(.startRoutine) }) {
                 primaryLabel(HomeAccessibility.startNamedRoutine(routine.name))
@@ -96,7 +97,7 @@ extension TrainHomeScreen {
             .buttonStyle(.rePhaseStart)
             .disabled(!routine.canStart)
             .opacity(routine.canStart ? 1 : 0.55)
-            .designAnchor("train.hero.primary")
+            .designAnchor("train.hero.primary", role: .control)
         }
     }
 
@@ -122,7 +123,7 @@ extension TrainHomeScreen {
         .buttonStyle(.tap(.control))
         .disabled(!routine.canStart)
         .opacity(routine.canStart ? 1 : 0.55)
-        .designAnchor("train.hero.alternative")
+        .designAnchor("train.hero.alternative", role: .control)
     }
 
     func routineHero(_ routine: TrainHomeRoutinePresentation) -> some View {
@@ -168,7 +169,7 @@ extension TrainHomeScreen {
             primaryLabel(HomeAccessibility.startRoutine)
         }
         .buttonStyle(.rePhaseStart)
-        .designAnchor("train.hero.cta")
+        .designAnchor("train.hero.cta", role: .control)
         .disabled(!routine.canStart)
         .opacity(routine.canStart ? 1 : 0.55)
     }
@@ -182,6 +183,7 @@ extension TrainHomeScreen {
                 .contentShape(Rectangle())
         }
         .buttonStyle(.tap(.control))
+        .designAnchor("train.hero.pickAnother", role: .control)
     }
 
     private var createRoutineTile: some View {
@@ -197,6 +199,7 @@ extension TrainHomeScreen {
                 primaryLabel(HomeAccessibility.createRoutine)
             }
             .buttonStyle(.rePhaseStart)
+            .designAnchor("train.hero.create", role: .control)
             .padding(.top, 8)
         }
         .padding(HomeStyle.tightSpacing + 2)

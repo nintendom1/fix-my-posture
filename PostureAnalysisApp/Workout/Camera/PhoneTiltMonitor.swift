@@ -8,6 +8,13 @@ struct PhoneTilt: Equatable {
     var pitchDegrees: Double
 }
 
+extension PhoneTilt {
+    /// From Core Motion's gravity. Upright portrait has gravity (0, -1, 0); leaning back moves it toward -z.
+    init(gravityY: Double, gravityZ: Double) {
+        self.init(pitchDegrees: atan2(-gravityZ, -gravityY) * 180 / .pi)
+    }
+}
+
 @MainActor
 protocol PhoneTiltMonitoring: AnyObject {
     /// Nil when motion data is unavailable.
@@ -16,11 +23,28 @@ protocol PhoneTiltMonitoring: AnyObject {
     func stop()
 }
 
+/// How the phone stands, as far as the workout cares: a tent leans on purpose.
+enum PhoneStand: String, Equatable {
+    case handheld, tent
+}
+
 /// When to warn about tilt. The warning is advisory and never blocks a set.
 enum PhoneTiltPolicy {
     static let tiltedPitch: Double = 15
     /// Lower than `tiltedPitch` so the warning doesn't flicker near the boundary.
     static let uprightPitch: Double = 10
+    /// Tent mode stands the phone in a V, so it leans on purpose: it warns only past this lean, and clears below
+    /// `tentUprightPitch`.
+    static let tentTiltedPitch: Double = 30
+    static let tentUprightPitch: Double = 25
+    static let message = "The phone is tilted. Stand it upright."
+    static let tentMessage = "Fold the phone a little more"
+
+    static func limits(for stand: PhoneStand) -> (tilted: Double, upright: Double) {
+        stand == .tent ? (tentTiltedPitch, tentUprightPitch) : (tiltedPitch, uprightPitch)
+    }
+
+    static func message(for stand: PhoneStand) -> String { stand == .tent ? tentMessage : message }
     /// The phone must stay tilted this long before the warning appears.
     static let settleTime: TimeInterval = 1.0
 }
@@ -32,8 +56,9 @@ struct PhoneTiltDetector {
     private var tiltedSince: TimeInterval?
 
     /// Nil pitch (no motion data) never reports a tilt.
-    mutating func update(pitchDegrees: Double?, at now: TimeInterval) -> Bool {
-        let limit = isTilted ? PhoneTiltPolicy.uprightPitch : PhoneTiltPolicy.tiltedPitch
+    mutating func update(pitchDegrees: Double?, at now: TimeInterval, stand: PhoneStand = .handheld) -> Bool {
+        let limits = PhoneTiltPolicy.limits(for: stand)
+        let limit = isTilted ? limits.upright : limits.tilted
         guard let pitch = pitchDegrees.map({ abs($0) }), pitch > limit else {
             reset()
             return isTilted
@@ -56,6 +81,8 @@ final class CoreMotionTiltMonitor: PhoneTiltMonitoring {
     private let queue = OperationQueue()
     private let lock = NSLock()
     private var tilt: PhoneTilt?
+    /// Measures gravity in the window's own axes (iOS 27), which the formula above needs on a foldable's inner screen.
+    private lazy var windowMotion = WindowMotionBinder(manager: manager)
 
     init() {
         queue.name = "com.postureanalysis.phoneTilt"
@@ -75,17 +102,18 @@ final class CoreMotionTiltMonitor: PhoneTiltMonitoring {
     @MainActor func start() {
         guard manager.isDeviceMotionAvailable, !manager.isDeviceMotionActive else { return }
         manager.deviceMotionUpdateInterval = 0.1
+        windowMotion.attach()
         manager.startDeviceMotionUpdates(to: queue) { [weak self] motion, _ in
             guard let self, let gravity = motion?.gravity else { return }
-            // Upright portrait has gravity (0, -1, 0); leaning back moves it toward -z.
-            let pitch = atan2(-gravity.z, -gravity.y) * 180 / .pi
+            let tilt = PhoneTilt(gravityY: gravity.y, gravityZ: gravity.z)
             self.lock.lock()
-            self.tilt = PhoneTilt(pitchDegrees: pitch)
+            self.tilt = tilt
             self.lock.unlock()
         }
     }
 
     @MainActor func stop() {
+        windowMotion.detach()
         manager.stopDeviceMotionUpdates()
         lock.lock()
         tilt = nil

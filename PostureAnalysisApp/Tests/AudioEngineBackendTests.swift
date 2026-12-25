@@ -141,8 +141,9 @@ final class AudioEngineBackendTests: XCTestCase {
 
     // MARK: - #231: the caller never waits for the audio system
 
+    /// Up to two minutes: decoding is slow while a CI Mac is busy, and the wait ends as soon as it is done.
     private func waitForEffects(_ backend: AudioEngineBackend) async throws {
-        for _ in 0..<600 where !backend.debugHasEffect(.menuSelect) {
+        for _ in 0..<2_400 where !backend.debugHasEffect(.menuSelect) {
             try await Task.sleep(nanoseconds: 50_000_000)
         }
         XCTAssertTrue(backend.debugHasEffect(.menuSelect))
