@@ -77,7 +77,7 @@ final class TabMotionTests: XCTestCase {
     func testOnlyThePictureSlidesAndThePageIsNeverLaidOutAgain() async throws {
         for (left, right) in [(0.0, 84.0), (84, 0), (0, 0)] {
             let model = SelectionModel(), record = PageRecord()
-            let window = try show(PageTabs(model: model, record: record).environment(\.motionPolicy, .full))
+            let window = try show(PageTabs(model: model, record: record))
             window.rootViewController?.additionalSafeAreaInsets = UIEdgeInsets(top: 0, left: left, bottom: 0, right: right)
             defer { window.isHidden = true }
             for tab in AppTab.allCases + [.train] {
@@ -102,6 +102,30 @@ final class TabMotionTests: XCTestCase {
                 XCTAssertNil(sliding.first?.layer.animation(forKey: PageSlide.key))
             }
         }
+    }
+
+    /// The slide is stopped in time as it starts, so only the change of the setting can take it away.
+    func testReduceMotionTurnedOnDuringASlideStopsIt() async throws {
+        let model = SelectionModel(), record = PageRecord()
+        let window = try show(PageTabs(model: model, record: record))
+        defer { window.isHidden = true }
+        try await Task.sleep(for: .milliseconds(300))
+        var page: UIView?
+        record.onStart = { [self] in
+            page = views(in: window) { $0.layer.animation(forKey: PageSlide.key) != nil }.first
+            page?.layer.speed = 0
+        }
+        model.selected = .routines
+        for _ in 0..<2000 where page == nil { try await Task.sleep(for: .milliseconds(5)) }
+        let sliding = try XCTUnwrap(page)
+        try await Task.sleep(for: .seconds(ShellMotion.tabChangeDuration + 0.1))
+        XCTAssertNotNil(sliding.layer.animation(forKey: PageSlide.key), "The slide ended by itself")
+
+        model.policy = .reduced
+        for _ in 0..<200 where sliding.layer.animation(forKey: PageSlide.key) != nil {
+            try await Task.sleep(for: .milliseconds(10))
+        }
+        XCTAssertNil(sliding.layer.animation(forKey: PageSlide.key))
     }
 
     /// A tab view gives every tab an opaque white page, so a ground behind the tab view is never seen.
@@ -195,6 +219,7 @@ final class TabMotionTests: XCTestCase {
 @Observable
 private final class SelectionModel {
     var selected = AppTab.train
+    var policy = MotionPolicy.full
 }
 
 @MainActor
@@ -243,6 +268,7 @@ private final class PageRecord {
     /// Every new place, size or inset of a page's content.
     var places: [String] = []
     var started = false
+    var onStart: () -> Void = {}
 }
 
 /// The shell's motion on pages as the tabs show them: a navigation stack whose background reaches the screen's edges.
@@ -262,7 +288,11 @@ private struct PageTabs: View {
                     .background { Color.red.ignoresSafeArea() }
                     .toolbar(.hidden, for: .navigationBar)
                 }
-                .modifier(TabChangeModifier(tab: tab, selected: model.selected, onStart: { record.started = true }))
+                .modifier(TabChangeModifier(tab: tab, selected: model.selected, onStart: {
+                    record.started = true
+                    record.onStart()
+                }))
+                .environment(\.motionPolicy, model.policy)
                 .tabItem { Text(tab.title) }
                 .tag(tab)
             }

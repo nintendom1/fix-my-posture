@@ -308,6 +308,8 @@ struct TabChangeModifier: ViewModifier {
                     blur: ShellMotion.incomingBlur(reduced: motionPolicy == .reduced)
                 )
             }
+            // The fade and blur follow the setting by themselves; a slide on its way does not.
+            .onChange(of: motionPolicy) { if motionPolicy == .reduced { slide.stop() } }
             // Cancelled and run again by a new selection, and run again if the screen comes back.
             .task(id: arrival.generation) {
                 guard selected == tab, !arrival.isShown else { return }
