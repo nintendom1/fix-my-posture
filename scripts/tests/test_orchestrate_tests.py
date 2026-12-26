@@ -373,8 +373,8 @@ class OrchestrateTestsTests(unittest.TestCase):
             validate_script.write_text(
                 "#!/usr/bin/env bash\n"
                 "if [[ \"${VALIDATE_CREATE_BUNDLE:-0}\" == 1 ]]; then\n"
-                "  mkdir -p build/validation/Logs/Test/failed.xcresult\n"
-                "  echo ready > build/validation/Logs/Test/failed.xcresult/Info.plist\n"
+                "  mkdir -p build/validation-results.xcresult\n"
+                "  echo ready > build/validation-results.xcresult/Info.plist\n"
                 "fi\n"
                 "echo 'Starting Python tests'\n"
                 "echo 'Error: Python helper tests failed.'\n"
@@ -400,8 +400,8 @@ class OrchestrateTestsTests(unittest.TestCase):
                 "with open(sys.argv[1], 'a') as stream:\n"
                 "    stream.write(f\"{os.environ.get('SIMULATOR_DESTINATION', '')}|{runner_tz if runner_tz is not None else '<unset>'}|{','.join(time.tzname)}\\n\")\n"
                 "PY\n"
-                "mkdir -p build/validation/Logs/Test\n"
-                "result_bundle=\"build/validation/Logs/Test/fake-${TEST_RUNNER_TZ:-local}-$$.xcresult\"\n"
+                "result_bundle=build/validation-results.xcresult\n"
+                "[[ ! -e \"$result_bundle\" ]] || exit 97\n"
                 "mkdir -p \"$result_bundle\"\n"
                 "echo ready > \"$result_bundle/Info.plist\"\n"
                 "echo 'new result' > \"$result_bundle/run.txt\"\n"
@@ -421,7 +421,7 @@ class OrchestrateTestsTests(unittest.TestCase):
         env["TZ"] = "America/Los_Angeles"
 
         simulator_id = "12345678-1234-1234-1234-123456789abc"
-        by_id = self.run_script("validate-both.sh", "--sim", simulator_id, "--only", "local", env=env)
+        by_id = self.run_script("validate-both.sh", "--serial", "--sim", simulator_id, "--only", "local", env=env)
         self.assertEqual(by_id.returncode, 0, by_id.stderr + by_id.stdout)
         self.assertIn("local: PASS 4 tests", by_id.stdout)
         self.assert_empty_lockfile(lockfile)
@@ -430,7 +430,7 @@ class OrchestrateTestsTests(unittest.TestCase):
             f"platform=iOS Simulator,id={simulator_id}|<unset>|PST,PDT",
         )
 
-        by_name = self.run_script("validate-both.sh", "--sim", "iPhone 15 Pro", "--only", "utc", env=env)
+        by_name = self.run_script("validate-both.sh", "--serial", "--sim", "iPhone 15 Pro", "--only", "utc", env=env)
         self.assertEqual(by_name.returncode, 0, by_name.stderr + by_name.stdout)
         self.assertIn("utc: PASS 4 tests", by_name.stdout)
         self.assertEqual(
@@ -445,14 +445,14 @@ class OrchestrateTestsTests(unittest.TestCase):
         env["VALIDATE_CAPTURE"] = str(capture)
         env["TZ"] = "America/Los_Angeles"
         env["TEST_RUNNER_TZ"] = "UTC"
-        result = self.run_script("validate-both.sh", env=env)
+        result = self.run_script("validate-both.sh", "--serial", env=env)
         self.assertEqual(result.returncode, 0, result.stderr + result.stdout)
         self.assertEqual(capture.read_text().splitlines(), ["|<unset>|PST,PDT", "|UTC|UTC,UTC"])
         self.assertLess(result.stdout.index("local:"), result.stdout.index("utc:"))
 
     def test_validate_both_reports_pre_xctest_failure_and_last_relevant_lines(self) -> None:
         self._prepare_validate_repo(fail=True)
-        result = self.run_script("validate-both.sh", "--only", "local")
+        result = self.run_script("validate-both.sh", "--serial", "--only", "local")
         self.assertNotEqual(result.returncode, 0)
         self.assertIn("local: Error: Python helper tests failed.", result.stdout)
         assertion_lines = [line for line in result.stdout.splitlines() if line.startswith("AssertionError:")]
@@ -465,7 +465,7 @@ class OrchestrateTestsTests(unittest.TestCase):
         self._prepare_validate_repo(fail=True)
         env = self.env.copy()
         env["VALIDATE_CREATE_BUNDLE"] = "1"
-        result = self.run_script("validate-both.sh", "--only", "local", env=env)
+        result = self.run_script("validate-both.sh", "--serial", "--only", "local", env=env)
         self.assertNotEqual(result.returncode, 0)
         self.assertIn("local: Error: Python helper tests failed.", result.stdout)
         self.assertIn("AssertionError: failure 20", result.stdout)
@@ -609,7 +609,7 @@ class OrchestrateTestsTests(unittest.TestCase):
             "VALIDATE_ACTIVE": str(self.base / "validate-active"),
             "VALIDATE_OVERLAP": str(self.base / "validate-overlap"),
         })
-        command = [str(self.repo / "scripts" / "orchestrate" / "validate-both.sh")]
+        command = [str(self.repo / "scripts" / "orchestrate" / "validate-both.sh"), "--serial"]
         results = self.run_parallel([command, command], env)
         self.assertEqual([result.returncode for result in results], [0, 0], results)
         self.assertFalse(Path(env["VALIDATE_OVERLAP"]).exists())

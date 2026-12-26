@@ -36,9 +36,10 @@ final class StoryPlayFeedbackTests: XCTestCase {
                     .frame(width: 290, alignment: .leading)
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
                     .background(Color.white),
-                frameId: "story-typed-\(count)", testCase: self, motionPolicy: .reduced, colorScheme: .light
+                frameId: "story-typed-\(count)", testCase: self, size: CGSize(width: 393, height: 200),
+                motionPolicy: .reduced, colorScheme: .light, imageScale: 3
             )
-            StorySnapshotOutput.write(result.image, name: "story-typed-\(count)")
+            StorySnapshotOutput.write(result.drawn, name: "story-typed-\(count)")
             return try Self.darkPixels(result.image)
         }
         let full = try ink(text.count)
@@ -217,7 +218,7 @@ final class StoryPlayFeedbackTests: XCTestCase {
                     frameId: "story-chooser-\(id)-\(Int(size.height))", testCase: self, size: size,
                     motionPolicy: .reduced, colorScheme: .light
                 )
-                StorySnapshotOutput.write(result.image, name: "story-chooser-\(id)-\(Int(size.height))")
+                StorySnapshotOutput.write(result.drawn, name: "story-chooser-\(id)-\(Int(size.height))")
                 let panel = try XCTUnwrap(result.snapshotMeasuredAnchors["story.workout"])
                 for way in ways {
                     let button = try XCTUnwrap(result.snapshotMeasuredAnchors[way], "\(id) \(way)")

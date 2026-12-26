@@ -46,9 +46,9 @@ final class StoryPlayerViewTests: XCTestCase {
             size: size,
             dynamicTypeSize: type,
             motionPolicy: reduceMotion ? .reduced : .full,
-            settleSeconds: type.isAccessibilitySize ? 0.6 : 0
+            eases: type.isAccessibilitySize
         )
-        StorySnapshotOutput.write(result.image, name: id)
+        StorySnapshotOutput.write(result.drawn, name: id)
         return result
     }
 
@@ -108,7 +108,7 @@ final class StoryPlayerViewTests: XCTestCase {
                         }
                         .ignoresSafeArea()
                     },
-                    frameId: "story-dock-\(posture)-\(state)", chrome: chrome, imageScale: 1)
+                    frameId: "story-dock-\(posture)-\(state)", chrome: chrome)
                 for id in ids {
                     let frame = try XCTUnwrap(result.records[id]?.frame, "\(posture) \(state) \(id)")
                     let label = "\(posture) \(state) \(id) \(frame)"
@@ -250,9 +250,10 @@ final class StoryPlayerViewTests: XCTestCase {
     /// In every posture and text size, a chooser page that is cut is cut part way through a row, and the sheet hugs it.
     func testACutChooserAlwaysShowsPartOfARow() throws {
         var cutPages = 0
-        for fixture in DuoPostureFixtures.all {
+        for fixture in DuoPostureFixtures.tiered() {
             for size in [DynamicTypeSize.large, .accessibility5] {
-                for page in [StoryWorkoutChooser.Page.root, .quickStart] {
+                // The short run draws the page that is always cut.
+                for page in TestTier.cases([StoryWorkoutChooser.Page.root, .quickStart], short: [.quickStart]) {
                     let model = try DuoAuditManifest.storyModel(state: "chooserRoot", long: false)
                     let result = try SnapshotHost.render(
                         GeometryReader { proxy in
@@ -262,7 +263,7 @@ final class StoryPlayerViewTests: XCTestCase {
                             .ignoresSafeArea()
                             .environment(\.reduceMotionRequest, true)
                         },
-                        frameId: "story-cut-\(fixture.name)", dynamicTypeSize: size, chrome: fixture.chrome, imageScale: 1)
+                        frameId: "story-cut-\(fixture.name)", dynamicTypeSize: size, chrome: fixture.chrome)
                     let label = "\(fixture.name) \(size) \(page)"
                     let probe = try XCTUnwrap(result.scrolls["story.choices"], label)
                     let box = try XCTUnwrap(result.records["story.choices"], label).frame
@@ -282,7 +283,7 @@ final class StoryPlayerViewTests: XCTestCase {
                 }
             }
         }
-        XCTAssertGreaterThan(cutPages, DuoPostureFixtures.all.count)
+        XCTAssertGreaterThan(cutPages, TestTier.isDeep ? DuoPostureFixtures.all.count : DuoPostureFixtures.sample.count)
     }
 
     // MARK: The first run's close-up
@@ -319,12 +320,13 @@ final class StoryPlayerViewTests: XCTestCase {
 
     /// Drawn larger she is wider than the sheet beside a dock strip, where the edge her art is cut at would show.
     func testTheFirstRunsCloseUpLeavesNothingOfHerBesideTheSheet() throws {
-        for name in ["closed", "splitFlat", "splitBook", "tentRight", "tentLeft"] {
+        // The short run: the strip on her right, and on her left.
+        for name in TestTier.cases(["closed", "splitFlat", "splitBook", "tentRight", "tentLeft"], short: ["closed", "tentLeft"]) {
             let fixture = try XCTUnwrap(DuoPostureFixtures.named(name))
             for isReading in [true, false] {
                 let label = "\(name) \(isReading ? "reading" : "choosing")"
                 let shown = try renderFirstRun(at: fixture, isReading: isReading)
-                if isReading { StorySnapshotOutput.write(shown.image, name: "firstrun-reading-\(name)") }
+                if isReading { StorySnapshotOutput.write(shown.drawn, name: "firstrun-reading-\(name)") }
                 let with = try pixels(shown.image)
                 let without = try pixels(renderFirstRun(at: fixture, isReading: isReading, hidesArt: true).image)
                 let sheet = try XCTUnwrap(shown.records["story.panel"], label).frame
@@ -332,7 +334,7 @@ final class StoryPlayerViewTests: XCTestCase {
                 for y in 0..<Int(fixture.chrome.size.height) {
                     for x in 0..<with.width where CGFloat(x) > sheet.maxX + 1 || CGFloat(x) < sheet.minX - 2 || CGFloat(y) < sheet.minY {
                         let at = (y * with.width + x) * 4
-                        guard (0..<3).contains(where: { abs(Int(with.data[at + $0]) - Int(without.data[at + $0])) > 6 }) else { continue }
+                        guard differ(with.data, without.data, at: at, by: 6) else { continue }
                         if CGFloat(y) > sheet.minY + 1 { beside += 1 } else { above += 1 }
                     }
                 }
@@ -346,9 +348,7 @@ final class StoryPlayerViewTests: XCTestCase {
     private func hairTop(_ fixture: PostureFixture, _ shown: SnapshotResult, _ size: DynamicTypeSize) throws -> CGFloat {
         let with = try pixels(shown.image)
         let without = try pixels(renderFirstRun(at: fixture, hidesArt: true, size: size).image)
-        let first = (0..<with.data.count / 4).first { pixel in
-            (0..<3).contains { abs(Int(with.data[pixel * 4 + $0]) - Int(without.data[pixel * 4 + $0])) > 8 }
-        }
+        let first = (0..<with.data.count / 4).first { differ(with.data, without.data, at: $0 * 4, by: 8) }
         return CGFloat(try XCTUnwrap(first) / with.width)
     }
 
@@ -361,10 +361,10 @@ final class StoryPlayerViewTests: XCTestCase {
             .accessibility5: ["closed": 1.32, "splitFlat": 1.03, "splitBook": 1.03, "splitLeft": 1.30, "splitLeftBook": 1.30,
                              "tall": 1.57]]
         for size in [DynamicTypeSize.large, .accessibility5] {
-            for fixture in DuoPostureFixtures.all {
+            for fixture in DuoPostureFixtures.tiered(short: size == .large ? DuoPostureFixtures.sample : ["closed"]) {
                 let result = try renderFirstRun(at: fixture, size: size)
                 let label = "\(fixture.name) \(size)"
-                if size == .large { StorySnapshotOutput.write(result.image, name: "firstrun-\(fixture.name)") }
+                if size == .large { StorySnapshotOutput.write(result.drawn, name: "firstrun-\(fixture.name)") }
                 let layout = try XCTUnwrap(result.layouts["story"] as? StoryLayout, label)
                 let sheet = try XCTUnwrap(result.records["story.panel"], label).frame
                 // The anchor is her frame before the zoom, which is about her face at 0.43 of the art.
@@ -393,7 +393,7 @@ final class StoryPlayerViewTests: XCTestCase {
     /// under a fade; and one that fits has neither.
     func testCutTextAlwaysShowsThereIsMore() throws {
         var cut = 0, faded: Set<String> = []
-        for fixture in DuoPostureFixtures.all {
+        for fixture in DuoPostureFixtures.tiered() {
             for (state, long) in [("line", true), ("narration", true), ("line", false), ("failed", false)] {
                 let model = try DuoAuditManifest.storyModel(state: state, long: long)
                 let result = try SnapshotHost.render(
@@ -403,12 +403,12 @@ final class StoryPlayerViewTests: XCTestCase {
                             .environment(\.reduceMotionRequest, true)
                     },
                     frameId: "story-peek-\(fixture.name)", dynamicTypeSize: .accessibility5, colorScheme: .light,
-                    chrome: fixture.chrome, imageScale: 1)
+                    chrome: fixture.chrome)
                 let label = "\(fixture.name) \(state) \(long)"
                 let id = state == "failed" ? "story.problem" : "story.line"
                 let probe = try XCTUnwrap(result.scrolls[id], label)
                 let fade = result.records["\(id).fade"]?.frame
-                StorySnapshotOutput.write(result.image, name: "story-peek-\(state)-\(long)-\(fixture.name)")
+                StorySnapshotOutput.write(result.drawn, name: "story-peek-\(state)-\(long)-\(fixture.name)")
                 guard probe.content.height > probe.viewport.height + 1 else {
                     XCTAssertNil(fade, "\(label): it fits")
                     continue
@@ -439,8 +439,10 @@ final class StoryPlayerViewTests: XCTestCase {
                 XCTAssertTrue(share > 0.45 && share < 0.72, "\(label): ends \(share) of the way down a line")
             }
         }
-        XCTAssertGreaterThan(cut, 20)
-        XCTAssertEqual(faded, ["laptop line true", "laptop narration true", "tentRight failed false", "tentLeft failed false"], "only where one whole line fits")
+        XCTAssertGreaterThan(cut, TestTier.isDeep ? 20 : 8)
+        let oneLine: Set = ["laptop line true", "laptop narration true", "tentRight failed false", "tentLeft failed false"]
+        XCTAssertEqual(faded, TestTier.isDeep ? oneLine : oneLine.subtracting(["tentRight failed false"]),
+                       "only where one whole line fits")
     }
 
     /// A row left empty by two line separators is no place to end: the text ends at the line above it, which fades.
@@ -453,7 +455,7 @@ final class StoryPlayerViewTests: XCTestCase {
                     Text(text).font(font).frame(maxWidth: .infinity, alignment: .leading).fixedSize(horizontal: false, vertical: true)
                 }
                 .frame(width: 300, height: height),
-                frameId: "story-empty-row", colorScheme: .light, chrome: chrome, imageScale: 1)
+                frameId: "story-empty-row", colorScheme: .light, chrome: chrome)
         }
         let whole = try XCTUnwrap(render(400).scrolls["peek"]).content.height
         let row = whole / 4
@@ -484,14 +486,14 @@ final class StoryPlayerViewTests: XCTestCase {
         let chrome = try XCTUnwrap(DuoPostureFixtures.named("laptop")).chrome
         let pages: [(StoryWorkoutChooser.Page, Int, String)] = [
             (.root, 3, "root"), (.routines, 3, "routines"), (.quickStart, 3, "quickStart"), (.quickStart, 24, "quickStartLong")]
-        for (page, count, name) in pages {
+        for (page, count, name) in TestTier.cases(pages, short: [pages[0], pages[3]]) {
             for type in [DynamicTypeSize.large, .accessibility5] {
                 let label = "laptop-chooser-\(name)-\(type)"
                 let model = try DuoAuditManifest.storyModel(state: "chooserRoot", long: false)
                 let result = try SnapshotHost.render(
                     DuoAuditManifest.storyScreen(model, page: page, count: count), frameId: label, dynamicTypeSize: type,
-                    motionPolicy: .reduced, settleSeconds: 0.6, colorScheme: .light, chrome: chrome, imageScale: 2)
-                StorySnapshotOutput.write(result.image, name: label)
+                    motionPolicy: .reduced, eases: true, colorScheme: .light, chrome: chrome)
+                StorySnapshotOutput.write(result.drawn, name: label)
                 let box = try XCTUnwrap(result.snapshotMeasuredAnchors["story.workout"], label)
                 let row = try XCTUnwrap(result.snapshotMeasuredAnchors["story.close"], label)
                 XCTAssertEqual(box.minY, row.maxY + StoryLayout.controlsGap, accuracy: 0.5, "\(label): under the buttons")
@@ -523,6 +525,12 @@ final class StoryPlayerViewTests: XCTestCase {
         let bytes = try pixels(result.image)
         func brightness(_ y: Int) -> Int { (0..<3).reduce(0) { $0 + Int(bytes.data[(y * bytes.width + 60) * 4 + $1]) } }
         XCTAssertLessThan(abs(brightness(310) - brightness(318)), 6, "nothing begins at the sheet's top edge")
+    }
+
+    /// Whether the pixel that starts at a byte differs by more than a shade. Nearly all are alike, so that is asked first.
+    private func differ(_ first: [UInt8], _ second: [UInt8], at byte: Int, by shade: Int) -> Bool {
+        if first[byte] == second[byte], first[byte + 1] == second[byte + 1], first[byte + 2] == second[byte + 2] { return false }
+        return (0..<3).contains { abs(Int(first[byte + $0]) - Int(second[byte + $0])) > shade }
     }
 
     private func pixels(_ image: UIImage) throws -> (data: [UInt8], width: Int) {
@@ -576,7 +584,7 @@ final class StoryPlayerViewTests: XCTestCase {
             testCase: self,
             motionPolicy: .reduced
         )
-        StorySnapshotOutput.write(result.image, name: "story-history")
+        StorySnapshotOutput.write(result.drawn, name: "story-history")
         XCTAssertEqual(model.history.map(\.isNarration), [true, false, false, false, false])
         let spoken = model.history.map(\.spokenText)
         XCTAssertEqual(spoken.first, "I open the glass door.", "narration has no name in front")
@@ -625,8 +633,15 @@ final class StoryPlayerViewTests: XCTestCase {
         }
     }
 
+    /// Lets the screen run until `condition` holds, for up to 3 s.
+    private func settle(until condition: () -> Bool) async throws {
+        let end = ContinuousClock.now + .seconds(3)
+        while !condition(), ContinuousClock.now < end { try await Task.sleep(nanoseconds: 10_000_000) }
+    }
+
+    /// Long enough for the screen to do what it must not.
     private func settle() async throws {
-        try await Task.sleep(nanoseconds: 300_000_000)
+        try await Task.sleep(nanoseconds: 150_000_000)
     }
 
     private func host(_ view: some View) -> (window: UIWindow, controller: UIHostingController<AnyView>) {
@@ -658,7 +673,7 @@ final class StoryPlayerViewTests: XCTestCase {
             XCTAssertEqual(said, [], "nothing while the entrance runs")
             let first = try XCTUnwrap(model.line?.spokenText)
             entrance.isReady = true
-            try await settle()
+            try await settle { !said.isEmpty }
             XCTAssertEqual(said, [first])
 
             entrance.isReady = false
@@ -668,7 +683,7 @@ final class StoryPlayerViewTests: XCTestCase {
             XCTAssertEqual(said, [first], "no repeat for the same line")
 
             model.advance()
-            try await settle()
+            try await settle { said.count > 1 }
             XCTAssertEqual(said, [first, try XCTUnwrap(model.line?.spokenText)])
             try await close(hosted)
         }
@@ -687,9 +702,9 @@ final class StoryPlayerViewTests: XCTestCase {
         let hosted = host(StoryPlayerView(model: model, onClose: {})
             .environment(\.playCue, PlayCueAction { cues.append($0) }))
 
-        try await Task.sleep(nanoseconds: 3_000_000_000)
-
+        try await settle { model.line?.id != first }
         XCTAssertNotEqual(model.line?.id, first)
+        try await settle()
         XCTAssertEqual(cues, [])
         try await close(hosted)
     }
@@ -700,12 +715,12 @@ final class StoryPlayerViewTests: XCTestCase {
         model.start(scene: "fixture")
         XCTAssertFalse(model.queuedStages.isEmpty)
         let hosted = host(StoryPlayerView(model: model, onClose: {}))
-        try await settle()
+        try await settle { model.queuedStages.isEmpty }
         XCTAssertTrue(model.queuedStages.isEmpty)
 
         model.advance() // queues the dissolve while the view is up
         XCTAssertFalse(model.queuedStages.isEmpty)
-        try await settle()
+        try await settle { model.queuedStages.isEmpty }
         XCTAssertTrue(model.queuedStages.isEmpty)
         try await close(hosted)
     }

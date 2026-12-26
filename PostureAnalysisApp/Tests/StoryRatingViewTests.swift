@@ -49,12 +49,12 @@ final class StoryRatingViewTests: XCTestCase {
             testCase: self,
             size: size ?? screen,
             dynamicTypeSize: type,
-            settleSeconds: type.isAccessibilitySize ? 0.6 : 0
+            eases: type.isAccessibilitySize
         )
         URL(fileURLWithPath: #filePath)
             .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
             .appendingPathComponent("build/agents/p14a/snapshots", isDirectory: true)
-            .writeSnapshot(result.image, name: id)
+            .writeSnapshot(result.drawn, name: id)
         return result
     }
 
@@ -123,7 +123,8 @@ final class StoryRatingViewTests: XCTestCase {
                 StoryRatingView(rating: rating(score: 5, grade: "A"), highlights: three, audio: audio) {}
                     .environment(\.reduceMotionRequest, instant),
                 frameId: "rating-fanfare-\(instant)", testCase: self,
-                motionPolicy: instant ? .reduced : .full, settleSeconds: 4)
+                motionPolicy: instant ? .reduced : .full, until: { !audio.fanfares.isEmpty },
+                patience: 6)
             XCTAssertEqual(audio.fanfares, [.gradeReveal], "instant: \(instant)")
         }
     }
@@ -133,7 +134,7 @@ final class StoryRatingViewTests: XCTestCase {
         _ = try SnapshotHost.render(
             StoryRatingView(rating: rating(score: 0, grade: nil), highlights: [], audio: audio) {}
                 .environment(\.reduceMotionRequest, true),
-            frameId: "rating-no-fanfare", testCase: self, motionPolicy: .reduced, settleSeconds: 1)
+            frameId: "rating-no-fanfare", testCase: self, motionPolicy: .reduced, eases: true)
         XCTAssertEqual(audio.fanfares, [])
     }
 
@@ -155,7 +156,9 @@ final class StoryRatingViewTests: XCTestCase {
 }
 
 private extension URL {
-    func writeSnapshot(_ image: UIImage, name: String) {
+    @MainActor
+    func writeSnapshot(_ image: UIImage?, name: String) {
+        guard SnapshotHost.wantsPictures, let image else { return }
         try? FileManager.default.createDirectory(at: self, withIntermediateDirectories: true)
         try? image.pngData()?.write(to: appendingPathComponent("\(name).png"), options: .atomic)
     }

@@ -5,7 +5,8 @@ import QuartzCore
 @testable import PostureAnalysisApp
 
 struct SnapshotResult {
-    let image: UIImage
+    /// The picture, only for a render that asked for one.
+    let drawn: UIImage?
     let anchors: [String: CGRect]
     let snapshotMeasuredAnchors: [String: CGRect]
     let window: UIWindow
@@ -17,6 +18,15 @@ struct SnapshotResult {
     var layouts: [String: Any] = [:]
     /// Where each control can be tapped, anchored or not; only with `chrome`.
     var tapTargets: [CGRect] = []
+
+    /// The picture of a render that asked for one with `imageScale`.
+    var image: UIImage {
+        guard let drawn else {
+            XCTFail("this render drew no picture: give it an imageScale")
+            return UIImage()
+        }
+        return drawn
+    }
 
     var magentaMarkerFrame: CGRect? {
         guard let cgImage = image.cgImage else { return nil }
@@ -43,16 +53,22 @@ struct SnapshotResult {
         var minY = height
         var maxX = -1
         var maxY = -1
-        for y in 0..<height {
-            for x in 0..<width {
-                let offset = (y * width + x) * 4
-                if bytes[offset] > 200, bytes[offset + 1] < 60,
-                   bytes[offset + 2] > 200, bytes[offset + 3] > 200 {
-                    minX = min(minX, x)
-                    minY = min(minY, y)
-                    maxX = max(maxX, x)
-                    maxY = max(maxY, y)
+        // Three million pixels in a debug build: a pointer and plain loops, or this takes a second a picture.
+        bytes.withUnsafeBufferPointer { bytes in
+            var offset = 0, y = 0
+            while y < height {
+                var x = 0
+                while x < width {
+                    if bytes[offset] > 200, bytes[offset + 1] < 60, bytes[offset + 2] > 200, bytes[offset + 3] > 200 {
+                        minX = min(minX, x)
+                        minY = min(minY, y)
+                        maxX = max(maxX, x)
+                        maxY = max(maxY, y)
+                    }
+                    offset += 4
+                    x += 1
                 }
+                y += 1
             }
         }
         guard maxX >= minX, maxY >= minY else { return nil }
@@ -66,10 +82,61 @@ struct SnapshotResult {
     }
 }
 
-enum SnapshotHost {
-    @MainActor private static var lastScope = 0
+/// One screen in a window of its own, laid out and settled. Its frames can be read without drawing it; drawing costs
+/// more than all the rest, so only a check that looks at pixels asks for it.
+@MainActor
+final class SnapshotWindow {
+    let window: DesignWindow
+    /// The frames as the screen settled.
+    private(set) var result: SnapshotResult
+    private let controller: UIViewController
+    private let switches: AuditSwitches
+    private let previousKeyWindow: UIWindow?
 
-    @MainActor
+    fileprivate init(window: DesignWindow, controller: UIViewController, switches: AuditSwitches,
+                     previousKeyWindow: UIWindow?, result: SnapshotResult) {
+        self.window = window
+        self.controller = controller
+        self.switches = switches
+        self.previousKeyWindow = previousKeyWindow
+        self.result = result
+    }
+
+    func draw(scale: CGFloat) -> UIImage { SnapshotHost.draw(window, scale: scale) }
+
+    /// The same screen with every picture of her clear from now on, to show what lies behind her.
+    func drawWithoutArt(scale: CGFloat) -> UIImage {
+        switches.hidesArt = true
+        SnapshotHost.pass(window, count: 3)
+        return draw(scale: scale)
+    }
+
+    /// Nothing is taken out of the window: its screen would lay itself out once more, over what the next one reports.
+    func close() {
+        // A presented sheet goes with its window.
+        controller.presentedViewController?.dismiss(animated: false)
+        window.isHidden = true
+        previousKeyWindow?.makeKey()
+    }
+}
+
+@MainActor
+enum SnapshotHost {
+    private static var lastScope = 0
+
+    /// Pictures for a person to look at: `scripts/orchestrate/pictures.sh`, or a folder in FMP_SNAPSHOT_DIR.
+    static var wantsPictures: Bool {
+        let environment = ProcessInfo.processInfo.environment
+        return (environment["FMP_PICTURES"] ?? environment["TEST_RUNNER_FMP_PICTURES"]) == "1" || snapshotDirectory != nil
+    }
+
+    /// Lays the screen out and reads its frames.
+    /// - Parameters:
+    ///   - testCase: gets the picture as an attachment when pictures are asked for, or when the test fails.
+    ///   - condition: for something the screen starts by itself later: waits for that, for up to `patience` seconds, and
+    ///     for the layout to settle again.
+    ///   - eases: for a screen that eases into place: waits until nothing on it moves.
+    ///   - imageScale: draws it too, at this scale. Without it there is no picture.
     static func render<Content: View>(
         _ content: Content,
         frameId: String,
@@ -78,13 +145,56 @@ enum SnapshotHost {
         size: CGSize = DesignWindow.fixedSize,
         dynamicTypeSize: DynamicTypeSize = .large,
         motionPolicy: MotionPolicy = .reduced,
-        settleSeconds: TimeInterval = 0,
+        until condition: (() -> Bool)? = nil,
+        patience: TimeInterval? = nil,
+        eases: Bool = false,
         colorScheme: ColorScheme = .dark,
         pinsSafeArea: Bool = false,
         chrome: WindowChrome? = nil,
         hidesArt: Bool = false,
-        imageScale: CGFloat = 3
+        imageScale: CGFloat? = nil,
+        file: StaticString = #filePath,
+        line: UInt = #line
     ) throws -> SnapshotResult {
+        attachFailure()
+        // UIKit autoreleases a window, so without a pool every one a test draws stays in memory until that test ends.
+        let host = autoreleasepool {
+            open(content, markerAnchor: markerAnchor, size: size, dynamicTypeSize: dynamicTypeSize,
+                 motionPolicy: motionPolicy, until: condition, patience: patience, eases: eases,
+                 colorScheme: colorScheme, pinsSafeArea: pinsSafeArea, chrome: chrome, hidesArt: hidesArt,
+                 imageScale: imageScale ?? (wantsPictures ? 3 : nil), file: file, line: line)
+        }
+        autoreleasepool { host.close() }
+        if let image = host.result.drawn, wantsPictures {
+            if let directory = snapshotDirectory {
+                try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+                try image.pngData()?.write(to: directory.appendingPathComponent("\(frameId).png"), options: .atomic)
+            }
+            if let testCase { attach(image, frameId, to: testCase) }
+        } else if let testCase {
+            watch(testCase, host.window, frameId)
+        }
+        return host.result
+    }
+
+    /// The same, with the window left open. The caller closes it.
+    static func open<Content: View>(
+        _ content: Content,
+        markerAnchor: String? = nil,
+        size: CGSize = DesignWindow.fixedSize,
+        dynamicTypeSize: DynamicTypeSize = .large,
+        motionPolicy: MotionPolicy = .reduced,
+        until condition: (() -> Bool)? = nil,
+        patience: TimeInterval? = nil,
+        eases: Bool = false,
+        colorScheme: ColorScheme = .dark,
+        pinsSafeArea: Bool = false,
+        chrome: WindowChrome? = nil,
+        hidesArt: Bool = false,
+        imageScale: CGFloat? = nil,
+        file: StaticString = #filePath,
+        line: UInt = #line
+    ) -> SnapshotWindow {
         // With a chrome the window is that posture's: its size, its safe area, and its hardware in the environment,
         // and the audit's probes run.
         let size = chrome?.size ?? size
@@ -98,6 +208,7 @@ enum SnapshotHost {
         defer { DesignAnchorRegistry.shared.activeScope = 0 }
         DesignAnchorRegistry.shared.reset()
 
+        let switches = AuditSwitches(hidesArt: hidesArt)
         let hostedContent = content
             .transaction { $0.disablesAnimations = true }
             .environment(\.dynamicTypeSize, dynamicTypeSize)
@@ -105,7 +216,7 @@ enum SnapshotHost {
             .environment(\.designAnchorMarkerName, markerAnchor)
             .environment(\.designAnchorScope, scope)
             .preferredColorScheme(colorScheme)
-            .modifier(AuditChrome(chrome: chrome, hidesArt: hidesArt))
+            .modifier(AuditChrome(chrome: chrome, switches: switches))
         let controller = UIHostingController(rootView: hostedContent)
         let safeArea = chrome.map {
             UIEdgeInsets(top: $0.safeInsets.top, left: $0.safeInsets.leading, bottom: $0.safeInsets.bottom,
@@ -121,13 +232,7 @@ enum SnapshotHost {
         controller.view.frame = window.bounds
         window.makeKeyAndVisible()
 
-        for _ in 0..<5 {
-            window.setNeedsLayout()
-            window.layoutIfNeeded()
-            controller.view.setNeedsLayout()
-            controller.view.layoutIfNeeded()
-            _ = RunLoop.main.run(mode: .default, before: Date(timeIntervalSinceNow: 0.002))
-        }
+        pass(window, count: 2)
         if pinsSafeArea {
             // The simulator's own status bar can push the content below the window's insets. Cancel the difference,
             // so positions don't depend on which simulator runs the test.
@@ -138,29 +243,18 @@ enum SnapshotHost {
                 bottom: wanted.bottom - actual.bottom, right: wanted.right - actual.right
             )
         }
-        // Layouts that depend on a measurement (a safe-area inset, a preference) settle over several passes. Keep
-        // going until the measured frames stop changing for three passes, so a capture is never mid-settle.
-        var lastFrames = DesignAnchorRegistry.shared.frames
-        var stablePasses = 0
-        for _ in 0..<80 where stablePasses < 8 {
-            window.setNeedsLayout()
-            window.layoutIfNeeded()
-            controller.view.setNeedsLayout()
-            controller.view.layoutIfNeeded()
-            _ = RunLoop.main.run(mode: .default, before: Date(timeIntervalSinceNow: 0.02))
-            let frames = DesignAnchorRegistry.shared.frames
-            stablePasses = frames == lastFrames ? stablePasses + 1 : 0
-            lastFrames = frames
-        }
-
-        if settleSeconds > 0 {
-            // Wall-clock time for a layout that is still easing into place (Home at the largest text size).
-            let end = Date(timeIntervalSinceNow: settleSeconds)
-            while Date() < end {
+        settle(window, file: file, line: line)
+        if let condition {
+            AtRest.until("what the screen starts by itself", atMost: patience, file: file, line: line) { _ in
+                if condition() { return true }
                 window.layoutIfNeeded()
                 _ = RunLoop.main.run(mode: .default, before: Date(timeIntervalSinceNow: 0.02))
+                return false
             }
+            // What it waited for can bring new content, which has not been laid out yet.
+            settle(window, file: file, line: line)
         }
+        if eases { AtRest.wait(for: window, file: file, line: line) { window.layoutIfNeeded() } }
         let anchorsAtCapture = DesignAnchorRegistry.shared.frames
         let recordsAtCapture = DesignAnchorRegistry.shared.records
         let scrollsAtCapture = DesignAnchorRegistry.shared.scrolls
@@ -170,22 +264,10 @@ enum SnapshotHost {
         let switchesAtCapture = chrome == nil ? [] : frames(of: UISwitch.self, in: window)
         let hostSafeAreaInsets = controller.view.safeAreaInsets
         let hostFrameInWindow = controller.view.convert(controller.view.bounds, to: window)
-        let format = UIGraphicsImageRendererFormat()
-        format.scale = imageScale
-        format.opaque = true
-        let renderer = UIGraphicsImageRenderer(size: size, format: format)
-        let image = renderer.image { _ in
-            window.drawHierarchy(in: window.bounds, afterScreenUpdates: true)
-        }
-        for _ in 0..<2 {
-            window.setNeedsLayout()
-            window.layoutIfNeeded()
-            controller.view.setNeedsLayout()
-            controller.view.layoutIfNeeded()
-            _ = RunLoop.main.run(mode: .default, before: Date(timeIntervalSinceNow: 0.002))
-        }
+        let image = imageScale.map { draw(window, scale: $0) }
+        if image != nil { pass(window, count: 2) }
         var result = SnapshotResult(
-            image: image,
+            drawn: image,
             anchors: anchorsAtCapture,
             snapshotMeasuredAnchors: DesignAnchorRegistry.shared.frames,
             window: window,
@@ -211,34 +293,96 @@ enum SnapshotHost {
             result.tapTargets = targetsAtCapture
         }
 
-        if let directory = snapshotDirectory {
-            try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
-            let url = directory.appendingPathComponent("\(frameId).png")
-            if let data = image.pngData() { try data.write(to: url, options: .atomic) }
-        }
-        if let testCase {
-            let attachment = XCTAttachment(image: image)
-            attachment.name = "Design snapshot · \(frameId)"
-            attachment.lifetime = .keepAlways
-            testCase.add(attachment)
-        }
+        return SnapshotWindow(window: window, controller: controller, switches: switches,
+                              previousKeyWindow: previousKeyWindow, result: result)
+    }
 
-        // A presented sheet goes with its window.
-        controller.presentedViewController?.dismiss(animated: false)
-        window.isHidden = true
-        previousKeyWindow?.makeKey()
-        return result
+    static func draw(_ window: UIWindow, scale: CGFloat) -> UIImage {
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = scale
+        format.opaque = true
+        return UIGraphicsImageRenderer(size: window.bounds.size, format: format).image { _ in
+            window.drawHierarchy(in: window.bounds, afterScreenUpdates: true)
+        }
+    }
+
+    /// Layouts that depend on a measurement (a safe-area inset, a preference) settle over several passes. Keeps going
+    /// until the measured frames stop changing for three passes and two real frames (a measurement that sets state from a
+    /// task takes one), so a capture is never mid-settle.
+    private static func settle(_ window: UIWindow, file: StaticString, line: UInt) {
+        var lastFrames = DesignAnchorRegistry.shared.frames
+        var stablePasses = 0, changedAt = 0, changed: [String] = []
+        AtRest.until(changed.isEmpty ? "the layout to settle: hardly a frame was drawn"
+                         : "the layout to settle: \(changed.sorted().joined(separator: ", ")) still changes",
+                     file: file, line: line) { clock in
+            pass(window, count: 1, wait: 0.02)
+            let frames = DesignAnchorRegistry.shared.frames
+            if frames == lastFrames {
+                stablePasses += 1
+            } else {
+                changed = Set(frames.keys).union(lastFrames.keys).filter { frames[$0] != lastFrames[$0] }
+                (stablePasses, changedAt) = (0, clock.frames)
+            }
+            lastFrames = frames
+            return stablePasses >= 3 && clock.frames >= changedAt + 2
+        }
+    }
+
+    /// Lays the window and its content out, and lets what that set off run.
+    fileprivate static func pass(_ window: UIWindow, count: Int, wait: TimeInterval = 0.002) {
+        for _ in 0..<count {
+            window.setNeedsLayout()
+            window.layoutIfNeeded()
+            window.rootViewController?.view.setNeedsLayout()
+            window.rootViewController?.view.layoutIfNeeded()
+            _ = RunLoop.main.run(mode: .default, before: Date(timeIntervalSinceNow: wait))
+        }
+    }
+
+    // MARK: A failed test's picture
+
+    /// The last screen a test showed, kept so that it can still be drawn if what the test then finds is wrong.
+    private struct Watched {
+        weak var testCase: XCTestCase?
+        let window: UIWindow
+        let name: String
+        let failures: Int
+    }
+    private static var watched: Watched?
+
+    private static func watch(_ testCase: XCTestCase, _ window: UIWindow, _ name: String) {
+        if watched?.testCase !== testCase {
+            testCase.addTeardownBlock { @MainActor in
+                attachFailure()
+                watched = nil
+            }
+        }
+        watched = Watched(testCase: testCase, window: window, name: name, failures: testCase.testRun?.failureCount ?? 0)
+    }
+
+    private static func attachFailure() {
+        guard let last = watched, let testCase = last.testCase,
+              (testCase.testRun?.failureCount ?? 0) > last.failures else { return }
+        last.window.isHidden = false
+        attach(draw(last.window, scale: 2), last.name, to: testCase)
+        last.window.isHidden = true
+        watched = nil
+    }
+
+    private static func attach(_ image: UIImage, _ name: String, to testCase: XCTestCase) {
+        let attachment = XCTAttachment(image: image)
+        attachment.name = "Design snapshot · \(name)"
+        attachment.lifetime = .keepAlways
+        testCase.add(attachment)
     }
 
     /// The view and everything shown inside it.
-    @MainActor
     private static func shown(_ view: UIView) -> [UIView] {
         guard !view.isHidden, view.alpha > 0.01 else { return [] }
         return [view] + view.subviews.flatMap { shown($0) }
     }
 
     /// Every shown view of a type, as drawn, in window points: for system controls, which no anchor can sit on.
-    @MainActor
     static func frames<V: UIView>(of type: V.Type, in window: UIWindow) -> [CGRect] {
         shown(window).compactMap { $0 as? V }.map { $0.convert($0.bounds, to: window) }
             .filter { $0.width > 0.5 && $0.height > 0.5 }
@@ -246,7 +390,6 @@ enum SnapshotHost {
 
     /// The native tab bar's buttons as drawn, left to right, in window points. The system lays them out, so no anchor
     /// can sit on them: they are read from the hosted view hierarchy.
-    @MainActor
     static func tabBarButtons(in window: UIWindow) -> [CGRect] {
         let frames = shown(window).compactMap { $0 as? UITabBar }
             .flatMap { shown($0) }
@@ -270,19 +413,54 @@ enum SnapshotHost {
     }
 }
 
+/// What the audit changes on a screen that is already up.
+@Observable
+private final class AuditSwitches {
+    var hidesArt: Bool
+    init(hidesArt: Bool) { self.hidesArt = hidesArt }
+}
+
 /// The posture's hardware and the audit's switches, only when a chrome is given.
 private struct AuditChrome: ViewModifier {
     let chrome: WindowChrome?
-    let hidesArt: Bool
+    let switches: AuditSwitches
 
     func body(content: Content) -> some View {
         if let chrome {
             content
                 .windowChrome(chrome)
                 .environment(\.designAuditEnabled, true)
-                .environment(\.designAuditHidesArt, hidesArt)
+                .environment(\.designAuditHidesArt, switches.hidesArt)
         } else {
             content
         }
+    }
+}
+
+extension XCTestCase {
+    /// The snapshot classes that only write pictures for a person to look at (they assert nothing but "it rendered")
+    /// call this from `setUpWithError`. They run when `FMP_PICTURES=1`, which `scripts/orchestrate/pictures.sh` sets.
+    func skipUnlessPicturesRequested() throws {
+        let environment = ProcessInfo.processInfo.environment
+        let requested = environment["FMP_PICTURES"] ?? environment["TEST_RUNNER_FMP_PICTURES"]
+        try XCTSkipUnless(requested == "1", "Picture-only test; run scripts/orchestrate/pictures.sh to write the pictures.")
+    }
+}
+
+/// The short run draws a sample of the slow matrices; the deep run (`FMP_DEEP=1`) draws all of them.
+enum TestTier {
+    static let isDeep = ["FMP_DEEP", "TEST_RUNNER_FMP_DEEP"].contains { ProcessInfo.processInfo.environment[$0] == "1" }
+
+    static func cases<T>(_ all: [T], short: [T], in test: String = #function) -> [T] {
+        let drawn = isDeep ? all : short
+        print("\(test): \(isDeep ? "deep" : "short"), \(drawn.count) of \(all.count)")
+        return drawn
+    }
+}
+
+extension XCTestCase {
+    /// For a test that only repeats what a short-run test already covers.
+    func skipUnlessDeep() throws {
+        try XCTSkipUnless(TestTier.isDeep, "deep-only")
     }
 }

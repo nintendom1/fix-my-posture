@@ -27,7 +27,9 @@ final class MovementLabPictureShapeTests: XCTestCase {
         let portrait = summaries(plan: plan, canvas: authored, mode: mode)
         XCTAssertTrue(!requireCount || portrait.values.contains { $0.reps > 0 },
                       "\(name): the scenarios must count something to compare")
-        for (label, canvas) in [("3:4", CGSize(width: 1440, height: 1920)), ("4:3", CGSize(width: 2560, height: 1920))] {
+        let shapes = [("3:4", CGSize(width: 1440, height: 1920)), ("4:3", CGSize(width: 2560, height: 1920))]
+        // Short: the landscape picture, the furthest from the portrait one.
+        for (label, canvas) in TestTier.cases(shapes, short: [shapes[1]]) {
             let other = summaries(plan: plan, canvas: canvas, mode: mode)
             for (id, expected) in portrait.sorted(by: { $0.key < $1.key }) {
                 XCTAssertEqual(other[id], expected, "\(name) \(id) in a \(label) picture")
@@ -35,15 +37,18 @@ final class MovementLabPictureShapeTests: XCTestCase {
         }
     }
 
-    func testPushUpCountsTheSameInEveryPictureShape() {
+    func testPushUpCountsTheSameInEveryPictureShape() throws {
+        try skipUnlessDeep()
         assertSameAsPortrait(MovementPresets.pushUp(), name: "push-up", mode: .pipeline)
     }
 
-    func testAirSquatCountsTheSameInEveryPictureShape() {
+    func testAirSquatCountsTheSameInEveryPictureShape() throws {
+        try skipUnlessDeep()
         assertSameAsPortrait(MovementPresets.airSquat(), name: "air squat", mode: .pipeline)
     }
 
-    func testCoachRunCountsTheSameInEveryPictureShape() {
+    func testCoachRunCountsTheSameInEveryPictureShape() throws {
+        try skipUnlessDeep()
         assertSameAsPortrait(MovementPresets.airSquat(), name: "air squat coach", mode: .coach)
     }
 

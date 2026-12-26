@@ -7,14 +7,12 @@ on:
     paths-ignore:
       - '**/*.md'
       - '**/*.mdx'
-      - '**/*.txt'
   pull_request:
     # Run for every base branch so stacked PRs are validated too.
-    # Skip only when ALL changed files are Markdown or text files.
+    # Skip only when ALL changed files are Markdown. Text files hold the test lists (scripts/orchestrate/*.txt).
     paths-ignore:
       - '**/*.md'
       - '**/*.mdx'
-      - '**/*.txt'
 
 permissions:
   contents: read
@@ -31,10 +29,16 @@ jobs:
     steps:
       - name: Checkout Code
         uses: actions/checkout@v4
+        with:
+          # The pull request's own base (it may be the branch below in a stack) is compared with, so fetch history.
+          fetch-depth: 0
 
       - name: Select Xcode Version
         run: sudo xcode-select -s /Applications/Xcode_16.4.app/Contents/Developer
 
-      # SIMULATOR_DESTINATION is unset, so validate.sh picks an installed iPhone simulator (an iPhone 15 Pro when there is one).
+      # SIMULATOR_DESTINATION is unset, so validate.sh picks an iPhone 15 Pro when there is one, else an iPhone SE, which the runner has.
       - name: Run Validation Script
+        # Empty on a push to main, which runs the whole short run.
+        env:
+          FMP_BASE_REF: ${{ github.event.pull_request.base.sha }}
         run: ./scripts/validate.sh

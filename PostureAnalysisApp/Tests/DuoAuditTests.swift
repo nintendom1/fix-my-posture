@@ -51,21 +51,26 @@ final class DuoAuditTests: XCTestCase {
         var findings: [String] = []
         // Which (state, posture) pairs each entry was seen in.
         var used: [KnownFailure: Set<String>] = [:]
-        var renders = 0
+        var cells = 0, pictures = 0
+        // "screen|state|variant|posture" to the sizes drawn there: an entry whose cell is not drawn is not judged.
+        var drawnCells: [String: [DynamicTypeSize]] = [:]
         for state in states {
-            for fixture in fixtures {
-                var standard: Data?
-                for size in state.sizes {
+            for fixture in DuoPostureFixtures.tiered(fixtures, in: "DuoAudit \(state.key)") {
+                var standard: AuditReading?
+                // Short: standard text everywhere, and the largest in the narrowest window.
+                for size in state.sizes where TestTier.isDeep || size == .large || fixture.name == "closed" {
+                    drawnCells["\(state.screen)|\(state.state)|\(fixture.name)", default: []].append(size)
                     let cell = Cell(screen: state.screen, state: state.state, variant: state.variant,
                                     posture: fixture.name, size: size)
-                    let (found, count, drawn) = try audit(state, fixture: fixture, size: size)
-                    renders += count
-                    // Every screen scales, so two sizes drawn alike mean the larger one never reached it.
-                    if size.isAccessibilitySize, drawn == standard {
-                        failures.append("\(cell.screen)-\(cell.state)-\(cell.variant)-\(cell.posture): draws the same at "
-                                        + "both text sizes, so the largest text was never audited")
+                    let (found, count, reading) = try autoreleasepool { try audit(state, fixture: fixture, size: size) }
+                    cells += 1
+                    pictures += count
+                    // Every screen scales, so two sizes laid out alike mean the larger one never reached it.
+                    if size.isAccessibilitySize, reading == standard {
+                        failures.append("\(cell.screen)-\(cell.state)-\(cell.variant)-\(cell.posture): is laid out the same "
+                                        + "at both text sizes, so the largest text was never audited")
                     }
-                    if size == .large { standard = drawn }
+                    if size == .large { standard = reading }
                     let ledger = fixture.isDuo ? DuoAuditKnownFailures.all : DuoAuditPhoneBaseline.all
                     let entries = ledger.filter {
                         $0.matches(screen: cell.screen, state: cell.state, variant: cell.variant, posture: cell.posture,
@@ -95,27 +100,36 @@ final class DuoAuditTests: XCTestCase {
         for entry in DuoAuditKnownFailures.all + DuoAuditPhoneBaseline.all
         where screens.contains(entry.screen) && entry.appliesHere {
             for state in entry.states {
-                for posture in entry.postures where !(used[entry]?.contains("\(state)|\(posture)") ?? false) {
+                for posture in entry.postures where !(used[entry]?.contains("\(state)|\(posture)") ?? false)
+                    && (drawnCells["\(entry.screen)|\(state)|\(posture)"] ?? []).contains { entry.sizes?.contains($0) ?? true } {
                     failures.append("unused entry \(entry.screen) \(state) \(posture) \(entry.id)")
                 }
             }
         }
         writeFindings(findings, family: family)
         let seconds = Date().timeIntervalSince(started)
-        print("DuoAudit \(family): \(renders) renders in \(String(format: "%.1f", seconds)) s, \(findings.count) findings")
+        print("DuoAudit \(family): \(cells) cells, \(pictures) pictures in \(String(format: "%.1f", seconds)) s, "
+              + "\(findings.count) findings")
         XCTAssertTrue(failures.isEmpty, "\(failures.count) audit mismatches:\n" + failures.joined(separator: "\n"))
     }
 
-    /// One cell's violations, the renders it took and the pixels drawn; a second render without her art when her cut
-    /// edge is inside the window.
+    /// What a cell's texts and scroll views measured.
+    private struct AuditReading: Equatable {
+        let records: [String: DesignAnchorRecord]
+        let scrolls: [String: DesignScrollProbe]
+    }
+
+    /// One cell's violations, the pictures it took and what it measured. It is drawn only where her cut edge is inside
+    /// the window or something must stay clear of her: once with her and once without.
     private func audit(_ state: ScreenState, fixture: PostureFixture,
-                       size: DynamicTypeSize) throws -> ([DuoViolation], Int, Data?) {
+                       size: DynamicTypeSize) throws -> ([DuoViolation], Int, AuditReading) {
         let chrome = fixture.chrome
         let pictures = Self.savesPictures
         let key = "\(state.key)-\(fixture.name)-\(Self.sizeName(size))"
-        let result = try SnapshotHost.render(try state.make(fixture, size), frameId: "duo-audit-\(key)",
-                                             dynamicTypeSize: size, settleSeconds: state.settleSeconds,
-                                             colorScheme: state.colorScheme, chrome: chrome, imageScale: 1)
+        let screen = SnapshotHost.open(try state.make(fixture, size), dynamicTypeSize: size,
+                                       eases: state.eases, colorScheme: state.colorScheme, chrome: chrome)
+        defer { screen.close() }
+        let result = screen.result
         let context = AuditContext(fixture: fixture, records: result.records, layouts: result.layouts)
         let required = state.required(context)
         var violations = DuoAudit.violations(records: result.records, scrolls: result.scrolls,
@@ -123,7 +137,7 @@ final class DuoAuditTests: XCTestCase {
                                              isHandheld: fixture.isHandheld,
                                              isAccessibilitySize: size.isAccessibilitySize,
                                              tapTargets: result.tapTargets)
-        var renders = 1
+        var pictureCount = 0
         // Where she may not show, on pixels: under her cut edge, and in anything that must not cross her.
         var masks: [(ViolationID, CGRect)] = []
         if let art = state.art, let frame = result.records[art]?.frame {
@@ -137,13 +151,10 @@ final class DuoAuditTests: XCTestCase {
             }
         }
         if !masks.isEmpty {
-            let hidden = try SnapshotHost.render(try state.make(fixture, size), frameId: "duo-audit-\(key)-hidden",
-                                                 dynamicTypeSize: size, settleSeconds: state.settleSeconds,
-                                                 colorScheme: state.colorScheme, chrome: chrome, hidesArt: true,
-                                                 imageScale: 1)
-            renders += 1
+            let shown = screen.draw(scale: 1), hidden = screen.drawWithoutArt(scale: 1)
+            pictureCount += 2
             for (id, mask) in masks {
-                let changed = Self.differingPixels(result.image, hidden.image, in: mask)
+                let changed = Self.differingPixels(shown, hidden, in: mask)
                 if changed.count > max(4, changed.total / 500) {
                     violations.append(DuoViolation(id: id, detail: "\(changed.count) of \(changed.total) pixels show her in \(mask)"))
                 }
@@ -152,14 +163,14 @@ final class DuoAuditTests: XCTestCase {
         if pictures {
             let url = Self.repositoryRoot.appendingPathComponent("build/design/duo", isDirectory: true)
             try FileManager.default.createDirectory(at: url, withIntermediateDirectories: true)
-            // The audit judges pixels at scale 1 on every run; the picture is a render of its own, at 2.
+            // The audit judges pixels at scale 1; the picture is a render of its own, at 2.
             let sharp = try SnapshotHost.render(try state.make(fixture, size), frameId: "duo-audit-\(key)-picture",
-                                                dynamicTypeSize: size, settleSeconds: state.settleSeconds,
+                                                dynamicTypeSize: size, eases: state.eases,
                                                 colorScheme: state.colorScheme, chrome: chrome, imageScale: 2)
             let image = DuoHardwareOverlay.compose(sharp.image, chrome: chrome)
             try image.pngData()?.write(to: url.appendingPathComponent("\(key).png"), options: .atomic)
         }
-        return (violations, renders, result.image.cgImage?.dataProvider?.data as Data?)
+        return (violations, pictureCount, AuditReading(records: result.records, scrolls: result.scrolls))
     }
 
     /// The last 12 pt of her picture above its cut edge, inside the window: it must be covered (rule R5). Nil when
@@ -184,6 +195,8 @@ final class DuoAuditTests: XCTestCase {
             for x in minX..<max(minX, maxX) {
                 let offset = (y * a.width + x) * 4
                 total += 1
+                if a.bytes[offset] == b.bytes[offset], a.bytes[offset + 1] == b.bytes[offset + 1],
+                   a.bytes[offset + 2] == b.bytes[offset + 2] { continue }
                 let difference = (0..<3).map { abs(Int(a.bytes[offset + $0]) - Int(b.bytes[offset + $0])) }.max() ?? 0
                 if difference > 24 { count += 1 }
             }
@@ -624,9 +637,11 @@ final class DuoAuditTests: XCTestCase {
 
     // MARK: Transitions (R7)
 
-    /// Every ordered pair of the postures, as one walk that takes each change once.
+    /// Every ordered pair of the postures, as one walk that takes each change once. In the short run each posture once,
+    /// and back to the first: what a change can lose (the page, the offset, the set) does not depend on the pair.
     static var everyChange: [Int] {
         let count = DuoPostureFixtures.duo.count
+        guard TestTier.isDeep else { return Array(0..<count) + [0] }
         var unused = (0..<count).map { from in (0..<count).filter { $0 != from } }
         var stack = [0], walk: [Int] = []
         while let top = stack.last {
@@ -660,7 +675,7 @@ final class DuoAuditTests: XCTestCase {
 
     func testStoryKeepsTheLineThroughEveryPostureChange() throws {
         let walk = Self.everyChange
-        XCTAssertEqual(walk.count, 111, "110 changes")
+        XCTAssertEqual(walk.count, TestTier.isDeep ? 111 : 12, "110 changes, or 11")
         let model = try DuoAuditManifest.storyModel(state: "line", long: true)
         let box = ChromeBox(chrome: DuoPostureFixtures.duo[walk[0]].chrome)
         let window = host(ChromeStoryHost(box: box, model: model))
@@ -850,7 +865,8 @@ final class DuoAuditTests: XCTestCase {
             window.overrideUserInterfaceStyle = state.colorScheme == .dark ? .dark : .light
             window.rootViewController = UIHostingController(rootView: TurnHost(box: box, colorScheme: state.colorScheme))
             window.makeKeyAndVisible()
-            settle(for: 0.25)
+            // `rested` waits for the rest.
+            settle(for: 0.1)
         }
 
         /// - Parameter order: which of the six orders the three changes come in.
@@ -891,8 +907,9 @@ final class DuoAuditTests: XCTestCase {
     }
 
     /// The turns, from closed: to each tent and back, then through the inner screen's postures and splits.
-    private static let turns = ["tentLeft", "closed", "tentRight", "closed", "laptop", "book", "laptop", "flat", "closed",
-                                "splitFlat", "splitLeft", "closed"]
+    private static let turns = TestTier.cases(["tentLeft", "closed", "tentRight", "closed", "laptop", "book", "laptop",
+                                                "flat", "closed", "splitFlat", "splitLeft", "closed"],
+                                              short: ["tentLeft", "closed", "laptop", "book", "closed"])
 
     /// Every screen of the audit, folded and turned while it runs, ends drawn exactly as a window opened in that posture.
     /// Anchors cannot show this: they tell where a view was put, not what the system still draws of it.
@@ -900,7 +917,8 @@ final class DuoAuditTests: XCTestCase {
     private func checkTurns(_ states: [ScreenState],
                             expecting: (ScreenState, PostureFixture) -> AnyView? = { _, _ in nil }) throws {
         try withAnimations {
-            for (index, state) in states.enumerated() {
+            // The pool frees each state's windows before the next opens its own.
+            for (index, state) in states.enumerated() { try autoreleasepool {
                 var expected: [String: [UInt8]] = [:]
                 for name in Set(Self.turns) {
                     let fixture = try XCTUnwrap(DuoPostureFixtures.named(name))
@@ -918,16 +936,19 @@ final class DuoAuditTests: XCTestCase {
                     from = name
                 }
                 XCTAssertTrue(bad.isEmpty, "\(state.key) is not drawn as a fresh window: \(bad.joined(separator: ", "))")
-            }
+            } }
         }
     }
 
-    func testStoryTurnsLikeAFreshWindow() throws { try checkTurns(DuoAuditManifest.story().filter { $0.variant == "base" }) }
+    func testStoryTurnsLikeAFreshWindow() throws {
+        let states = DuoAuditManifest.story().filter { $0.variant == "base" }
+        try checkTurns(TestTier.cases(states, short: states.filter { $0.state == "line" }))
+    }
     func testWorkoutTurnsLikeAFreshWindow() throws {
         let states = DuoAuditManifest.workout().filter { $0.variant == "base" }
         XCTAssertTrue(states.contains { $0.state == "skipCard" })
         // A turn closes the skip button's card and leaves the set as it was.
-        try checkTurns(states) { state, fixture in
+        try checkTurns(TestTier.cases(states, short: states.filter { $0.state == "skipCard" })) { state, fixture in
             guard state.state == "skipCard" else { return nil }
             return AnyView(WorkoutCameraFixtures.screen(frameID: "camera-active", chrome: fixture.chrome,
                                                         isVoiceOverRunning: { true }))
@@ -936,8 +957,10 @@ final class DuoAuditTests: XCTestCase {
     /// Not the sheet: the system places it by the real scene, which a test's window does not turn.
     /// On a simulated Duo that goes for the tab bar too, so this needs an ordinary iPhone, like the matrices.
     func testOtherScreensTurnLikeAFreshWindow() throws {
-        try checkTurns((DuoAuditManifest.rating() + DuoAuditManifest.home() + DuoAuditManifest.complete()
-                        + DuoAuditManifest.roots()).filter { $0.variant == "base" })
+        let states = (DuoAuditManifest.rating() + DuoAuditManifest.home() + DuoAuditManifest.complete()
+                      + DuoAuditManifest.roots()).filter { $0.variant == "base" }
+        // Home holds her picture, the thing a turn has cropped before.
+        try checkTurns(TestTier.cases(states, short: states.filter { $0.screen == "home" }))
     }
 
     /// The line after a turn: what the turn left wrong, a new line does not put right.
@@ -958,8 +981,8 @@ final class DuoAuditTests: XCTestCase {
             let (fresh, freshModel) = try open()
             let expected = try advance(fresh, freshModel)
             fresh.close()
-            for tent in ["tentLeft", "tentRight"] {
-                for order in 0..<6 {
+            for tent in TestTier.cases(["tentLeft", "tentRight"], short: ["tentLeft"]) {
+                for order in TestTier.cases(Array(0..<6), short: [0, 1]) {
                     let (screen, model) = try open()
                     try screen.turn(to: XCTUnwrap(DuoPostureFixtures.named(tent)), order: order)
                     try screen.turn(to: closed, order: order)
@@ -1038,6 +1061,13 @@ final class DuoAuditTests: XCTestCase {
         return model
     }
 
+    /// How tall her picture is drawn from now until nothing moves any more.
+    private func drawnHeights(_ window: UIWindow) -> [CGFloat] {
+        var heights: [CGFloat] = []
+        AtRest.wait(for: window) { heights.append(drawnHeight(window.layer)) }
+        return heights + [drawnHeight(window.layer)]
+    }
+
     /// How tall her picture is drawn right now: the largest layer with a picture of her art's shape.
     private func drawnHeight(_ layer: CALayer) -> CGFloat {
         let frame = layer.convert(layer.bounds, to: nil)
@@ -1063,7 +1093,7 @@ final class DuoAuditTests: XCTestCase {
         let scene = try XCTUnwrap(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
         let frames: [String: CGFloat] = ["closed": 447.5, "splitFlat": 441.5]
         try withAnimations { try Self.withAutomation {
-            for posture in ["closed", "splitFlat"] {
+            for posture in TestTier.cases(["closed", "splitFlat"], short: ["closed"]) {
                 let model = try firstRun()
                 let box = ChromeBox(chrome: try XCTUnwrap(DuoPostureFixtures.named(posture)).chrome)
                 box.page = .root
@@ -1073,28 +1103,20 @@ final class DuoAuditTests: XCTestCase {
                 window.rootViewController = UIHostingController(rootView: ChromeStoryHost(box: box, model: model, reduceMotion: false))
                 window.makeKeyAndVisible()
                 defer { window.isHidden = true }
-                @MainActor func sizes(for seconds: Double) -> [CGFloat] {
-                    let end = Date(timeIntervalSinceNow: seconds)
-                    var sizes: [CGFloat] = []
-                    while Date() < end {
-                        RunLoop.main.run(until: Date(timeIntervalSinceNow: 0.015))
-                        sizes.append(drawnHeight(window.layer))
-                    }
-                    return sizes
-                }
+                @MainActor func sizes() -> [CGFloat] { drawnHeights(window) }
                 @MainActor func press(_ label: String) throws {
                     let root = try XCTUnwrap(window.rootViewController?.view)
                     XCTAssertTrue(try XCTUnwrap(element(label, in: root), label).accessibilityActivate())
                 }
-                let reading = try XCTUnwrap(sizes(for: 0.8).last)
+                let reading = try XCTUnwrap(sizes().last)
                 _ = model.tap()
-                let opening = sizes(for: 1)
+                let opening = sizes()
                 try press("Quick Start")
-                let list = sizes(for: 1)
+                let list = sizes()
                 try press("Back")
-                let back = sizes(for: 1)
+                let back = sizes()
                 model.completeWorkout(.rough)
-                let closing = sizes(for: 1.5)
+                let closing = sizes()
                 for (name, sizes) in [("opening", opening), ("the list", list), ("back", back), ("closing", closing)] {
                     for (before, after) in zip(sizes, sizes.dropFirst()) {
                         XCTAssertLessThanOrEqual(after, before + 0.5, "\(posture), \(name): she never grows")
@@ -1117,7 +1139,8 @@ final class DuoAuditTests: XCTestCase {
     func testAQuickLookAtAPageDoesNotPumpHer() throws {
         let scene = try XCTUnwrap(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
         try withAnimations { try Self.withAutomation {
-            for (posture, reduceMotion) in [("closed", false), ("closed", true), ("splitFlat", false), ("splitFlat", true)] {
+            for (posture, reduceMotion) in TestTier.cases([("closed", false), ("closed", true), ("splitFlat", false),
+                                                           ("splitFlat", true)], short: [("closed", false)]) {
                 let label = "\(posture), Reduce Motion \(reduceMotion)"
                 @MainActor func open() throws -> (UIWindow, StoryPlayerModel) {
                     let model = try firstRun()
@@ -1150,26 +1173,26 @@ final class DuoAuditTests: XCTestCase {
                 }
                 let (window, model) = try open()
                 defer { window.isHidden = true }
-                _ = sizes(window, for: 0.8)
+                _ = drawnHeights(window)
                 _ = model.tap()
-                let first = try XCTUnwrap(sizes(window, for: 1).last)
+                let first = try XCTUnwrap(drawnHeights(window).last)
                 try press("Quick Start", in: window)
                 let look = sizes(window, for: 0.1)
                 try press("Back", in: window)
-                let back = sizes(window, for: 1)
+                let back = drawnHeights(window)
                 neverGrows(look + back, "a quick look")
                 try press("Quick Start", in: window)
-                let list = try XCTUnwrap(sizes(window, for: 1).last)
+                let list = try XCTUnwrap(drawnHeights(window).last)
                 XCTAssertLessThan(list, first - 1, "\(label): the list needs her smaller")
                 XCTAssertEqual(try XCTUnwrap(back.last), list, accuracy: 0.5, "\(label): the size of the page she saw")
 
                 let (second, secondModel) = try open()
                 defer { second.isHidden = true }
-                _ = sizes(second, for: 0.8)
+                _ = drawnHeights(second)
                 _ = secondModel.tap()
                 let opening = sizes(second, for: 0.1)
                 secondModel.completeWorkout(.rough)
-                neverGrows(opening + sizes(second, for: 1), "a quick close")
+                neverGrows(opening + drawnHeights(second), "a quick close")
             }
         } }
     }
@@ -1206,7 +1229,7 @@ final class DuoAuditTests: XCTestCase {
                     .environment(\.designAuditEnabled, true)
                     .environment(\.designAnchorScope, scope))
             window.makeKeyAndVisible()
-            run(0.4)
+            AtRest.wait(for: window)
             return (window, box, model)
         }
         /// Starts the growth: the workout step's, or from its first page to Quick Start's.
@@ -1216,14 +1239,15 @@ final class DuoAuditTests: XCTestCase {
             XCTAssertTrue(try XCTUnwrap(element("Quick Start", in: root)).accessibilityActivate())
         }
 
-        for walk in [["closed", "flat"], ["flat", "laptop"], ["laptop", "tentLeft"], ["closed", "flat", "closed"]] {
-            for toList in [false, true] {
+        let walks = [["closed", "flat"], ["flat", "laptop"], ["laptop", "tentLeft"], ["closed", "flat", "closed"]]
+        for walk in TestTier.cases(walks, short: [["closed", "flat"]]) {
+            for toList in TestTier.cases([false, true], short: [true]) {
                 let label = walk.joined(separator: " to ") + (toList ? ", to the list" : ", opening")
                 // Never folded: in the first posture, how the growth ends; in the last, the picture to end on.
                 let (still, _, stillModel) = try open(walk[0])
-                if toList { _ = stillModel.tap(); run(0.8) }
+                if toList { _ = stillModel.tap(); AtRest.wait(for: still) }
                 try grow(still, stillModel, toList: toList)
-                run(0.8)
+                AtRest.wait(for: still)
                 let grown = layerFrames(still.layer)
                 still.isHidden = true
                 let end = try XCTUnwrap(walk.last)
@@ -1232,8 +1256,8 @@ final class DuoAuditTests: XCTestCase {
                 let (reference, _, referenceModel) = try open(end, reduceMotion: true,
                                                               page: toList && !sawFirstPage ? .quickStart : .root)
                 _ = referenceModel.tap()
-                run(0.8)
-                if sawFirstPage { try grow(reference, referenceModel, toList: true); run(0.8) }
+                AtRest.wait(for: reference)
+                if sawFirstPage { try grow(reference, referenceModel, toList: true); AtRest.wait(for: reference) }
                 let expected = try picture(reference)
                 reference.isHidden = true
 
@@ -1241,7 +1265,7 @@ final class DuoAuditTests: XCTestCase {
                 var caught: (UIWindow, ChromeBox, StoryPlayerModel)?
                 for _ in 0..<6 where caught == nil {
                     let (window, box, model) = try open(walk[0])
-                    if toList { _ = model.tap(); run(0.8) }
+                    if toList { _ = model.tap(); AtRest.wait(for: window) }
                     let start = layerFrames(window.layer)
                     try grow(window, model, toList: toList)
                     for _ in 0..<40 where caught == nil {
@@ -1264,7 +1288,7 @@ final class DuoAuditTests: XCTestCase {
                     box.chrome = try XCTUnwrap(DuoPostureFixtures.named(posture)).chrome
                     run(0.08)
                 }
-                run(1.2)
+                AtRest.wait(for: window)
 
                 XCTAssertEqual(model.phase, .awaitingWorkout, label)
                 XCTAssertEqual(registry.records["story.workout.entry11"] != nil, toList, "\(label): the page is kept")

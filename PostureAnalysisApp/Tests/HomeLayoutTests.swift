@@ -208,7 +208,7 @@ final class HomeLayoutTests: XCTestCase {
             let result = try SnapshotHost.render(
                 content, frameId: "opening-t\(time)", testCase: self, motionPolicy: .full
             )
-            HomeSnapshotOutput.write(result.image, name: "opening-t\(time)")
+            HomeSnapshotOutput.write(result.drawn, name: "opening-t\(time)")
             XCTAssertEqual(frame, OpeningTimeline.frame(at: time))
         }
     }
@@ -219,7 +219,7 @@ final class HomeLayoutTests: XCTestCase {
         func render(opening model: OpeningModel?, id: String) throws -> (marker: CGPoint, title: CGRect) {
             let result = try SnapshotHost.render(
                 TrainHomeFixtures.tabView(TrainHomeFixtures.designWithToday, opening: model),
-                frameId: id, testCase: self, markerAnchor: "train.title", motionPolicy: .full
+                frameId: id, testCase: self, markerAnchor: "train.title", motionPolicy: .full, imageScale: 3
             )
             return (try XCTUnwrap(result.magentaMarkerFrame, id).origin,
                     try XCTUnwrap(result.snapshotMeasuredAnchors["train.title"], id))
@@ -260,7 +260,7 @@ final class HomeLayoutTests: XCTestCase {
         for name in ["train.hero.continue", "train.hero.primary"] {
             let resting = try SnapshotHost.render(
                 TrainHomeFixtures.tabView(TrainHomeFixtures.designWithToday),
-                frameId: "touch-resting-\(name)", testCase: self, markerAnchor: name, motionPolicy: .full
+                frameId: "touch-resting-\(name)", testCase: self, markerAnchor: name, motionPolicy: .full, imageScale: 3
             )
             let restingOrigin = try XCTUnwrap(resting.magentaMarkerFrame, "\(name) at rest").origin
 
@@ -285,7 +285,7 @@ final class HomeLayoutTests: XCTestCase {
                 XCTAssertTrue(model.isActive, "\(how): the opening is still playing")
 
                 if how == "tap" { model.skip() } else { model.finish() }
-                pump(window, controller, seconds: 0.8)
+                AtRest.wait(for: window) { pump(window, controller, seconds: 0) }
 
                 let settled = try XCTUnwrap(markerOrigin(in: window), "\(how): \(name) after settling")
                 XCTAssertEqual(settled.x, restingOrigin.x, accuracy: 1, "\(how): \(name) did not return to its place")
@@ -293,7 +293,7 @@ final class HomeLayoutTests: XCTestCase {
                 let inside = CGPoint(x: settled.x + 10, y: settled.y + 10)
                 XCTAssertTrue(window.bounds.contains(inside), "\(how): \(name) is on screen")
                 XCTAssertNotNil(window.hitTest(inside, with: nil), "\(how): a hit-test at \(name) finds a view (not proof the control fires)")
-                if name == "train.hero.continue" {
+                if name == "train.hero.continue", SnapshotHost.wantsPictures {
                     let image = UIGraphicsImageRenderer(size: standard).image { _ in
                         window.drawHierarchy(in: window.bounds, afterScreenUpdates: true)
                     }
@@ -312,7 +312,7 @@ final class HomeLayoutTests: XCTestCase {
             window.drawHierarchy(in: window.bounds, afterScreenUpdates: true)
         }
         return SnapshotResult(
-            image: image, anchors: [:], snapshotMeasuredAnchors: [:], window: window,
+            drawn: image, anchors: [:], snapshotMeasuredAnchors: [:], window: window,
             hostSafeAreaInsets: .zero, hostFrameInWindow: .zero
         ).magentaMarkerFrame?.origin
     }
@@ -368,9 +368,9 @@ final class HomeLayoutTests: XCTestCase {
             size: size,
             dynamicTypeSize: dynamicTypeSize,
             motionPolicy: motionPolicy,
-            settleSeconds: dynamicTypeSize.isAccessibilitySize ? 0.6 : 0
+            eases: dynamicTypeSize.isAccessibilitySize
         )
-        HomeSnapshotOutput.write(result.image, name: id)
+        HomeSnapshotOutput.write(result.drawn, name: id)
         return result
     }
 

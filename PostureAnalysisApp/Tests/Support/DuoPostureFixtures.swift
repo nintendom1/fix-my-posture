@@ -41,6 +41,16 @@ enum DuoPostureFixtures {
 
     static let all = duo + controls
 
+    /// The short run's windows, one for each thing that differs: the smallest with the strip on the right, the shortest
+    /// with it on the left, a fold down the middle, a fold across, and the smallest ordinary iPhone.
+    static let sample = ["closed", "tentLeft", "book", "laptop", "se"]
+
+    /// All of `fixtures`, or in the short run those of them named.
+    static func tiered(_ fixtures: [PostureFixture] = all, short: [String] = sample,
+                       in test: String = #function) -> [PostureFixture] {
+        TestTier.cases(fixtures, short: fixtures.filter { short.contains($0.name) }, in: test)
+    }
+
     static func named(_ name: String) -> PostureFixture? { all.first { $0.name == name } }
 
     /// A window the table has no posture for, or one that differs from its posture: nothing reported but `clock`, and

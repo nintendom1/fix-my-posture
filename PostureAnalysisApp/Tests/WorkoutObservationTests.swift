@@ -97,7 +97,7 @@ final class WorkoutObservationRecorder: WorkoutObserving {
         onNotification?(call)
         if doesHeavyWork {
             var result = workResult
-            for value in 0..<8_192 { result = (result &* 31) &+ value }
+            for value in 0..<512 { result = (result &* 31) &+ value }
             workResult = result
         }
         guard attemptsReentrantSend, !didAttemptReentrantSend, let reentrantSend else { return }

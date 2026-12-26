@@ -315,7 +315,8 @@ final class TentModeTests: XCTestCase {
 
 @MainActor
 final class TentModeRenderTests: XCTestCase {
-    private func save(_ image: UIImage, _ name: String) {
+    private func save(_ image: UIImage?, _ name: String) {
+        guard SnapshotHost.wantsPictures, let image else { return }
         let url = URL(fileURLWithPath: #filePath)
             .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
             .appendingPathComponent("build/design/duo", isDirectory: true)
@@ -349,7 +350,7 @@ final class TentModeRenderTests: XCTestCase {
                                   ("tilt", "camera-tilt"), ("tip", "camera-tip")] {
                 let view = WorkoutCameraFixtures.screen(frameID: frame, chrome: posture.chrome, picture: .wide)
                 let result = try SnapshotHost.render(view, frameId: "\(turn)-\(name)", size: Tent.window)
-                save(result.image, turn == "tent" ? name : "left-\(name)")
+                save(result.drawn, turn == "tent" ? name : "left-\(name)")
                 let anchors = result.snapshotMeasuredAnchors
                 for id in buttons + ["camera.primary"] {
                     let rect = try XCTUnwrap(anchors[id], "\(turn) \(name): \(id)")
@@ -391,7 +392,7 @@ final class TentModeRenderTests: XCTestCase {
                 let view = WorkoutCameraFixtures.screen(frameID: frame, chrome: posture.chrome, picture: .wide,
                                                         lead: lead, reps: reps)
                 let result = try SnapshotHost.render(view, frameId: "\(turn)-\(name)", size: Tent.window)
-                save(result.image, turn == "tent" ? name : "left-\(name)")
+                save(result.drawn, turn == "tent" ? name : "left-\(name)")
                 let anchors = result.snapshotMeasuredAnchors
                 let bar = try XCTUnwrap(anchors["camera.setSummary"])
                 let count = try XCTUnwrap(anchors["camera.repCount"])
@@ -424,7 +425,7 @@ final class TentModeRenderTests: XCTestCase {
             let origin = CGPoint(x: chrome.safeInsets.leading, y: chrome.safeInsets.top)
             let view = WorkoutCameraFixtures.screen(frameID: "camera-active", chrome: chrome, direction: .rightToLeft)
             let result = try SnapshotHost.render(view, frameId: "rtl-\(posture.name)", chrome: chrome)
-            save(result.image, "rtl-\(posture.name)")
+            save(result.drawn, "rtl-\(posture.name)")
             let anchors = result.snapshotMeasuredAnchors
             for (id, control) in controls {
                 let drawn = try XCTUnwrap(anchors[id], "\(posture.name): \(id)")
@@ -476,7 +477,7 @@ final class TentModeRenderTests: XCTestCase {
                 inWindow(card)
             }
             let result = try SnapshotHost.render(combined, frameId: "tent-\(name)", size: Tent.window)
-            save(result.image, name)
+            save(result.drawn, name)
             if name == "complete" {
                 let drawn = try XCTUnwrap(result.snapshotMeasuredAnchors["camera.complete"])
                 XCTAssertGreaterThanOrEqual(drawn.minY, -0.5, "it scrolls rather than run off the top \(drawn)")
@@ -500,7 +501,7 @@ final class TentModeRenderTests: XCTestCase {
                 .ignoresSafeArea()
                 .windowChrome(DuoPostures.tentRight.chrome),
             frameId: "tent-finish", testCase: self, size: Tent.window, colorScheme: .light)
-        save(result.image, "finish")
+        save(result.drawn, "finish")
         let anchors = result.snapshotMeasuredAnchors
         for id in ["complete.done", "complete.history", "complete.close"] {
             let frame = try XCTUnwrap(anchors[id], id)
@@ -524,7 +525,7 @@ final class TentModeRenderTests: XCTestCase {
                 .ignoresSafeArea()
                 .windowChrome(posture.chrome),
             frameId: "tent-left-finish", testCase: self, size: posture.size, colorScheme: .light)
-        save(result.image, "left-finish")
+        save(result.drawn, "left-finish")
         let done = try XCTUnwrap(result.snapshotMeasuredAnchors["complete.done"])
         let title = try XCTUnwrap(result.snapshotMeasuredAnchors["complete.title"])
         XCTAssertLessThan(title.maxX, done.minX, "the results are on the strip's side, the buttons on the other")

@@ -66,7 +66,8 @@ final class TabMotionTests: XCTestCase {
         try await Task.sleep(for: .milliseconds(200))
 
         model.selected = .routines
-        try await Task.sleep(for: .milliseconds(800))
+        // Waits for the motion, not for a fixed time: a busy Mac took longer than 800 ms to start it.
+        for _ in 0..<200 where framesBeforeStart == nil { try await Task.sleep(for: .milliseconds(50)) }
 
         XCTAssertGreaterThanOrEqual(try XCTUnwrap(framesBeforeStart, "The motion never started"), 1,
                                     "No frame was drawn between the slow layout and the start")
@@ -75,7 +76,7 @@ final class TabMotionTests: XCTestCase {
     /// Beside the Duo's strip a page that really moves is fitted to the strip again in every frame, and looks squeezed.
     /// The insets are the controller's own, so the system works them out as on a phone.
     func testOnlyThePictureSlidesAndThePageIsNeverLaidOutAgain() async throws {
-        for (left, right) in [(0.0, 84.0), (84, 0), (0, 0)] {
+        for (left, right) in TestTier.cases([(0.0, 84.0), (84, 0), (0, 0)], short: [(0.0, 84.0)]) {
             let model = SelectionModel(), record = PageRecord()
             let window = try show(PageTabs(model: model, record: record))
             window.rootViewController?.additionalSafeAreaInsets = UIEdgeInsets(top: 0, left: left, bottom: 0, right: right)

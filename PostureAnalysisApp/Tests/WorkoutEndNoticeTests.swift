@@ -117,7 +117,7 @@ final class WorkoutEndNoticeTests: XCTestCase {
                 .background(Color.gray),
             frameId: "end-workout-sheet", testCase: self, motionPolicy: .reduced, colorScheme: .light
         )
-        StorySnapshotOutput.write(result.image, name: "end-workout-sheet")
+        StorySnapshotOutput.write(result.drawn, name: "end-workout-sheet")
         let keep = try XCTUnwrap(result.snapshotMeasuredAnchors["camera.end.keepGoing"])
         let end = try XCTUnwrap(result.snapshotMeasuredAnchors["camera.end.confirm"])
         XCTAssertLessThan(keep.maxY, end.minY, "cancel comes first")

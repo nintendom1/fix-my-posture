@@ -105,6 +105,7 @@ final class WorkoutCompleteLayoutTests: XCTestCase {
                 .ignoresSafeArea()
                 .windowChrome(posture.chrome),
             frameId: "duo-complete-\(name)", testCase: self, size: posture.size, colorScheme: .light)
+        guard SnapshotHost.wantsPictures else { return result }
         let url = URL(fileURLWithPath: #filePath)
             .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
             .appendingPathComponent("build/design/duo", isDirectory: true)

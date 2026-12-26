@@ -18,6 +18,12 @@ final class AudioEngineBackendTests: XCTestCase {
 
     private let base = Float(pow(10, -6.0 / 20))
 
+    /// Until `condition` holds, for up to 3 s.
+    private func wait(until condition: () -> Bool) async throws {
+        let end = ContinuousClock.now + .seconds(3)
+        while !condition(), ContinuousClock.now < end { try await Task.sleep(nanoseconds: 10_000_000) }
+    }
+
     // MARK: - F7: fade envelopes
 
     func testStartingMusicDoesNotLetAVolumeUpdateOverwriteTheFadeIn() throws {
@@ -34,7 +40,7 @@ final class AudioEngineBackendTests: XCTestCase {
         let backend = try makeBackend()
         backend.debugMarkDecoding("loading")
         backend.startMusic(loopStart(fadeIn: 0.3), userVolume: 0.5)
-        try await Task.sleep(nanoseconds: 700_000_000)
+        try await wait { (backend.debugEnvelope(.a) ?? 0) > 1 - 1e-6 }
         XCTAssertEqual(try XCTUnwrap(backend.debugEnvelope(.a)), 1, accuracy: 1e-6)
         XCTAssertEqual(try XCTUnwrap(backend.debugNodeVolume(.a)), base * 0.5, accuracy: 1e-5)
     }
@@ -49,7 +55,7 @@ final class AudioEngineBackendTests: XCTestCase {
         XCTAssertGreaterThan(envelope, 0)
         XCTAssertLessThan(envelope, 1)
         XCTAssertEqual(try XCTUnwrap(backend.debugNodeVolume(.a)), base * 0.25 * envelope, accuracy: 1e-5)
-        try await Task.sleep(nanoseconds: 800_000_000)
+        try await wait { (backend.debugEnvelope(.a) ?? 0) > 1 - 1e-6 }
         XCTAssertEqual(try XCTUnwrap(backend.debugNodeVolume(.a)), base * 0.25, accuracy: 1e-5,
                        "the ramp must not restore the old 0.8 target")
     }
@@ -65,7 +71,7 @@ final class AudioEngineBackendTests: XCTestCase {
         let envelope = try XCTUnwrap(backend.debugEnvelope(.a))
         XCTAssertLessThan(envelope, 1)
         XCTAssertEqual(try XCTUnwrap(backend.debugNodeVolume(.a)), base * 0.4 * envelope, accuracy: 1e-5)
-        try await Task.sleep(nanoseconds: 800_000_000)
+        try await wait { (backend.debugEnvelope(.a) ?? 1) < 1e-6 }
         XCTAssertEqual(try XCTUnwrap(backend.debugEnvelope(.a)), 0, accuracy: 1e-6)
         XCTAssertEqual(try XCTUnwrap(backend.debugNodeVolume(.a)), 0, accuracy: 1e-6)
     }

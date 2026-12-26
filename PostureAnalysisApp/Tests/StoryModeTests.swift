@@ -515,7 +515,7 @@ final class StoryModeTests: XCTestCase {
             state.story = StoryHomeState(cycle: 1, day: 2, filledDays: 1, isTodayDone: done)
             let result = try SnapshotHost.render(TrainHomeFixtures.tabView(state), frameId: "home-done-\(done)",
                                                  testCase: self)
-            try writeSnapshot(result.image, name: "home-done-\(done)")
+            try writeSnapshot(result.drawn, name: "home-done-\(done)")
             XCTAssertEqual(result.snapshotMeasuredAnchors["train.hero.continue.done"] != nil, done)
             XCTAssertEqual(HomeAccessibility.controlLabels(for: state).contains("Continue Story, done for today"), done)
         }
@@ -527,7 +527,7 @@ final class StoryModeTests: XCTestCase {
                                        isCompanionPresent: false, isTodayDone: false, isBetweenWeeks: true)
         let home = try SnapshotHost.render(TrainHomeFixtures.tabView(between), frameId: "home-between", testCase: self)
         XCTAssertNotNil(home.snapshotMeasuredAnchors["train.betweenWeeks"])
-        try writeSnapshot(home.image, name: "home-between-weeks")
+        try writeSnapshot(home.drawn, name: "home-between-weeks")
 
         let keeper = makeKeeper()
         let host = try makeHost(keeper)
@@ -540,19 +540,25 @@ final class StoryModeTests: XCTestCase {
             frameId: "story-rating", testCase: self, motionPolicy: .reduced)
         XCTAssertNotNil(rating.snapshotMeasuredAnchors["rating.days"])
         XCTAssertNotNil(rating.snapshotMeasuredAnchors["rating.row.0"], "the week's highlight")
-        try writeSnapshot(rating.image, name: "story-rating")
+        try writeSnapshot(rating.drawn, name: "story-rating")
 
         // As the app does it: the overlay opens on an idle host and starts the visit itself.
         host.endVisit()
+        let opened = Date()
         let overlay = try SnapshotHost.render(
             ContinueStoryOverlay(openedAt: .distantPast, host: host, onClose: {}), frameId: "story-rating-overlay",
-            testCase: self, motionPolicy: .reduced, settleSeconds: 3)
+            testCase: self, motionPolicy: .reduced,
+            // A picture for a person shows the week once it is all revealed.
+            until: { !keeper.state.ratedCycleNumbers.isEmpty
+                && (!SnapshotHost.wantsPictures || Date().timeIntervalSince(opened) > 3) },
+            patience: 6)
         XCTAssertEqual(host.rating?.rating.cycleNumber, 1, "the rating is what the visit opened on")
         XCTAssertEqual(keeper.state.ratedCycleNumbers, [1], "and it counted as shown once on screen")
-        try writeSnapshot(overlay.image, name: "story-rating-overlay")
+        try writeSnapshot(overlay.drawn, name: "story-rating-overlay")
     }
 
-    private func writeSnapshot(_ image: UIImage, name: String) throws {
+    private func writeSnapshot(_ image: UIImage?, name: String) throws {
+        guard SnapshotHost.wantsPictures, let image else { return }
         let folder = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
             .deletingLastPathComponent().appendingPathComponent("build/agents/p14b/snapshots", isDirectory: true)
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)

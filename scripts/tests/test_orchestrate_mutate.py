@@ -620,24 +620,19 @@ class MutateToolTests(unittest.TestCase):
         self.assertIn("PASS 4 tests", test.stdout)
 
         (self.root / "build/orchestrate").mkdir(parents=True, exist_ok=True)
-        result_root = self.root / "build/validation/Logs/Test"
-        result_root.mkdir(parents=True, exist_ok=True)
         validate = self.root / "scripts/validate.sh"
         validate.parent.mkdir(parents=True, exist_ok=True)
         validate.write_text(
             f"#!{sys.executable}\n"
             "from pathlib import Path\n"
-            "counter = Path('build/validate-count')\n"
-            "count = int(counter.read_text()) + 1 if counter.exists() else 1\n"
-            "counter.write_text(str(count))\n"
-            "bundle = Path('build/validation/Logs/Test') / f'run-{count}.xcresult'\n"
+            "bundle = Path('build/validation-results.xcresult')\n"
             "bundle.mkdir(parents=True)\n"
             "(bundle / 'Info.plist').write_text('fixture')\n",
             encoding="utf-8",
         )
         validate.chmod(0o755)
         validation = subprocess.run(
-            [str(VALIDATE_BOTH)],
+            [str(VALIDATE_BOTH), "--serial"],
             cwd=self.root,
             env=self.env | {"FMP_TEST_RESULT": "pass"},
             text=True,

@@ -73,7 +73,8 @@ final class ContinueStoryOverlayTests: XCTestCase {
                     .ignoresSafeArea(),
                 frameId: "continue-story-ground-\(opensWithoutGym)",
                 testCase: self,
-                motionPolicy: .full
+                motionPolicy: .full,
+                imageScale: 1
             ).image
         }
         XCTAssertNotEqual(images[0].pngData(), images[1].pngData())
@@ -110,7 +111,7 @@ final class ContinueStoryOverlayTests: XCTestCase {
             testCase: self,
             motionPolicy: .full
         )
-        StorySnapshotOutput.write(result.image, name: id)
+        StorySnapshotOutput.write(result.drawn, name: id)
         return result
     }
 }

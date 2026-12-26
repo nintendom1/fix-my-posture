@@ -10,6 +10,10 @@ final class LightMenuSnapshotTests: XCTestCase {
     ]
     private static let tall = CGSize(width: 393, height: 1500)
 
+    override func setUpWithError() throws {
+        try skipUnlessPicturesRequested()
+    }
+
     @MainActor
     func testProgress() throws {
         let viewModel = ProgressViewModel(

@@ -152,7 +152,7 @@ final class RePhaseDesignTests: XCTestCase {
 
     @MainActor
     private func render<V: View>(_ view: V, id: String) throws {
-        let result = try SnapshotHost.render(view, frameId: id, testCase: self)
+        let result = try SnapshotHost.render(view, frameId: id, testCase: self, imageScale: 1)
         XCTAssertEqual(result.image.size.width, 393, accuracy: 0.5)
         XCTAssertEqual(result.image.size.height, 852, accuracy: 0.5)
     }

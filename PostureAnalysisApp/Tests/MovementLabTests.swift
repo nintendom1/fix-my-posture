@@ -299,6 +299,7 @@ final class MovementLabTests: XCTestCase {
     }
 
     func testBatchOfTwentyScenariosRunsTogether() throws {
+        try skipUnlessDeep()
         let source = try canonicalScenario()
         let scenarios = (1...20).map { number -> MovementScenario in
             var scenario = source
@@ -364,6 +365,7 @@ final class MovementLabTests: XCTestCase {
         }
         try writeAtomically(planData, to: output.appendingPathComponent("plan.json"))
 
+        let references = run.referenceRecordingLines
         for scenario in plan.scenarios {
             guard let lines = run.recordingLines[scenario.id] else {
                 XCTFail("Runner did not produce recording lines for scenario \(scenario.id).")
@@ -375,7 +377,7 @@ final class MovementLabTests: XCTestCase {
             }
             let json = "[\n" + lines.map { "  \($0)" }.joined(separator: ",\n") + "\n]\n"
             try writeAtomically(Data(json.utf8), to: scenariosDirectory.appendingPathComponent("\(scenario.id).json"))
-            guard let referenceLines = run.referenceRecordingLines[scenario.id] else {
+            guard let referenceLines = references[scenario.id] else {
                 XCTFail("Runner did not produce reference lines for scenario \(scenario.id).")
                 continue
             }

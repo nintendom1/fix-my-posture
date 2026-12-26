@@ -113,7 +113,8 @@ final class DesignMetricsTests: XCTestCase {
         let result = try SnapshotHost.render(
             TrainHomeFixtures.designTabView,
             frameId: "train-title-frame",
-            markerAnchor: "train.title"
+            markerAnchor: "train.title",
+            imageScale: 3
         )
         let anchorTestedFrame = try XCTUnwrap(result.anchors["train.title"])
         let snapshotMeasuredFrame = try XCTUnwrap(result.snapshotMeasuredAnchors["train.title"])

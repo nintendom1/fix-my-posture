@@ -6,15 +6,16 @@ import XCTest
 /// Settings as the shell's fifth tab: it keeps its page like the others, and the five items fit the bar.
 @MainActor
 final class SettingsTabTests: XCTestCase {
-    private func settle(_ window: UIWindow, for seconds: Double = 0.1) {
-        let end = Date(timeIntervalSinceNow: seconds)
-        repeat {
-            window.setNeedsLayout()
-            window.layoutIfNeeded()
-            window.rootViewController?.view.setNeedsLayout()
-            window.rootViewController?.view.layoutIfNeeded()
-            _ = RunLoop.main.run(mode: .default, before: Date(timeIntervalSinceNow: 0.01))
-        } while Date() < end
+    private func settle(_ window: UIWindow) {
+        AtRest.wait(for: window) { pass(window) }
+    }
+
+    private func pass(_ window: UIWindow) {
+        window.setNeedsLayout()
+        window.layoutIfNeeded()
+        window.rootViewController?.view.setNeedsLayout()
+        window.rootViewController?.view.layoutIfNeeded()
+        _ = RunLoop.main.run(mode: .default, before: Date(timeIntervalSinceNow: 0.01))
     }
 
     private func host<Content: View>(_ content: Content, size: CGSize) throws -> UIWindow {
@@ -23,7 +24,7 @@ final class SettingsTabTests: XCTestCase {
         window.frame = CGRect(origin: .zero, size: size)
         window.rootViewController = UIHostingController(rootView: content)
         window.makeKeyAndVisible()
-        settle(window, for: 0.4)
+        settle(window)
         return window
     }
 
@@ -58,24 +59,24 @@ final class SettingsTabTests: XCTestCase {
         XCTAssertEqual(SnapshotHost.tabBarButtons(in: window).count, 5)
 
         router.select(.settings)
-        settle(window, for: 0.4)
+        settle(window)
         router.settingsPath = [.privacy]
-        settle(window, for: 0.8)
+        settle(window)
         let stack = try shownStack(in: window)
         XCTAssertEqual(stack.viewControllers.count, 2)
         let page = stack.topViewController
 
         router.select(.routines)
-        settle(window, for: 0.4)
+        settle(window)
         XCTAssertFalse(try shownStack(in: window) === stack)
         router.select(.settings)
-        settle(window, for: 0.4)
+        settle(window)
         XCTAssertTrue(try shownStack(in: window) === stack)
         XCTAssertTrue(stack.topViewController === page, "the same page, not one like it")
         XCTAssertTrue(try isBarShown(in: window))
 
         router.select(.settings)
-        settle(window, for: 0.8)
+        settle(window)
         XCTAssertEqual(stack.viewControllers.count, 1)
     }
 
@@ -85,16 +86,16 @@ final class SettingsTabTests: XCTestCase {
         let window = try host(AppShellView(environment: environment), size: DesignWindow.fixedSize)
         defer { window.isHidden = true }
         environment.router.select(.settings)
-        settle(window, for: 0.4)
+        settle(window)
         XCTAssertTrue(try isBarShown(in: window))
 
         environment.settingsViewModel.openCalibration(kind: .initial)
         XCTAssertTrue(environment.router.isCalibratingInSettings)
-        settle(window, for: 1)
+        settle(window)
         XCTAssertFalse(try isBarShown(in: window))
 
         environment.settingsViewModel.calibration?.finish()
-        settle(window, for: 1)
+        settle(window)
         XCTAssertTrue(try isBarShown(in: window))
     }
 
@@ -115,7 +116,7 @@ final class SettingsTabTests: XCTestCase {
         for index in walk.dropFirst() {
             let fixture = DuoPostureFixtures.duo[index]
             box.chrome = fixture.chrome
-            settle(window, for: 0.05)
+            for _ in 0..<5 { pass(window) }
             XCTAssertEqual(router.settingsPath, [.acknowledgements], fixture.name)
             XCTAssertTrue(try shownStack(in: window) === stack, "\(fixture.name): the same stack")
             XCTAssertTrue(stack.topViewController === page, "\(fixture.name): the same page")
