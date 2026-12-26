@@ -127,16 +127,21 @@ final class DuoAuditTests: XCTestCase {
         let pictures = Self.savesPictures
         let key = "\(state.key)-\(fixture.name)-\(Self.sizeName(size))"
         let screen = SnapshotHost.open(try state.make(fixture, size), dynamicTypeSize: size,
-                                       eases: state.eases, colorScheme: state.colorScheme, chrome: chrome)
+                                       eases: state.eases, colorScheme: state.colorScheme, chrome: chrome,
+                                       scrollsToEnd: state.scrollsToEnd, scrollsTo: state.scrollsTo)
         defer { screen.close() }
         let result = screen.result
-        let context = AuditContext(fixture: fixture, records: result.records, layouts: result.layouts)
+        let context = AuditContext(fixture: fixture, records: result.records, layouts: result.layouts,
+                                   isAccessibilitySize: size.isAccessibilitySize)
         let required = state.required(context)
+        // A lazy tile scrolled out of the window drops its anchor but can leave its tap target behind.
+        let window = CGRect(origin: .zero, size: chrome.size)
+        let tapTargets = state.scrollsTo == nil ? result.tapTargets : result.tapTargets.filter { $0.intersects(window) }
         var violations = DuoAudit.violations(records: result.records, scrolls: result.scrolls,
                                              required: required, chrome: chrome,
                                              isHandheld: fixture.isHandheld,
                                              isAccessibilitySize: size.isAccessibilitySize,
-                                             tapTargets: result.tapTargets)
+                                             tapTargets: tapTargets)
         var pictureCount = 0
         // Where she may not show, on pixels: under her cut edge, and in anything that must not cross her.
         var masks: [(ViolationID, CGRect)] = []
@@ -166,7 +171,8 @@ final class DuoAuditTests: XCTestCase {
             // The audit judges pixels at scale 1; the picture is a render of its own, at 2.
             let sharp = try SnapshotHost.render(try state.make(fixture, size), frameId: "duo-audit-\(key)-picture",
                                                 dynamicTypeSize: size, eases: state.eases,
-                                                colorScheme: state.colorScheme, chrome: chrome, imageScale: 2)
+                                                colorScheme: state.colorScheme, chrome: chrome, imageScale: 2,
+                                                scrollsToEnd: state.scrollsToEnd, scrollsTo: state.scrollsTo)
             let image = DuoHardwareOverlay.compose(sharp.image, chrome: chrome)
             try image.pngData()?.write(to: url.appendingPathComponent("\(key).png"), options: .atomic)
         }
@@ -401,6 +407,58 @@ final class DuoAuditTests: XCTestCase {
             ViolationID("R2", "deadRow.switch", "row")
         ]
         XCTAssertEqual(ids, expected)
+    }
+
+    /// Scrolled content may lie on the camera or a flat fold only where its scroll can bring it clear, and never across
+    /// an upright fold.
+    func testScrolledContentPassesOnlyWhereItsScrollCanBringItClear() throws {
+        let laptop = try XCTUnwrap(DuoPostureFixtures.named("laptop")).chrome
+        let book = try XCTUnwrap(DuoPostureFixtures.named("book")).chrome
+        func violates(_ chrome: WindowChrome, _ scroll: DesignScrollProbe?) throws -> Bool {
+            let fold = try XCTUnwrap(chrome.divisions.first { $0.isActive }).frame
+            var tile = AuditRequirement(id: "tile", role: .control)
+            tile.mayScrollPast = true
+            let record = DesignAnchorRecord(frame: CGRect(x: fold.midX - 22, y: fold.midY - 22, width: 44, height: 44),
+                                            role: .control, planned: nil, count: 1, text: nil, scroll: "page")
+            return DuoAudit.violations(records: ["tile": record], scrolls: scroll.map { ["page": $0] } ?? [:],
+                                       required: [tile], chrome: chrome, isHandheld: false, isAccessibilitySize: false)
+                .contains { $0.id == ViolationID("R1", "tile", "division") }
+        }
+        /// A page filling the window that can still be drawn `room` further down, to show what is above it.
+        func page(_ chrome: WindowChrome, room: CGFloat, enabled: Bool = true) -> DesignScrollProbe {
+            let window = CGRect(origin: .zero, size: chrome.size)
+            return DesignScrollProbe(viewport: window, content: CGRect(x: 0, y: -room, width: window.width,
+                                                                       height: window.height + room), enabled: enabled)
+        }
+        XCTAssertFalse(try violates(laptop, page(laptop, room: 100)), "it can move below the fold")
+        XCTAssertTrue(try violates(laptop, nil), "no probe")
+        XCTAssertTrue(try violates(laptop, page(laptop, room: 100, enabled: false)), "disabled")
+        XCTAssertTrue(try violates(laptop, page(laptop, room: 10)), "too little to scroll")
+        XCTAssertTrue(try violates(book, page(book, room: 100)), "an upright fold")
+    }
+
+    /// Each of two blocks may be passed alone while no one place clears both: a 100 pt item between a clock that ends at
+    /// 120 and a fold that starts at 180 fits below the clock only on the fold, and above the fold only on the clock.
+    func testScrolledContentMustClearEveryBlockInOnePlace() throws {
+        func rules(foldAt y: CGFloat) -> Set<String> {
+            var chrome = WindowChrome.unknown
+            chrome.size = CGSize(width: 400, height: 300)
+            chrome.occlusions = [.init(kind: .clock, region: .init(frame: CGRect(x: 0, y: 0, width: 400, height: 112)),
+                                       isFallback: false)]
+            chrome.divisions = [.init(region: .init(frame: CGRect(x: 0, y: y, width: 400, height: 40)), isActive: true,
+                                      isFallback: false)]
+            var tile = AuditRequirement(id: "tile", role: .card)
+            tile.mayScrollPast = true
+            let record = DesignAnchorRecord(frame: CGRect(x: 100, y: 100, width: 100, height: 100), role: .card,
+                                            planned: nil, count: 1, text: nil, scroll: "page")
+            let page = DesignScrollProbe(viewport: CGRect(x: 0, y: 0, width: 400, height: 300),
+                                         content: CGRect(x: 0, y: -100, width: 400, height: 500), enabled: true)
+            return Set(DuoAudit.violations(records: ["tile": record], scrolls: ["page": page], required: [tile],
+                                           chrome: chrome, isHandheld: false, isAccessibilitySize: false)
+                .filter { $0.id.rule == "R1" }.map(\.id.counterpart))
+        }
+        XCTAssertEqual(rules(foldAt: 180), ["clock", "division"], "60 pt between them, 80 pt below")
+        XCTAssertEqual(rules(foldAt: 160), [], "100 pt below the fold")
     }
 
     /// A tent's squeezed column started 2.7 pt from the screen's top edge, and no rule said so.
@@ -789,16 +847,18 @@ final class DuoAuditTests: XCTestCase {
 
     private struct NeverRested: Error, CustomStringConvertible { let description: String }
 
-    /// The screen once it is at rest: drawn, and exactly the same a tenth of a second later. Throws where that never comes.
+    /// The screen once it is at rest: drawn, and exactly the same a tenth of a second later, with every measured place
+    /// passed on in between (`TurningScreen.settle`): a busy machine can take two pictures before that. Throws where rest
+    /// never comes.
     /// Every audited screen does rest: Reduce Motion stops the workout's ghost, and no layout here moves by itself.
-    private func rested(_ screen: TurningScreen, _ label: String, attempts: Int = 40) throws -> [UInt8] {
+    private func rested(_ screen: TurningScreen, _ label: String, attempts: Int = 40, seconds: Double = 0.1) throws -> [UInt8] {
         var isDrawn = false
         var last = try picture(screen.window)
         for _ in 0..<attempts {
-            screen.settle(for: 0.1)
+            let isServed = screen.settle(for: seconds)
             let now = try picture(screen.window)
             isDrawn = stride(from: 0, to: now.count, by: 404).contains { now[$0] != now[0] }
-            if isDrawn, now == last { return now }
+            if isDrawn, isServed, now == last { return now }
             last = now
         }
         throw NeverRested(description: "\(label): \(isDrawn ? "never came to rest" : "was never drawn")")
@@ -829,6 +889,54 @@ final class DuoAuditTests: XCTestCase {
         XCTAssertThrowsError(try rested(screen, "moving closed", attempts: 5)) {
             XCTAssertEqual("\($0)", "moving closed: never came to rest")
         }
+    }
+
+    /// Posture's photo cards leave the flat fold only once the main queue has passed on where they are. Until then two
+    /// pictures are alike, with the cards still across the fold.
+    func testAScreenWaitingForTheMainQueueIsNotAtRest() throws {
+        let state = try XCTUnwrap(DuoAuditManifest.roots().first { $0.screen == "posture" })
+        let laptop = try XCTUnwrap(DuoPostureFixtures.named("laptop"))
+        try withAnimations {
+            let fresh = try TurningScreen(state, in: laptop)
+            let expected = try rested(fresh, "new in laptop")
+            fresh.close()
+            let screen = try TurningScreen(state, in: XCTUnwrap(DuoPostureFixtures.named("closed")))
+            defer { screen.close() }
+            _ = try rested(screen, "closed")
+            try screen.turn(to: laptop, order: 4, steps: 0..<2)
+            /// What the check takes for the screen at rest, if anything.
+            @MainActor func early() -> Result<[UInt8], Error> {
+                Result {
+                    try screen.turn(to: laptop, order: 4, steps: 2..<3)
+                    return try rested(screen, "turned", attempts: 3)
+                }
+            }
+            let done = expectation(description: "the last step")
+            // The main queue serves nothing else while it runs this block.
+            DispatchQueue.main.async {
+                switch MainActor.assumeIsolated({ early() }) {
+                case .success(let picture): XCTFail("taken for rest \(self.difference(expected, picture)) pixels off")
+                case .failure(let error): XCTAssertEqual("\(error)", "turned: never came to rest")
+                }
+                done.fulfill()
+            }
+            wait(for: [done], timeout: 60)
+            XCTAssertLessThan(difference(expected, try rested(screen, "turned")), 20)
+        }
+    }
+
+    /// A measured place can cause another measurement before anything is seen to move. No time is given here, as on a
+    /// machine too busy for more than one layout between two pictures.
+    func testAMeasurementThatCausesAnotherIsWaitedFor() throws {
+        let state = try XCTUnwrap(DuoAuditManifest.roots().first { $0.screen == "posture" })
+        let start = StartsMeasuring()
+        let screen = try TurningScreen(state, in: XCTUnwrap(DuoPostureFixtures.named("closed")), content: AnyView(MeasuresAgain(start: start)))
+        defer { screen.close() }
+        let before = try rested(screen, "before")
+        start.isOn = true
+        let early = try rested(screen, "measuring", seconds: 0)
+        XCTAssertGreaterThan(difference(before, early), 1000, "taken for rest before the block moved")
+        XCTAssertEqual(difference(early, try rested(screen, "after")), 0)
     }
 
     /// Auto left on in the app would move the story on during a walk.
@@ -869,10 +977,12 @@ final class DuoAuditTests: XCTestCase {
             settle(for: 0.1)
         }
 
-        /// - Parameter order: which of the six orders the three changes come in.
-        func turn(to fixture: PostureFixture, order: Int) throws {
+        /// - Parameters:
+        ///   - order: which of the six orders the three changes come in.
+        ///   - steps: which of the three to make now.
+        func turn(to fixture: PostureFixture, order: Int, steps: Range<Int> = 0..<3) throws {
             let orders = [[0, 1, 2], [2, 1, 0], [1, 0, 2], [0, 2, 1], [1, 2, 0], [2, 0, 1]]
-            for step in orders[order % orders.count] {
+            for step in orders[order % orders.count][steps] {
                 switch step {
                 case 0: window.frame.size = fixture.chrome.size
                 case 1: window.insets = fixture.chrome.uiInsets
@@ -885,19 +995,43 @@ final class DuoAuditTests: XCTestCase {
             }
         }
 
-        func settle(for seconds: Double) {
+        /// Lets the screen run for `seconds`, and on until the main queue has three times done all that a layout left there.
+        /// A block's measured place waits in it for its turn (`restsClear`), and can move a block that is measured again.
+        /// - Returns: false where the queue never got to it.
+        @discardableResult
+        func settle(for seconds: Double) -> Bool {
             let end = Date(timeIntervalSinceNow: seconds)
-            repeat { pass() } while Date() < end
+            var passes = 0, served = 0, waiting: QueueTurn?
+            repeat {
+                layOut()
+                if waiting == nil {
+                    let turn = QueueTurn()
+                    waiting = turn
+                    DispatchQueue.main.async { turn.isServed = true }
+                }
+                runLoop()
+                passes += 1
+                if waiting?.isServed == true { (served, waiting) = (served + 1, nil) }
+            } while Date() < end || (served < 3 && passes < 50)
+            return served >= 3
         }
 
+        private final class QueueTurn { var isServed = false }
+
         private func pass() {
+            layOut()
+            runLoop()
+        }
+
+        private func layOut() {
             window.pinSafeArea()
             window.setNeedsLayout()
             window.layoutIfNeeded()
             window.rootViewController?.view.setNeedsLayout()
             window.rootViewController?.view.layoutIfNeeded()
-            _ = RunLoop.main.run(mode: .default, before: Date(timeIntervalSinceNow: 0.01))
         }
+
+        private func runLoop() { _ = RunLoop.main.run(mode: .default, before: Date(timeIntervalSinceNow: 0.01)) }
 
         func close() {
             window.rootViewController?.presentedViewController?.dismiss(animated: false)
@@ -931,8 +1065,13 @@ final class DuoAuditTests: XCTestCase {
                 var from = "closed", bad: [String] = []
                 for (turn, name) in Self.turns.enumerated() {
                     try screen.turn(to: XCTUnwrap(DuoPostureFixtures.named(name)), order: turn + index)
-                    let off = difference(try XCTUnwrap(expected[name]), try rested(screen, "\(state.key), \(from) to \(name)"))
-                    if off > 20 { bad.append("\(from) to \(name): \(off) pixels") }
+                    let fresh = try XCTUnwrap(expected[name])
+                    let turned = try rested(screen, "\(state.key), \(from) to \(name)")
+                    let off = difference(fresh, turned)
+                    if off > 20 {
+                        bad.append("\(from) to \(name): \(off) pixels")
+                        try save(fresh, turned, width: Int(screen.window.bounds.width), as: "\(state.key)-\(from)-to-\(name)")
+                    }
                     from = name
                 }
                 XCTAssertTrue(bad.isEmpty, "\(state.key) is not drawn as a fresh window: \(bad.joined(separator: ", "))")
@@ -958,7 +1097,7 @@ final class DuoAuditTests: XCTestCase {
     /// On a simulated Duo that goes for the tab bar too, so this needs an ordinary iPhone, like the matrices.
     func testOtherScreensTurnLikeAFreshWindow() throws {
         let states = (DuoAuditManifest.rating() + DuoAuditManifest.home() + DuoAuditManifest.complete()
-                      + DuoAuditManifest.roots()).filter { $0.variant == "base" }
+                      + DuoAuditManifest.roots()).filter { $0.variant == "base" && !$0.scrollsToEnd }
         // Home holds her picture, the thing a turn has cropped before.
         try checkTurns(TestTier.cases(states, short: states.filter { $0.screen == "home" }))
     }
@@ -1011,6 +1150,25 @@ final class DuoAuditTests: XCTestCase {
             space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue))
         context.draw(cgImage, in: CGRect(x: 0, y: 0, width: cgImage.width, height: cgImage.height))
         return data
+    }
+
+    /// The two pictures of a turn that went wrong, and where they differ in red, under build/design/slider-turn/.
+    private func save(_ fresh: [UInt8], _ turned: [UInt8], width: Int, as name: String) throws {
+        var marked = turned
+        for index in stride(from: 0, to: min(fresh.count, turned.count), by: 4) {
+            let differs = (0..<3).contains { abs(Int(fresh[index + $0]) - Int(turned[index + $0])) > 6 }
+            for channel in 0..<3 { marked[index + channel] = differs ? (channel == 0 ? 255 : 0) : turned[index + channel] / 3 }
+        }
+        let folder = Self.repositoryRoot.appendingPathComponent("build/design/slider-turn", isDirectory: true)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        for (kind, pixels) in [("fresh", fresh), ("turned", turned), ("difference", marked)] {
+            var pixels = pixels
+            let context = try XCTUnwrap(CGContext(
+                data: &pixels, width: width, height: pixels.count / 4 / width, bitsPerComponent: 8, bytesPerRow: width * 4,
+                space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue))
+            let image = UIImage(cgImage: try XCTUnwrap(context.makeImage()))
+            try image.pngData()?.write(to: folder.appendingPathComponent("\(name)-\(kind).png"))
+        }
     }
 
     /// How many pixels differ by more than a shade.
@@ -1365,6 +1523,27 @@ private final class TurningWindow: UIWindow {
 private extension WindowChrome {
     var uiInsets: UIEdgeInsets {
         UIEdgeInsets(top: safeInsets.top, left: safeInsets.leading, bottom: safeInsets.bottom, right: safeInsets.trailing)
+    }
+}
+
+@Observable
+private final class StartsMeasuring { var isOn = false }
+
+/// A block that moves only after the third of three measurements, each passed on as `restsClear` does it.
+private struct MeasuresAgain: View {
+    let start: StartsMeasuring
+    @State private var step = 0
+
+    var body: some View {
+        ZStack(alignment: .top) {
+            Color.white.ignoresSafeArea()
+            Color.clear.frame(width: CGFloat(10 + (start.isOn ? 1 : 0) + step), height: 1)
+                .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width in
+                    guard start.isOn, step < 3 else { return }
+                    Task { @MainActor in step = Int(width) - 10 }
+                }
+            Color.black.frame(width: 100, height: 100).padding(.top, step == 3 ? 200 : 20)
+        }
     }
 }
 

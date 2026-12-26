@@ -52,11 +52,11 @@ enum DuoAuditKnownFailures {
     /// test's window shows any of this: on a real Duo the bar stands in the strip.
     private static let systemTabBar: [KnownFailure] = ["home", "posture", "progress", "routines", "settings"].flatMap { screen in
         func crossing(_ tab: String, _ counterpart: String, _ posture: String, maximumOS: Int? = nil) -> KnownFailure {
-            KnownFailure(screen: screen, states: ["root"], postures: [posture], id: .r("R1", tab, counterpart),
+            KnownFailure(screen: screen, states: screen == "home" ? ["root", "quickStart"] : ["root"], postures: [posture], id: .r("R1", tab, counterpart),
                          maximumOS: maximumOS, note: "The system draws this tab bar button there")
         }
         let compact = AppTab.allCases.indices.map { index in
-            KnownFailure(screen: screen, states: ["root"], postures: ["tentRight", "tentLeft"],
+            KnownFailure(screen: screen, states: screen == "home" ? ["root", "quickStart"] : ["root"], postures: ["tentRight", "tentLeft"],
                          id: .r("R2", "tabBar.tab\(index)", "size"), minimumOS: 26,
                          note: "The system's compact tab bar buttons are 36 pt tall")
         }
@@ -68,8 +68,6 @@ enum DuoAuditKnownFailures {
     }
 
     private static let listed: [KnownFailure] = [
-        KnownFailure(screen: "settings", states: ["root"], postures: ["closed", "tentRight", "tentLeft", "flat", "book", "splitFlat", "splitBook", "laptop", "tall", "splitLeft", "splitLeftBook"], id: .r("R2", "settings.slider.settingsEffectsVolume", "size"), note: "The system slider is 31 pt tall or less"),
-        KnownFailure(screen: "settings", states: ["root"], postures: ["closed", "tentRight", "tentLeft", "flat", "book", "splitFlat", "splitBook", "laptop", "tall", "splitLeft", "splitLeftBook"], id: .r("R2", "settings.slider.settingsMusicVolume", "size"), note: "The system slider is 31 pt tall or less"),
     ]
 
     /// What the fuzz finds today, as "<posture>: <layout> <element> <check>": windows and occlusions no phone has

@@ -97,7 +97,7 @@ def pbx_value(value):
 
 
 def pbx_path_value(value):
-    if re.fullmatch(r"[A-Za-z0-9_./+\-]+", value):
+    if re.fullmatch(r"[A-Za-z0-9_./\-]+", value):
         return value
     return '"' + value.replace("\\", "\\\\").replace('"', r'\"') + '"'
 

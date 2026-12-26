@@ -148,7 +148,9 @@ The finish page's arrangement in each posture is in [workout.md](workout.md#work
 
 ## Layout audit
 
-`DuoAuditTests` draws the screens in every `DuoPostures` row and on three ordinary iPhones (`se`, `pro`, `proMax`), mostly at the standard and the largest text size. It also folds and turns a running screen, and runs the layouts on random windows. After any fold or turn the running screen must be drawn exactly as one opened in that posture: every audited screen but the sheet is turned and compared pixel by pixel, because anchors tell where a view was put, not what is still drawn of it. `DuoAuditManifest` lists the screens and what each must draw.
+`DuoAuditTests` draws the screens in every `DuoPostures` row and on three ordinary iPhones (`se`, `pro`, `proMax`), mostly at the standard and the largest text size. It also folds and turns a running screen, and runs the layouts on random windows. After any fold or turn the running screen must be drawn exactly as one opened in that posture: every audited screen but the sheet and the scrolled Home (`home-quickStart`) is turned and compared pixel by pixel, because anchors tell where a view was put, not what is still drawn of it. `DuoAuditManifest` lists the screens and what each must draw.
+
+Home is also drawn scrolled to its end, where the lazy Quick Start tiles are, and at the largest text to each tile in turn. There R1 lets content lie on the clock, the camera or a flat fold where one place in its scroll is clear of all of them; an upright fold still binds it.
 
 | Rule | Passes when |
 | --- | --- |
@@ -173,7 +175,7 @@ Two lists in `PostureAnalysisApp/Tests/Support/` record the known problems:
 
 | List | Covers | Holds now |
 | --- | --- | --- |
-| `DuoAuditKnownFailures.all` (and `.fuzz`) | The Duo postures (and random windows) | The system's sliders and tab bar buttons. In `.fuzz`: the finish page on a laptop and Story's buttons in tents, with hardware no phone has reported. |
-| `DuoAuditPhoneBaseline.all` | The three ordinary iPhones | A long exercise name truncating on Workout complete, and the system sliders. It may only shrink. |
+| `DuoAuditKnownFailures.all` (and `.fuzz`) | The Duo postures (and random windows) | The system's tab bar buttons. In `.fuzz`: the finish page on a laptop and Story's buttons in tents, with hardware no phone has reported. |
+| `DuoAuditPhoneBaseline.all` | The three ordinary iPhones | A long exercise name truncating on Workout complete. It may only shrink. |
 
 A violation must match its list exactly. A new one fails the run. A fixed one also fails until its entry is removed. An entry may be limited to some iOS versions (`minimumOS`, `maximumOS`), since CI runs iOS 18.
