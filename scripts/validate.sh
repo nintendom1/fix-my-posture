@@ -24,6 +24,7 @@ python3 -m unittest discover -s scripts/tests -q || fail "Python helper tests fa
 command -v node >/dev/null 2>&1 || fail "Node 20 or later is required for the session replay viewer tests."
 node --test tools/session-replay/test/*.test.mjs || fail "Session replay viewer tests failed."
 node --test tools/story-editor/test/*.test.mjs || fail "Story editor tests failed."
+node --test tools/lib/test/*.test.mjs || fail "Tool launcher tests failed."
 python3 scripts/pbxproj.py check || fail "Xcode project Swift registration check failed."
 if [[ "${selection[0]:-}" == "none" ]]; then
     echo "=== Validation Successful (no Xcode needed) ==="

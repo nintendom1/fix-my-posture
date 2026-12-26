@@ -7,13 +7,13 @@
 // Node 20 or later, no dependencies.
 
 import { createServer as createHTTPServer } from "node:http";
-import { spawn } from "node:child_process";
 import { createHash, randomUUID } from "node:crypto";
 import { createReadStream, promises as fs } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { moodsIn, validMoodName, withStoryMood } from "./lib/music-map.mjs";
 import { buildTool } from "./lib/tool.mjs";
+import { identity, isAlreadyRunning, openPage } from "../lib/already-running.mjs";
 import { makeID, usualPrefix } from "./public/lines.mjs";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -367,6 +367,7 @@ export function createServer({ root = REPOSITORY_ROOT, tool }) {
       // The map is written by now, so failing to read it back is not a failed save.
       return send(response, await music().catch(() => ({ saved: true })));
     }
+    if (route === "GET /api/identity") return send(response, await identity("story-editor", root));
     if (route === "GET /api/syntax") return send(response, await syntax());
     if (route === "GET /api/assets") return send(response, await assets());
     throw new HTTPError(404, "Not found.");
@@ -386,16 +387,18 @@ export function createServer({ root = REPOSITORY_ROOT, tool }) {
   });
 }
 
-export function listen(server, port, shouldOpen) {
+export function listen(server, port, shouldOpen, root = REPOSITORY_ROOT) {
   const url = `http://127.0.0.1:${port}/`;
-  server.on("error", (error) => {
+  server.on("error", async (error) => {
     if (error.code !== "EADDRINUSE") throw error;
-    console.log(`Port ${port} is in use. The story editor may already be running at ${url}`);
-    process.exit(1);
+    if (!await isAlreadyRunning({ app: "story-editor", name: "story editor", root, port })) process.exit(1);
+    console.log(`The story editor is already running at ${url}`);
+    if (shouldOpen) openPage(url);
+    process.exit(0);
   });
   server.listen(port, "127.0.0.1", () => {
     console.log(`Story editor: ${url}  (scenes: PostureAnalysisApp/Resources/Story/scenes/, Ctrl-C to stop)`);
-    if (shouldOpen) spawn("open", [url], { stdio: "ignore", detached: true }).unref();
+    if (shouldOpen) openPage(url);
   });
 }
 

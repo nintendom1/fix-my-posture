@@ -113,6 +113,7 @@ Writes need the header `X-Story-Editor: 1`.
 | `POST /api/parse`, `POST /api/play` | body `{"text", "facts", "picks", "line"}` → the tool's output |
 | `GET /api/music` | `{"version": content hash of music-map.json, "moods": {mood: file|null}, "usage": {mood: [scene ids]}, "tracks": [{"key","file","gainDb","loops","seconds","url"}], "unused": [{"file","url"}]}` |
 | `PUT /api/music` | `{"version","mood","file"}` → gives the mood that track, adding a new mood. Only the `storyMoods` object is rewritten (atomic). `file` must be in `tracks`; `silence` and `keep` are refused. 409 when the hash is not `version`. Returns the `GET` output (`{"saved": true}` if the map was written but cannot be read back) |
+| `GET /api/identity` | `{ "app": "story-editor", "root": "<this checkout>" }`, so a second start reopens only its own editor |
 | `GET /api/syntax` | the tool's `syntax` output plus `"expressions"`, `"moods"`, `"cues"` from the app's assets |
 | `GET /api/assets` | `{"presentation", "speakerNames", "moods": {mood: url|null}, "moodGains": {mood: dB}, "cues": {cue: url|null}, "sprites", "backdrops"}` |
 | `GET /art/…`, `GET /music/…` | files under `Resources/Art` and `Resources/Music` |

@@ -14,7 +14,7 @@ A developer recording stores analyzed camera-frame joints, analyzer and framing 
 
 ## Replay viewer
 
-`make viewer` starts a local server and opens the replay viewer at `http://127.0.0.1:4317` (`tools/session-replay/`, Node 20 or later, no dependencies). It shows the recordings in `diagnostics/sessions/`; drop a shared `FMP … .json` file on the page, or use **Open file…**, to import one.
+`make viewer` starts a local server and opens the replay viewer at `http://127.0.0.1:4317` (`tools/session-replay/`, Node 20 or later, no dependencies); double-clicking `Session Replay.command` in the repository root does the same. It shows the recordings in `diagnostics/sessions/`; drop a shared `FMP … .json` file on the page, or use **Open file…**, to import one.
 
 - **Stage:** the skeleton at the playhead, mirrored like the phone by default (L and R stay the user's own sides). Focus joints are bold, joints under the framing confidence are amber, joints below the 0.3 floor are red rings, and joints estimated past the frame edge are dashed. Toggles add the app HUD (set, reps, and what the coach just said), elbow angles, the analyzer's Start and Top lines, joint names with confidence, and a motion trail.
 - **Panel:** the phase, set, reps, and counting; checks at this frame (the weakest joint framing needs, using the strongest alternative set as framing does, against the framing confidence; framing; the camera gap between frames, from capture timestamps, against the analyzer's limit; phone pitch); analyzer readings, threshold lines, and form values; notes; every joint's confidence; and the event log with filters.

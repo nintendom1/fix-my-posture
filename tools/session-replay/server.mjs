@@ -8,12 +8,12 @@
 // Node 20 or later, no dependencies.
 
 import { createServer as createHTTPServer } from "node:http";
-import { spawn } from "node:child_process";
 import { randomBytes, randomInt, randomUUID } from "node:crypto";
 import { promises as fs, constants as fsConstants, readdirSync, statSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { createStore, StoreError } from "./lib/store.mjs";
+import { identity, isAlreadyRunning, openPage } from "../lib/already-running.mjs";
 import { createLabStore, LabStoreError } from "./lib/lab/store.mjs";
 import { buildCoverageModel } from "./lib/lab/coverage.mjs";
 import { createReviewStore, ReviewStoreError, scenarioReviewKey } from "./lib/lab/review.mjs";
@@ -612,7 +612,7 @@ export function createServer({ root = REPOSITORY_ROOT, port = DEFAULT_PORT, exec
       return sendJSON(response, run);
     }
     if (request.method === "GET" && url.pathname === "/api/identity") {
-      return sendJSON(response, { app: "fmp-replay", root: await fs.realpath(root).catch(() => root) });
+      return sendJSON(response, await identity("fmp-replay", root));
     }
     if (request.method === "GET" && url.pathname === "/api/events") {
       response.writeHead(200, { "Content-Type": "text/event-stream", "Cache-Control": "no-cache", Connection: "keep-alive" });
@@ -766,19 +766,21 @@ async function main() {
   const portIndex = args.indexOf("--port");
   const port = portIndex >= 0 ? Number(args[portIndex + 1]) : Number(process.env.FMP_REPLAY_PORT ?? DEFAULT_PORT);
   const shouldOpen = args.includes("--open");
-  const server = createServer({ root: process.env.FMP_REPLAY_ROOT ?? REPOSITORY_ROOT, port });
+  const root = process.env.FMP_REPLAY_ROOT ?? REPOSITORY_ROOT;
+  const server = createServer({ root, port });
   const url = `http://127.0.0.1:${port}/`;
-  server.on("error", (error) => {
+  server.on("error", async (error) => {
     if (error.code === "EADDRINUSE") {
+      if (!await isAlreadyRunning({ app: "fmp-replay", name: "replay viewer", root, port })) process.exit(1);
       console.log(`The replay viewer is already running at ${url}`);
-      if (shouldOpen) spawn("open", [url], { stdio: "ignore", detached: true }).unref();
+      if (shouldOpen) openPage(url);
       process.exit(0);
     }
     throw error;
   });
   server.listen(port, "127.0.0.1", () => {
     console.log(`FMP session replay: ${url}  (recordings: diagnostics/sessions/, Ctrl-C to stop)`);
-    if (shouldOpen) spawn("open", [url], { stdio: "ignore", detached: true }).unref();
+    if (shouldOpen) openPage(url);
   });
 }
 

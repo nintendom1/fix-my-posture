@@ -31,6 +31,17 @@ For first-time signing, add your Apple account in Xcode → Settings → Account
 
 Set `IOS_DEVICE`, `IOS_TEAM_ID` (your 10-character Apple development team ID), and the same unique `IOS_BUNDLE_ID` in the ignored `ios.local.env`. Run `make ios` to build, sign, install, and launch the Debug app. Keep the bundle ID the same when updating the app so it uses the existing app container. Signing may contact Apple for provisioning assets; posture processing stays on-device. `bash scripts/run-ios.sh` runs the same installer directly.
 
+## Tools
+
+Double-click a file in the repository root in Finder to open a tool. Terminal opens running its server, your browser opens the page, and Ctrl-C or closing the window stops it. Opening it again while it runs just reopens the page.
+
+| File | Same as | Needs |
+|---|---|---|
+| `Story Editor.command` | `make story` | Node 20+, Swift |
+| `Session Replay.command` (recordings and Movement Lab dashboard) | `make viewer` | Node 20+ |
+
+The first time macOS may ask you to approve opening the file (right-click → Open). To open one from a script or an LLM agent, run `open "Story Editor.command"` from the repository root.
+
 ## Validate
 
 ```bash
