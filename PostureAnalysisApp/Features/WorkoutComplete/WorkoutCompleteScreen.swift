@@ -194,21 +194,23 @@ struct WorkoutCompleteScreen: View {
     @ViewBuilder
     private func exerciseText(_ row: WorkoutCompletionStats.ExerciseRow, index: Int) -> some View {
         let stacked = dynamicTypeSize.isAccessibilitySize
-        // A foldable's columns are narrow enough to cut a long name, so it wraps there.
+        // A foldable's columns are narrow, so a name takes what lines it needs there.
         let wraps = stacked || windowShape != .phone
         let layout = stacked
             ? AnyLayout(VStackLayout(alignment: .leading, spacing: 2)) : AnyLayout(HStackLayout(spacing: 10))
         layout {
-            Text(row.name)
-                .font(HomeStyle.sans(.subheadline, weight: .medium))
-                .foregroundStyle(palette.textPrimary)
-                .lineLimit(wraps ? nil : 1)
-                .minimumScaleFactor(wraps ? 1 : 0.78)
-                .fixedSize(horizontal: false, vertical: wraps)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .designAnchor("complete.exercise.\(index)", role: .text,
-                              reference: Text(row.name).font(HomeStyle.sans(.subheadline, weight: .medium)),
-                              singleLine: !wraps, minimumScale: 0.78)
+            Group {
+                if wraps {
+                    exerciseName(row, index: index, lines: nil)
+                } else {
+                    // One line, shrunk if need be; a second line only for a name too long even then.
+                    ViewThatFits(in: .horizontal) {
+                        ScaledIdealWidth(scale: Self.nameScale) { exerciseName(row, index: index, lines: 1) }
+                        exerciseName(row, index: index, lines: 2)
+                    }
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
             Text(row.detail)
                 .font(HomeStyle.metadata)
                 .foregroundStyle(palette.textSecondary)
@@ -216,6 +218,20 @@ struct WorkoutCompleteScreen: View {
                 .minimumScaleFactor(0.65)
                 .fixedSize(horizontal: !stacked, vertical: stacked)
         }
+    }
+
+    private static let nameScale: CGFloat = 0.78
+
+    private func exerciseName(_ row: WorkoutCompletionStats.ExerciseRow, index: Int, lines: Int?) -> some View {
+        let font = HomeStyle.sans(.subheadline, weight: .medium)
+        return Text(row.name)
+            .font(font)
+            .foregroundStyle(palette.textPrimary)
+            .lineLimit(lines)
+            .minimumScaleFactor(lines == nil ? 1 : Self.nameScale)
+            .fixedSize(horizontal: false, vertical: lines != 1)
+            .designAnchor("complete.exercise.\(index)", role: .text, reference: Text(row.name).font(font),
+                          singleLine: lines == 1, minimumScale: Self.nameScale)
     }
 
     private func doneButton(height: CGFloat, font: Font = HomeStyle.button) -> some View {
@@ -268,6 +284,22 @@ struct WorkoutCompleteScreen: View {
     private func finish() {
         onDone()
         viewModel.done()
+    }
+}
+
+/// Asks `ViewThatFits` for only `scale` of its content's one-line width, so text that may shrink that far counts as
+/// fitting. Laid out, it is its content.
+private struct ScaledIdealWidth: Layout {
+    let scale: CGFloat
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        var size = subviews[0].sizeThatFits(proposal)
+        if proposal.width == nil { size.width *= scale }
+        return size
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        subviews[0].place(at: bounds.origin, proposal: ProposedViewSize(bounds.size))
     }
 }
 

@@ -21,6 +21,8 @@ struct WorkoutStageView<Preview: View>: View {
     var picture: CameraPictureShape = .standard
     /// Width over height of that picture.
     var pictureAspect: CGFloat = 9.0 / 16.0
+    /// The part of the stage that nothing covers, for the ghost's standing spot; nil is all of it.
+    var ghostClear: CGRect? = nil
     @ViewBuilder let preview: () -> Preview
 
     @Environment(\.windowShape) private var windowShape
@@ -32,7 +34,7 @@ struct WorkoutStageView<Preview: View>: View {
             let origin = CGPoint(x: (geo.size.width - size.width) / 2, y: (geo.size.height - size.height) / 2)
             ZStack {
                 ZStack {
-                    pictureContents(size: size)
+                    pictureContents(size: size, clear: ghostClear?.offsetBy(dx: -origin.x, dy: -origin.y))
                 }
                 .frame(width: size.width, height: size.height)
                 .position(x: geo.size.width / 2, y: geo.size.height / 2)
@@ -50,7 +52,7 @@ struct WorkoutStageView<Preview: View>: View {
     }
 
     @ViewBuilder
-    private func pictureContents(size: CGSize) -> some View {
+    private func pictureContents(size: CGSize, clear: CGRect?) -> some View {
         ZStack {
             preview()
 
@@ -59,7 +61,8 @@ struct WorkoutStageView<Preview: View>: View {
                                             fitOverlay: ghostFitOverlay,
                                             metrics: guideMetrics,
                                             motion: exercise.guide.motion,
-                                            cameraView: exercise.cameraView)
+                                            cameraView: exercise.cameraView,
+                                            clear: clear)
                         .id(exercise.id)
                         .frame(width: size.width, height: size.height)
                 }
