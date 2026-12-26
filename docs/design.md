@@ -56,6 +56,8 @@ Home matrix (393×852; light Re:Phase tokens; `AppTab.train` keeps its internal 
 | Largest accessibility text | the hero stacks; nothing overlaps | `HomeLayoutTests` |
 | iPhone SE (375×667) | nothing overlaps | `HomeLayoutTests` |
 
+On Progress, the week card's four totals stand in one row, and two by two at the accessibility text sizes so their words stay whole.
+
 Quick Start may fall below the fold at 393×852 (#213); Quick Start thumbnails are 88 pt (`DesignMetricsTests`). Camera screens call `.palette(for: .dark)` explicitly; every other screen keeps the default palette until its own package.
 
 These fixtures cover all 21 frames. Realtime posture, photo import, and voice-command help are additional routes without a frame in the current bundle.

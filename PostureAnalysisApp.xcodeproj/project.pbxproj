@@ -698,6 +698,7 @@
 		A10000012B00000000013114 /* EveryScreenOpensTests.swift in TestSources */ = {isa = PBXBuildFile; fileRef = B10000012B00000000013114 /* EveryScreenOpensTests.swift */; };
 		A10000012B00000000013115 /* AtRest.swift in TestSources */ = {isa = PBXBuildFile; fileRef = B10000012B00000000013115 /* AtRest.swift */; };
 		A10000012B00000000013116 /* AtRestTests.swift in TestSources */ = {isa = PBXBuildFile; fileRef = B10000012B00000000013116 /* AtRestTests.swift */; };
+		A10000012B00000000013117 /* VolumeSliderTests.swift in TestSources */ = {isa = PBXBuildFile; fileRef = B10000012B00000000013117 /* VolumeSliderTests.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -1404,6 +1405,7 @@
 		B10000012B00000000013114 /* EveryScreenOpensTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EveryScreenOpensTests.swift; sourceTree = "<group>"; };
 		B10000012B00000000013115 /* AtRest.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AtRest.swift; sourceTree = "<group>"; };
 		B10000012B00000000013116 /* AtRestTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AtRestTests.swift; sourceTree = "<group>"; };
+		B10000012B00000000013117 /* VolumeSliderTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VolumeSliderTests.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -1792,6 +1794,7 @@
 				B10000012B00000000013113 /* TabMotionTests.swift */,
 				B10000012B00000000013114 /* EveryScreenOpensTests.swift */,
 				B10000012B00000000013116 /* AtRestTests.swift */,
+				B10000012B00000000013117 /* VolumeSliderTests.swift */,
 			);
 			path = Tests;
 			sourceTree = "<group>";
@@ -3540,6 +3543,7 @@
 				A10000012B00000000013114 /* EveryScreenOpensTests.swift in TestSources */,
 				A10000012B00000000013115 /* AtRest.swift in TestSources */,
 				A10000012B00000000013116 /* AtRestTests.swift in TestSources */,
+				A10000012B00000000013117 /* VolumeSliderTests.swift in TestSources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

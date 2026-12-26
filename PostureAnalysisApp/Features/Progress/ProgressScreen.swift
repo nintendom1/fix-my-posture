@@ -4,6 +4,7 @@ struct ProgressScreen: View {
     let viewModel: ProgressViewModel
 
     @Environment(\.motionPolicy) private var motionPolicy
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @State private var scrollOffset: CGFloat = 0
     @State private var titleFrame: CGRect = .zero
 
@@ -108,11 +109,14 @@ struct ProgressScreen: View {
                     .foregroundStyle(palette.textSecondary)
             }
 
-            HStack(spacing: 6) {
-                metric(value: String(viewModel.state.weeklyStats.workoutCount), title: "Workouts", anchor: "progress.stats.workouts")
-                metric(value: String(viewModel.state.weeklyStats.setCount), title: "Sets", anchor: "progress.stats.sets")
-                metric(value: String(viewModel.state.weeklyStats.repCount), title: "Reps", anchor: "progress.stats.reps")
-                metric(value: viewModel.state.weeklyStats.durationLabel, title: "Time", anchor: nil)
+            // Four abreast cut "Workouts" short at the accessibility text sizes, so there they stand two by two.
+            if dynamicTypeSize.isAccessibilitySize {
+                VStack(spacing: 6) {
+                    HStack(spacing: 6) { workoutsMetric; setsMetric }
+                    HStack(spacing: 6) { repsMetric; timeMetric }
+                }
+            } else {
+                HStack(spacing: 6) { workoutsMetric; setsMetric; repsMetric; timeMetric }
             }
 
             HStack(spacing: 6) {
@@ -157,6 +161,23 @@ struct ProgressScreen: View {
         .designAnchor("progress.week")
     }
 
+    private var workoutsMetric: some View {
+        metric(value: String(viewModel.state.weeklyStats.workoutCount), title: "Workouts",
+               anchor: "progress.stats.workouts")
+    }
+
+    private var setsMetric: some View {
+        metric(value: String(viewModel.state.weeklyStats.setCount), title: "Sets", anchor: "progress.stats.sets")
+    }
+
+    private var repsMetric: some View {
+        metric(value: String(viewModel.state.weeklyStats.repCount), title: "Reps", anchor: "progress.stats.reps")
+    }
+
+    private var timeMetric: some View {
+        metric(value: viewModel.state.weeklyStats.durationLabel, title: "Time", anchor: nil)
+    }
+
     private func metric(value: String, title: String, anchor: String?) -> some View {
         VStack(alignment: .leading, spacing: 2) {
             Text(value)
@@ -172,6 +193,8 @@ struct ProgressScreen: View {
                 .foregroundStyle(palette.textSecondary)
                 .lineLimit(1)
                 .minimumScaleFactor(0.5)
+                .designAnchor("progress.stats.title.\(title)", role: .text,
+                              reference: Text(title).font(HomeStyle.caption), singleLine: true, minimumScale: 0.5)
                 .frame(maxWidth: .infinity, alignment: .leading)
         }
         .frame(maxWidth: .infinity, alignment: .leading)

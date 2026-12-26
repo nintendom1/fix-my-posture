@@ -8,6 +8,7 @@ struct AuditContext {
     let fixture: PostureFixture
     let records: [String: DesignAnchorRecord]
     let layouts: [String: Any]
+    var isAccessibilitySize = false
 
     /// A layout's rectangles are relative to the view it was made for: its container anchor.
     func origin(_ container: String) -> CGPoint { records[container]?.frame.origin ?? .zero }
@@ -25,6 +26,10 @@ struct ScreenState {
     var colorScheme: ColorScheme = .light
     /// The screen eases into place, so the audit waits until nothing on it moves.
     var eases = false
+    /// Drawn scrolled to the end, for what a lazy grid does not draw at rest.
+    var scrollsToEnd = false
+    /// Drawn scrolled until this anchor is near the window's top.
+    var scrollsTo: String?
     let make: @MainActor (PostureFixture, DynamicTypeSize) throws -> AnyView
     let required: (AuditContext) -> [AuditRequirement]
 
@@ -332,7 +337,41 @@ enum DuoAuditManifest {
              AuditRequirement(id: "train.hero.sprite", role: .art),
              AuditRequirement(id: "train.cycleDay", role: .text), dots]
                 + tabBar
-        })]
+        })] + quickStart
+    }
+
+    /// Home scrolled to its end, where the Quick Start tiles are, and at the largest text, where they stand in one tall
+    /// column, scrolled to each tile in turn.
+    private static var quickStart: [ScreenState] {
+        let count = TrainHomeFixtures.designWithToday.exercises.count
+        func state(tile shown: Int?) -> ScreenState {
+            var state = ScreenState(
+                screen: "home", state: "quickStart", variant: shown.map { "tile\($0)" } ?? "base",
+                sizes: shown == nil ? large : [.accessibility5], eases: true,
+                make: { _, _ in AnyView(TrainHomeFixtures.tabView(TrainHomeFixtures.designWithToday)) },
+                required: { context in
+                    let tiles = (0..<count).flatMap { index in
+                        let id = "train.quickStart.tile\(index)"
+                        let optional = shown.map { $0 != index } ?? (context.isAccessibilitySize && index < count - 1)
+                        return [AuditRequirement(id: id, role: .control, optional: optional),
+                                AuditRequirement(id: "\(id).name", role: .text, optional: optional),
+                                AuditRequirement(id: "\(id).target", role: .text, optional: optional)]
+                    }
+                    let others = ["train.hero.continue", "train.hero.cta", "train.hero.primary",
+                                  "train.hero.alternative", "train.hero.pickAnother", "train.hero.create",
+                                  "train.quickStart.all"]
+                        .map { AuditRequirement(id: $0, role: .control, optional: true) }
+                        + [AuditRequirement(id: "train.lastWorkout", role: .control, optional: shown != nil)]
+                    return (tiles + others).map {
+                        var requirement = $0
+                        requirement.mayScrollPast = true
+                        return requirement
+                    } + tabBar
+                })
+            if let shown { state.scrollsTo = "train.quickStart.tile\(shown)" } else { state.scrollsToEnd = true }
+            return state
+        }
+        return [state(tile: nil)] + (0..<count).map { state(tile: $0) }
     }
 
     // MARK: Workout
@@ -566,6 +605,9 @@ enum DuoAuditManifest {
                         required: { _ in
                 tabBar
                     + [AuditRequirement(id: "\(screen).title", role: .text)]
+                    + (screen == "progress" ? ["Workouts", "Sets", "Reps", "Time"].map {
+                        AuditRequirement(id: "progress.stats.title.\($0)", role: .text)
+                    } : [])
                     + (screen == "settings" ? switches : [])
                     + controls.map { id in
                         var requirement = AuditRequirement(id: id, role: .control)

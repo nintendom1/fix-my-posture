@@ -74,6 +74,16 @@ class PbxprojTests(unittest.TestCase):
         )
         return matches
 
+    def test_a_name_with_a_plus_is_quoted(self):
+        path = "PostureAnalysisApp/Utilities/Plus+Helper.swift"
+        self.add_swift_file(path)
+
+        self.assert_command_succeeded(self.run_helper("add", path))
+
+        # Unquoted, Xcode cannot read the project at all.
+        self.assertIn('path = "Plus+Helper.swift";', self.project_text())
+        self.assert_command_succeeded(self.run_helper("check"))
+
     def test_add_assigns_next_id(self):
         path = "PostureAnalysisApp/Utilities/NewHelper.swift"
         expected_number = self.next_file_number()

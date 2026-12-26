@@ -153,6 +153,8 @@ enum SnapshotHost {
         chrome: WindowChrome? = nil,
         hidesArt: Bool = false,
         imageScale: CGFloat? = nil,
+        scrollsToEnd: Bool = false,
+        scrollsTo anchor: String? = nil,
         file: StaticString = #filePath,
         line: UInt = #line
     ) throws -> SnapshotResult {
@@ -162,7 +164,8 @@ enum SnapshotHost {
             open(content, markerAnchor: markerAnchor, size: size, dynamicTypeSize: dynamicTypeSize,
                  motionPolicy: motionPolicy, until: condition, patience: patience, eases: eases,
                  colorScheme: colorScheme, pinsSafeArea: pinsSafeArea, chrome: chrome, hidesArt: hidesArt,
-                 imageScale: imageScale ?? (wantsPictures ? 3 : nil), file: file, line: line)
+                 imageScale: imageScale ?? (wantsPictures ? 3 : nil), scrollsToEnd: scrollsToEnd, scrollsTo: anchor,
+                 file: file, line: line)
         }
         autoreleasepool { host.close() }
         if let image = host.result.drawn, wantsPictures {
@@ -192,6 +195,8 @@ enum SnapshotHost {
         chrome: WindowChrome? = nil,
         hidesArt: Bool = false,
         imageScale: CGFloat? = nil,
+        scrollsToEnd: Bool = false,
+        scrollsTo anchor: String? = nil,
         file: StaticString = #filePath,
         line: UInt = #line
     ) -> SnapshotWindow {
@@ -243,7 +248,7 @@ enum SnapshotHost {
                 bottom: wanted.bottom - actual.bottom, right: wanted.right - actual.right
             )
         }
-        settle(window, file: file, line: line)
+        settle(window, scrollsToEnd: scrollsToEnd, scrollsTo: anchor, file: file, line: line)
         if let condition {
             AtRest.until("what the screen starts by itself", atMost: patience, file: file, line: line) { _ in
                 if condition() { return true }
@@ -252,7 +257,7 @@ enum SnapshotHost {
                 return false
             }
             // What it waited for can bring new content, which has not been laid out yet.
-            settle(window, file: file, line: line)
+            settle(window, scrollsToEnd: scrollsToEnd, scrollsTo: anchor, file: file, line: line)
         }
         if eases { AtRest.wait(for: window, file: file, line: line) { window.layoutIfNeeded() } }
         let anchorsAtCapture = DesignAnchorRegistry.shared.frames
@@ -309,15 +314,17 @@ enum SnapshotHost {
     /// Layouts that depend on a measurement (a safe-area inset, a preference) settle over several passes. Keeps going
     /// until the measured frames stop changing for three passes and two real frames (a measurement that sets state from a
     /// task takes one), so a capture is never mid-settle.
-    private static func settle(_ window: UIWindow, file: StaticString, line: UInt) {
+    private static func settle(_ window: UIWindow, scrollsToEnd: Bool, scrollsTo anchor: String?, file: StaticString,
+                               line: UInt) {
         var lastFrames = DesignAnchorRegistry.shared.frames
         var stablePasses = 0, changedAt = 0, changed: [String] = []
         AtRest.until(changed.isEmpty ? "the layout to settle: hardly a frame was drawn"
                          : "the layout to settle: \(changed.sorted().joined(separator: ", ")) still changes",
                      file: file, line: line) { clock in
+            let isScrolled = (scrollsToEnd || anchor != nil) && scroll(window, to: anchor, isFirst: stablePasses == 0)
             pass(window, count: 1, wait: 0.02)
             let frames = DesignAnchorRegistry.shared.frames
-            if frames == lastFrames {
+            if frames == lastFrames, !isScrolled {
                 stablePasses += 1
             } else {
                 changed = Set(frames.keys).union(lastFrames.keys).filter { frames[$0] != lastFrames[$0] }
@@ -326,6 +333,33 @@ enum SnapshotHost {
             lastFrames = frames
             return stablePasses >= 3 && clock.frames >= changedAt + 2
         }
+    }
+
+    /// Takes every scroll view a step towards its end, or back from there until the anchor's top stands 100 pt down the
+    /// window. A lazy grid grows as it is reached, so the end moves until everything near it is drawn.
+    /// - Parameter isFirst: the anchor may not be drawn yet, so start from the end.
+    /// - Returns: whether anything moved.
+    private static func scroll(_ window: UIWindow, to anchor: String?, isFirst: Bool) -> Bool {
+        var hasMoved = false
+        for scroll in shown(window).compactMap({ $0 as? UIScrollView }) {
+            let end = scroll.contentSize.height - scroll.bounds.height + scroll.adjustedContentInset.bottom
+            let offset = scroll.contentOffset.y
+            var wanted = max(offset, end)
+            if let anchor, end > 0 {
+                if isFirst && offset <= 0 {
+                    wanted = end
+                } else if let frame = DesignAnchorRegistry.shared.records[anchor]?.frame {
+                    wanted = min(end, max(-scroll.adjustedContentInset.top, offset + frame.minY - 100))
+                } else {
+                    wanted = max(0, offset - scroll.bounds.height / 4)
+                }
+            }
+            if abs(wanted - offset) > 0.5 {
+                scroll.contentOffset.y = wanted
+                hasMoved = true
+            }
+        }
+        return hasMoved
     }
 
     /// Lays the window and its content out, and lets what that set off run.

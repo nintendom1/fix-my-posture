@@ -51,6 +51,29 @@ struct FingerTap {
         }
     }
 
+    /// Puts the finger down at `start`, moves it in steps to `end` and lifts it.
+    func drag(from start: CGPoint, to end: CGPoint, in window: UIWindow) throws {
+        let view = try XCTUnwrap(window.hitTest(start, with: nil), "nothing is at \(start)")
+        let touch = UITouch()
+        touch.setValue(window, forKey: "window")
+        touch.setValue(1, forKey: "tapCount")
+        call(touch, "_setLocationInWindow:resetPrevious:", start, true)
+        touch.setValue(view, forKey: "view")
+        if let responder = responder(at: start, in: window) { touch.perform(Selector(("_setResponder:")), with: responder) }
+        call(touch, "_setIsFirstTouchForView:", true)
+        let steps = 10
+        for step in 0...(steps + 1) {
+            let part = CGFloat(min(step, steps)) / CGFloat(steps)
+            let point = CGPoint(x: start.x + (end.x - start.x) * part, y: start.y + (end.y - start.y) * part)
+            let phase: UITouch.Phase = step == 0 ? .began : step > steps ? .ended : .moved
+            call(touch, "_setLocationInWindow:resetPrevious:", point, step == 0)
+            touch.setValue(phase.rawValue, forKey: "phase")
+            touch.setValue(ProcessInfo.processInfo.systemUptime, forKey: "timestamp")
+            try send(touch, at: point, isDown: phase != .ended)
+            RunLoop.main.run(until: Date(timeIntervalSinceNow: 0.02))
+        }
+    }
+
     /// From iOS 18 SwiftUI's gestures belong to a responder that is not a view, which its hosting view finds by a hit test
     /// of its own.
     private func responder(at point: CGPoint, in window: UIWindow) -> AnyObject? {

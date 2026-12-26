@@ -57,6 +57,9 @@ struct AuditRequirement {
     var isNativeSwitch = false
     /// Her picture may not show within its frame: it would cross her (rule R5, judged on pixels).
     var clearOfArt = false
+    /// Drawn scrolled: it may lie on the camera, the clock or a flat fold where its scroll can bring it clear and
+    /// still show all of it. An upright fold and the strip still bind it.
+    var mayScrollPast = false
 }
 
 /// The rules R1–R6 and R9 read off recorded anchors. Pure, so each rule is tested without drawing.
@@ -128,13 +131,33 @@ enum DuoAudit {
             let onScreen = !frame.isNull && frame.width > 0.5 && frame.height > 0.5
 
             // R1: nothing read or tapped within 8 pt of an occlusion, nor across an active fold.
+            /// Whether its scroll can bring the whole item to one place clear of all of these together.
+            func canPass(_ blocks: [CGRect]) -> Bool {
+                guard requirement.mayScrollPast, let probe = scroll(record), probe.enabled,
+                      probe.axes.contains(.vertical), !probe.content.isNull else { return false }
+                let item = record.frame
+                // How far the content can still move each way from where it is drawn.
+                let up = max(0, probe.content.maxY - probe.viewport.maxY)
+                let down = max(0, probe.viewport.minY - probe.content.minY)
+                // If any place is clear, so is one flush with a block's edge.
+                return blocks.flatMap { [$0.minY - item.maxY, $0.maxY - item.minY] }.contains { move in
+                    let moved = item.offsetBy(dx: 0, dy: move)
+                    return move >= -up - edgeTolerance && move <= down + edgeTolerance
+                        && moved.minY >= probe.viewport.minY - edgeTolerance
+                        && moved.maxY <= probe.viewport.maxY + edgeTolerance
+                        && !blocks.contains { $0.intersects(moved.insetBy(dx: 0.01, dy: 0.01)) }
+                }
+            }
             if onScreen, [.control, .text, .card].contains(role) {
                 // Flush with a keep-out is clear of it: a layout that steps exactly past one lands a float either side.
                 let solid = frame.insetBy(dx: 0.01, dy: 0.01)
-                for occlusion in chrome.occlusions where chrome.keepOut(occlusion).intersects(solid) {
+                let flatFolds = chrome.divisions.filter { $0.isActive && $0.frame.width >= $0.frame.height }.map(\.frame)
+                let passes = canPass(chrome.occlusions.map { chrome.keepOut($0) } + flatFolds)
+                for occlusion in chrome.occlusions where !passes && chrome.keepOut(occlusion).intersects(solid) {
                     add("R1", id, name(occlusion.kind), "\(frame) meets \(occlusion.frame) + 8")
                 }
-                for division in chrome.divisions where division.isActive && division.frame.intersects(solid) {
+                for division in chrome.divisions where division.isActive && division.frame.intersects(solid)
+                    && !(passes && division.frame.width >= division.frame.height) {
                     add("R1", id, "division", "\(frame) crosses \(division.frame)")
                 }
             }
@@ -234,7 +257,8 @@ enum DuoAudit {
             // scaled as the anchor was drawn.
             if role == .text {
                 let whole = record.frame
-                if !requirement.composite, (record.text?.idealWidth ?? 0) <= 0 {
+                let isScrolledAway = requirement.optional && requirement.mayScrollPast && !onScreen
+                if !requirement.composite, !isScrolledAway, (record.text?.idealWidth ?? 0) <= 0 {
                     add("M", id, "probe", "no reference text, so its fit is unchecked")
                 }
                 if let probe = record.text {

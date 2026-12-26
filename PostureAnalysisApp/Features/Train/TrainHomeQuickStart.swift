@@ -40,7 +40,8 @@ extension TrainHomeScreen {
                 TapButton(action: { send(.startExercise(exercise.id)) }) {
                     ExerciseTileView(
                         exercise: exercise,
-                        thumbAnchor: "train.quickStart.tile\(index).thumb"
+                        thumbAnchor: "train.quickStart.tile\(index).thumb",
+                        textAnchor: "train.quickStart.tile\(index)"
                     )
                     .contentShape(RePhasePanelShape())
                 }
@@ -62,6 +63,7 @@ private struct ExerciseTileView: View {
 
     let exercise: TrainExerciseTile
     let thumbAnchor: String
+    let textAnchor: String
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
@@ -74,11 +76,15 @@ private struct ExerciseTileView: View {
                     .font(HomeStyle.sans(.subheadline, weight: .medium))
                     .foregroundStyle(HomeStyle.ink)
                     .lineLimit(2)
+                    .designAnchor("\(textAnchor).name", role: .text,
+                                  reference: Text(exercise.name).font(HomeStyle.sans(.subheadline, weight: .medium)))
                     .frame(maxWidth: .infinity, alignment: .leading)
                 Text(exercise.target)
                     .font(HomeStyle.caption)
                     .foregroundStyle(HomeStyle.muted)
                     .lineLimit(2)
+                    .designAnchor("\(textAnchor).target", role: .text,
+                                  reference: Text(exercise.target).font(HomeStyle.caption))
                     .frame(maxWidth: .infinity, alignment: .leading)
             }
         }
