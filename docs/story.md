@@ -16,9 +16,10 @@ opens the editor at `http://127.0.0.1:4318` (it binds to this Mac only; Node 20+
 - The switches under the phone set the facts `if` blocks read, such as a rough workout or a streak. When the cursor is inside a branch the switches don't reach, the editor shows it anyway and says what it assumed.
 - **Music** lists each mood with its track, and every track, with Play/Stop to hear it at the app's volume. **Use here** writes `[music <mood>]` at the cursor (it replaces a music line, otherwise goes above the current one, or above a whole `random` block; a place the parser would not read as a direction is refused with a message); `keep` and `silence` are there too. For a track no mood plays it asks for a new mood name. Changing a mood's track changes every scene that uses the mood (the editor names them and asks first) and saves `music-map.json` at once. Files with no measured volume can only be listened to.
 - As in VS Code, with nothing selected Cmd-C / Ctrl-C copies the whole line and Cmd-X / Ctrl-X cuts it; Cmd-V / Ctrl-V then inserts it as a new line above the cursor's line. A cut line keeps its hidden id when pasted back into the same scene; a copy gets a new one. With a selection, or once something else is on the clipboard, they copy, cut and paste as usual. On a Mac, Ctrl-V asks the browser to read the clipboard (it may ask you first).
+- **Faces** shows all of her faces, with the one at the cursor outlined. Clicking one writes `(<face>)` into the current line, replacing any face there; a text inside a `random` block gets it on the `random` line, which covers all its texts. **No face here** removes it, so the previous face carries on. The player has no face, so a `Me:` line refuses one; put `[her <face>]` above instead.
 - **Syntax** opens every statement with an example to copy or insert.
 - Each box keeps a hidden id, so a visit left mid-scene resumes at the right line. The editor adds and keeps them; a line typed in another editor without one gets it on the next save from the story editor.
-- **New scene…** creates a file, but no scene plays until the app's plan picks its id: it is badged "not played yet".
+- **New scene…** creates a file, with the next free `order` of its kind (two scenes of a kind with the same order are an error, and the app plays no story while one has an error), but no scene plays until the app's plan picks its id: it is badged "not played yet".
 
 If the file changes or is deleted outside the editor, saving does not overwrite it: the editor offers **Reload from disk** (Cmd-Z brings your text back) or **Overwrite**.
 
@@ -33,9 +34,10 @@ Problems are listed under the script and never block a save. The tests below cat
 | `wipe-again` | amnesia | First visit after the second and every later reset, while Day 7 is locked | The same beat, shorter; no rough/complete reaction |
 | `daily` | repeatable | Every other visit | A random greeting, the workout, a random closing |
 | `day-7` | progression | After 7 workout days in a week | A single placeholder line |
+| `day-3` | repeatable | Never yet: no selection rule picks it | Two lines from her |
 | `camera-demo` | postWorkout | Never. Developer settings or the bridge only | Every zoom, blur, expression, jolt and a chibi cut, with bracketed text |
 
-`StoryProgress` chooses the scene by id (`StorySceneID`); the file name and `id` must match it. `camera-demo` is in `story.json`'s order (so the library has no "not in order" warning) but the plan never selects it.
+`StoryProgress` chooses the scene by id (`StorySceneID`); the file name and `id` must match it. `camera-demo` and `day-3` are in `story.json`'s order (so the library has no "not in order" warning) but the plan never selects them.
 
 Every scene with a workout has exactly one `workout` node. In `first-run` and `wipe-first` a `branch` on `workout_rough` picks the reaction (rough on the `then` side, complete on the `else` side), and the lines after the two sides rejoin so both results play them.
 
@@ -101,7 +103,7 @@ Dialogue history is not stored: `StoryPlayerModel.history` lives only while a sc
 
 - `swift test --package-path Packages/Narrative`: `ShippedStoryTests` loads the shipped story through `SceneLibrary` with zero problems and checks moods, speakers and scene structure; `ScreenplayTests` checks the parser, the preview walker and that the syntax section below matches the code.
 - `node --test tools/story-editor/test/*.test.mjs`: the editor's server, hidden ids, colouring and layout; the preview follows `presentation.json`.
-- `swift test --package-path Packages/StoryProgress`: `ShippedSceneIDTests` checks that each scene file is named for a `StorySceneID` (except `camera-demo`).
+- `swift test --package-path Packages/StoryProgress`: `ShippedSceneIDTests` checks that each scene file is named for a `StorySceneID` (except `camera-demo` and `day-3`).
 - App test `StoryScenesTests`: the scene files, the mood table and `presentation.json` are in the bundle, with no top-level `Resources` folder; every scene parses with no problems, plays only listed moods and gives her no confident face; the file's shared numbers match the code.
 
 <!-- syntax:begin -->

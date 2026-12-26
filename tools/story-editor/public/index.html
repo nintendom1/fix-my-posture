@@ -17,6 +17,7 @@
   <button id="replay">Replay</button>
   <button id="mute" aria-pressed="false">Mute</button>
   <span id="status" role="status"></span>
+  <button id="facesToggle" aria-pressed="false">Faces</button>
   <button id="musicToggle" aria-pressed="false">Music</button>
   <button id="syntaxToggle" aria-pressed="false">Syntax</button>
   <button id="settingsToggle">Settings</button>
@@ -54,6 +55,10 @@
       <label><input type="number" min="0" value="1" data-fact="story_workouts"> workouts since the story began</label>
     </fieldset>
   </section>
+  <aside id="faces" hidden>
+    <p id="faceHere">At the cursor: not rendered yet</p>
+    <div id="faceList"></div>
+  </aside>
   <aside id="music" hidden>
     <p id="musicHere">At the cursor: not rendered yet</p>
     <div id="musicList"></div>

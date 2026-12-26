@@ -47,7 +47,7 @@ test("lists scenes with played state and reads one", async (t) => {
   const list = await call("/api/scenes");
   assert.deepEqual(list.json, [
     { id: "daily", title: "Daily visit", kind: "repeatable", played: true },
-    { id: "camera-demo", title: "Demo", kind: "repeatable", played: false },
+    { id: "camera-demo", title: "Demo", kind: "intro", played: false },
   ]);
   const read = (await call("/api/scenes/daily")).json;
   assert.equal(read.text, scene);
@@ -222,4 +222,18 @@ test("a map with two storyMoods is left alone", async (t) => {
   const answer = await call("/api/music", { method: "PUT", body: { version: hash(map), mood: "m", file: "a.mp3" } });
   assert.equal(answer.status, 500);
   assert.equal(await file("Music/music-map.json"), map);
+});
+
+test("a new scene takes the next free order of its kind", async (t) => {
+  const { call, file } = await start(t);
+  const add = async (id, kind) => {
+    const made = await call("/api/scenes", { method: "POST", body: { id, kind, title: id } });
+    assert.equal(made.status, 201, made.text);
+    return /^order (\d+)$/m.exec(await file(`Story/scenes/${id}.scene`))?.[1] ?? "0";
+  };
+  // The fixture has one repeatable scene, without an order line.
+  assert.equal(await add("second", "repeatable"), "1");
+  assert.equal(await add("third", "repeatable"), "2");
+  assert.equal(await add("finale", "ending"), "0");
+  assert.deepEqual(JSON.parse(await file("Story/story.json")).order, ["daily", "second", "third", "finale"]);
 });

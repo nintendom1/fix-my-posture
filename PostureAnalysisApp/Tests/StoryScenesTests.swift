@@ -8,6 +8,8 @@ final class StoryScenesTests: XCTestCase {
     /// The ids `StoryProgress.StorySceneID` selects, plus the developer-only demo.
     private let storySceneIDs: Set<String> = ["first-run", "wipe-first", "wipe-again", "daily", "day-7"]
     private let developerSceneIDs: Set<String> = ["camera-demo"]
+    /// Written, but no selection rule plays them yet.
+    private let unplayedSceneIDs: Set<String> = ["day-3"]
 
     private var storyFolder: URL { Bundle.main.bundleURL.appendingPathComponent("Story") }
     private var musicFolder: URL { Bundle.main.bundleURL.appendingPathComponent("Music") }
@@ -42,7 +44,7 @@ final class StoryScenesTests: XCTestCase {
         for (file, scene) in scenes {
             XCTAssertEqual(scene.id.rawValue, file, "\(file).scene: the id must match the file name")
         }
-        XCTAssertEqual(Set(scenes.keys).subtracting(storySceneIDs), developerSceneIDs)
+        XCTAssertEqual(Set(scenes.keys).subtracting(storySceneIDs), developerSceneIDs.union(unplayedSceneIDs))
         XCTAssertTrue(storySceneIDs.isSubset(of: Set(scenes.keys)))
     }
 
@@ -106,7 +108,7 @@ final class StoryScenesTests: XCTestCase {
         let files = try FileManager.default.subpathsOfDirectory(atPath: storyFolder.path)
         XCTAssertTrue(files.contains("story.json"))
         XCTAssertTrue(files.contains("presentation.json"))
-        for id in storySceneIDs.union(developerSceneIDs) {
+        for id in storySceneIDs.union(developerSceneIDs).union(unplayedSceneIDs) {
             XCTAssertTrue(files.contains("scenes/\(id).scene"), "\(id).scene is not in the bundle")
         }
     }

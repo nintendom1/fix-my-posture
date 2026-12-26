@@ -38,7 +38,7 @@ final class ShippedStoryTests: XCTestCase {
         XCTAssertTrue(result.problems.isEmpty, "\(result.problems)")
         XCTAssertEqual(
             Set(result.library.scenes.map(\.id.rawValue)),
-            ["first-run", "wipe-first", "wipe-again", "daily", "day-7", "camera-demo"]
+            ["first-run", "wipe-first", "wipe-again", "daily", "day-7", "camera-demo", "day-3"]
         )
     }
 
@@ -50,9 +50,12 @@ final class ShippedStoryTests: XCTestCase {
     }
 
     func testEverySceneIsAnOwnerDraftPlaceholder() throws {
+        let otherNotes = ["day-3": "New scene, not played yet"]
         let library = try load().library
         XCTAssertEqual(library.releaseProblems.count, library.scenes.count)
-        XCTAssertTrue(library.releaseProblems.allSatisfy { $0.note == "Owner draft, 2026-12-15" || $0.scene.rawValue == "camera-demo" })
+        XCTAssertTrue(library.releaseProblems.allSatisfy { 
+            $0.scene.rawValue == "camera-demo" || $0.note == otherNotes[$0.scene.rawValue] ?? "Owner draft, 2026-12-15"
+        })
     }
 
     func testEveryMoodAScenePlaysIsInTheStoryMoodsTable() throws {

@@ -28,8 +28,10 @@
   "schemaVersion": 1,
   "storyMoods": {
     "arrival": "Loading 2 (juanjo_sound).mp3",
+    "castle-grounds": "castle grounds (juanjo_sound).mp3",
     "meeting": "low fi (juanjo_sound).mp3",
     "silence": null,
+    "sparkling-twilight": "Lite Saturation - Sparkling Twilight (Background Piano Instrumental).mp3",
     "unease": "try to rebuild (juanjo_sound).mp3",
     "warmth": "hopeful flute eventually (juanjo_sound).mp3"
   },
