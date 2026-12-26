@@ -24,6 +24,7 @@ PostureAnalysisApp/
 Packages/AdaptiveTraining/      Foundation-only progression engine (`swift test`)
 Packages/Narrative/             Foundation-only story script runtime (`swift test`)
 Packages/StoryProgress/         Foundation-only story scene selection and weekly grading (`swift test`)
+Packages/StoryCheck/            Story checker and week simulator (`make story-check`, `swift test`)
 scripts/design/                 Design reference extraction and pixel diff
 scripts/diagnostics/            Local workout recording pull tools
 tools/session-replay/           Replay viewer, Movement Lab (`make lab`), `fmp-replay` MCP (`Session Replay.command`)

@@ -30,6 +30,24 @@ final class StoryMoodMusicTests: XCTestCase {
         XCTAssertEqual(map.target(forMood: "nope"), .unknown)
     }
 
+    /// `make story-check` mirrors `target(forMood:)`; its package tests read the same cases.
+    func testMoodMappingAgreesWithTheStoryCheckersCases() throws {
+        let url = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
+            .deletingLastPathComponent()
+            .appendingPathComponent("Packages/StoryCheck/Tests/StoryCheckTests/Fixtures/music-moods.json")
+        let fixture = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(contentsOf: url)) as? [String: Any])
+        let shared = try MusicMap.decode(from: JSONSerialization.data(withJSONObject: XCTUnwrap(fixture["map"])))
+        for (mood, outcome) in try XCTUnwrap(fixture["outcomes"] as? [String: String]) {
+            let target: String
+            switch shared.target(forMood: mood) {
+            case .track: target = "track"
+            case .silence: target = "silence"
+            case .unknown: target = "unknown"
+            }
+            XCTAssertEqual(target, outcome, mood)
+        }
+    }
+
     func testEveryMoodAFixtureSceneUsesIsInTheTable() throws {
         let content = try StoryTestFixtures.content()
         let used = content.moodsUsed
