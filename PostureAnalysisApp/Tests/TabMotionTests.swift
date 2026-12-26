@@ -76,7 +76,7 @@ final class TabMotionTests: XCTestCase {
     /// Beside the Duo's strip a page that really moves is fitted to the strip again in every frame, and looks squeezed.
     /// The insets are the controller's own, so the system works them out as on a phone.
     func testOnlyThePictureSlidesAndThePageIsNeverLaidOutAgain() async throws {
-        for (left, right) in [(0.0, 84.0), (84, 0), (0, 0)] {
+        for (left, right) in TestTier.cases([(0.0, 84.0), (84, 0), (0, 0)], short: [(0.0, 84.0)]) {
             let model = SelectionModel(), record = PageRecord()
             let window = try show(PageTabs(model: model, record: record))
             window.rootViewController?.additionalSafeAreaInsets = UIEdgeInsets(top: 0, left: left, bottom: 0, right: right)
