@@ -1,9 +1,18 @@
 #!/bin/sh
-# Re:Phase run guard: no push to main, no deletions, no non-fast-forward.
+# Push guard: no push to main, no non-fast-forward, and no deletion except of a branch whose
+# pull request merged with exactly the tip GitHub has now.
 zero=0000000000000000000000000000000000000000
+merged=
 while read local_ref local_sha remote_ref remote_sha; do
   [ "$remote_ref" = "refs/heads/main" ] && { echo "pre-push: push to main blocked" >&2; exit 1; }
-  [ "$local_sha" = "$zero" ] && { echo "pre-push: ref deletion blocked" >&2; exit 1; }
+  if [ "$local_sha" = "$zero" ]; then
+    # Fail closed: if gh can't answer, nothing counts as merged. One question serves the whole push.
+    [ -n "$merged" ] || merged=$(gh pr list --state merged --limit 1000 --json headRefName,headRefOid \
+      --jq '.[] | "refs/heads/\(.headRefName) \(.headRefOid)"' </dev/null 2>/dev/null) || merged=
+    printf '%s\n' "$merged" | grep -Fxq -- "$remote_ref $remote_sha" || {
+      echo "pre-push: deletion blocked, no merged pull request has this tip: $remote_ref" >&2; exit 1; }
+    continue
+  fi
   if [ "$remote_sha" != "$zero" ]; then
     # Fail closed: a remote tip this clone does not have cannot be proven to be an ancestor. Fetch first.
     git cat-file -e "$remote_sha" 2>/dev/null || { echo "pre-push: remote tip unknown locally, fetch first" >&2; exit 1; }

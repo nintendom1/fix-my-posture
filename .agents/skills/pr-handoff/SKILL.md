@@ -18,4 +18,4 @@ Before `gh pr create` or `gh pr edit`, run `scripts/orchestrate/pr_body_check.py
 
 Summarize the branch's user-facing outcome. Keep implementation details out of the opening unless needed. Put files and technical details in `## Summary`; include `## Docs` and `## Testing`. List changed docs under `## Docs`, or write `None`. Mention separate impacts only for different user groups.
 
-Use `gh stack` to inspect or manage stacked branches (`gh stack view`, `gh stack submit`). `gh stack submit` pushes branches and creates or updates pull requests, so use it only when authorized. Preserve the stack base relationships and validate each branch on its own. Never run `gh stack merge`; never merge a pull request.
+Use `gh stack` to inspect or manage stacked branches (`gh stack view`, `gh stack submit`). `gh stack submit` pushes branches and creates or updates pull requests, so use it only when authorized. Preserve the stack base relationships and validate each branch on its own. Never run `gh stack merge`; never merge a pull request. After a merge, the orchestrator removes its worktree, local branch and `device-test-*` branches.
