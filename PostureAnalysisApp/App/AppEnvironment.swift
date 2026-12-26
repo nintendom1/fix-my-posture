@@ -377,6 +377,37 @@ final class AppEnvironment {
         trainHome.send(.appeared)
     }
 
+    /// One for the whole run, like the other tabs', and made when Settings is first shown.
+    @ObservationIgnored private(set) lazy var settingsViewModel = makeSettingsViewModel()
+
+    private func makeSettingsViewModel() -> SettingsViewModel {
+        let postureHome = postureHomeViewModel
+        let viewModel = SettingsViewModel(
+            preferences: preferences,
+            router: router,
+            reminderManager: workoutReminderCoordinator,
+            latestAssessmentID: { postureHome.state.assessments.first?.id },
+            notificationPreview: makeNotificationPreviewViewModel(),
+            personaDebug: makePersonaDebugViewModel(),
+            adaptiveDebug: makeAdaptiveDebugViewModel(),
+            workoutRecordings: makeWorkoutRecordingsViewModel(),
+            soundDidChange: { [weak self] in self?.audioDirector.preferencesChanged() },
+            endStoryWeek: { [weak self] in self?.storyKeeper.resetWeek() },
+            advanceStoryDay: { [weak self] in self?.storyKeeper.advanceDay() ?? "" },
+            restartStory: { [weak self] in self?.storyKeeper.resetStory() },
+            makeCalibration: { [weak self] kind, onFinish in
+                self?.makeCalibrationViewModel(kind: kind, onFinish: onFinish)
+            }
+        )
+        if let adaptiveCoordinator {
+            viewModel.adaptiveTraining = AdaptiveTrainingSettingsViewModel(
+                provider: adaptiveCoordinator,
+                openCalibration: { [weak viewModel] kind in viewModel?.openCalibration(kind: kind) }
+            )
+        }
+        return viewModel
+    }
+
     func makePersonaDebugViewModel() -> PersonaDebugViewModel {
         PersonaDebugViewModel(
             catalog: personaContentCatalog,
@@ -495,7 +526,8 @@ final class AdaptiveInvitationModel {
             status: status,
             snoozedUntil: preferences.adaptiveInvitationSnoozedUntil,
             dismissCount: preferences.adaptiveInvitationDismissCount,
-            isPresentingFullScreen: router.presentedFullScreenRoute != nil,
+            // Settings counts as full screen: the invitation never covers it.
+            isPresentingFullScreen: router.presentedFullScreenRoute != nil || router.selectedTab == .settings,
             now: date
         )
         if !isPresented { opensCalibrationAfterDismissal = false }
@@ -510,6 +542,16 @@ final class AdaptiveInvitationModel {
     /// Hides an open invitation when a full-screen flow starts without scheduling another evaluation when it closes.
     func fullScreenRouteDidChange(to route: AppRoute?) {
         guard route != nil else { return }
+        hide()
+    }
+
+    /// Hides an open invitation when Settings is chosen, in the same way.
+    func selectedTabDidChange(to tab: AppTab) {
+        guard tab == .settings else { return }
+        hide()
+    }
+
+    private func hide() {
         isPresented = false
         opensCalibrationAfterDismissal = false
     }

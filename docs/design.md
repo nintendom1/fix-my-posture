@@ -47,7 +47,7 @@ Home matrix (393×852; light Re:Phase tokens; `AppTab.train` keeps its internal 
 
 | State | Contents, top to bottom | Layout test |
 |---|---|---|
-| Today's Session offered | story hero (285 pt, gym behind the heading and Settings, `Day M` with the 7 dots, Continue Story 54 pt), Today's Session card (full-width 50 pt Start, "Or start …" on its own 44 pt row), Quick Start, All Exercises, last workout | `HomeLayoutTests` |
+| Today's Session offered | story hero (285 pt, gym behind the heading, `Day M` with the 7 dots, Continue Story 54 pt), Today's Session card (full-width 50 pt Start, "Or start …" on its own 44 pt row), Quick Start, All Exercises, last workout | `HomeLayoutTests` |
 | Routine hero | same, with the routine card (Start Routine, Pick another on its own row) in place of Today's Session | `HomeLayoutTests` |
 | Companion away (Day 1) / present | the sprite stands in the gym only when `isCompanionPresent`; away, the gym alone with the same text and button | `HomeLayoutTests` |
 | Needs calibration, completed, empty, persona intro | the existing cards, restyled with light tokens ("Start Calibration" on one line) | `HomeLayoutTests` |
@@ -161,7 +161,7 @@ The current design coverage defers richer progress charts, exercise favourites, 
 
 `PostureAnalysisApp/App/` owns the composition root and the app shell. `AppEnvironment` constructs the router, preferences, SwiftData container and repositories, exercise catalog, and workout factory once, then provides them through SwiftUI's environment. `PostureAnalysisApp` starts at `AppShellView`.
 
-The native `TabView` order is Train (shown as Home), Routines, Progress, Posture. Each tab owns a `NavigationStack` and an `[AppRoute]` path managed by the Foundation-only `AppRouter`. Selecting a different tab preserves its path; selecting the active tab again returns it to its root. `AppRoute` is Codable and Hashable so route state can be tested without rendering SwiftUI. `AppRoute.isPresentedFullScreen` and `AppShellView.fullScreenDestination(for:)` cover `settings`, `workout`, `todaySession`, `calibration`, and `livePostureCheck`. All other routes use their owning tab's stack destination.
+The native `TabView` order is Train (shown as Home), Routines, Progress, Posture, Settings. Each tab owns a `NavigationStack` and an `[AppRoute]` path managed by the Foundation-only `AppRouter`; Settings has its own stack of `SettingsDestination` pages, in `AppRouter.settingsPath`. Selecting a different tab preserves its path; selecting the active tab again returns it to its root. `AppRoute` is Codable and Hashable so route state can be tested without rendering SwiftUI. `AppRoute.isPresentedFullScreen` and `AppShellView.fullScreenDestination(for:)` cover `workout`, `todaySession`, `calibration`, and `livePostureCheck`. All other routes use their owning tab's stack destination.
 
 | Route | Tab or presentation | Current entry point |
 |---|---|---|
@@ -171,7 +171,7 @@ The native `TabView` order is Train (shown as Home), Routines, Progress, Posture
 | `posture`, `postureHistory`, `assessment(id)` | Posture stack | Posture home and saved assessment history/details |
 | `photoAssessment(view)`, `capturePosturePhoto(view)`, `importPosturePhoto(view)` | Posture stack | Photo actions on the Posture home |
 | `livePostureCheck` | Full-screen over Posture | Live-check card on the Posture home |
-| `settings` | Full-screen over Train | Train gear; SettingsScreen adds an Adaptive Training group when its provider is available (no design frame yet), followed by coach, workout, camera and posture, and about preferences. Done dismisses the cover. |
+| `settings` | Settings tab, at its root | The tab, and the Extra Personable card on Home and Posture. SettingsScreen adds an Adaptive Training group when its provider is available (no design frame yet), followed by coach, workout, camera and posture, and about preferences. |
 | `todaySession` | Full-screen over Train | Settings › Developer diagnostics › Adaptive training; Today's Session remains a developer entry point |
 | `calibration` | Full-screen over Train | Settings › Developer diagnostics › Adaptive training shortcut. The regular Settings › Adaptive Training page separately pushes initial calibration, add-area, and recalibration flows inside Settings. |
 | `workout(exerciseID?, routineID?)` | Full-screen over Train | Train quick-start, exercise detail, or routine |
@@ -179,7 +179,7 @@ The native `TabView` order is Train (shown as Home), Routines, Progress, Posture
 
 Workout history and posture assessment history are distinct: `.history` is workout history with weight editing under Progress, while `.postureHistory` is the saved assessment list with baseline selection under Posture. The report's Developer Diagnostics button and assessment landmark editor remain in the Posture assessment flow.
 
-The tab bar is the native one over a light material blur with porcelain at 88% and a muted-ink 18% top hairline. The selected item is ink, with a semibold label and a mint rounded plate (76×46 pt) behind its icon and label; its symbol is filled where SF Symbols has a filled form, and bounces once on selection (not with Reduce Motion). The other items are muted ink at 45%. Labels are 11 pt rounded. `TabBarStyle` holds the testable values; `TabBarAppearance` applies the UIKit appearance once at launch.
+The tab bar is the native one over a light material blur with porcelain at 88% and a muted-ink 18% top hairline. The selected item is ink, with a semibold label and a mint rounded plate (72×46 pt) behind its icon and label; its symbol is filled where SF Symbols has a filled form, and bounces once on selection (not with Reduce Motion). The other items are muted ink at 45%. Labels are 11 pt rounded. `TabBarStyle` holds the testable values; `TabBarAppearance` applies the UIKit appearance once at launch.
 
 `View.stickyCTA { ... }` reserves a 58 pt button, 16 pt horizontal insets, and bottom spacing through a safe-area inset. Routine detail and exercise detail use it; `StickyCTALayoutFixture` also exercises the layout in DEBUG snapshots.
 

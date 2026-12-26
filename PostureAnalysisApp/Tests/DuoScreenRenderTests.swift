@@ -192,7 +192,7 @@ final class DuoScreenRenderTests: XCTestCase {
                 settleSeconds: 0.3)
             save(result.image, "home-\(item.name)")
             let anchors = result.snapshotMeasuredAnchors
-            let buttons = ["train.hero.continue", "train.hero.primary", "train.hero.alternative", "train.settings"]
+            let buttons = ["train.hero.continue", "train.hero.primary", "train.hero.alternative"]
             switch item.shape {
             case .wide(let gap):
                 let columnX = gap?.maxX ?? item.size.width / 2

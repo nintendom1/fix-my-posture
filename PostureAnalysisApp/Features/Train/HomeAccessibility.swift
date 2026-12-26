@@ -3,7 +3,6 @@ import Foundation
 /// Every accessibility label Home gives its controls, in one place, so the views and the parity test use the same words.
 /// The reskin keeps every label the Train screen had; Continue Story and the week record are new.
 enum HomeAccessibility {
-    static let settings = "Settings"
     static let allExercises = "All Exercises"
     static let continueStory = "Continue Story"
     static let startRoutine = "Start Routine"
@@ -27,10 +26,10 @@ enum HomeAccessibility {
             + (story.isBetweenWeeks ? " \(StoryHomeState.betweenWeeksMessage)" : "")
     }
 
-    /// The label of every control the Train screen had for a state, as it stood before the Home reskin. The parity test
-    /// checks that Home still offers each of them.
+    /// The label of every control the Train screen had for a state, as it stood before the Home reskin, but for Settings,
+    /// which is a tab now. The parity test checks that Home still offers each of them.
     static func legacyControlLabels(for state: TrainHomeState) -> [String] {
-        var labels = [settings]
+        var labels: [String] = []
         if state.showsPersonaIntro { labels += [personaDismiss, personaSettings] }
         let routine = state.heroRoutine
         if let hero = state.todayHero {
@@ -53,7 +52,7 @@ enum HomeAccessibility {
 
     /// The labels Home gives the same controls now.
     static func controlLabels(for state: TrainHomeState) -> [String] {
-        var labels = [settings]
+        var labels: [String] = []
         if state.showsPersonaIntro { labels += [personaDismiss, personaSettings] }
         labels.append(continueStory(isTodayDone: state.story.isTodayDone))
         let routine = state.heroRoutine

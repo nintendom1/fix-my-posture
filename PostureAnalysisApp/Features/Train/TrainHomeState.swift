@@ -79,7 +79,6 @@ enum TrainHomeIntent: Equatable {
     case dismissRoutinePicker
     case startExercise(ExerciseID)
     case createRoutine
-    case openSettings
     case dismissPersonaIntro
     case openPersonaSettings
     case openLibrary

@@ -59,8 +59,8 @@ struct TabBarStyle: Equatable {
         hairlineColor: TabBarColor(hex: RePhaseColors.Hex.mutedInk, alpha: 0.18),
         selectedColor: TabBarColor(hex: RePhaseColors.Hex.ink),
         inactiveColor: TabBarColor(hex: RePhaseColors.Hex.mutedInk, alpha: 0.45),
-        // Fits inside one of four items on the narrowest phone (375 pt) and inside the 49 pt bar.
-        selectionPlate: TabBarSelectionPlate(color: TabBarColor(hex: RePhaseColors.Hex.mint), width: 76, height: 46),
+        // Fits inside one of five items on the narrowest phone (375 pt) and inside the 49 pt bar.
+        selectionPlate: TabBarSelectionPlate(color: TabBarColor(hex: RePhaseColors.Hex.mint), width: 72, height: 46),
         titleFont: TabBarTitleFont(pointSize: 11, weight: .medium, rounded: true),
         selectedTitleFont: TabBarTitleFont(pointSize: 11, weight: .semibold, rounded: true)
     )
@@ -72,12 +72,15 @@ struct TabBarStyle: Equatable {
     }
 }
 
-/// Animation the shell uses when the selected tab changes. A tab change takes 0.1 s: the incoming tab blurs in and
-/// slides `tabChangeOffset` points from the side of the chosen tab. It is interruptible: a new selection replaces the
-/// running change instead of waiting behind it. Reduce Motion fades only.
+/// Animation the shell uses when the selected tab changes. The incoming tab fades in, sharpens and slides
+/// `tabChangeOffset` points from the side of the chosen tab, easing out over `tabChangeDuration`. Reduce Motion fades
+/// only.
 enum ShellMotion {
     static let tabChangeDuration = Motion.tabChangeDuration
     static let tabChangeOffset = Motion.tabChangeOffset
+    /// Not zero, so the screen and its blur are really drawn once before the motion starts, and above the 0.01 under
+    /// which UIKit ignores touches.
+    static let waitingOpacity = 0.02
 
     /// The horizontal start offset of the incoming tab: it slides in from the side the chosen tab sits on, so
     /// choosing a tab to the right brings the screen in from the right. Zero with Reduce Motion, or when nothing changes.
@@ -89,5 +92,65 @@ enum ShellMotion {
     /// The blur the incoming tab starts with. Zero with Reduce Motion.
     static func incomingBlur(reduced: Bool) -> Double {
         reduced ? 0 : Double(Motion.blurRadius)
+    }
+
+    /// The incoming tab's look when `progress` of `tabChangeDuration` has passed. At 1 it is exactly at rest.
+    static func values(at progress: Double, blur: Double) -> TabMotionValues {
+        guard progress < 1 else { return .rest }
+        let time = max(0, progress)
+        let move = Motion.tabChangeCurve.value(at: time)
+        let fade = Motion.tabChangeCurve.value(at: min(1, time * tabChangeDuration / Motion.tabChangeFadeDuration))
+        return TabMotionValues(
+            opacity: waitingOpacity + (1 - waitingOpacity) * fade,
+            blur: blur * (1 - move)
+        )
+    }
+
+    /// How far from its place the incoming tab is drawn at `progress`, on the same curve.
+    static func slide(at progress: Double, offset: Double) -> Double {
+        progress < 1 ? offset * (1 - Motion.tabChangeCurve.value(at: max(0, progress))) : 0
+    }
+}
+
+struct TabMotionValues: Equatable {
+    var opacity: Double
+    var blur: Double
+
+    static let rest = TabMotionValues(opacity: 1, blur: 0)
+}
+
+/// Where one tab's change stands: waiting at its start until the screen has been drawn, then shown.
+struct TabArrival: Equatable {
+    private(set) var isShown = true
+    private(set) var offset = 0.0
+    private(set) var blur = 0.0
+    /// Counts the changes, so a wait that belongs to an earlier selection starts nothing.
+    private(set) var generation = 0
+
+    mutating func arrive(offset: Double, blur: Double) {
+        self.offset = offset
+        self.blur = blur
+        isShown = false
+        generation += 1
+    }
+
+    /// An unselected tab waits hidden, so it is never seen at rest before its next change.
+    mutating func leave() {
+        isShown = false
+        generation += 1
+    }
+
+    /// The same change under the setting as it is now, which may differ from that at the selection: without its slide and
+    /// blur when Reduce Motion is on.
+    func following(_ policy: MotionPolicy) -> TabArrival {
+        guard policy == .reduced else { return self }
+        var now = self
+        now.offset = 0
+        now.blur = 0
+        return now
+    }
+
+    mutating func screenWasDrawn(_ drawn: Int) {
+        if drawn == generation { isShown = true }
     }
 }

@@ -8,6 +8,7 @@ extension AppTab {
         case .routines: return .routines
         case .progress: return .progress
         case .posture: return .posture
+        case .settings: return .settings
         }
     }
 }

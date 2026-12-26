@@ -49,7 +49,7 @@ final class HomeViewModelTests: XCTestCase {
     func testHomeKeepsTheInternalTrainCaseAndOnlyRenamesTheTitle() {
         XCTAssertEqual(AppTab.train.rawValue, "train")
         XCTAssertEqual(AppTab.train.title, "Home")
-        XCTAssertEqual(AppTab.allCases.map(\.title), ["Home", "Routines", "Progress", "Posture"])
+        XCTAssertEqual(AppTab.allCases.map(\.title), ["Home", "Routines", "Progress", "Posture", "Settings"])
         XCTAssertEqual(AppRoute.train.owningTab, .train)
     }
 
@@ -116,7 +116,7 @@ final class HomeViewModelTests: XCTestCase {
 
     func testContinueStoryDoesNotOpenOverAFullScreenRouteOrTwice() {
         let router = AppRouter()
-        router.open(.settings)
+        router.open(.livePostureCheck)
         router.openStory()
         XCTAssertFalse(router.isStoryOpen)
 
@@ -134,7 +134,7 @@ final class HomeViewModelTests: XCTestCase {
         XCTAssertFalse(router.isStoryOpen)
 
         router.openStory()
-        router.present(.settings)
+        router.present(.livePostureCheck)
         XCTAssertFalse(router.isStoryOpen)
 
         router.dismissFullScreen()
@@ -207,7 +207,7 @@ final class HomeViewModelTests: XCTestCase {
         XCTAssertEqual(tiles.count, 4)
         XCTAssertEqual(
             HomeAccessibility.controlLabels(for: TrainHomeFixtures.design),
-            ["Settings", "Continue Story", "Start Routine", "Pick another", "All Exercises"]
+            ["Continue Story", "Start Routine", "Pick another", "All Exercises"]
                 + tiles
                 + ["Last workout · Wed, Upper Body · 26 min · 74 reps"]
         )

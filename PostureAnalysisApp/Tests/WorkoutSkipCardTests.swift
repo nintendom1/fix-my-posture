@@ -6,7 +6,7 @@ import XCTest
 /// reads it, in a real window, and as it is drawn.
 @MainActor
 final class WorkoutSkipCardTests: XCTestCase {
-    private static let labels = ["Next set", "Skip to Next Exercise", "Switch exercise", "Restart set"]
+    private static let labels = ["Next set", "Skip to next exercise", "Switch exercise", "Restart set"]
 
     @Observable final class Inputs {
         var posture = "pro"
@@ -136,7 +136,7 @@ final class WorkoutSkipCardTests: XCTestCase {
     /// The card can still be tapped while it fades out, and what it offered still applies then.
     func testAChoiceRunsOnceHoweverQuicklyItIsRepeated() throws {
         try hosting { inputs, root, change in
-            for label in ["Next set", "Skip to Next Exercise"] {
+            for label in ["Next set", "Skip to next exercise"] {
                 let button = try self.button(root)
                 change { _ = button.accessibilityActivate() }
                 let choice = try XCTUnwrap(self.element(label, in: root))
@@ -207,8 +207,8 @@ final class WorkoutSkipCardTests: XCTestCase {
 
     func testOnlyWhatAppliesIsOffered() throws {
         let cases: [(frameID: String, alone: Bool, offered: [String])] = [
-            ("camera-ready", false, ["Skip to Next Exercise", "Switch exercise"]),
-            ("camera-rest-coach-muted", false, ["Next set", "Skip to Next Exercise", "Switch exercise"]),
+            ("camera-ready", false, ["Skip to next exercise", "Switch exercise"]),
+            ("camera-rest-coach-muted", false, ["Next set", "Skip to next exercise", "Switch exercise"]),
             ("camera-active", true, ["Next set", "Restart set"])
         ]
         try hosting { inputs, root, change in
@@ -236,7 +236,7 @@ final class WorkoutSkipCardTests: XCTestCase {
             let restart = try XCTUnwrap(self.element("Restart set", in: root))
             let next = try XCTUnwrap(self.element("Next set", in: root))
             change { inputs.frameID = "camera-ready" }
-            XCTAssertEqual(self.offered(root), ["Skip to Next Exercise", "Switch exercise"])
+            XCTAssertEqual(self.offered(root), ["Skip to next exercise", "Switch exercise"])
             change { _ = restart.accessibilityActivate(); _ = next.accessibilityActivate() }
             XCTAssertEqual(inputs.intents, [])
             // Nothing left to offer closes it.

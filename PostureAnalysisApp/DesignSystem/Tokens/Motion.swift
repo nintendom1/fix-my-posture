@@ -6,7 +6,10 @@ enum Motion {
     static let overlayDuration = 0.25
     /// The shorter duration used with Reduce Motion.
     static let reducedDuration = TimelineMath.reducedFadeDuration
-    static let tabChangeDuration = 0.1
+    static let tabChangeDuration = 0.25
+    /// The fade ends before the slide and blur, so text is readable soon.
+    static let tabChangeFadeDuration = 0.18
+    static let tabChangeCurve = UnitCurve.easeOut
     static let tabChangeOffset: Double = 12
 
     static let blurRadius: CGFloat = 12

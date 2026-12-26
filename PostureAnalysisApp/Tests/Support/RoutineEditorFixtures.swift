@@ -57,6 +57,9 @@ enum RoutineEditorFixtures {
             NavigationStack { Color.clear }
                 .tabItem { Label(AppTab.posture.title, systemImage: "figure.stand") }
                 .tag(AppTab.posture)
+            NavigationStack { Color.clear }
+                .tabItem { Label(AppTab.settings.title, systemImage: "gearshape.fill") }
+                .tag(AppTab.settings)
         }
         .tint(Color(hex: TabBarStyle.design.tintHex(for: .routines)))
     }
@@ -84,6 +87,9 @@ enum RoutineEditorFixtures {
             NavigationStack { Color.clear }
                 .tabItem { Label(AppTab.posture.title, systemImage: "figure.stand") }
                 .tag(AppTab.posture)
+            NavigationStack { Color.clear }
+                .tabItem { Label(AppTab.settings.title, systemImage: "gearshape.fill") }
+                .tag(AppTab.settings)
         }
         .tint(Color(hex: TabBarStyle.design.tintHex(for: .routines)))
     }

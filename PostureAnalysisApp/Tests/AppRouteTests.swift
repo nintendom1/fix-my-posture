@@ -36,7 +36,7 @@ final class AppRouteTests: XCTestCase {
             (.postureHistory, .posture), (.livePostureCheck, .posture),
             (.photoAssessment(view: .leftSide), .posture),
             (.capturePosturePhoto(view: .uncertain), .posture),
-            (.importPosturePhoto(view: .uncertain), .posture), (.settings, .train)
+            (.importPosturePhoto(view: .uncertain), .posture), (.settings, .settings)
         ]
 
         for (route, tab) in expected {
@@ -53,13 +53,53 @@ final class AppRouteTests: XCTestCase {
         XCTAssertEqual(router.path(for: .progress), [.history])
     }
 
-    func testOpeningSettingsPresentsFullScreen() {
+    func testOpeningSettingsSelectsItsTabAtTheRoot() {
         let router = AppRouter()
+        router.settingsPath = [.privacy]
+        router.present(.livePostureCheck)
 
         router.open(.settings)
 
-        XCTAssertEqual(router.presentedFullScreenRoute, .settings)
-        XCTAssertEqual(router.path(for: .train), [])
+        XCTAssertEqual(router.selectedTab, .settings)
+        XCTAssertNil(router.presentedFullScreenRoute)
+        XCTAssertEqual(router.settingsPath, [])
+        XCTAssertEqual(router.path(for: .settings), [], "Settings is the tab's root, never a page on it.")
+    }
+
+    func testSettingsKeepsItsPageWhileAnotherTabIsChosen() {
+        let router = AppRouter(selectedTab: .settings)
+        router.settingsPath = [.developerDiagnostics, .personaDebug]
+
+        for tab in AppTab.allCases where tab != .settings {
+            router.select(tab)
+            router.select(.settings)
+            XCTAssertEqual(router.settingsPath, [.developerDiagnostics, .personaDebug], tab.rawValue)
+        }
+        router.open(.workout(exerciseID: shoulderPress, routineID: nil))
+        router.dismissFullScreen()
+        XCTAssertEqual(router.settingsPath, [.developerDiagnostics, .personaDebug], "after a workout")
+    }
+
+    func testChoosingSettingsAgainReturnsToItsRootAndLeavesTheOtherTabs() {
+        let router = AppRouter(selectedTab: .settings)
+        router.settingsPath = [.workoutReminders]
+        router.setPath([.history], for: .progress)
+
+        router.select(.settings)
+
+        XCTAssertEqual(router.settingsPath, [])
+        XCTAssertEqual(router.path(for: .progress), [.history])
+    }
+
+    /// A calibration has its own way out, which asks first.
+    func testChoosingSettingsAgainKeepsACalibration() {
+        let router = AppRouter(selectedTab: .settings)
+        router.settingsPath = [.adaptiveTraining, .calibration]
+
+        router.select(.settings)
+        router.open(.settings)
+
+        XCTAssertEqual(router.settingsPath, [.adaptiveTraining, .calibration])
     }
 
     func testReselectingCurrentTabPopsItsPathToRoot() {

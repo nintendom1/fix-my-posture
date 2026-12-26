@@ -100,17 +100,12 @@ final class DesignMetricsTests: XCTestCase {
     }
 
     @MainActor
-    func testTrainScrolledBy200KeepsCompactHeaderAndSettingsReachable() throws {
+    func testTrainScrolledBy200KeepsTheCompactHeader() throws {
         let result = try SnapshotHost.render(TrainHomeFixtures.scrolledTabView, frameId: "train-scrolled", testCase: self)
         let compactBar = try XCTUnwrap(result.snapshotMeasuredAnchors["train.compactBar"])
-        let settings = try XCTUnwrap(result.snapshotMeasuredAnchors["train.compactBar.settings"])
         XCTAssertEqual(compactBar.minY, 59, accuracy: 0.5)
         XCTAssertGreaterThanOrEqual(compactBar.minY, 59)
         XCTAssertLessThanOrEqual(compactBar.maxY, DesignWindow.fixedSize.height - 86)
-        XCTAssertGreaterThanOrEqual(settings.minX, 0)
-        XCTAssertLessThanOrEqual(settings.maxX, DesignWindow.fixedSize.width)
-        XCTAssertGreaterThanOrEqual(settings.minY, 59)
-        XCTAssertLessThanOrEqual(settings.maxY, DesignWindow.fixedSize.height - 86)
     }
 
     @MainActor

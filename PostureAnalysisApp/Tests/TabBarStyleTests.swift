@@ -31,8 +31,8 @@ final class TabBarStyleTests: XCTestCase {
         }
     }
 
-    func testTabChangesTakeOneTenthOfASecondAndMoveTwelvePoints() {
-        XCTAssertEqual(ShellMotion.tabChangeDuration, 0.1, accuracy: 0.0001)
+    func testTabChangesTakeAQuarterSecondAndMoveTwelvePoints() {
+        XCTAssertEqual(ShellMotion.tabChangeDuration, 0.25, accuracy: 0.0001)
         XCTAssertEqual(ShellMotion.tabChangeOffset, 12, accuracy: 0.0001)
     }
 

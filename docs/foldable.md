@@ -86,6 +86,14 @@ From iOS 18, a centred card widens to hold 280 pt on one side of an upright fold
 
 Home takes the same side padding through `HomeLayout.sideInset`.
 
+## Tab bar
+
+The bar is the system's, with five items in every posture; nothing of ours draws a tab or a Settings button in the strip. Where the window has a side strip, a real Duo stands the bar in it, at the bottom or right above a clock that is there. Elsewhere it lies along the bottom.
+
+**Test windows always draw it along the bottom.** The system decides from the real scene, which a test's window does not change. So `DuoAuditTests` checks that the five items exist, not where they stand in the strip, and cannot see one of our own buttons meeting them there. Check that on the simulated Duo. A screen that puts its own controls in the strip must cover or hide the bar, as Story and the workout do.
+
+The standing bar has no bounce: the system keeps its items outside the `UITabBar`, where `TabBarBounce` does not look.
+
 ## Camera and tilt
 
 The camera picture is turned by `CameraRotation.angle(interface:isInnerScreen:mount:isFoldableDevice:)`, a pure function. `mount` is the camera's fixed angle for each way of holding the phone, from `AVCaptureDevice.RotationCoordinator.videoRotationAngleRelative(toDeviceOrientation:)` (iOS 27). Nil, meaning an older system or a failed read, gives 90, as does every ordinary iPhone.

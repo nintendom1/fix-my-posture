@@ -10,7 +10,7 @@ final class HomeLayoutTests: XCTestCase {
     /// The sections that stack down Home, in order. None of their frames may overlap. The heading, cycle record and
     /// Continue Story live inside the hero, so they are checked against it instead.
     private let stackedSections = ["train.hero", "train.adaptive", "train.quickStart.title"]
-    private let insideHero = ["train.title", "train.settings", "train.cycleRecord", "train.hero.continue"]
+    private let insideHero = ["train.title", "train.cycleRecord", "train.hero.continue"]
 
     // MARK: 393 x 852 at standard text size
 
@@ -115,13 +115,6 @@ final class HomeLayoutTests: XCTestCase {
         _ = try render(state, id: "home-cycle-day-4")
     }
 
-    func testTheSettingsButtonIsInsideTheHeroAboveTheGym() throws {
-        let result = try render(TrainHomeFixtures.designWithToday, id: "home-settings-in-hero")
-        let hero = try XCTUnwrap(result.snapshotMeasuredAnchors["train.hero"])
-        let settings = try XCTUnwrap(result.snapshotMeasuredAnchors["train.settings"])
-        XCTAssertTrue(hero.contains(settings))
-    }
-
     func testTheCompanionSpriteNeverRisesAboveItsBottomEdge() {
         for scale in [CGFloat(1), 1.6] {
             XCTAssertEqual(CompanionSpriteView.bottomEdgeShift(scale: scale, offsetY: -40), 0)
@@ -166,12 +159,10 @@ final class HomeLayoutTests: XCTestCase {
     func testEveryControlTheStateOffersHasATapTargetInTheLayout() throws {
         let result = try render(TrainHomeFixtures.designWithToday, id: "home-targets")
 
-        for name in ["train.settings", "train.hero.primary"] where result.snapshotMeasuredAnchors[name] != nil {
+        for name in ["train.hero.primary"] where result.snapshotMeasuredAnchors[name] != nil {
             let frame = try XCTUnwrap(result.snapshotMeasuredAnchors[name])
             XCTAssertGreaterThanOrEqual(frame.height, 44, name)
         }
-        let settings = try XCTUnwrap(result.snapshotMeasuredAnchors["train.settings"])
-        XCTAssertGreaterThanOrEqual(settings.width, 44)
         let all = try XCTUnwrap(result.snapshotMeasuredAnchors["train.quickStart.all"])
         XCTAssertGreaterThanOrEqual(all.height, 44)
     }
@@ -255,7 +246,7 @@ final class HomeLayoutTests: XCTestCase {
     /// Proves the controls are back at their resting frames and that a hit-test at each one lands inside the window,
     /// after a skip and after natural completion. It does NOT prove a touch fires the control: a unit-test host cannot
     /// dispatch a real touch to SwiftUI buttons, and this fixture uses inert send closures without the production
-    /// `TabChangeModifier`. Whether Settings, Continue Story and Start answer a tap is checked on the phone (see
+    /// `TabChangeModifier`. Whether Continue Story and Start answer a tap is checked on the phone (see
     /// "Device check" in docs/presentation.md).
     ///
     /// Background: the dead Settings button was caused by
@@ -266,7 +257,7 @@ final class HomeLayoutTests: XCTestCase {
     func testControlsReturnToTheirRestingFramesAndHaveHitTargetsOnceTheOpeningSettles() throws {
         // Positions are read from a magenta marker the anchor draws at its top leading corner and found in the
         // picture: the anchor registry only hears about size changes reliably, and a settle is a position change.
-        for name in ["train.settings", "train.hero.continue", "train.hero.primary"] {
+        for name in ["train.hero.continue", "train.hero.primary"] {
             let resting = try SnapshotHost.render(
                 TrainHomeFixtures.tabView(TrainHomeFixtures.designWithToday),
                 frameId: "touch-resting-\(name)", testCase: self, markerAnchor: name, motionPolicy: .full

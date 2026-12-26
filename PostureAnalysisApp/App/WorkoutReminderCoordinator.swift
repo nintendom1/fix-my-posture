@@ -366,8 +366,7 @@ final class WorkoutReminderCoordinator: WorkoutReminderManaging, WorkoutObservin
     private var isSessionInProgress: Bool {
         switch router.presentedFullScreenRoute {
         case .workout?, .todaySession?, .calibration?: true
-        case .settings?: router.isCalibratingInSettings
-        default: false
+        default: router.isCalibratingInSettings
         }
     }
 

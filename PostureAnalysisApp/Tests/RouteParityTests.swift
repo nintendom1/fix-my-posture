@@ -56,10 +56,10 @@ final class RouteParityTests: XCTestCase {
                        "tab=train;train=[];routines=[];progress=[history];posture=[];cover=todaySession;calibrating=false")
     }
 
-    func testCalibrationFromSettingsKeepsSettingsCoverAndIgnoresReminderTap() {
+    func testCalibrationInSettingsKeepsItsPageAndIgnoresReminderTap() {
         let router = AppRouter()
-        router.present(.settings)
-        router.isCalibratingInSettings = true
+        router.open(.settings)
+        router.settingsPath = [.adaptiveTraining, .calibration]
         let beforeTap = state(router)
         let coordinator = WorkoutReminderCoordinator(
             preferences: InMemoryPreferences(), routines: nil, workoutHistory: nil,
@@ -69,8 +69,8 @@ final class RouteParityTests: XCTestCase {
         coordinator.handleTap(.exercise(.airSquat))
 
         XCTAssertEqual([beforeTap, state(router)], [
-            "tab=train;train=[];routines=[];progress=[];posture=[];cover=settings;calibrating=true",
-            "tab=train;train=[];routines=[];progress=[];posture=[];cover=settings;calibrating=true"
+            "tab=settings;train=[];routines=[];progress=[];posture=[];cover=none;calibrating=true",
+            "tab=settings;train=[];routines=[];progress=[];posture=[];cover=none;calibrating=true"
         ])
     }
 
@@ -85,11 +85,11 @@ final class RouteParityTests: XCTestCase {
                        "tab=train;train=[];routines=[];progress=[history];posture=[];cover=none;calibrating=false")
     }
 
-    func testTodaySessionTapClosesSettingsAndTheLivePostureCheck() {
-        for cover in [AppRoute.settings, .livePostureCheck] {
+    func testTodaySessionTapLeavesSettingsAndTheLivePostureCheck() {
+        for route in [AppRoute.settings, .livePostureCheck] {
             let router = AppRouter()
             router.setPath([.library], for: .train)
-            router.present(cover)
+            router.open(route)
 
             notificationCoordinator(router: router).handleTodaySessionTap()
 
@@ -115,8 +115,8 @@ final class RouteParityTests: XCTestCase {
     func testTodaySessionTapLeavesACalibrationInsideSettings() {
         let router = AppRouter()
         router.setPath([.library], for: .train)
-        router.present(.settings)
-        router.isCalibratingInSettings = true
+        router.open(.settings)
+        router.settingsPath = [.adaptiveTraining, .calibration]
         let before = state(router)
 
         notificationCoordinator(router: router).handleTodaySessionTap()
@@ -139,10 +139,11 @@ final class RouteParityTests: XCTestCase {
         ])
     }
 
-    func testPresentingAnotherFullScreenRouteReplacesTheCoverAndClearsSettingsCalibration() {
+    /// A calibration parked in Settings is still in progress, so a workout opened by name does not end it.
+    func testAFullScreenRouteLeavesACalibrationInSettings() {
         let router = AppRouter()
-        router.present(.settings)
-        router.isCalibratingInSettings = true
+        router.open(.settings)
+        router.settingsPath = [.adaptiveTraining, .calibration]
         var trace = [state(router)]
 
         router.present(.workout(exerciseID: .airSquat, routineID: nil))
@@ -151,9 +152,9 @@ final class RouteParityTests: XCTestCase {
         trace.append(state(router))
 
         XCTAssertEqual(trace, [
-            "tab=train;train=[];routines=[];progress=[];posture=[];cover=settings;calibrating=true",
-            "tab=train;train=[];routines=[];progress=[];posture=[];cover=workout(air_squat,-);calibrating=false",
-            "tab=train;train=[];routines=[];progress=[];posture=[];cover=none;calibrating=false"
+            "tab=settings;train=[];routines=[];progress=[];posture=[];cover=none;calibrating=true",
+            "tab=settings;train=[];routines=[];progress=[];posture=[];cover=workout(air_squat,-);calibrating=true",
+            "tab=settings;train=[];routines=[];progress=[];posture=[];cover=none;calibrating=true"
         ])
     }
 

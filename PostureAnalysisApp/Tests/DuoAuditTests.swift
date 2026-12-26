@@ -446,13 +446,13 @@ final class DuoAuditTests: XCTestCase {
         XCTAssertEqual(ids, expected)
     }
 
-    /// The tab bar probe is real: the shell's four buttons are found where the system draws them, along the bottom.
+    /// The tab bar probe is real: the shell's five buttons are found where the system draws them, along the bottom.
     func testTheNativeTabBarButtonsAreMeasured() throws {
         let fixture = try XCTUnwrap(DuoPostureFixtures.named("pro"))
         let result = try SnapshotHost.render(PostureFixtures.designTabView(), frameId: "duo-proof-tab-bar",
                                              chrome: fixture.chrome, imageScale: 1)
         let tabs = result.records.filter { $0.key.hasPrefix("tabBar.") }.sorted { $0.key < $1.key }.map(\.value.frame)
-        XCTAssertEqual(tabs.count, 4, "\(tabs)")
+        XCTAssertEqual(tabs.count, 5, "\(tabs)")
         for tab in tabs {
             XCTAssertGreaterThan(tab.midY, fixture.chrome.size.height * 0.8, "\(tabs)")
         }

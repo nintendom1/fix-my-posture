@@ -44,31 +44,20 @@ struct AppShellView: View {
     }
 
     private var tabShell: some View {
-        // The porcelain ground sits behind the tab view so nothing flashes while an incoming tab blurs in.
-        ZStack {
-            RePhaseColors.porcelain.ignoresSafeArea()
-            tabView
-        }
-    }
-
-    private var tabView: some View {
         TabView(selection: selectionBinding) {
             ForEach(AppTab.allCases) { tab in
-                NavigationStack(path: pathBinding(for: tab)) {
-                    tabRoot(tab)
-                        .navigationDestination(for: AppRoute.self, destination: destination(for:))
-                }
-                .modifier(TabChangeModifier(tab: tab, selected: router.selectedTab))
-                .tabItem {
-                    Label {
-                        Text(tab.title)
-                    } icon: {
-                        // The tab bar fills every symbol by default; only the selected one should be filled.
-                        Image(material: tab.materialIcon)
-                            .environment(\.symbolVariants, tab == router.selectedTab ? .fill : .none)
+                tabStack(tab)
+                    .modifier(TabChangeModifier(tab: tab, selected: router.selectedTab))
+                    .tabItem {
+                        Label {
+                            Text(tab.title)
+                        } icon: {
+                            // The tab bar fills every symbol by default; only the selected one should be filled.
+                            Image(material: tab.materialIcon)
+                                .environment(\.symbolVariants, tab == router.selectedTab ? .fill : .none)
+                        }
                     }
-                }
-                .tag(tab)
+                    .tag(tab)
             }
         }
         .tint(Color(hex: TabBarStyle.design.tintHex(for: router.selectedTab)))
@@ -103,6 +92,7 @@ struct AppShellView: View {
             environment.audioDirector.setArea(area)
         }
         .onChange(of: router.selectedTab) { _, tab in
+            environment.adaptiveInvitation.selectedTabDidChange(to: tab)
             guard !reduceMotion, let index = AppTab.allCases.firstIndex(of: tab) else { return }
             // After this update, so the bar already shows the filled symbol.
             Task { @MainActor in TabBarBounce.bounceItem(at: index) }
@@ -120,6 +110,19 @@ struct AppShellView: View {
         .onChange(of: router.presentedFullScreenRoute) { _, route in
             environment.adaptiveInvitation.fullScreenRouteDidChange(to: route)
             if route == nil { environment.story.workoutFlowDidClose() }
+        }
+    }
+
+    /// A tab's navigation stack. Settings brings its own, because its pages are not app routes.
+    @ViewBuilder
+    private func tabStack(_ tab: AppTab) -> some View {
+        if tab == .settings {
+            SettingsTab(environment: environment)
+        } else {
+            NavigationStack(path: pathBinding(for: tab)) {
+                tabRoot(tab)
+                    .navigationDestination(for: AppRoute.self, destination: destination(for:))
+            }
         }
     }
 
@@ -152,6 +155,9 @@ struct AppShellView: View {
                 state: environment.postureHomeViewModel.state,
                 send: environment.postureHomeViewModel.send
             )
+        case .settings:
+            // `tabStack` shows it.
+            EmptyView()
         }
     }
 
@@ -200,15 +206,13 @@ struct AppShellView: View {
         case .importPosturePhoto(let view):
             PhotoAssessmentFlowScreen(initialView: view, launchSource: .library)
         case .settings:
-            settingsScreen
+            screen(for: .settings)
         }
     }
 
     @ViewBuilder
     private func fullScreenDestination(for route: AppRoute) -> some View {
         switch route {
-        case .settings:
-            settingsScreen
         case .workout(let exerciseID, let routineID):
             WorkoutCoachView(model: environment.workoutCoachFactory.makeWorkout(
                 exerciseID: exerciseID,
@@ -229,34 +233,6 @@ struct AppShellView: View {
         default:
             EmptyView()
         }
-    }
-
-    private var settingsScreen: some View {
-        let environment = self.environment
-        let viewModel = SettingsViewModel(
-            preferences: environment.preferences,
-            router: router,
-            reminderManager: environment.workoutReminderCoordinator,
-            latestAssessmentID: environment.postureHomeViewModel.state.assessments.first?.id,
-            notificationPreview: environment.makeNotificationPreviewViewModel(),
-            personaDebug: environment.makePersonaDebugViewModel(),
-            adaptiveDebug: environment.makeAdaptiveDebugViewModel(),
-            workoutRecordings: environment.makeWorkoutRecordingsViewModel(),
-            soundDidChange: { [weak environment] in environment?.audioDirector.preferencesChanged() },
-            endStoryWeek: { [weak environment] in environment?.storyKeeper.resetWeek() },
-            advanceStoryDay: { [weak environment] in environment?.storyKeeper.advanceDay() ?? "" },
-            restartStory: { [weak environment] in environment?.storyKeeper.resetStory() },
-            makeCalibration: { [weak environment] kind, onFinish in
-                environment?.makeCalibrationViewModel(kind: kind, onFinish: onFinish)
-            }
-        )
-        if let coordinator = environment.adaptiveCoordinator {
-            viewModel.adaptiveTraining = AdaptiveTrainingSettingsViewModel(
-                provider: coordinator,
-                openCalibration: { [weak viewModel] kind in viewModel?.openCalibration(kind: kind) }
-            )
-        }
-        return SettingsScreen(viewModel: viewModel)
     }
 
     private var selectionBinding: Binding<AppTab> {
@@ -297,55 +273,136 @@ struct AppShellView: View {
     }
 }
 
-/// The incoming tab's own change: it blurs in over `ShellMotion.tabChangeDuration` and slides `tabChangeOffset` points
-/// from the side of the chosen tab (fade only with Reduce Motion). The stock `TabView` animates nothing, and the tab is
-/// kept (not rebuilt), so scroll positions and open screens survive. The tab takes touches at once, a new selection
-/// restarts the keyframes, and at rest the values are exactly opacity 1, blur 0 and offset 0, so nothing is left behind.
-private struct TabChangeModifier: ViewModifier {
-    struct Values {
-        var opacity = 1.0
-        var blur = 0.0
-        var xOffset = 0.0
-    }
-
+/// The incoming tab's own change (`ShellMotion`). The stock `TabView` animates nothing, and the tab is kept (not
+/// rebuilt), so scroll positions and open screens survive. The motion starts only once the screen has been laid out and
+/// drawn, so a slow first frame delays it instead of using it up. The tab takes touches at once, a new selection starts
+/// again, and at rest the values are exactly opacity 1 and blur 0.
+struct TabChangeModifier: ViewModifier {
     let tab: AppTab
     let selected: AppTab
+    /// Tests: called when the motion starts.
+    var onStart: () -> Void = {}
     @Environment(\.motionPolicy) private var motionPolicy
-    @State private var token = 0
-    @State private var startOffset = 0.0
-    @State private var startBlur = 0.0
+    @State private var arrival = TabArrival()
+    @State private var slide = PageSlide()
 
     func body(content: Content) -> some View {
-        let start = startOffset
-        let blur = startBlur
+        let now = arrival.following(motionPolicy)
         content
-            .keyframeAnimator(initialValue: Values(), trigger: token) { view, values in
-                view.blur(radius: values.blur).opacity(values.opacity).offset(x: values.xOffset)
-            } keyframes: { _ in
-                KeyframeTrack(\.opacity) {
-                    MoveKeyframe(0)
-                    LinearKeyframe(1, duration: ShellMotion.tabChangeDuration)
-                }
-                KeyframeTrack(\.blur) {
-                    MoveKeyframe(blur)
-                    LinearKeyframe(0, duration: ShellMotion.tabChangeDuration)
-                }
-                KeyframeTrack(\.xOffset) {
-                    MoveKeyframe(start)
-                    CubicKeyframe(0, duration: ShellMotion.tabChangeDuration)
-                }
-            }
+            .modifier(TabMotionEffect(progress: now.isShown ? 1 : 0, blur: now.blur))
+            // The pages' own ground, under the arriving one. It belongs in the tab: the system's page under each tab is
+            // opaque white, and would flash. It is wider than the screen, so the slide uncovers no edge.
+            .background { HomeBackground().scaleEffect(x: 1.1) }
+            .background { PageSlide.Probe(slide: slide) }
             .onChange(of: selected) { old, new in
+                slide.stop()
+                if old == tab { arrival.leave() }
                 guard new == tab else { return }
                 let order = AppTab.allCases
-                startOffset = ShellMotion.incomingOffset(
-                    from: order.firstIndex(of: old) ?? 0,
-                    to: order.firstIndex(of: new) ?? 0,
-                    reduced: motionPolicy == .reduced
+                arrival.arrive(
+                    offset: ShellMotion.incomingOffset(
+                        from: order.firstIndex(of: old) ?? 0,
+                        to: order.firstIndex(of: new) ?? 0,
+                        reduced: motionPolicy == .reduced
+                    ),
+                    blur: ShellMotion.incomingBlur(reduced: motionPolicy == .reduced)
                 )
-                startBlur = ShellMotion.incomingBlur(reduced: motionPolicy == .reduced)
-                token += 1
             }
+            // The fade and blur follow the setting by themselves; a slide on its way does not.
+            .onChange(of: motionPolicy) { if motionPolicy == .reduced { slide.stop() } }
+            // Cancelled and run again by a new selection, and run again if the screen comes back.
+            .task(id: arrival.generation) {
+                guard selected == tab, !arrival.isShown else { return }
+                let generation = arrival.generation
+                await DrawnFrame.wait()
+                guard !Task.isCancelled else { return }
+                withAnimation(.linear(duration: ShellMotion.tabChangeDuration)) {
+                    arrival.screenWasDrawn(generation)
+                }
+                slide.start(from: arrival.following(motionPolicy).offset)
+                onStart()
+            }
+    }
+}
+
+/// Draws `ShellMotion.values` as SwiftUI moves `progress` from 0 to 1.
+private struct TabMotionEffect: ViewModifier, Animatable {
+    var progress: Double
+    let blur: Double
+
+    var animatableData: Double {
+        get { progress }
+        set { progress = newValue }
+    }
+
+    func body(content: Content) -> some View {
+        let values = ShellMotion.values(at: progress, blur: blur)
+        content.blur(radius: values.blur).opacity(values.opacity)
+    }
+}
+
+/// Slides a tab's page as it is drawn, and nothing else. An `.offset` moves the page itself: beside the Duo's strip its
+/// distance to the strip changed, so the system fitted its content anew in every frame and it looked squeezed. An
+/// animation of the layer leaves the page where it is, for layout and for touches.
+@MainActor
+final class PageSlide {
+    static let key = "tabSlide"
+    private weak var probe: UIView?
+
+    func start(from offset: Double) {
+        stop()
+        guard offset != 0, let layer = page?.layer else { return }
+        let steps = 30
+        let animation = CAKeyframeAnimation(keyPath: "transform.translation.x")
+        animation.values = (0...steps).map { ShellMotion.slide(at: Double($0) / Double(steps), offset: offset) }
+        animation.duration = ShellMotion.tabChangeDuration
+        layer.add(animation, forKey: Self.key)
+    }
+
+    func stop() { page?.layer.removeAnimation(forKey: Self.key) }
+
+    /// The view of the controller that shows this tab: the page without the tab bar.
+    private var page: UIView? {
+        var responder: UIResponder? = probe
+        while let current = responder, !(current is UIViewController) { responder = current.next }
+        return (responder as? UIViewController)?.viewIfLoaded
+    }
+
+    /// An empty view in the page, to find it by.
+    struct Probe: UIViewRepresentable {
+        let slide: PageSlide
+
+        func makeUIView(context: Context) -> UIView {
+            let view = UIView()
+            view.isUserInteractionEnabled = false
+            return view
+        }
+
+        func updateUIView(_ view: UIView, context: Context) { slide.probe = view }
+    }
+}
+
+/// Waits until the screen has been drawn. A display link only fires once the main thread is free, after the layout and
+/// its commit; the second frame leaves room for that first drawing to reach the glass.
+@MainActor
+private final class DrawnFrame: NSObject {
+    private var remaining = 2
+    private var done: CheckedContinuation<Void, Never>?
+
+    static func wait() async {
+        await withCheckedContinuation { continuation in
+            let frame = DrawnFrame()
+            frame.done = continuation
+            // The link keeps `frame` alive until it is invalidated.
+            CADisplayLink(target: frame, selector: #selector(tick)).add(to: .main, forMode: .common)
+        }
+    }
+
+    @objc private func tick(_ link: CADisplayLink) {
+        remaining -= 1
+        guard remaining == 0 else { return }
+        link.invalidate()
+        done?.resume()
     }
 }
 
@@ -356,6 +413,13 @@ private struct ShellMotionModifier: ViewModifier {
     func body(content: Content) -> some View {
         content.environment(\.motionPolicy, MotionPolicy.resolve(reduceMotion: reduceMotion))
     }
+}
+
+/// The Settings tab. A view of its own, so its view model is not made before the tab is first shown.
+private struct SettingsTab: View {
+    let environment: AppEnvironment
+
+    var body: some View { SettingsScreen(viewModel: environment.settingsViewModel) }
 }
 
 private struct ProgressRouteView: View {

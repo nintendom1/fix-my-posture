@@ -354,7 +354,6 @@
     "train.quickStart.tile1": [193.5,645.33,163.5,144.33],
     "train.quickStart.tile1.thumb": [201.67,653.33,147.33,88],
     "train.quickStart.title": [18,588.17,116.67,26.33],
-    "train.settings": [313,24,44,44],
     "train.title": [18,41.67,94,40.67]
   },
   "home-routine@393x852": {
@@ -377,7 +376,6 @@
     "train.quickStart.tile3": [202.5,840.67,172.5,144.33],
     "train.quickStart.tile3.thumb": [210.67,848.67,156.33,88],
     "train.quickStart.title": [18,627.17,116.67,26.33],
-    "train.settings": [331,63,44,44],
     "train.title": [18,80.67,94,40.67]
   },
   "home-routine@430x932": {
@@ -400,7 +398,6 @@
     "train.quickStart.tile3": [221,840.67,191,144.33],
     "train.quickStart.tile3.thumb": [229,848.67,175,88],
     "train.quickStart.title": [18,627.17,116.67,26.33],
-    "train.settings": [368,63,44,44],
     "train.title": [18,80.67,94,40.67]
   },
   "home-today-away@375x667": {
@@ -417,7 +414,6 @@
     "train.quickStart.tile1": [193.5,623.67,163.5,144.33],
     "train.quickStart.tile1.thumb": [201.67,631.67,147.33,88],
     "train.quickStart.title": [18,566.5,116.67,26.33],
-    "train.settings": [313,24,44,44],
     "train.title": [18,41.67,94,40.67]
   },
   "home-today-away@393x852": {
@@ -438,7 +434,6 @@
     "train.quickStart.tile3": [202.5,819,172.5,144.33],
     "train.quickStart.tile3.thumb": [210.67,827,156.33,88],
     "train.quickStart.title": [18,605.5,116.67,26.33],
-    "train.settings": [331,63,44,44],
     "train.title": [18,80.67,94,40.67]
   },
   "home-today-away@430x932": {
@@ -459,7 +454,6 @@
     "train.quickStart.tile3": [221,819,191,144.33],
     "train.quickStart.tile3.thumb": [229,827,175,88],
     "train.quickStart.title": [18,605.5,116.67,26.33],
-    "train.settings": [368,63,44,44],
     "train.title": [18,80.67,94,40.67]
   },
   "home-today-present@375x667": {
@@ -477,7 +471,6 @@
     "train.quickStart.tile1": [193.5,623.67,163.5,144.33],
     "train.quickStart.tile1.thumb": [201.67,631.67,147.33,88],
     "train.quickStart.title": [18,566.5,116.67,26.33],
-    "train.settings": [313,24,44,44],
     "train.title": [18,41.67,94,40.67]
   },
   "home-today-present@393x852": {
@@ -499,7 +492,6 @@
     "train.quickStart.tile3": [202.5,819,172.5,144.33],
     "train.quickStart.tile3.thumb": [210.67,827,156.33,88],
     "train.quickStart.title": [18,605.5,116.67,26.33],
-    "train.settings": [331,63,44,44],
     "train.title": [18,80.67,94,40.67]
   },
   "home-today-present@430x932": {
@@ -521,7 +513,6 @@
     "train.quickStart.tile3": [221,819,191,144.33],
     "train.quickStart.tile3.thumb": [229,827,175,88],
     "train.quickStart.title": [18,605.5,116.67,26.33],
-    "train.settings": [368,63,44,44],
     "train.title": [18,80.67,94,40.67]
   },
   "story-line@375x667": {

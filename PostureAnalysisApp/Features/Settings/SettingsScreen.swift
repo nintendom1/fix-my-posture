@@ -21,6 +21,7 @@ struct SettingsScreen: View {
         .tint(ColorTokens.palette(for: .light).tabActive)
         .environment(\.colorScheme, .light)
         .preferredColorScheme(.light)
+        .onAppear { viewModel.refreshPreferences() }
         .task { await viewModel.refreshReminderAuthorization() }
     }
 
@@ -28,24 +29,6 @@ struct SettingsScreen: View {
         ZStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: 0) {
-                    HStack {
-                        Spacer()
-                        TapButton(cue: .menuBack, action: { viewModel.done() }) {
-                            Text("Done")
-                                .font(HomeStyle.button)
-                                .foregroundStyle(ColorTokens.palette(for: .light).tabActive)
-                                .lineLimit(1)
-                                .fixedSize()
-                                .frame(minWidth: 44, minHeight: 44)
-                                .contentShape(Rectangle())
-                                .designAnchor("settings.done", role: .control)
-                        }
-                        .frame(minWidth: 44, minHeight: 44)
-                        .buttonStyle(.tap(.control))
-                        .accessibilityIdentifier("settingsDoneButton")
-                        .restsClear(in: "settings.content")
-                    }
-
                     Text("Settings")
                         .font(HomeStyle.homeTitle)
                         .foregroundStyle(ColorTokens.palette(for: .light).textPrimary)
@@ -53,7 +36,8 @@ struct SettingsScreen: View {
                                       reference: Text("Settings").font(HomeStyle.homeTitle))
                         .restsClear(in: "settings.content")
                         .frame(maxWidth: .infinity, alignment: .leading)
-                        .padding(.top, 8)
+                        // As far down as the other tabs' titles.
+                        .padding(.top, 24)
 
                     if viewModel.homeSections.contains(.adaptiveTraining),
                        let adaptiveTraining = viewModel.adaptiveTraining {
@@ -403,7 +387,9 @@ struct SettingsScreen: View {
             }
         case .calibration:
             if let calibration = viewModel.calibration {
+                // One task from start to finish, with its own way out, so the tabs step aside as in the routine editor.
                 CalibrationScreen(viewModel: calibration)
+                    .toolbar(.hidden, for: .tabBar)
             }
         }
     }
